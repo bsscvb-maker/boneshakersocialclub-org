@@ -12,3 +12,8 @@
 - Copied 27 previously public club-owned GitHub assets into the new repository, verifying exact Git blob hashes before rewriting links on seven pages.
 - Inventory of remaining public GoDaddy image references is in `migration/public-image-inventory.json`.
 - No records from the management portal or authentication settings were migrated. Public dynamic feeds and existing forms remain in place.
+
+## GoDaddy media import
+- Copied all 96 public GoDaddy image URLs from the inventory to 94 distinct validated image files (15.6 MB actual unique size).
+- Reviewed all 20 page files against their pre-migration contents; only exact image URL substitutions occurred. All referenced image files exist with expected byte sizes.
+- Import workflow is manual-only for future use. Original website, forms, email and private portal untouched. External third-party logos, public data feed and transactional services remain dependencies.
