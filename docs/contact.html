@@ -65,7 +65,7 @@
       <section class="form-card">
         <h2>Send a message</h2>
         <p>Fill this out and it will be delivered directly to the web administrator.</p>
-        <form id="contact-form" action="https://script.google.com/macros/s/AKfycbzvB-aIp8NtnbUijZ1CEJ66Bs4Bmkf8fJZJ-SQ1wX9w4iSLVj_ER0j5xEOR3bg8lGXY/exec" method="POST" target="bssc-contact-frame">
+        <section aria-label="Open contact form" style="max-width:900px;margin:20px auto;padding:22px;background:#151515;border:1px solid #555;border-radius:12px;text-align:center;color:#fff"><p>To protect your information during the migration, please use the current official form.</p><a href="https://boneshakerssocialclub.com/contact" style="display:inline-block;background:#b30000;color:white;padding:14px 24px;font-weight:bold;text-decoration:none;border-radius:8px">Open contact form</a></section><form inert hidden style="display:none!important" id="contact-form" action="https://script.google.com/macros/s/AKfycbzvB-aIp8NtnbUijZ1CEJ66Bs4Bmkf8fJZJ-SQ1wX9w4iSLVj_ER0j5xEOR3bg8lGXY/exec" method="POST" target="bssc-contact-frame">
           <input type="hidden" name="formType" value="Contact Us">
           <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
 
@@ -116,4 +116,4 @@
     })();
   </script>
 <script defer src="assets/js/localize-dynamic-media.js"></script><script defer src="https://bsscvb-maker.github.io/bsscportal/public-website.js?v=20261016-black-final"></script>
-<script>(function(){document.querySelectorAll("form").forEach(function(f){var note=document.createElement("p");note.style.cssText="padding:12px;background:#242424;color:#fff";note.innerHTML='For now, please submit using the <a style="color:#fff;text-decoration:underline" href="https://boneshakerssocialclub.com/contact">current official form</a>.';f.prepend(note);f.addEventListener("submit",function(e){e.preventDefault();e.stopImmediatePropagation();},true);f.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(function(b){b.disabled=true;});});})();</script></body></html>
+<script>(function(){document.querySelectorAll("form[inert]").forEach(function(f){f.addEventListener("submit",function(e){e.preventDefault();e.stopImmediatePropagation();},true);f.querySelectorAll("input,button,select,textarea").forEach(function(el){el.disabled=true;});});})();</script></body></html>
