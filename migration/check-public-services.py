@@ -30,7 +30,11 @@ class Page(HTMLParser):
         if tag == "nav": self.in_nav = False
 pages = {}
 for path in sorted(ROOT.glob("*.html")):
-    page = Page(); page.feed(path.read_text(encoding="utf-8")); pages[path.stem] = page
+    markup = path.read_text(encoding="utf-8")
+    page = Page(); page.feed(markup); pages[path.stem] = page
+    assert markup.count('aria-controls="bssc-site-links"') == 1, f"Missing or duplicate mobile menu on {path.name}"
+    assert 'id="bssc-site-links"' in markup and 'aria-expanded="false"' in markup, f"Invalid mobile menu metadata on {path.name}"
+    assert "assets/css/site-navigation.css" in markup and "assets/js/site-navigation.js" in markup, f"Missing shared navigation assets on {path.name}"
     assert page.forms == 0, f"Unexpected form on {path.name}"
     assert {"noindex", "nofollow"} <= page.robots, f"Missing preview robots on {path.name}"
     assert {"forms.html", DONATE} <= page.hrefs, f"Missing public service navigation on {path.name}"
