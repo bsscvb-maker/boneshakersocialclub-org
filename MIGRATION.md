@@ -7,3 +7,8 @@
 - Added public leadership, code of conduct, public club history and membership overview.
 - Added link-only gateways for guest waiver, funding, event support, marketplace. Existing authenticated membership and forms remain on the official .com; no submitted records copied.
 - Internal club pages, Hall of Honor, military recognition, and management portal excluded. No DNS changes. Verify deployed navigation and externally hosted media; existing payment and forms remain in service.
+
+## Asset independence pass
+- Copied 27 previously public club-owned GitHub assets into the new repository, verifying exact Git blob hashes before rewriting links on seven pages.
+- Inventory of remaining public GoDaddy image references is in `migration/public-image-inventory.json`.
+- No records from the management portal or authentication settings were migrated. Public dynamic feeds and existing forms remain in place.
