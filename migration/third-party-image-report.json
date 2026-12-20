@@ -1,0 +1,38 @@
+[
+  {
+    "url": "https://ewscripps.brightspotcdn.com/dims4/default/2b76f2a/2147483647/strip/true/crop/5100x1758+0+0/resize/400x138!/quality/90/?url=http%3A%2F%2Fewscripps-brightspot.s3.amazonaws.com%2F2e%2F4e%2F9e2805e04ebe8c2a7df576f40dc3%2Fwtkr-logo.png",
+    "status": "copied",
+    "path": "assets/public-media/b2e6c4971eee110851243507.png",
+    "sha256": "b2e6c4971eee110851243507db0fcfc1f09b360c4b7b314f55eb7afe6a82b674",
+    "bytes": 44712
+  },
+  {
+    "url": "https://static.spotapps.co/website_images/ab_websites/94073_website_v1/new_logo_1.png",
+    "status": "copied",
+    "path": "assets/public-media/fb3b9adeda9b73be345d2690.png",
+    "sha256": "fb3b9adeda9b73be345d269067250f063f98a2ac2d67b6795349cfda2f6880da",
+    "bytes": 15953
+  },
+  {
+    "url": "https://www.commitmentissuesband.com/logo1200-transparent.png",
+    "status": "retained",
+    "reason": "HTTP Error 404: Not Found"
+  },
+  {
+    "url": "https://www.fusioncyclesinc.com/portals/fusioncyclesinc/Fusion%20Cycles%20new%20logo1.png?ver=rrmPfP1BisOqPDaliMRHuA%3d%3d",
+    "status": "retained",
+    "reason": "HTTP Error 403: Forbidden"
+  },
+  {
+    "url": "https://www.sunrisecycle.com/portals/sunrisecycle/Skins/sunrisecycle-EightyFour//images/logo.png",
+    "status": "retained",
+    "reason": "HTTP Error 403: Forbidden"
+  },
+  {
+    "url": "https://www.wavy.com/wp-content/uploads/sites/3/2019/09/LOGO-colors-3-with-texture-HORIZONTAL-2-1.png",
+    "status": "copied",
+    "path": "assets/public-media/7739e864007d42ca4b5912e0.png",
+    "sha256": "7739e864007d42ca4b5912e09edb0b0f9c6080753832e2b43a0036c96264949c",
+    "bytes": 404105
+  }
+]
