@@ -5,25 +5,32 @@ import hashlib
 import json
 import pathlib
 import re
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LIMIT = 10 * 1024 * 1024
-HOST = "img1.wsimg.com"
+BATCH = sys.argv[1] if len(sys.argv) > 1 else "public-image"
+if BATCH not in {"public-image", "third-party-image"}:
+    raise ValueError("Unknown batch")
+HOSTS = {"img1.wsimg.com"} if BATCH == "public-image" else {
+    "www.wavy.com", "ewscripps.brightspotcdn.com", "www.fusioncyclesinc.com",
+    "static.spotapps.co", "www.sunrisecycle.com", "www.commitmentissuesband.com"
+}
 
 class SameHost(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         u = urllib.parse.urlsplit(newurl)
-        if u.scheme != "https" or u.hostname != HOST:
+        if u.scheme != "https" or u.hostname != urllib.parse.urlsplit(req.full_url).hostname:
             raise ValueError("Redirect outside approved host")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def fetch(entry):
     url = entry["url"]
     u = urllib.parse.urlsplit(url)
-    if u.scheme != "https" or u.hostname != HOST or not u.path.startswith("/isteam/ip/"):
+    if u.scheme != "https" or u.hostname not in HOSTS or (BATCH == "public-image" and not u.path.startswith("/isteam/ip/")):
         raise ValueError("URL is outside the public image allowlist")
     request = urllib.request.Request(url, headers={"User-Agent": "BoneShakers public website asset migration"})
     with urllib.request.build_opener(SameHost()).open(request, timeout=20) as response:
@@ -49,7 +56,7 @@ def fetch(entry):
     return entry, data, name, digest
 
 def main():
-    inventory = json.loads((ROOT / "migration/public-image-inventory.json").read_text())
+    inventory = json.loads((ROOT / f"migration/{BATCH}-inventory.json").read_text())
     allowed_pages = {p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").glob("*.html")}
     report = []
     total = 0
@@ -82,7 +89,7 @@ def main():
         html = target.read_text(encoding="utf-8")
         target.write_text(pattern.sub(lambda match: copied.get(match.group(0), match.group(0)), html), encoding="utf-8")
     report.sort(key=lambda x: x["url"])
-    (ROOT / "migration/public-image-report.json").write_text(json.dumps(report, indent=2) + "\n")
+    (ROOT / f"migration/{BATCH}-report.json").write_text(json.dumps(report, indent=2) + "\n")
     print("Copied", sum(x["status"] == "copied" for x in report), "of", len(report), "references;", total, "bytes. Failed URLs retained unchanged.")
 
 if __name__ == "__main__":
