@@ -2,9 +2,9 @@ name: Public website preview checks
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'migration/check-public-services.py', '.github/workflows/public-preview-checks.yml']
+    paths: ['docs/**', 'migration/check-public-services.py', 'migration/redirect-inventory.json', '.github/workflows/public-preview-checks.yml']
   pull_request:
-    paths: ['docs/**', 'migration/check-public-services.py', '.github/workflows/public-preview-checks.yml']
+    paths: ['docs/**', 'migration/check-public-services.py', 'migration/redirect-inventory.json', '.github/workflows/public-preview-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
