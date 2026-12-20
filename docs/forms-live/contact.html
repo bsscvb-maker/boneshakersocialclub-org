@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Contact BoneShakers | BoneShakers Social Club</title><link rel="stylesheet" href="forms.css"></head><body><header><a href="../index.html">BoneShakers Social Club</a> · <a href="../contact.html">Back</a></header><main><h1>Contact BoneShakers</h1><p>Your submission goes to the club’s existing secure form service. Review the response in the new tab; this page does not claim a message was received before the service responds.</p><form id="contact-form" action="https://script.google.com/macros/s/AKfycbzvB-aIp8NtnbUijZ1CEJ66Bs4Bmkf8fJZJ-SQ1wX9w4iSLVj_ER0j5xEOR3bg8lGXY/exec" method="POST" target="_blank">
+          <input type="hidden" name="formType" value="Contact Us">
+          <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+
+          <div class="two">
+            <div><label for="name">Your name *</label><input id="name" name="name" type="text" autocomplete="name" required></div>
+            <div><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel"></div>
+          </div>
+          <div><label for="email">Email address *</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+          <div><label for="topic">What can we help with? *</label>
+            <select id="topic" name="topic" required>
+              <option value="" selected disabled>Select a topic</option>
+              <option>Membership</option><option>Events or rides</option><option>Bikes for Tykes</option><option>Sponsorship or donation</option><option>Website question</option><option>Other</option>
+            </select>
+          </div>
+          <div><label for="message">Message *</label><textarea id="message" name="message" required></textarea></div>
+          <button id="contact-submit" type="submit">Send Message</button>
+          <p id="contact-status" role="status" aria-live="polite" style="margin:0"></p>
+          <p class="fine-print">By submitting, you agree that BoneShakers Social Club may reply to your inquiry. Please do not include sensitive personal information.</p>
+        </form><p class="status" id="nativeStatus" role="status"></p></main><script>document.querySelector('form').addEventListener('submit',function(e){const f=e.currentTarget;if(f.dataset.sent){e.preventDefault();return;}if(!f.reportValidity()){e.preventDefault();return;}f.dataset.sent='1';document.getElementById('nativeStatus').textContent='Submission opened in a new tab. Check the club service response before attempting to resend.';});</script></body></html>

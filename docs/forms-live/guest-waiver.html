@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Guest Ride Waiver | BoneShakers Social Club</title><link rel="stylesheet" href="forms.css"></head><body><header><a href="../index.html">BoneShakers Social Club</a> · <a href="../guest-waiver.html">Back</a></header><main><h1>Guest Ride Waiver</h1><p id="eventUnavailable" role="status" hidden>No upcoming event is currently listed. Please contact the club before completing this waiver.</p><form id="waiverForm" novalidate>
+
+<div class="section">
+
+<h2>Guest Information</h2>
+
+<div class="grid">
+
+<div>
+  <label>
+    Guest First Name <span class="req">*</span>
+  </label>
+
+  <input
+    id="guestFirstName"
+    name="guestFirstName"
+    required
+  >
+</div>
+
+<div>
+  <label>
+    Guest Last Name <span class="req">*</span>
+  </label>
+
+  <input
+    id="guestLastName"
+    name="guestLastName"
+    required
+  >
+</div>
+
+<div>
+  <label>
+    Email <span class="req">*</span>
+  </label>
+
+  <input
+    type="email"
+    name="email"
+    required
+  >
+</div>
+
+<div>
+  <label>
+    Phone <span class="req">*</span>
+  </label>
+
+  <input
+    id="phone"
+    name="phone"
+    required
+  >
+</div>
+
+<div>
+  <label>
+    Select Event <span class="req">*</span>
+  </label>
+
+  <select id="eventName" name="eventName" required>
+
+    <option value="">-- Select Event --</option>
+
+    <option data-event-date="2026-02-28" value="250 Ride">250 Ride — February 28, 2026</option>
+    <option data-event-date="2026-02-28" value="Frosty Ball Gina Ride">Frosty Ball Gina Ride — February 28, 2026</option>
+    <option data-event-date="2026-02-28" value="Blessing of the Bikes">Blessing of the Bikes — February 28, 2026</option>
+    <option data-event-date="2026-05-01" value="Biker Bash">Biker Bash — May 1, 2026</option>
+    <option data-event-date="2026-05-09" value="Poker Run – Salty Dawgs MRC (20th Annual)">Poker Run – Salty Dawgs MRC (20th Annual) — May 9, 2026</option>
+    <option data-event-date="2026-06-14" value="Maci Ride">Maci Ride — June 14, 2026</option>
+    <option data-event-date="2026-06-28" value="Athena Memorial Ride">Athena Memorial Ride — June 28, 2026</option>
+    <option data-event-date="2026-07-25" value="Bill &amp; Marion's Memorial Poker Run">Bill &amp; Marion's Memorial Poker Run — July 25, 2026</option>
+    <option data-event-date="2026-08-01" value="500 Ride">500 Ride — August 1, 2026</option>
+    <option data-event-date="2026-08-08" value="Extortion 17">Extortion 17 — August 8, 2026</option>
+    <option data-event-date="2026-08-29" value="CVMA Ride to Remember">CVMA Ride to Remember — August 29, 2026</option>
+    <option data-event-date="2026-09-12" value="8th Annual Bug Run">8th Annual Bug Run — September 12, 2026</option>
+    <option data-event-date="2026-10-17" value="YMCA Trunk or Treat">YMCA Trunk or Treat — October 17, 2026</option>
+    <option data-event-date="2026-09-26" value="Neptune Festival Parade">Neptune Festival Parade — September 26, 2026</option>
+    <option data-event-date="2026-09-27" value="Pink Ride">Pink Ride — September 27, 2026</option>
+    <option data-event-date="2026-10-01" value="750 Ride">750 Ride — October 1, 2026</option>
+    <option data-event-date="2026-10-30" value="Plan Bee Academy Trunk or Treat">Plan Bee Academy Trunk or Treat — October 30, 2026</option>
+    <option data-event-date="2026-11-11" value="Veterans Day Parade">Veterans Day Parade — November 11, 2026</option>
+    <option data-event-date="2026-11-28" value="Stuff the Ambulance">Stuff the Ambulance — November 28, 2026</option>
+    <option data-event-date="2026-12-05" value="Bike Giveaway">Bike Giveaway</option>
+    <option data-event-date="2026-12-12" value="Albert G Horton Wreath Placement">Albert G Horton Wreath Placement — December 12, 2026</option>
+
+  </select>
+</div>
+
+</div>
+
+<input type="hidden" id="guestName" name="guestName">
+
+<div>
+  <label>
+    Is the participant 18 years of age or older? <span class="req">*</span>
+  </label>
+
+  <div class="age-options">
+    <label for="age18Yes">
+      <input type="radio" id="age18Yes" name="age18OrOlder" value="yes" required>
+      Yes
+    </label>
+
+    <label for="age18No">
+      <input type="radio" id="age18No" name="age18OrOlder" value="no">
+      No
+    </label>
+  </div>
+</div>
+
+</div>
+
+<div class="section">
+
+<h2>Acknowledgment of Risk &amp; Waiver of Liability</h2>
+
+<p class="form-help" id="waiverReadHelp">Scroll to the bottom of the waiver to unlock the agreement checkbox.</p>
+<div class="progress-wrap">
+  <div class="progress-bar" id="progressBar"></div>
+</div>
+
+<div class="waiver-box" id="waiverBox" tabindex="0" role="region" aria-label="Waiver terms" aria-describedby="waiverReadHelp">
+
+<p>
+  <strong>
+    I understand participation involves inherent risks including injury,
+    damage, or death.
+  </strong>
+</p>
+
+<p>
+  <strong>I voluntarily assume all risks.</strong>
+</p>
+
+<p>
+  <strong>Release of Liability:</strong>
+  I release and discharge BoneShakers Social Club (BSSC C3), its officers,
+  members, volunteers, sponsors, and affiliates from any and all liability
+  arising from participation.
+</p>
+
+<p>
+  <strong>Indemnification:</strong>
+  I agree to indemnify and hold harmless BoneShakers Social Club and its
+  representatives from any claims, damages, losses, liabilities, or expenses
+  arising out of my participation or conduct.
+</p>
+
+<p>
+  <strong>Medical Authorization:</strong>
+  I authorize emergency medical treatment if necessary.
+</p>
+
+<p>
+  <strong>Licensed &amp; Insured:</strong>
+  I affirm I am properly licensed and insured if operating a motorcycle.
+</p>
+
+<p>
+  <strong>Media Release:</strong>
+  I grant permission for photographs or video taken during the event to be
+  used for club purposes.
+</p>
+
+<p>
+  <strong>Virginia Jurisdiction:</strong>
+  This agreement shall be governed by the laws of the Commonwealth of
+  Virginia. Any dispute shall be resolved exclusively within the courts
+  of Virginia.
+</p>
+
+<p>
+  <strong>Event Covered:</strong>
+  This waiver applies to the selected event and its related activities.
+</p>
+
+</div>
+
+<div class="checkrow" id="waiverCheckRow">
+
+  <input
+    type="checkbox"
+    id="agreeWaiver"
+    required
+    disabled
+  >
+
+  <label for="agreeWaiver">I have read and agree to the waiver terms.</label>
+
+</div>
+
+</div>
+
+<div class="section hidden" id="guardianSection">
+
+<h2>Minor Participant — Parent/Guardian Consent</h2>
+
+<div class="grid">
+
+<div>
+  <label>
+    Parent / Guardian Full Name <span class="req">*</span>
+  </label>
+
+  <input
+    id="guardianName"
+    name="guardianName"
+  >
+</div>
+
+<div>
+  <label>
+    Guardian Phone <span class="req">*</span>
+  </label>
+
+  <input
+    id="guardianPhone"
+    name="guardianPhone"
+  >
+</div>
+
+</div>
+
+<p style="margin-top:14px;font-size:14px;">
+  As parent/legal guardian, I consent to the minor’s participation and agree
+  to all terms including indemnification.
+</p>
+
+</div>
+
+<div class="section">
+
+<h2>Electronic Signature</h2>
+<p class="form-help" id="signatureHelp">Adults: type your full name. For a participant under 18, the parent or legal guardian must complete this section and type their own full name.</p>
+
+<div class="grid">
+
+<div>
+  <label>
+    Signature Name <span class="req">*</span>
+  </label>
+
+  <input
+    name="signatureName"
+    required
+  >
+</div>
+
+<div>
+  <label>Date</label>
+
+  <input
+    id="sigDate"
+    name="sigDate"
+    readonly
+  >
+</div>
+
+</div>
+
+</div>
+
+<p class="form-help" id="formStatus" role="status" aria-live="polite"></p>
+<button id="submitBtn" type="submit" aria-describedby="formStatus" disabled>
+  Submit Waiver
+</button>
+
+</form><div id="successMsg" class="success hidden"><h2>Waiver Submitted</h2><p>You are cleared to participate.</p></div></main><script>
+document.addEventListener("DOMContentLoaded", function(){
+
+  const sigDate = document.getElementById("sigDate");
+  sigDate.value = new Date().toLocaleDateString();
+
+  const eventSelect = document.getElementById("eventName");
+
+  const currentDate = new Date();
+
+  const today = new Date(
+    currentDate.getFullYear(),
+    currentDate.getMonth(),
+    currentDate.getDate()
+  );
+
+  const eventOptions =
+    eventSelect.querySelectorAll("option[data-event-date]");
+
+  eventOptions.forEach(function(option){
+
+    const dateText =
+      option.getAttribute("data-event-date");
+
+    const dateParts =
+      dateText.split("-");
+
+    if(dateParts.length !== 3){
+      option.remove();
+      return;
+    }
+
+    const eventYear =
+      Number(dateParts[0]);
+
+    const eventMonth =
+      Number(dateParts[1]);
+
+    const eventDay =
+      Number(dateParts[2]);
+
+    if(
+      !Number.isInteger(eventYear) ||
+      !Number.isInteger(eventMonth) ||
+      !Number.isInteger(eventDay) ||
+      eventMonth < 1 ||
+      eventMonth > 12 ||
+      eventDay < 1 ||
+      eventDay > 31
+    ){
+      option.remove();
+      return;
+    }
+
+    const eventDate = new Date(
+      eventYear,
+      eventMonth - 1,
+      eventDay
+    );
+
+    if(eventDate.getTime() < today.getTime()){
+      option.remove();
+    }
+
+  });
+
+  function formatPhoneNumber(input){
+
+    input.addEventListener("input", function(){
+
+      const digits =
+        input.value.replace(/\D/g,"").slice(0,10);
+
+      if(digits.length === 0){
+
+        input.value = "";
+
+      }else if(digits.length < 4){
+
+        input.value =
+          "(" + digits;
+
+      }else if(digits.length < 7){
+
+        input.value =
+          "(" +
+          digits.slice(0,3) +
+          ") " +
+          digits.slice(3);
+
+      }else{
+
+        input.value =
+          "(" +
+          digits.slice(0,3) +
+          ") " +
+          digits.slice(3,6) +
+          "-" +
+          digits.slice(6);
+
+      }
+
+    });
+
+  }
+
+  const phone =
+    document.getElementById("phone");
+
+  const guardianPhone =
+    document.getElementById("guardianPhone");
+
+  formatPhoneNumber(phone);
+  formatPhoneNumber(guardianPhone);
+
+  const waiverBox =
+    document.getElementById("waiverBox");
+
+  const progressBar =
+    document.getElementById("progressBar");
+
+  const agreeWaiver =
+    document.getElementById("agreeWaiver");
+
+  const waiverCheckRow =
+    document.getElementById("waiverCheckRow");
+
+  waiverBox.addEventListener("scroll", function(){
+
+    const maximumScroll =
+      waiverBox.scrollHeight -
+      waiverBox.clientHeight;
+
+    let percentage = 100;
+
+    if(maximumScroll > 0){
+
+      percentage =
+        (
+          waiverBox.scrollTop /
+          maximumScroll
+        ) * 100;
+
+    }
+
+    progressBar.style.width =
+      Math.min(100,percentage) + "%";
+
+    if(percentage >= 99){
+
+      agreeWaiver.disabled = false;
+      document.getElementById("waiverReadHelp").textContent = "You reached the end. Check the agreement box when you are ready to agree.";
+
+      waiverCheckRow.classList.add("enabled");
+
+      updateButton();
+
+    }
+
+  });
+
+  const age18OrOlder =
+    document.querySelectorAll('input[name="age18OrOlder"]');
+
+  const guardianSection =
+    document.getElementById("guardianSection");
+
+  const guardianName =
+    document.getElementById("guardianName");
+
+  age18OrOlder.forEach(function(option){
+
+    option.addEventListener("change", function(){
+
+      if(document.getElementById("age18No").checked){
+
+        guardianSection.classList.remove("hidden");
+
+        guardianName.required = true;
+        guardianPhone.required = true;
+
+      }else{
+
+        guardianSection.classList.add("hidden");
+
+        guardianName.required = false;
+        guardianPhone.required = false;
+
+        guardianName.value = "";
+        guardianPhone.value = "";
+
+      }
+
+      updateButton();
+
+    });
+
+  });
+
+  const form =
+    document.getElementById("waiverForm");
+
+  const submitButton =
+    document.getElementById("submitBtn");
+
+  function updateButton(){
+
+    const missing=[];
+    const fieldLabels={guestFirstName:'first name',guestLastName:'last name',email:'valid email',phone:'phone number',eventName:'event',age18OrOlder:'age selection',guardianName:'parent/guardian name',guardianPhone:'guardian phone',signatureName:'signature'};
+    Array.from(form.elements).forEach(function(field){if(field !== agreeWaiver && field.required && !field.validity.valid){const label=fieldLabels[field.name]||'required information';if(!missing.includes(label))missing.push(label);}});
+    if(agreeWaiver.disabled)missing.push('scroll through the waiver');
+    else if(!agreeWaiver.checked)missing.push('check the agreement box');
+    submitButton.disabled = !form.checkValidity() || agreeWaiver.disabled || !agreeWaiver.checked;
+    document.getElementById('formStatus').textContent=missing.length?'To submit, complete: '+missing.join(', ')+'.':'Everything is complete. You can submit your waiver.';
+
+  }
+
+  form.addEventListener("input", updateButton);
+  form.addEventListener("change", updateButton);
+
+  updateButton();
+
+  form.addEventListener("submit", function(event){
+
+    event.preventDefault();
+
+    if(!form.checkValidity() || agreeWaiver.disabled || !agreeWaiver.checked){
+
+      form.reportValidity();
+      return;
+
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Submitting...";
+
+    const formData =
+      new FormData(form);
+
+    formData.set(
+      "guestName",
+      document.getElementById("guestFirstName").value.trim() +
+      " " +
+      document.getElementById("guestLastName").value.trim()
+    );
+
+    formData.append(
+      "clientTime",
+      new Date().toISOString()
+    );
+
+    formData.append(
+      "userAgent",
+      navigator.userAgent
+    );
+
+    formData.append(
+      "isMinor",
+      document.getElementById("age18No").checked
+    );
+
+    fetch(
+      "https://script.google.com/macros/s/AKfycbyW1F4y_7sl2J8K8xDwPIu3bbthjkr4r3GxkSxf7of7_E_yR-fUlJw4c89eWGxUhDHd_Q/exec",
+      {
+        method:"POST",
+        body:formData
+      }
+    )
+
+    .then(function(response){
+      return response.text();
+    })
+
+    .then(function(responseText){
+
+      if(responseText.startsWith("OK")){
+
+        form.classList.add("hidden");
+
+        document
+          .getElementById("successMsg")
+          .classList.remove("hidden");
+
+      }else{
+
+        alert(
+          "Submission Error:\n" +
+          responseText
+        );
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Submit Waiver";
+
+      }
+
+    })
+
+    .catch(function(error){
+
+      alert(
+        "Network Error:\n" +
+        error
+      );
+
+      submitButton.disabled = false;
+      submitButton.textContent = "Submit Waiver";
+
+    });
+
+  });
+
+});
+</script><script>document.addEventListener('DOMContentLoaded',()=>{if(!document.querySelector('#eventName option[value]:not([value=""])'))document.getElementById('eventUnavailable').hidden=false;});</script></body></html>

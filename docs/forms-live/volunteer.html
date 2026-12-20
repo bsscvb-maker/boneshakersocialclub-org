@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Volunteer with BSSC | BoneShakers Social Club</title><link rel="stylesheet" href="forms.css"></head><body><header><a href="../index.html">BoneShakers Social Club</a> · <a href="../volunteer.html">Back</a></header><main><h1>Volunteer with BSSC</h1><p>Your submission goes to the club’s existing secure form service. Review the response in the new tab; this page does not claim a message was received before the service responds.</p><form id="volunteer-form" action="https://script.google.com/macros/s/AKfycbzvB-aIp8NtnbUijZ1CEJ66Bs4Bmkf8fJZJ-SQ1wX9w4iSLVj_ER0j5xEOR3bg8lGXY/exec" method="POST" target="_blank">
+        <input type="hidden" name="formType" value="Volunteer">
+        <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+        <div class="form-grid">
+          <label class="field">Name<input id="vol-name" name="name" required autocomplete="name" placeholder="Your name"></label>
+          <label class="field">Phone<input id="vol-phone" name="phone" required autocomplete="tel" inputmode="tel" placeholder="Best number"></label>
+          <label class="field full">Email<input id="vol-email" name="email" required type="email" autocomplete="email" placeholder="you@example.com"></label>
+          <label class="field">How would you like to help?
+            <select id="vol-interest" name="interest" required>
+              <option value="" selected disabled>Select an option</option>
+              <option>Event Crew</option><option>Ride Support</option><option>Bike Build Crew</option>
+              <option>Outreach & Sponsorships</option><option>Photos & Social</option><option>Transport & Logistics</option><option>Anything needed</option>
+            </select>
+          </label>
+          <label class="field">Availability<input id="vol-availability" name="availability" placeholder="Weekends, evenings, etc."></label>
+          <label class="field full">Anything else we should know?<textarea id="vol-notes" name="notes" placeholder="Experience, questions, or a specific event you want to help with"></textarea></label>
+        </div>
+        <div class="cta-row">
+          <button class="btn primary" id="volunteer-submit" type="submit">Send Email</button>
+          
+        </div>
+      </form><p class="status" id="nativeStatus" role="status"></p></main><script>document.querySelector('form').addEventListener('submit',function(e){const f=e.currentTarget;if(f.dataset.sent){e.preventDefault();return;}if(!f.reportValidity()){e.preventDefault();return;}f.dataset.sent='1';document.getElementById('nativeStatus').textContent='Submission opened in a new tab. Check the club service response before attempting to resend.';});</script></body></html>
