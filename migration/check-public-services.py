@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1] / "docs"
 PORTAL = "https://bsscvb-maker.github.io/bsscportal/"
+MEMBER_TRAINING = "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz5mh45avqAvKNf7b-0OFvU46_MllMjwXyfGOJwtW0qUwpAA5rQZyKAImq5NAGDSniu/exec"
 DONATE = "https://www.paypal.com/donate/?hosted_button_id=M8DNYNXEF5CSW"
 PAYPAL = {DONATE, *("https://www.paypal.com/ncp/payment/" + k for k in ("UH8MQU6BXM4RJ", "KLTUG42YR8PML", "CNCP4YM3U7GCU", "CVVPZ9AEARFGS"))}
 LEGACY = {"contact": "contact", "sponsors": "sponsor", "volunteer": "volunteer-with-bssc", "guest-waiver": "guest-waiver", "request-funding": "request-funding", "request-event-support": "request-event-support", "marketplace": "marketplace", "join": "join-the-boneshakers-1"}
@@ -34,6 +35,7 @@ for path in sorted(ROOT.glob("*.html")):
     assert {"noindex", "nofollow"} <= page.robots, f"Missing preview robots on {path.name}"
     assert {"forms.html", DONATE} <= page.hrefs, f"Missing public service navigation on {path.name}"
     assert page.admin_links == 1, f"Missing or duplicate Administration link on {path.name}"
+    assert page.nav_links.count("members.html") == 1, f"Missing or duplicate Members Only link on {path.name}"
     for link in page.nav_links:
         url = urlsplit(link)
         if not url.scheme and not url.netloc and url.path:
@@ -43,6 +45,8 @@ for path in sorted(ROOT.glob("*.html")):
             assert link in PAYPAL, f"Unverified PayPal link on {path.name}"
         if link.split("#")[0] in ("forms.html", "marketplace.html", "guest-waiver.html", "request-funding.html", "request-event-support.html"):
             assert (ROOT / link.split("#")[0]).is_file(), f"Missing local route {link}"
+assert MEMBER_TRAINING in pages["members"].hrefs, "Missing existing invited-member training sign-in"
+assert PORTAL in pages["members"].hrefs, "Missing existing administration sign-in"
 for local, remote in LEGACY.items():
     assert "https://boneshakerssocialclub.com/" + remote in pages[local].hrefs, f"Missing existing service fallback: {local}"
 assert PAYPAL <= pages["sponsors"].hrefs, "Missing sponsorship/donation link"
