@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sponsorship Inquiry | BoneShakers Social Club</title><link rel="stylesheet" href="forms.css"></head><body><header><a href="../index.html">BoneShakers Social Club</a> · <a href="../sponsors.html">Back</a></header><main><h1>Sponsorship Inquiry</h1><p>Tell us about your sponsorship or documentation request.</p><form id="bsscCorporateForm">
+
+    <label class="sponsor-field-label" for="sponsor-fullName">Full name *</label><input id="sponsor-fullName" name="fullName" required placeholder="Full Name *"
+      style="width:100%;margin-bottom:12px;padding:12px;border-radius:8px;background:#111;color:#fff;border:1px solid #333;">
+
+    <label class="sponsor-field-label" for="sponsor-email">Email address *</label><input id="sponsor-email" name="email" type="email" required placeholder="Email *"
+      style="width:100%;margin-bottom:12px;padding:12px;border-radius:8px;background:#111;color:#fff;border:1px solid #333;">
+
+    <label class="sponsor-field-label" for="sponsor-company">Company / organization *</label><input id="sponsor-company" name="company" required placeholder="Company *"
+      style="width:100%;margin-bottom:12px;padding:12px;border-radius:8px;background:#111;color:#fff;border:1px solid #333;">
+
+    <label class="sponsor-field-label" for="sponsor-phone">Phone number (optional)</label><input id="sponsor-phone" name="phone" placeholder="Phone (optional)"
+      style="width:100%;margin-bottom:12px;padding:12px;border-radius:8px;background:#111;color:#fff;border:1px solid #333;">
+
+    <label class="sponsor-field-label" for="sponsor-level">Sponsorship or support type *</label><select id="sponsor-level" name="level" required
+      style="width:100%;margin-bottom:12px;padding:12px;border-radius:8px;background:#111;color:#fff;border:1px solid #333;">
+      <option value="">Select Sponsorship Level *</option>
+      <option>Silver</option>
+      <option>Gold</option>
+      <option>Platinum</option>
+      <option>Custom Sponsorship</option>
+      <option>In-Kind Donation / Auction or Raffle Item</option>
+      <option>Information / Discuss a Custom Opportunity</option>
+    </select>
+
+  <label class="sponsor-field-label" for="sponsor-amount">Estimated cash or in-kind value (if known)</label><input id="sponsor-amount" name="amount" type="number" min="1" placeholder="Estimated Cash or In-Kind Value (if known)"
+  style="width:100%;margin-bottom:12px;padding:12px;border-radius:8px;background:#111;color:#fff;border:1px solid #333;">
+
+    <label class="sponsor-field-label" for="sponsor-documentation">Documents requested</label><select id="sponsor-documentation" name="documentation"
+      style="width:100%;margin-bottom:12px;padding:12px;border-radius:8px;background:#111;color:#fff;border:1px solid #333;">
+      <option selected>No documents requested — please contact me</option>
+      <option>Invoice Only</option>
+      <option>Invoice + W-9</option>
+      <option>Invoice + IRS 501(c)(3) Determination Letter</option>
+      <option>Invoice + W-9 + IRS 501(c)(3) Letter</option>
+    </select>
+
+    <label class="sponsor-field-label" for="sponsor-notes">Notes / accounting instructions</label><textarea id="sponsor-notes" name="notes" rows="4" placeholder="Notes / Accounting Instructions"
+      style="width:100%;margin-bottom:14px;padding:12px;border-radius:8px;background:#111;color:#fff;border:1px solid #333;"></textarea>
+
+    <!-- PROFESSIONAL BUTTON -->
+    <button type="submit" id="bsscSubmitBtn"
+      style="
+        width:100%;
+        background:#b30000;
+        color:#fff;
+        padding:14px;
+        border:none;
+        border-radius:10px;
+        font-weight:bold;
+        font-size:15px;
+        letter-spacing:0.5px;
+        cursor:pointer;
+        transition:all 0.15s ease;
+        box-shadow:0 6px 0 #7a0000;
+      ">
+      SUBMIT REQUEST
+    </button>
+
+    <div id="bssc-success"
+      style="display:none;margin-top:16px;color:#4cff4c;font-weight:bold;transition:all 0.3s ease;">
+      ✔ Request sent successfully. A confirmation will come from bsscvb@boneshakerssocialclub.com within a few minutes. If you do not see it within 10 minutes, please check your Spam folder.
+    </div>
+
+  </form></main><script>
+const form = document.getElementById("bsscCorporateForm");
+const submitBtn = document.getElementById("bsscSubmitBtn");
+const successBox = document.getElementById("bssc-success");
+
+let isSubmitting = false;
+
+/* Button Press Effect */
+submitBtn.addEventListener("mousedown", function(){
+  submitBtn.style.transform = "translateY(4px)";
+  submitBtn.style.boxShadow = "0 2px 0 #7a0000";
+});
+
+submitBtn.addEventListener("mouseup", function(){
+  submitBtn.style.transform = "translateY(0)";
+  submitBtn.style.boxShadow = "0 6px 0 #7a0000";
+});
+
+/* Submit Handler */
+form.addEventListener("submit", function(e){
+  e.preventDefault();
+
+  if (isSubmitting) return; // Prevent duplicate clicks
+  isSubmitting = true;
+
+  submitBtn.disabled = true;
+  submitBtn.innerText = "Sending request and preparing documents…";
+  submitBtn.style.opacity = "0.85";
+  successBox.style.display = "none";
+
+  const formData = new FormData(form);
+
+  fetch("https://script.google.com/macros/s/AKfycbxW4wKf-H61pdGs9oHy46VB6_Gx7A2gcor_XoAdhS61XKw_Vz_nqDpzAi85CxmUtGcv/exec", {
+    method: "POST",
+    body: formData
+  })
+  .then(res => res.json())
+  .then(data => {
+
+    if (data.ok) {
+
+      submitBtn.innerText = "Request Sent ✓";
+      submitBtn.style.background = "#008000";
+      submitBtn.style.boxShadow = "0 4px 0 #005000";
+
+      successBox.style.display = "block";
+
+      // Only reset AFTER confirmed success
+      form.reset();
+
+    } else {
+
+      throw new Error(data.error || "Unknown backend error");
+
+    }
+
+  })
+  .catch(err => {
+
+    console.error("Backend error:", err);
+
+    submitBtn.disabled = false;
+    submitBtn.innerText = "SUBMIT REQUEST";
+    submitBtn.style.background = "#b30000";
+    submitBtn.style.boxShadow = "0 6px 0 #7a0000";
+
+    alert("Submission failed. Please try again.");
+
+    isSubmitting = false;
+
+  });
+});
+</script></body></html>
