@@ -60,3 +60,7 @@
 
 ## Unified website entry design
 - Added a local `admin.html` and redesigned `members.html` with the same responsive branded account layout, shared stylesheet, public-site navigation and separate authentic sign-in handoffs. All 23 public preview pages link to the two local account entry points; neither receives a password or private information. The existing member training Firebase and Google administration services remain unchanged and separately protected. No redirects, DNS changes, role changes or public launch/SEO changes. The full private dashboard and single credential/administration session are still a separate gated backend workstream.
+
+## Mobile header and home composition
+- Replaced the expanded mobile navigation with a shared responsive club-logo header and accessible hamburger menu on all 23 pages. The club-owned logo is embedded in the shared stylesheet from the existing verified BSSC GitHub asset (no GoDaddy asset dependency). Desktop navigation and all links are retained; mobile menu remains reachable if JavaScript fails. Homepage mobile hero uses the original photo, approximately 79% viewport width and the .com screenshot-inspired vertical spacing.
+- Migration preview notice remains visible. No DNS, email, account roles, transactional systems or indexing changes. Remaining launch checklist: finish private membership dashboard; verify roster-based member and administrator permissions and unified sign-in; verify forms and payment handlers; check redirects and SEO and remove preview restrictions only when launch is authorized.
