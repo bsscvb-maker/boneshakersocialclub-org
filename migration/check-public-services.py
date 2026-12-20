@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Read-only public-site integration safety regression (no network or submissions)."""
+import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -45,4 +47,44 @@ for local, remote in LEGACY.items():
     assert "https://boneshakerssocialclub.com/" + remote in pages[local].hrefs, f"Missing existing service fallback: {local}"
 assert PAYPAL <= pages["sponsors"].hrefs, "Missing sponsorship/donation link"
 assert {"contact.html", "volunteer.html", "sponsors.html", "guest-waiver.html", "request-funding.html", "request-event-support.html", "join.html", "code-of-conduct.html"} <= pages["forms"].hrefs
-print(f"PASS: {len(pages)} pages; 8 service fallbacks; 5 approved PayPal links; Administration link and local navigation verified; no forms submitted or network calls made.")
+# Standalone forms are intentionally outside the public-page no-form rule.
+# These tests inspect markup only and never send personal data or HTTP requests.
+FORM_NAMES = {"contact", "volunteer", "sponsors", "guest-waiver", "request-funding", "request-event-support"}
+live_forms = {p.stem for p in (ROOT / "forms-live").glob("*.html")}
+assert live_forms == FORM_NAMES, f"Unexpected standalone form set: {live_forms}"
+for name in sorted(FORM_NAMES):
+    path = ROOT / "forms-live" / (name + ".html")
+    markup = path.read_text(encoding="utf-8")
+    parsed = Page(); parsed.feed(markup)
+    assert parsed.forms == 1, f"Expected exactly one form: {name}"
+    assert "noindex" in parsed.robots, f"Standalone form must stay out of search: {name}"
+    assert "forms-live/" + name + ".html" in pages[name].hrefs, f"Missing form handoff: {name}"
+    endpoints = set(re.findall(r"https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec", markup))
+    assert len(endpoints) == 1, f"Missing or unexpected backend endpoint: {name}"
+    assert re.search(r"method\s*[:=]\s*['\"]post['\"]", markup, re.I), f"Form must use POST: {name}"
+    assert "required" in markup, f"Required-field validation missing: {name}"
+
+inventory = json.loads((ROOT.parent / "migration/redirect-inventory.json").read_text(encoding="utf-8"))
+assert inventory["apply"] is False, "Pre-launch redirect map must never be active"
+assert inventory["old_origin"] == "https://boneshakerssocialclub.com"
+assert inventory["new_origin"] == "https://boneshakerssocialclub.org"
+routes = inventory["routes"]
+assert len(routes) == len({r["old_path"] for r in routes}), "Duplicate legacy route"
+candidates = []
+for route in routes:
+    old_path, target, status = route["old_path"], route["new_path"], route["status"]
+    assert old_path.startswith("/") and not old_path.startswith("//")
+    if target:
+        assert target.startswith("/") and not target.startswith("//")
+        assert (ROOT / ("index.html" if target == "/" else target.lstrip("/"))).is_file(), f"Missing destination: {target}"
+    if status == "candidate_after_launch_validation":
+        assert target is not None, f"Candidate without destination: {old_path}"
+        assert not old_path.startswith(("/m/", "/ols/")), f"Protected route: {old_path}"
+        page = pages[Path("index.html" if target == "/" else target).stem]
+        assert not any(link.rstrip("/") == inventory["old_origin"] + old_path.rstrip("/") for link in page.hrefs if link.rstrip("/") != inventory["old_origin"]), f"Redirect loop: {old_path}"
+        candidates.append(route)
+    else:
+        assert status.startswith("hold_"), f"Unexpected route status: {status}"
+for local, remote in LEGACY.items():
+    assert any(r["old_path"] == "/" + remote and r["status"] == "hold_legacy_dependency" for r in routes), f"Legacy service must remain held: {remote}"
+print(f"PASS: {len(pages)} public pages; {len(live_forms)} standalone forms; 8 service fallbacks; 5 approved PayPal links; {len(routes)} old routes classified ({len(candidates)} candidates, {len(routes)-len(candidates)} held); no forms submitted or network calls made.")
