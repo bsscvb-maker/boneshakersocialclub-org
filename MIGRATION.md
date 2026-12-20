@@ -34,3 +34,9 @@
 - Read-only browser checks confirmed all six public forms render; donation and four sponsorship PayPal hosted pages opened, and fixed amounts match the existing site. No payment, reservation, submission or record changes were made. PayPal and existing submission backends are not modified.
 - GitHub Pages is a static informational host and restricts sensitive transactions and sites primarily facilitating commerce. Keep merchandise checkout and personal-data entry on a separately verified service. Do not retire the .com site until an independently hosted forms/checkout backend has passed sandbox success, failure, duplicate submission and receipt/routing tests. Preserve current email, DNS/MX, private portal and protected member content.
 - Run `python migration/check-public-services.py` to verify handoff links, approved PayPal URLs, preview robots and absence of local submission forms. The check is offline and cannot verify backend receipt or payment capture.
+
+
+## Administration portal connection
+- Added a direct Administration navigation link on all 21 public preview pages to the existing BSSC Management Portal. Its Google sign-in screen was observed; authenticated permissions and access were not changed or retested.
+- The existing .com Member Login already points to this same portal. A distinct Members Only destination and role-based routing need confirmation before adding a separate link; do not duplicate the admin entry or expose internal resources on the public site.
+- Keep existing portal hostname and authentication unchanged for now. Any custom portal subdomain and OAuth-origin migration require separate end-to-end testing before launch. No DNS, email, portal or live .com changes were made.
