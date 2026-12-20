@@ -19,7 +19,7 @@ class Page(HTMLParser):
         if tag == "nav" and a.get("id") == "bssc-migration-nav": self.in_nav = True
         if tag == "a" and self.in_nav and a.get("href"):
             self.nav_links.append(a["href"])
-            if a["href"] == PORTAL:
+            if a["href"] == "admin.html":
                 assert "nofollow" in a.get("rel", "").split(), "Portal link must remain nofollow during preview"
                 self.admin_links += 1
         if tag == "form": self.forms += 1
@@ -46,7 +46,12 @@ for path in sorted(ROOT.glob("*.html")):
         if link.split("#")[0] in ("forms.html", "marketplace.html", "guest-waiver.html", "request-funding.html", "request-event-support.html"):
             assert (ROOT / link.split("#")[0]).is_file(), f"Missing local route {link}"
 assert MEMBER_TRAINING in pages["members"].hrefs, "Missing existing invited-member training sign-in"
-assert PORTAL in pages["members"].hrefs, "Missing existing administration sign-in"
+assert PORTAL in pages["admin"].hrefs, "Missing existing administration sign-in"
+assert "admin.html" in pages["members"].hrefs, "Missing administration entry point"
+assert "members.html" in pages["admin"].hrefs, "Missing member entry point"
+for name in ("members", "admin"):
+    assert (ROOT / "assets/css/account.css").is_file(), "Missing shared account styling"
+    assert "assets/css/account.css" in (ROOT / (name + ".html")).read_text(encoding="utf-8"), "Missing account stylesheet"
 for local, remote in LEGACY.items():
     assert "https://boneshakerssocialclub.com/" + remote in pages[local].hrefs, f"Missing existing service fallback: {local}"
 assert PAYPAL <= pages["sponsors"].hrefs, "Missing sponsorship/donation link"
