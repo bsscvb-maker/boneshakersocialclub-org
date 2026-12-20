@@ -40,3 +40,10 @@
 - Added a direct Administration navigation link on all 21 public preview pages to the existing BSSC Management Portal. Its Google sign-in screen was observed; authenticated permissions and access were not changed or retested.
 - The existing .com Member Login already points to this same portal. A distinct Members Only destination and role-based routing need confirmation before adding a separate link; do not duplicate the admin entry or expose internal resources on the public site.
 - Keep existing portal hostname and authentication unchanged for now. Any custom portal subdomain and OAuth-origin migration require separate end-to-end testing before launch. No DNS, email, portal or live .com changes were made.
+
+
+## Launch readiness and automated regression checks
+- Run the public preview checks automatically on changes to page files, with read-only repository permissions. Checks ensure every public page retains one Administration link, local navigation destinations exist, the legacy service handoffs remain intact and preview pages remain noindex/nofollow. They do not attempt authentication, transactions or external form submissions.
+- Domain cutover is not authorized yet. Keep the .com host and .org preview separate until all public pages and services are complete. Collect Search Console indexed URLs and search performance baselines; map each old URL to the equivalent new URL and confirm 301 support at the .com host.
+- Do not redirect live .com service routes (including contact, sponsor, volunteer, waiver, funding, event support, marketplace and join) to .org handoff pages while those pages still link back to .com; doing so would create redirect loops. Migrate and test the underlying services or retain their existing routes until replacement is verified.
+- At cutover, verify DNS/HTTPS, preserve mail records, validate member/admin access using authorized test accounts, enable public indexing and canonical URLs, submit the .org sitemap and use Search Console's domain move process if applicable. Keep the .com domain and old-path redirects; monitor errors and performance after launch. No live redirects or DNS changes were made in this pass.
