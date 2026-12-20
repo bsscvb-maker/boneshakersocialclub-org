@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Request Event Support | BoneShakers Social Club</title><link rel="stylesheet" href="forms.css"></head><body><header><a href="../index.html">BoneShakers Social Club</a> · <a href="../request-event-support.html">Back</a></header><main><h1>Request Event Support</h1><p>Tell us about your event and the support you are requesting.</p><form method="post" action="https://script.google.com/macros/s/AKfycbx5BMsc5T2gIDBL-G8S2c4sR6pGrRjsJB3k0TOb326dLkJhw8hCwCyDEjfkFFH9iMH1Yw/exec">
+<p class="funding">For a financial contribution, use <a href="https://boneshakerssocialclub.com/request-funding" target="_blank" rel="noopener">Funding Requests</a>.</p>
+<p class="note">All fields are required.</p>
+<div class="grid">
+<label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+<label>Your email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label>Phone number<input name="phone" type="tel" autocomplete="tel" required maxlength="32" title="Enter a phone number with at least seven digits"></label>
+<label>Can we text you about this request?<select name="texts" required><option value="">Select Yes or No</option><option>Yes</option><option>No</option></select></label>
+</div>
+<label>What’s the event or cause?<input name="event" required maxlength="200" placeholder="A name or a short description"></label>
+<label>Proposed date and location<input name="details" required maxlength="250" placeholder="An estimated date and location are fine"></label>
+<label>What would you like BoneShakers to do?<textarea name="help" required maxlength="1200" placeholder="A sentence or two is fine."></textarea></label>
+<div class="trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<p class="note">BoneShakers will review your request and follow up with you.</p>
+<label class="affirm"><input type="checkbox" name="acknowledgment" value="Yes" required><span>I confirm that the information I’ve provided is accurate to the best of my knowledge. I understand that submitting this request does not guarantee BoneShakers’ participation.</span></label>
+<button type="submit" disabled>Send request</button><p id="status" role="status" aria-live="polite"></p>
+</form></main><script>
+(() => {
+  const form = document.querySelector('form');
+  const button = form.querySelector('button');
+  const status = document.querySelector('#status');
+  const required = Array.from(form.querySelectorAll('[required]'));
+  let state = 'idle';
+  function refresh() {
+    const phone = form.elements.phone;
+    phone.setCustomValidity(!phone.value || (/^[+\d(). -]+$/.test(phone.value) && phone.value.replace(/\D/g,'').length >= 7) ? '' : 'Enter a phone number with at least seven digits.');
+    button.disabled = state !== 'idle' || !required.every(field => field.validity.valid && (field.type === 'checkbox' ? field.checked : field.value.trim()));
+  }
+  form.addEventListener('input', refresh);
+  form.addEventListener('change', refresh);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    refresh();
+    if (button.disabled) return;
+    state = 'sending';
+    refresh();
+    button.dataset.state = 'sending';
+    button.textContent = 'Submitting…';
+    status.textContent = 'Sending your request.';
+    try {
+      const result = await fetch(form.action, {method:'POST',body:new URLSearchParams(new FormData(form))});
+      if (!result.ok) throw Error('Request failed');
+      const data = await result.json();
+      if (!data.ok) {
+        status.textContent = data.message || 'Please check your information and try again.';
+        state = 'idle';
+        delete button.dataset.state;
+        button.textContent = 'Send request';
+        refresh();
+        return;
+      }
+      state = 'sent';
+      button.dataset.state = 'sent';
+      button.textContent = 'Request submitted';
+      status.textContent = (data.confirmationSent ? 'We sent a confirmation to your email.' : 'We received your request. The confirmation email could not be sent.') + ' Reference: ' + data.reference;
+    } catch (error) {
+      state = 'idle';
+      delete button.dataset.state;
+      button.textContent = 'Send request';
+      status.textContent = 'We couldn’t verify submission. Check your email for a confirmation before trying again.';
+      refresh();
+    }
+  });
+  refresh();
+})();
+</script></body></html>
