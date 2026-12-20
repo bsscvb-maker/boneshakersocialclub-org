@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "source": "Observed December 20, 2026 live legacy website sitemap.website.xml and sitemap.ols.xml; sitemap.ola.xml duplicates root. Search Console historical URLs pending.",
+  "old_origin": "https://boneshakerssocialclub.com",
+  "new_origin": "https://boneshakerssocialclub.org",
+  "apply": false,
+  "notes": "Planning inventory only; do not load into forwarding rules. Verify all candidates on live HTTPS and check backlink loops before review. Preserve account, member and checkout paths. Compare historical indexed URLs separately.",
+  "routes": [
+    {
+      "old_path": "/volunteer-with-bssc",
+      "new_path": "/volunteer.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/bod-nominations",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/sponsor",
+      "new_path": "/sponsors.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/board-service-2027",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/bikes-for-tykes",
+      "new_path": "/bikes-for-tykes.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/guest-waiver",
+      "new_path": "/guest-waiver.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/club-event-request",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/bft-donation-thank-you",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/request-event-support",
+      "new_path": "/request-event-support.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/renew-membership",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/election-2027",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/patch-vote",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/legacy-membership",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/event-calendar",
+      "new_path": "/events.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/request-funding",
+      "new_path": "/request-funding.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/ride-partners",
+      "new_path": "/ride-partners.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/%F0%9F%8F%85-hall-of-honor",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/bike-night",
+      "new_path": "/bike-night.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/%F0%9F%93%96-our-story-and-mission",
+      "new_path": "/about.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/ride-incident-report-form",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/",
+      "new_path": "/",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/%E2%9D%A4%EF%B8%8F-our-impact",
+      "new_path": "/impact.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/sister-patch",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/marketplace",
+      "new_path": "/marketplace.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/signature-rides",
+      "new_path": "/signature-rides.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/%F0%9F%9B%A1%EF%B8%8F-club-code-of-conduct",
+      "new_path": "/code-of-conduct.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/%F0%9F%96%BC%EF%B8%8F-gallery",
+      "new_path": "/gallery.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/%F0%9F%91%A5-our-leadership",
+      "new_path": "/leadership.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/meet-the-candidates",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/join-the-boneshakers-1",
+      "new_path": "/join.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/requirements-to-serve",
+      "new_path": null,
+      "status": "hold_unmapped_or_restricted"
+    },
+    {
+      "old_path": "/%F0%9F%95%B0%EF%B8%8F-history-%26-legacy",
+      "new_path": "/history.html",
+      "status": "candidate_after_launch_validation"
+    },
+    {
+      "old_path": "/contact",
+      "new_path": "/contact.html",
+      "status": "hold_legacy_dependency"
+    },
+    {
+      "old_path": "/m/login",
+      "new_path": null,
+      "status": "hold_account_service"
+    },
+    {
+      "old_path": "/m/reset",
+      "new_path": null,
+      "status": "hold_account_service"
+    },
+    {
+      "old_path": "/m/create",
+      "new_path": null,
+      "status": "hold_account_service"
+    },
+    {
+      "old_path": "/m/create-account",
+      "new_path": null,
+      "status": "hold_account_service"
+    },
+    {
+      "old_path": "/ols/products",
+      "new_path": null,
+      "status": "hold_store_checkout"
+    },
+    {
+      "old_path": "/ols/products/20-nnv-ptc-289fec",
+      "new_path": null,
+      "status": "hold_store_checkout"
+    },
+    {
+      "old_path": "/ols/products/bss-t-shr-8e64b2",
+      "new_path": null,
+      "status": "hold_store_checkout"
+    },
+    {
+      "old_path": "/ols/products/bss-lpl-pn-31a053",
+      "new_path": null,
+      "status": "hold_store_checkout"
+    }
+  ]
+}
