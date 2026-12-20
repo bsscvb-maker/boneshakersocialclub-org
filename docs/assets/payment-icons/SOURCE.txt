@@ -1,0 +1,1 @@
+Payment card icons from https://github.com/aaronfagan/svg-credit-card-payment-icons (flat-rounded). Apache License 2.0; third-party brand marks remain property of their respective owners. Copied without visual changes.
