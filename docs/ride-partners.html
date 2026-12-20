@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ride Partners | BoneShakers Social Club</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="globalHeader">
+  <div class="brandTag"><p class="brandName">Boneshakers</p><p class="brandLine">We ride for fun</p><p class="brandLine">We serve with purpose</p><p class="brandLine">We show up for each other</p></div>
+  <button class="mobileNavButton" id="mobileNavButton" type="button" aria-expanded="false">☰ Menu</button>
+  <div class="mainNavWrap"><nav class="mainNav" id="mainNav" aria-label="Main navigation">
+    <div class="navItem"><a class="navLink" href="index.html">Home</a></div>
+    <div class="navItem"><button class="navButton" type="button">About <span class="chev">⌄</span></button><div class="dropdown"><a href="about.html">Our Story and Mission</a><a href="club-code-of-conduct.html">Club Code of Conduct</a><a href="board-of-directors.html">Board of Directors</a><a href="club-support-roles.html">Club Support Roles</a></div></div>
+    <div class="navItem"><button class="navButton" type="button">Rides &amp; Events <span class="chev">⌄</span></button><div class="dropdown"><a href="events.html">Event Calendar</a><a href="signature-rides.html">Signature Rides</a><a href="annual-ride-waiver.html">Annual Ride Waiver</a><a href="guest-waiver.html">Guest Waiver</a><a href="ride-proposal-form.html">Ride Proposal Form</a></div></div>
+    <div class="navItem"><button class="navButton" type="button">Programs <span class="chev">⌄</span></button><div class="dropdown"><a href="impact.html">Community Impacts</a><a href="bikes-for-tykes.html">Bikes For Tykes</a><a href="gallery.html">Gallery</a><a href="lifers.html">Hall of Honor: Lifers</a><a href="charter-members.html">Charter Members</a><a href="presidential-history.html">BSSC Presidential History</a></div></div>
+    <div class="navItem"><button class="navButton" type="button">Get Involved <span class="chev">⌄</span></button><div class="dropdown"><a href="join.html">Join the Boneshakers</a><a href="volunteer.html">Volunteer with BSSC</a><a href="renew-membership.html">Renew Membership</a></div></div>
+    <div class="navItem"><button class="navButton" type="button">Giving &amp; Support <span class="chev">⌄</span></button><div class="dropdown"><a href="sponsors.html">Sponsor</a><a href="ride-partners.html">Ride Partners</a><a href="funding-requests.html">Funding Requests</a></div></div>
+    <div class="navItem"><button class="navButton" type="button">Contact <span class="chev">⌄</span></button><div class="dropdown"><a href="contact.html">General Contact</a></div></div>
+    <div class="navItem"><button class="navButton" type="button">Shop <span class="chev">⌄</span></button><div class="dropdown"><a href="marketplace.html">Marketplace</a></div></div>
+    <div class="navItem"><a class="navLink" href="bike-night.html">Bike Night</a></div>
+  </nav></div>
+</header>
+<script>
+if ('scrollRestoration' in history) {
+  history.scrollRestoration = 'manual';
+}
+window.scrollTo(0, 0);
+</script>
+
+<style>
+:root{
+  --bg:#000000;
+  --card:#0b0b0d;
+  --border:#1f1f1f;
+  --text:#ffffff;
+  --muted:#cfcfcf;
+  --accent:#C1352E;
+}
+
+html, body {overflow-x:hidden !important;}
+*{box-sizing:border-box}
+
+.wrapper{
+  background:var(--bg);
+  color:var(--text);
+  font-family:Verdana,Arial,sans-serif;
+  max-width:1200px;
+  margin:auto;
+  padding:90px 20px;
+  text-align:center;
+  min-height:100vh;
+}
+
+.fade{opacity:0;transform:translateY(18px);transition:opacity .6s ease, transform .6s ease;}
+.fade.visible{opacity:1;transform:none}
+h1{font-size:38px;margin-bottom:18px}
+.intro{max-width:900px;margin:0 auto 70px;color:var(--muted);font-size:17px;line-height:1.75}
+.section-title{font-size:22px;font-weight:700;margin:90px 0 12px}
+.tier-note{font-size:14px;color:var(--muted);margin-bottom:30px}
+.divider{display:flex;align-items:center;justify-content:center;gap:16px;margin:30px auto 50px;max-width:420px}
+.divider span{flex:1;height:1px;background:linear-gradient(to right,transparent,var(--border))}
+.divider span.right{background:linear-gradient(to left,transparent,var(--border))}
+.logo-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:70px;max-width:100%}
+section.wrapper{overflow-x:hidden}
+.logo{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--muted);text-decoration:none;transition:transform .25s ease;overflow:hidden}
+.logo:hover{transform:translateY(-4px)}
+.logo img{display:block;max-width:100%;height:auto;object-fit:contain;transform:scale(1.05);filter:drop-shadow(0 14px 28px rgba(0,0,0,.8));transition:transform .25s ease}
+.logo:hover img{transform:scale(1.1)}
+.logo span{font-size:14px}
+.platinum img{width:280px;max-width:100%;height:200px;object-fit:contain}
+.gold img{max-width:150px}
+.top-partners{align-items:center;gap:55px}
+.silver img{max-width:220px}
+.community img{max-height:120px;width:auto}
+.silver-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:26px 30px;min-width:260px;display:flex;justify-content:center;align-items:center}
+.cta{margin-top:120px;padding:80px 20px;border-top:1px solid var(--border)}
+.cta h2{font-size:28px;margin-bottom:18px}
+.cta p{max-width:820px;margin:0 auto 26px;color:var(--muted);font-size:16px;line-height:1.7}
+.cta a{display:inline-block;padding:14px 38px;border:1px solid var(--accent);color:var(--accent);text-decoration:none;font-weight:700;border-radius:30px;transition:background .25s ease,color .25s ease}
+.cta a:hover{background:var(--accent);color:#fff}
+@media(max-width:700px){h1{font-size:30px}.section-title{font-size:20px}}
+</style>
+
+<section class="wrapper">
+<h1 class="fade">Our Ride Partners</h1>
+<p class="intro fade">The BoneShakers Social Club proudly recognizes the businesses and families who stand alongside us. Their support makes our rides, events, and community outreach possible.</p>
+
+<div class="section-title fade">PLATINUM – $1,500<br>Premier Community Partner</div>
+<p class="tier-note fade">Our highest-level partner providing cornerstone support for the club and its mission.</p>
+<div class="divider fade"><span></span><span class="right"></span></div>
+
+<div class="logo-grid fade top-partners">
+  <a class="logo platinum" href="https://www.gatorssportsbar.com/redmill" target="_blank" rel="noopener">
+    <img src="https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/AJ%20Gators%20Logo-5db02eb.PNG/:/" alt="AJ Gators – Red Mill">
+    <span>AJ Gators – Red Mill</span>
+  </a>
+  <a class="logo platinum" href="https://www.facebook.com/TractorServicesGroup/" target="_blank" rel="noopener">
+    <img src="https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/208B60D2-71C4-4328-A915-1B76482A00F7.png/:/" alt="Tractor Services">
+    <span>Tractor Services</span>
+  </a>
+  <a class="logo platinum" href="https://www.herrs.com/" target="_blank" rel="noopener">
+    <img src="https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/ChatGPT%20Image%20May%2020%2C%202025%2C%2012_47_03%20PM.png/:/" alt="Herr’s">
+    <span>Herr’s</span>
+  </a>
+  <a class="logo platinum" href="https://www.facebook.com/profile.php?id=100089664885554" target="_blank" rel="noopener">
+    <img src="https://graph.facebook.com/100089664885554/picture?type=large&width=500&height=500" alt="Boujiee Dogs" style="border-radius:50%;background:transparent">
+    <span>Boujiee Dogs</span>
+  </a>
+  </div>
+
+<div class="section-title fade">GOLD – $800<br>Event &amp; Ride Partner</div>
+<p class="tier-note fade">Gold sponsors help fund club operations, events, and charitable outreach throughout the year.</p>
+<div class="divider fade"><span></span><span class="right"></span></div>
+
+<div class="logo-grid fade">
+  <div class="logo gold"><img src="https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/Cornerstone%20Masonry-4634276.jpg/:/" alt="Cornerstone Masonry"></div>
+</div>
+
+<div class="section-title fade">SILVER – $500<br>Supporting Community Partner</div>
+<p class="tier-note fade">Silver sponsors provide essential support that helps keep rides, events, and programs accessible.</p>
+<div class="divider fade"><span></span><span class="right"></span></div>
+
+<div class="logo-grid fade">
+  </div>
+
+<div class="section-title fade">Community Partners (In-Kind Support)</div>
+<p class="tier-note fade">In-kind partners support the club through donated services, space, or resources.</p>
+<div class="divider fade"><span></span><span class="right"></span></div>
+
+<div class="logo-grid fade">
+  <a class="logo community" href="https://courthousehorizons.com/" target="_blank" rel="noopener"><img src="https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/Courthouse%20Horizons%20Logo-91b5bdf.jpg/:/" alt="Courthouse Horizons"></a>
+  <a class="logo community" href="https://www.cubesmart.com/virginia-self-storage/virginia-beach-self-storage/5124.html" target="_blank" rel="noopener"><img src="https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/3CE94AEB-62AF-4813-8D1C-73B2463381D2.png/:/" alt="CubeSmart"></a>
+</div>
+
+<div class="cta fade">
+  <h2>Partner With Us</h2>
+  <p>Sponsorship with the BoneShakers Social Club is about more than supporting events — it’s about standing alongside a community built on camaraderie and giving back.</p>
+  <a href="sponsors.html">Become a Sponsor</a>
+</div>
+</section>
+
+<script>
+const observer=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.classList.add('visible');
+      observer.unobserve(e.target);
+    }
+  });
+},{threshold:.15});
+document.querySelectorAll('.fade').forEach(el=>observer.observe(el));
+</script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>
