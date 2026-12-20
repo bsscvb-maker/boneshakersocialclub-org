@@ -22,7 +22,7 @@
  function renderCart(){
   const out=$("shopLines");out.replaceChildren();let subtotal=0,count=0;
   for(const [k,l] of cart){subtotal+=l.qty*l.cents;count+=l.qty;const row=el("div","","shop-cart-row"),b=el("button","Remove");b.type="button";b.addEventListener("click",()=>{cart.delete(k);renderCart()});row.append(el("span",l.name+" · "+l.size+(l.color?" / "+l.color:"")+" × "+l.qty),el("strong",fmt(l.cents*l.qty)),b);out.append(row);}
-  $("shopCartButton").textContent="View order ("+count+")";$("shopEstimate").textContent=count?"Merchandise subtotal: "+fmt(subtotal)+". Final totals and inventory will be confirmed by the checkout service.":"Your order is empty.";
+  $("shopCartButton").textContent="View order ("+count+")";const adjustment=Math.round(subtotal*3/100), taxable=subtotal+adjustment, tax=Math.round(taxable*6/100); $("shopEstimate").textContent=count?"Merchandise: "+fmt(subtotal)+" · Standard pricing adjustment (3%): "+fmt(adjustment)+" · Estimated sales tax (6%): "+fmt(tax)+" · Cash or PayPal total: "+fmt(taxable+tax)+". Final totals and inventory are confirmed at checkout.":"Your order is empty.";
   $("shopCheckout").disabled=!count||!validEndpoint();$("shopStatus").textContent=validEndpoint()?"Stock and final pricing verified before payment.":"The new checkout is not active. Existing orders can still be placed on the current Marketplace.";
  }
  $("shopCheckout").addEventListener("click",()=>{if(!cart.size||!validEndpoint())return;
