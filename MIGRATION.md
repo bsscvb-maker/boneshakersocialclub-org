@@ -22,3 +22,7 @@
 - Imported three more source images (WAVY, WTKR, Shadowlawn Eats).
 - Three source URLs failed: Fusion Cycles and Sunrise Cycles returned 403, Commitment Issues returned 404. Replaced with verified matching public logo files already hosted in the club's own sponsor asset directory.
 - Sponsor and media link destinations are unchanged. All GoDaddy and identified third-party image sources now reference local assets. GitHub workflow is manual-only, with no recurring schedule.
+
+## Dynamic public media and payment icons
+- Copy of five payment icons with Apache license and attribution. All static HTML image paths are local.
+- Three additional public partner assets copied and a local URL remapper applied to public dynamically inserted images and background styles. Shared public giving-data refresh remains intact; the original portal is unchanged.
