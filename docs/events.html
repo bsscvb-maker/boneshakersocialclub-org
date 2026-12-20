@@ -1,56 +1,145 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Event Calendar | BoneShakers Social Club</title>
-<link rel="stylesheet" href="assets/css/style.css">
-<style>
-.eventsHero{padding:58px 22px 34px;text-align:center;background:linear-gradient(180deg,rgba(193,53,46,.14),transparent);border-bottom:1px solid #2a2a2a}
-.eventsHero h1{margin:0;color:#C1352E;font-size:clamp(34px,6vw,56px)}
-.eventsHero p{max-width:760px;margin:12px auto 0;color:#cfcfcf;font-size:18px}
-.eventTools{max-width:1180px;margin:0 auto;padding:28px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.eventTool{background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:20px}
-.eventTool h2{font-size:20px;margin:0 0 8px}.eventTool p{color:#cfcfcf;margin:0 0 14px}
-.calendarFrameWrap{max-width:1180px;margin:0 auto;padding:0 22px 60px}
-.calendarFrameNote{color:#cfcfcf;font-size:14px;margin:0 0 12px}
-.calendarFrame{width:100%;height:1200px;border:1px solid #2a2a2a;border-radius:16px;background:#000}
-@media(max-width:900px){.eventTools{grid-template-columns:1fr}.calendarFrame{height:1400px}}
-</style>
-</head>
-<body>
-<header class="globalHeader">
-  <div class="brandTag"><p class="brandName">Boneshakers</p><p class="brandLine">We ride for fun</p><p class="brandLine">We serve with purpose</p><p class="brandLine">We show up for each other</p></div>
-  <button class="mobileNavButton" id="mobileNavButton" type="button" aria-expanded="false">☰ Menu</button>
-  <div class="mainNavWrap"><nav class="mainNav" id="mainNav" aria-label="Main navigation">
-    <div class="navItem"><a class="navLink" href="index.html">Home</a></div>
-    <div class="navItem"><button class="navButton" type="button">About <span class="chev">⌄</span></button><div class="dropdown"><a href="about.html">Our Story and Mission</a><a href="club-code-of-conduct.html">Club Code of Conduct</a><a href="board-of-directors.html">Board of Directors</a><a href="club-support-roles.html">Club Support Roles</a></div></div>
-    <div class="navItem"><button class="navButton" type="button">Rides &amp; Events <span class="chev">⌄</span></button><div class="dropdown"><a href="events.html">Event Calendar</a><a href="signature-rides.html">Signature Rides</a><a href="annual-ride-waiver.html">Annual Ride Waiver</a><a href="guest-waiver.html">Guest Waiver</a><a href="ride-proposal-form.html">Ride Proposal Form</a></div></div>
-    <div class="navItem"><button class="navButton" type="button">Programs <span class="chev">⌄</span></button><div class="dropdown"><a href="impact.html">Community Impacts</a><a href="bikes-for-tykes.html">Bikes For Tykes</a><a href="gallery.html">Gallery</a><a href="lifers.html">Hall of Honor: Lifers</a><a href="charter-members.html">Charter Members</a><a href="presidential-history.html">BSSC Presidential History</a></div></div>
-    <div class="navItem"><button class="navButton" type="button">Get Involved <span class="chev">⌄</span></button><div class="dropdown"><a href="join.html">Join the Boneshakers</a><a href="volunteer.html">Volunteer with BSSC</a><a href="renew-membership.html">Renew Membership</a></div></div>
-    <div class="navItem"><button class="navButton" type="button">Giving &amp; Support <span class="chev">⌄</span></button><div class="dropdown"><a href="sponsors.html">Sponsor</a><a href="funding-request.html">Funding Request</a><a href="ride-partners.html">Ride Partners</a><a href="funding-requests.html">Funding Requests</a></div></div>
-    <div class="navItem"><button class="navButton" type="button">Contact <span class="chev">⌄</span></button><div class="dropdown"><a href="contact.html">General Contact</a></div></div>
-    <div class="navItem"><button class="navButton" type="button">Shop <span class="chev">⌄</span></button><div class="dropdown"><a href="marketplace.html">Marketplace</a></div></div>
-    <div class="navItem"><a class="navLink" href="bike-night.html">Bike Night</a></div>
-  </nav></div>
-</header>
-<section class="eventsHero">
-  <h1>Events</h1>
-  <p>Rides, meetings, fundraisers, community events, and the gatherings that keep the BoneShakers family connected.</p>
-</section>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Event Calendar | BoneShakers Social Club</title><style>#bssc-migration-nav{position:relative;z-index:10000;background:#000;color:#fff;border-bottom:2px solid #c1352e;font-family:Verdana,Arial,sans-serif;line-height:1.45;padding:0;margin:0}#bssc-migration-nav *{box-sizing:border-box}#bssc-migration-nav .mn-inner{max-width:1180px;margin:auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}#bssc-migration-nav .mn-brand{font-size:18px;font-weight:bold;text-decoration:none;color:white}#bssc-migration-nav .mn-links{display:flex;align-items:center;gap:16px;flex-wrap:wrap}#bssc-migration-nav a,#bssc-migration-nav summary{color:white;text-decoration:none;cursor:pointer;font-size:14px}#bssc-migration-nav details{position:relative}#bssc-migration-nav details>div{position:absolute;top:100%;left:0;min-width:180px;background:#101010;border:1px solid #333;padding:6px;box-shadow:0 5px 20px #0008}#bssc-migration-nav details>div>a{display:block;padding:9px 12px;white-space:nowrap}#bssc-migration-nav a:hover,#bssc-migration-nav summary:hover{color:#ef8d87}#bssc-preview-note{background:#242424;color:#eee;padding:6px 12px;text-align:center;font:12px/1.4 Verdana,sans-serif}#bssc-preview-note a{color:#fff;text-decoration:underline}@media(max-width:550px){#bssc-migration-nav .mn-inner{gap:10px}#bssc-migration-nav .mn-links{gap:12px}#bssc-migration-nav details>div{position:absolute;left:0;min-width:150px}}</style></head><body><nav id="bssc-migration-nav" aria-label="Main navigation"><div class="mn-inner"><a class="mn-brand" href="index.html">BoneShakers Social Club</a><div class="mn-links"><a href="index.html">Home</a><details><summary>About</summary><div><a href="about.html">Our Story and Mission</a><a href="impact.html">Our Impact</a><a href="gallery.html">Gallery</a></div></details><details><summary>Events</summary><div><a href="events.html">Event Calendar</a><a href="signature-rides.html">Signature Rides</a><a href="bike-night.html">Bike Night</a></div></details><details><summary>Get involved</summary><div><a href="bikes-for-tykes.html">Bikes for Tykes</a><a href="volunteer.html">Volunteer</a><a href="contact.html">Contact</a></div></details><details><summary>Support</summary><div><a href="sponsors.html">Sponsor</a><a href="ride-partners.html">Ride Partners</a></div></details><a href="https://boneshakerssocialclub.com/marketplace">Marketplace</a><a href="https://boneshakerssocialclub.com/join-the-boneshakers-1">Join</a></div></div></nav><div id="bssc-preview-note">Migration preview · <a href="https://boneshakerssocialclub.com/">Current official website</a></div><style>html,body{margin:0}*,*:before,*:after{box-sizing:border-box}a{max-width:100%;overflow-wrap:anywhere}h1,h2{overflow-wrap:anywhere}@media(max-width:600px){h1{font-size:27px!important}div[style*="padding:18px 34px"]{padding:18px 16px!important}a{padding:15px 16px!important}}</style><!-- ===================================== -->
+<!-- FULL BSSC GODADDY BUILD – MEETINGS -->
+<!-- Single Custom HTML Block | GoDaddy -->
+<!-- ===================================== -->
 
-<section class="eventTools">
-  <div class="eventTool"><h2>Signature Rides</h2><p>See our recurring rides, parades, traditions, and annual club events.</p><a class="btn" href="signature-rides.html">View Signature Rides</a></div>
-  <div class="eventTool"><h2>Ride Waivers</h2><p>Complete the annual member waiver or guest waiver before riding with the club.</p><a class="btn" href="annual-ride-waiver.html">Annual Ride Waiver</a></div>
-  <div class="eventTool"><h2>Propose a Ride</h2><p>Have a ride idea for the club? Use the ride proposal form.</p><a class="btn" href="ride-proposal-form.html">Ride Proposal Form</a></div>
-</section>
+<div style="background:#000; color:#fff; padding:70px 20px; font-family:Verdana, Arial, sans-serif;">
 
-<section class="calendarFrameWrap">
-  <p class="calendarFrameNote">Current live BoneShakers event calendar:</p>
-  <iframe class="calendarFrame" src="https://boneshakerssocialclub.com/event-calendar" title="BoneShakers current event calendar" loading="lazy"></iframe>
-</section>
+  <!-- LOGO -->
+  <div style="text-align:center; margin-bottom:35px;">
+<img
+  src="https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/Big%20Lick%202.0%20No%20Background-7996f12.png"
+  alt="BoneShakers Social Club Logo"
+  style="width:400px; max-width:90%; height:auto; filter:drop-shadow(0 6px 14px rgba(0,0,0,0.8));"
+/>
+  </div>
 
-<footer><div><strong>BoneShakers Social Club</strong><p>We ride for fun. We serve with purpose. We show up for each other.</p></div></footer>
-<script src="assets/js/main.js"></script>
-</body>
-</html>
+  <!-- CLUB TITLE -->
+  <h1 style="
+    text-align:center;
+    font-size:34px;
+    letter-spacing:3px;
+    margin:0;
+  ">
+    BONESHAKERS SOCIAL CLUB
+  </h1>
+
+  <!-- GENERAL MEETING -->
+  <h2 style="
+    text-align:center;
+    margin-top:14px;
+    font-size:22px;
+    letter-spacing:2px;
+  ">
+    GENERAL MEETING
+  </h2>
+
+  <p style="
+    text-align:center;
+    margin-top:8px;
+    font-size:16px;
+    color:#ccc;
+    line-height:1.5;
+  ">
+    First Tuesday of Every Month<br>
+    Social gathering follows the meeting.
+  </p>
+
+  <!-- DIVIDER -->
+  <div style="
+    width:70px;
+    height:3px;
+    background:#b30000;
+    margin:20px auto;
+  "></div>
+
+  <!-- NOTICE -->
+  <div style="
+    max-width:760px;
+    margin:0 auto 10px auto;
+    border:1px solid #b30000;
+    background:rgba(179,0,0,0.08);
+    padding:16px 20px;
+    border-radius:6px;
+    font-size:14px;
+    color:#eee;
+    text-align:center;
+  ">
+    ⚠️ <strong>Notice:</strong> Meeting details may change for holidays or special events.
+    Always check below for the most up-to-date information.
+  </div>
+
+  <!-- CURRENT MEETING DETAILS CARD -->
+  <div style="
+    max-width:820px;
+    margin:0 auto;
+    background:linear-gradient(145deg, #0e0e0e, #050505);
+    border-radius:14px;
+    padding:18px 34px;
+    box-shadow:0 14px 40px rgba(0,0,0,0.75);
+  ">
+
+    <h2 style="
+      text-align:center;
+      font-size:24px;
+      letter-spacing:2px;
+      margin-top:0;
+      margin-bottom:22px;
+    ">
+      CURRENT MEETING DETAILS
+    </h2>
+
+    <p style="text-align:center; font-size:16px; margin:12px 0;">
+      ⏰ <strong>Time:</strong> 6:30 PM
+    </p>
+
+    <p style="text-align:center; font-size:16px; margin:12px 0;">
+      📍 <strong>Location:</strong> AJ Gators at Sandbridge
+    </p>
+
+    <p style="text-align:center; font-size:16px; margin:12px 0;">
+      🗺️ <strong>Address:</strong><br>
+      1993 Sandbridge Road<br>
+      Virginia Beach, VA 23456
+    </p>
+
+    <p style="
+      text-align:center;
+      font-size:14px;
+      margin-top:18px;
+      color:#ccc;
+    ">
+      ℹ️ Social gathering continues immediately after the meeting.
+    </p>
+
+    <!-- ADD TO CALENDAR -->
+    <div style="text-align:center; margin-top:32px;">
+      <a
+        href="https://www.google.com/calendar/render?action=TEMPLATE
+&dates=20261103T183000/20261103T203000&ctz=America%2FNew_York&text=BoneShakers+Social+Club+General+Meeting
+&details=Monthly+General+Meeting+of+BoneShakers+Social+Club.+Social+gathering+follows.
+&location=1993+Sandbridge+Road,+Virginia+Beach,+VA+23456
+&recur=RRULE:FREQ=MONTHLY;BYDAY=TU;BYSETPOS=1
+&sf=true&output=xml"
+        target="_blank"
+        style="
+          display:inline-block;
+          background:#b30000;
+          color:#fff;
+          padding:15px 30px;
+          border-radius:8px;
+          text-decoration:none;
+          font-weight:bold;
+          letter-spacing:1px;
+          box-shadow:0 6px 18px rgba(0,0,0,0.7);
+        "
+      >
+        ➕ Add to Calendar
+      </a>
+    </div>
+
+  </div>
+
+</div>
+<script defer src="https://bsscvb-maker.github.io/bsscportal/public-website.js?v=20261016-black-final"></script></body></html>

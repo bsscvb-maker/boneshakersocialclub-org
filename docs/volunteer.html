@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Volunteer | BoneShakers Social Club</title>
+  
+  
+  
+  <meta name="referrer" content="no-referrer" />
+  <style>
+    :root{
+      --bg:#000000;         /* page background */
+      --ink:#FFFFFF;        /* primary text */
+      --muted:#BFBFBF;      /* muted text */
+      --panel:#0f0f0f;      /* card background */
+      --panel-2:#141414;    /* alt card background */
+      --line:#232323;       /* borders/dividers */
+      --accent:#C1352E;     /* BoneShakers red */
+      --accent-2:#e24d45;   /* hover red */
+      --ok:#34c759;
+      --shadow: 0 14px 40px rgba(0,0,0,.45);
+      --radius:18px;
+      --radius-sm:12px;
+      --maxw:1100px;
+    }
+
+    *{box-sizing:border-box}
+    html,body{
+      margin:0;
+      background:var(--bg);
+      color:var(--ink);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      line-height:1.6;
+    }
+
+    a{color:var(--ink); text-decoration:none}
+    a:focus{outline:2px dashed var(--accent); outline-offset:2px}
+
+    .wrap{max-width:var(--maxw); margin:0 auto; padding:28px 20px}
+
+    /* Top banner */
+    .hero{
+      background: radial-gradient(1200px 480px at 50% -20%, rgba(193,53,46,.28), transparent 60%), linear-gradient(180deg, #0a0a0a, #050505);
+      border-bottom:1px solid var(--line);
+    }
+    .hero-inner{max-width:var(--maxw); margin:0 auto; padding:56px 20px 28px}
+    .eyebrow{
+      display:inline-block; font-size:.85rem; letter-spacing:.12em; text-transform:uppercase;
+      color:var(--muted); background:#0b0b0b; border:1px solid var(--line); border-radius:999px; padding:6px 12px;
+    }
+    h1{font-size:clamp(28px, 4vw, 44px); line-height:1.15; margin:14px 0 10px}
+    .sub{
+      color:var(--muted); font-size:clamp(14px, 2vw, 18px); max-width:840px;
+    }
+
+    /* Sticky quick nav */
+    .sticky{
+      position:sticky; top:0; z-index:10; backdrop-filter: blur(8px);
+      background: rgba(0,0,0,.7); border-bottom:1px solid var(--line);
+    }
+    .tabs{
+      display:flex; gap:10px; padding:10px 20px; max-width:var(--maxw); margin:0 auto; overflow:auto;
+    }
+    .tab{
+      white-space:nowrap; display:inline-flex; align-items:center; gap:8px;
+      background:var(--panel); border:1px solid var(--line); color:var(--ink);
+      padding:10px 14px; border-radius:999px; transition:.2s transform, .2s background;
+    }
+    .tab:hover{transform:translateY(-1px); background:var(--panel-2)}
+    .tab .dot{width:8px; height:8px; border-radius:50%; background:var(--accent)}
+
+    /* Section */
+    section{padding:34px 0; border-top:1px solid var(--line)}
+    h2{font-size:clamp(22px, 3vw, 30px); margin:0 0 12px}
+    p.lead{color:var(--muted); margin-top:0}
+
+    /* Cards grid */
+    .grid{
+      display:grid; gap:16px;
+      grid-template-columns: repeat(12, 1fr);
+    }
+    .col-4{grid-column: span 12}
+    @media(min-width:700px){ .col-4{grid-column: span 6} }
+    @media(min-width:1000px){ .col-4{grid-column: span 4} }
+
+    .card{
+      background:linear-gradient(180deg, var(--panel), var(--panel-2));
+      border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+      padding:18px;
+    }
+    .kicker{color:var(--accent); font-weight:600; letter-spacing:.04em; text-transform:uppercase; font-size:.8rem}
+    .card h3{margin:.25rem 0 .35rem; font-size:1.2rem}
+    .card p{color:var(--muted); margin:.35rem 0 .75rem}
+
+    /* Bullets */
+    ul.clean{margin:.5rem 0 1rem; padding-left:1.2rem}
+    ul.clean li{margin:.3rem 0}
+
+    /* CTA buttons */
+    .cta-row{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
+    .btn{
+      display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+      border-radius:10px; padding:12px 16px; border:1px solid var(--line);
+      transition:.18s transform, .18s background, .18s border-color;
+      font-weight:600; text-decoration:none;
+    }
+    .btn.primary{background:var(--accent); border-color:#7b1f1b}
+    .btn.primary:hover{background:var(--accent-2); transform:translateY(-1px)}
+    .btn.sending{background:#d99a00; border-color:#8f6200; cursor:wait}
+    .btn.sent{background:#238b45; border-color:#165d2e}
+    .btn.ghost{background:transparent}
+    .btn.ghost:hover{background:#0d0d0d; transform:translateY(-1px)}
+    .btn.small{padding:9px 12px; font-weight:600}
+
+    /* Notice / stats */
+    .notice{
+      background:linear-gradient(180deg, #101010, #0a0a0a);
+      border:1px solid var(--line); border-radius:var(--radius);
+      padding:16px; color:var(--muted)
+    }
+    .stats{display:flex; gap:18px; flex-wrap:wrap; margin-top:10px}
+    .stat{
+      min-width:180px; background:#0b0b0b; border:1px solid var(--line);
+      border-radius:12px; padding:12px 14px
+    }
+    .stat b{font-size:1.25rem; display:block; color:var(--ink)}
+
+    /* FAQ (no JS) */
+    details{
+      background:linear-gradient(180deg, var(--panel), var(--panel-2));
+      border:1px solid var(--line); border-radius:12px; padding:12px 14px;
+    }
+    details+details{margin-top:10px}
+    summary{cursor:pointer; font-weight:600}
+    summary::-webkit-details-marker{display:none}
+
+    /* Volunteer sign-up pop-up */
+    .modal[hidden]{display:none}
+    .modal{
+      position:absolute; z-index:50; padding:0; background:transparent;
+    }
+    .modal-card{
+      width:min(calc(100vw - 20px), 620px); max-height:calc(100vh - 20px); overflow:auto;
+      background:linear-gradient(180deg, #151515, #090909); border:1px solid #343434;
+      border-radius:var(--radius); box-shadow:0 24px 70px rgba(0,0,0,.65); padding:22px;
+      position:relative;
+    }
+    .modal-card h2{margin:0 34px 4px 0}
+    .modal-card p{color:var(--muted); margin:0 0 16px}
+    .close{
+      position:absolute; top:12px; right:12px; width:38px; height:38px; border-radius:50%;
+      border:1px solid var(--line); background:#171717; color:var(--ink); font-size:1.4rem; cursor:pointer;
+    }
+    .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    .field{display:grid; gap:5px; font-weight:600; font-size:.93rem}
+    .field.full{grid-column:1 / -1}
+    .field input,.field select,.field textarea{
+      width:100%; background:#080808; color:var(--ink); border:1px solid #353535; border-radius:9px;
+      padding:11px 12px; font:inherit;
+    }
+    .field textarea{min-height:92px; resize:vertical}
+    @media(max-width:560px){.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+
+    /* Footer pad */
+    .foot-pad{height:18px}
+
+    /* Goal stamp: plays once after three seconds in view. */
+    .goal-stat{position:relative;flex:1 1 260px;padding-bottom:110px;isolation:isolate}
+    .goal-stamp{
+      position:absolute;left:50%;bottom:24px;width:min(86%,320px);
+      padding:10px 8px;border:5px double #43df79;border-radius:9px;
+      color:#43df79;background:transparent;text-align:center;
+      font-size:clamp(19px,3vw,25px);font-weight:900;line-height:1.15;
+      letter-spacing:.06em;text-transform:uppercase;
+      transform:translateX(-50%) rotate(-10deg);opacity:0;visibility:hidden;
+      pointer-events:none;text-shadow:0 1px 3px #000;
+    }
+    .goal-stamp small{display:block;font-size:11px;letter-spacing:.14em;margin-top:5px}
+    .goal-stat.is-achieved .goal-stamp{visibility:visible;animation:bssc-goal-stamp 650ms both}
+    @keyframes bssc-goal-stamp{
+      0%{opacity:0;transform:translateX(-50%) translateY(-45px) scale(2) rotate(-20deg)}
+      55%{opacity:1;transform:translateX(-50%) translateY(2px) scale(.94) rotate(-10deg)}
+      75%{opacity:1;transform:translateX(-50%) translateY(-3px) scale(1.04) rotate(-10deg)}
+      100%{opacity:1;transform:translateX(-50%) translateY(0) scale(1) rotate(-10deg)}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .goal-stat.is-achieved .goal-stamp{animation:none;opacity:1}
+    }
+    @media print{.goal-stamp{visibility:visible;opacity:1;animation:none!important}}
+  </style>
+<style>#bssc-migration-nav{position:relative;z-index:10000;background:#000;color:#fff;border-bottom:2px solid #c1352e;font-family:Verdana,Arial,sans-serif;line-height:1.45;padding:0;margin:0}#bssc-migration-nav *{box-sizing:border-box}#bssc-migration-nav .mn-inner{max-width:1180px;margin:auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}#bssc-migration-nav .mn-brand{font-size:18px;font-weight:bold;text-decoration:none;color:white}#bssc-migration-nav .mn-links{display:flex;align-items:center;gap:16px;flex-wrap:wrap}#bssc-migration-nav a,#bssc-migration-nav summary{color:white;text-decoration:none;cursor:pointer;font-size:14px}#bssc-migration-nav details{position:relative}#bssc-migration-nav details>div{position:absolute;top:100%;left:0;min-width:180px;background:#101010;border:1px solid #333;padding:6px;box-shadow:0 5px 20px #0008}#bssc-migration-nav details>div>a{display:block;padding:9px 12px;white-space:nowrap}#bssc-migration-nav a:hover,#bssc-migration-nav summary:hover{color:#ef8d87}#bssc-preview-note{background:#242424;color:#eee;padding:6px 12px;text-align:center;font:12px/1.4 Verdana,sans-serif}#bssc-preview-note a{color:#fff;text-decoration:underline}@media(max-width:550px){#bssc-migration-nav .mn-inner{gap:10px}#bssc-migration-nav .mn-links{gap:12px}#bssc-migration-nav details>div{position:absolute;left:0;min-width:150px}}</style></head><body><nav id="bssc-migration-nav" aria-label="Main navigation"><div class="mn-inner"><a class="mn-brand" href="index.html">BoneShakers Social Club</a><div class="mn-links"><a href="index.html">Home</a><details><summary>About</summary><div><a href="about.html">Our Story and Mission</a><a href="impact.html">Our Impact</a><a href="gallery.html">Gallery</a></div></details><details><summary>Events</summary><div><a href="events.html">Event Calendar</a><a href="signature-rides.html">Signature Rides</a><a href="bike-night.html">Bike Night</a></div></details><details><summary>Get involved</summary><div><a href="bikes-for-tykes.html">Bikes for Tykes</a><a href="volunteer.html">Volunteer</a><a href="contact.html">Contact</a></div></details><details><summary>Support</summary><div><a href="sponsors.html">Sponsor</a><a href="ride-partners.html">Ride Partners</a></div></details><a href="https://boneshakerssocialclub.com/marketplace">Marketplace</a><a href="https://boneshakerssocialclub.com/join-the-boneshakers-1">Join</a></div></div></nav><div id="bssc-preview-note">Migration preview · <a href="https://boneshakerssocialclub.com/">Current official website</a></div>
+
+  <!-- HERO -->
+  <header class="hero" id="top">
+    <div class="hero-inner">
+      <span class="eyebrow">Get Involved</span>
+      <h1>Volunteer Opportunities</h1>
+      <p class="sub">
+        Help us ride with purpose. For more than 20 years, BoneShakers Social Club has supported our Hampton Roads community—giving back <b data-bssc-metric="lifetime">$444,761.85</b> and putting <b>2,100+ kids on two wheels</b> through Bikes for Tykes. Lend a hand at events, rides, builds, and outreach—there’s a spot for every skill and schedule.
+      </p>
+      <div class="cta-row" style="margin-top:16px">
+        <button class="btn primary volunteer-trigger" type="button">Sign Up to Volunteer</button>
+        <a class="btn ghost" href="events.html">View Event Calendar</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- STICKY QUICK NAV -->
+  <div class="sticky">
+    <nav class="tabs" aria-label="Section navigation">
+      <a class="tab" href="#ways"><span class="dot" aria-hidden="true"></span>Ways to Help</a>
+      <a class="tab" href="#upcoming"><span class="dot" aria-hidden="true"></span>Upcoming Opportunities</a>
+      <a class="tab" href="#bikes"><span class="dot" aria-hidden="true"></span>Bikes for Tykes</a>
+      <a class="tab" href="#faq"><span class="dot" aria-hidden="true"></span>Volunteer FAQ</a>
+      <a class="tab" href="#signup"><span class="dot" aria-hidden="true"></span>Sign Up</a>
+    </nav>
+  </div>
+
+  <main class="wrap">
+
+    <!-- WAYS TO HELP -->
+    <section id="ways" aria-labelledby="ways-h2">
+      <h2 id="ways-h2">Ways to Help</h2>
+      <p class="lead">Whether you can give a few hours on a weekend or jump in all season, here are high-impact roles that keep our wheels turning.</p>
+
+      <div class="grid">
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">Events</div>
+            <h3>Event Crew</h3>
+            <p>Set up, greet, register, sell merch, and keep things running smooth at rides, parades, and fundraisers.</p>
+            <ul class="clean">
+              <li>Check-in / registration tables</li>
+              <li>Merchandise & raffle support</li>
+              <li>Setup & teardown</li>
+            </ul>
+            <div class="cta-row">
+              <a class="btn small ghost" href="#upcoming">See what’s next</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">On the Road</div>
+            <h3>Ride Marshals</h3>
+            <p>Help stage bikes, manage stops, spot hazards, and keep riders safe and together.</p>
+            <ul class="clean">
+              <li>Staging & route support</li>
+              <li>Safety spotting</li>
+              <li>Comms with lead/sweep</li>
+            </ul>
+            <div class="cta-row">
+              <a class="btn small ghost" href="events.html">View rides</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">Giveaway Build</div>
+            <h3>Bike Build Crew</h3>
+            <p>Assemble and quality-check Bikes for Tykes donations so every kid gets a safe, dialed-in bike.</p>
+            <ul class="clean">
+              <li>Assembly & safety check</li>
+              <li>Labeling & staging</li>
+              <li>Load-out logistics</li>
+            </ul>
+            <div class="cta-row">
+              <a class="btn small ghost" href="#bikes">About Bikes for Tykes</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">Community</div>
+            <h3>Outreach & Sponsorships</h3>
+            <p>Connect local businesses and partners to our mission—help with outreach, letters, and follow-ups.</p>
+            <ul class="clean">
+              <li>Local partner outreach</li>
+              <li>Donation & sponsor follow-up</li>
+              <li>Pickups / deliveries</li>
+            </ul>
+            <div class="cta-row">
+              <a class="btn small ghost" href="sponsors.html">Sponsorship Levels</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">Media</div>
+            <h3>Photos & Social</h3>
+            <p>Capture the story—photos, short clips, and quick captions that highlight our people and purpose.</p>
+            <ul class="clean">
+              <li>Event photography</li>
+              <li>Short-form video</li>
+              <li>Post-event recap</li>
+            </ul>
+            <div class="cta-row">
+              <a class="btn small ghost" href="#signup">Raise your hand</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">Logistics</div>
+            <h3>Trailering & Transport</h3>
+            <p>Help move gear, bikes, and supplies between storage, build sites, and giveaway locations.</p>
+            <ul class="clean">
+              <li>Truck/trailer support</li>
+              <li>Load planning</li>
+              <li>Event deliveries</li>
+            </ul>
+            <div class="cta-row">
+              <a class="btn small ghost" href="#signup">I can help transport</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- UPCOMING OPPORTUNITIES -->
+    <section id="upcoming" aria-labelledby="up-h2"><h2 id="up-h2">Upcoming Opportunities</h2><p class="lead">Check the calendar for the latest times, staging, and volunteer needs.</p><div data-bssc-events="6" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px"><p>See the <a href="events.html">event calendar</a> for upcoming opportunities.</p></div><div class="notice" style="margin-top:14px">
+        <b>Tip:</b> See the full schedule and any last-minute needs on our
+        <a href="events.html"><u>Event Calendar</u></a>.
+      </div>
+    </section>
+
+<section id="recent-events" aria-labelledby="recent-events-h2"><h2 id="recent-events-h2">Recent Events</h2><p class="lead">Thank you to everyone who supported these recent events and preparations.</p><div class="grid">        <div class="col-4">
+          <a class="card" href="gallery.html">
+            <div class="kicker">Canceled • September 26, 2026</div>
+            <h3>Neptune Festival Grand Parade</h3>
+            <p>The 52nd Neptune Festival Grand Parade was canceled due to high winds. Thank you to our volunteers who prepared our pirate-themed entry and helped with decorations and staging.</p>
+          </a>
+        </div>
+        <div class="col-4">
+          <a class="card" href="events.html">
+            <div class="kicker">Fundraiser • October 11</div>
+            <h3>Bikes for Tykes Concert</h3>
+            <p>Thank you to the volunteers, performers, sponsors, and guests who supported our October 11 concert for local children.</p>
+          </a>
+        </div>
+        <div class="col-4">
+          <a class="card" href="bikes-for-tykes.html">
+            <div class="kicker">Giveaway • December 19, 2026</div>
+            <h3>Bikes for Tykes Giveaway</h3>
+            <p>Thanks to our volunteers, sponsors, and community partners, 101 local children received 101 new bicycles, 101 helmets, and 101 locks.</p>
+          </a>
+        </div></div></section>
+    <!-- BIKES FOR TYKES -->
+    <section id="bikes" aria-labelledby="bikes-h2">
+      <img class="bssc-bft-program-logo" src="https://bsscvb-maker.github.io/bsscportal/assets/bft-pocket-artwork.webp?v=20261220" alt="BoneShakers Bikes for Tykes · Established 2010 · Virginia Beach, VA" width="1792" height="896" style="display:block;width:min(100%,300px);height:auto;object-fit:contain;margin:18px auto 24px;background:#000" loading="eager" decoding="async"><h2 id="bikes-h2">Bikes for Tykes</h2>
+      <p class="lead">Since 2010, we’ve focused on one simple mission: put kids on two wheels. In 2026, we exceeded our goal of 100 by providing 101 new bikes, 101 helmets and 101 locks to local children. Join us as we prepare for 2027.</p>
+
+      <div class="grid">
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">Step 1</div>
+            <h3>Fund & Source</h3>
+            <p>Donations and partner support help us purchase new bicycles, properly fitted helmets, and locks for each child.</p>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">Step 2</div>
+            <h3>Build & Safety Check</h3>
+            <p>Our 2026 build is complete! Volunteers assemble, torque, and inspect every bike before it leaves.</p>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="card">
+            <div class="kicker">Step 3</div>
+            <h3>Giveaway Day</h3>
+            <p>On December 19, 2026, 101 local children received new bicycles, helmets and locks. Help us bring more smiles in 2027.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <b data-bssc-metric="lifetime">$444,761.85</b>
+          Lifetime giving back to the community
+        </div>
+        <div class="stat">
+          <b><span data-bssc-metric="bicycles">2,100+</span> Bikes</b>
+          Delivered to local children through Bikes for Tykes
+        </div>
+        <div class="stat goal-stat" id="bssc-goal-stat">
+          <b>101 Bikes in 2026</b>
+          101 bikes, 101 helmets &amp; 101 locks delivered
+          <div class="goal-stamp" aria-hidden="true">✓ 2026 Goal<br>Exceeded<small>Giveaway complete</small></div>
+          <span id="bssc-goal-status" role="status" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"></span>
+        </div>
+      </div>
+
+      <div class="cta-row" style="margin-top:14px">
+        <a class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=M8DNYNXEF5CSW">Donate to the Mission</a>
+        <a class="btn ghost" href="events.html">Volunteer in 2027</a>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" aria-labelledby="faq-h2">
+      <h2 id="faq-h2">Volunteer FAQ</h2>
+
+      <details>
+        <summary>Do I need to be a club member to volunteer?</summary>
+        <p>No. We welcome community volunteers. Some road-marshal roles may require experience or a brief orientation.</p>
+      </details>
+
+      <details>
+        <summary>What if I’ve never assembled a bike?</summary>
+        <p>We’ll show you! Our build checklists are simple and every bike gets a final safety inspection.</p>
+      </details>
+
+      <details>
+        <summary>How do I sign up for a specific event?</summary>
+        <p>Use the <a href="#signup"><u>Sign Up</u></a> section below or head to the <a href="events.html"><u>Event Calendar</u></a> and pick the event you want to support.</p>
+      </details>
+
+      <details>
+        <summary>Can my teen help?</summary>
+        <p>Yes, with a parent/guardian present. We’ll find age-appropriate tasks.</p>
+      </details>
+    </section>
+
+    <!-- SIGN UP -->
+    <section id="signup" aria-labelledby="su-h2">
+      <h2 id="su-h2">Ready to Lend a Hand?</h2>
+      <p class="lead">Tell us where you’d like to help and when you’re available. We’ll follow up with details and next steps.</p>
+
+      <div class="grid">
+        <div class="col-4">
+          <div class="card">
+            <h3 style="margin-top:0">Quick Sign-Up</h3>
+            <p>Fastest way to get plugged in. Choose “Volunteer” in the form and add your interests.</p>
+            <div class="cta-row">
+              <button class="btn primary volunteer-trigger" type="button">Open Sign-Up Form</button>
+              <a class="btn ghost" href="events.html">See Dates</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-4">
+          <div class="card">
+            <h3 style="margin-top:0">Email Option</h3>
+            <p>Prefer email? Send your name, phone, and which roles interest you.</p>
+            <div class="cta-row">
+              <a class="btn ghost" href="contact.html#top" target="_top">Contact Us</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-4">
+          <div class="card">
+            <h3 style="margin-top:0">What to Expect</h3>
+            <ul class="clean">
+              <li>Friendly welcome + quick orientation</li>
+              <li>Clear tasks and a point of contact</li>
+              <li>Many roles require no prior experience</li>
+            </ul>
+            <div class="notice">Questions first? <a href="#faq"><u>Check the FAQ</u></a>.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="foot-pad"></div>
+      <div class="cta-row">
+        <a class="btn primary" href="#top">Back to Top</a>
+      </div>
+    </section>
+
+  <section data-bssc-partners><h2>Bikes for Tykes Community Partners</h2><p>Brothers Flooring · Boujiee Dogs · Elevation 27 · Chesapeake EMS · YMCA</p></section></main>
+
+  <!-- VOLUNTEER SIGN-UP POP-UP -->
+  <div class="modal" id="volunteer-modal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="volunteer-title">
+    <div class="modal-card">
+      <button class="close" id="close-volunteer" type="button" aria-label="Close sign-up form">×</button>
+      <h2 id="volunteer-title">Volunteer Sign-Up</h2>
+      <p>Tell us a little about yourself. When you click send, your information will be delivered directly to BoneShakers.</p>
+      <form id="volunteer-form" action="https://script.google.com/macros/s/AKfycbzvB-aIp8NtnbUijZ1CEJ66Bs4Bmkf8fJZJ-SQ1wX9w4iSLVj_ER0j5xEOR3bg8lGXY/exec" method="POST" target="bssc-form-frame">
+        <input type="hidden" name="formType" value="Volunteer">
+        <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+        <div class="form-grid">
+          <label class="field">Name<input id="vol-name" name="name" required autocomplete="name" placeholder="Your name"></label>
+          <label class="field">Phone<input id="vol-phone" name="phone" required autocomplete="tel" inputmode="tel" placeholder="Best number"></label>
+          <label class="field full">Email<input id="vol-email" name="email" required type="email" autocomplete="email" placeholder="you@example.com"></label>
+          <label class="field">How would you like to help?
+            <select id="vol-interest" name="interest" required>
+              <option value="" selected disabled>Select an option</option>
+              <option>Event Crew</option><option>Ride Support</option><option>Bike Build Crew</option>
+              <option>Outreach & Sponsorships</option><option>Photos & Social</option><option>Transport & Logistics</option><option>Anything needed</option>
+            </select>
+          </label>
+          <label class="field">Availability<input id="vol-availability" name="availability" placeholder="Weekends, evenings, etc."></label>
+          <label class="field full">Anything else we should know?<textarea id="vol-notes" name="notes" placeholder="Experience, questions, or a specific event you want to help with"></textarea></label>
+        </div>
+        <div class="cta-row">
+          <button class="btn primary" id="volunteer-submit" type="submit">Send Email</button>
+          <button class="btn ghost" id="cancel-volunteer" type="button">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <iframe name="bssc-form-frame" title="Form submission" style="display:none"></iframe>
+
+  <script>
+    (function(){
+      var modal = document.getElementById('volunteer-modal');
+      var form = document.getElementById('volunteer-form');
+      var submitButton = document.getElementById('volunteer-submit');
+      var responseFrame = document.querySelector('iframe[name="bssc-form-frame"]');
+      var firstInput = document.getElementById('vol-name');
+      var waitingForResponse = false;
+      function openModal(event){
+        var trigger = event.currentTarget;
+        var rect = trigger.getBoundingClientRect();
+        modal.hidden = false;
+        modal.setAttribute('aria-hidden', 'false');
+        var spaceBelow = window.innerHeight - rect.bottom;
+        var top = spaceBelow >= modal.offsetHeight + 10 ? rect.bottom + 10 : Math.max(10, rect.top - modal.offsetHeight - 10);
+        modal.style.top = (window.scrollY + top) + 'px';
+        modal.style.left = (window.scrollX + Math.max(10, Math.min(rect.left, window.innerWidth - modal.offsetWidth - 10))) + 'px';
+        firstInput.focus();
+      }
+      function closeModal(){ modal.hidden = true; modal.setAttribute('aria-hidden', 'true'); }
+      document.querySelectorAll('.volunteer-trigger').forEach(function(button){ button.addEventListener('click', openModal); });
+      document.getElementById('close-volunteer').addEventListener('click', closeModal);
+      document.getElementById('cancel-volunteer').addEventListener('click', closeModal);
+      document.addEventListener('keydown', function(event){ if(event.key === 'Escape' && !modal.hidden) closeModal(); });
+      responseFrame.addEventListener('load', function(){
+        if(!waitingForResponse) return;
+        waitingForResponse = false;
+        submitButton.classList.remove('sending');
+        submitButton.classList.add('sent');
+        submitButton.textContent = 'Sent!';
+        setTimeout(function(){ form.reset(); closeModal(); submitButton.classList.remove('sent'); submitButton.textContent = 'Send Email'; }, 1800);
+      });
+      form.addEventListener('submit', function(event){
+        event.preventDefault();
+        if(!form.reportValidity()) return;
+        if(waitingForResponse) return;
+        waitingForResponse = true;
+        submitButton.classList.add('sending');
+        submitButton.textContent = 'Sending...';
+        var postForm = document.createElement('form');
+        postForm.method = 'POST';
+        postForm.action = form.action;
+        postForm.target = 'bssc-form-frame';
+        new FormData(form).forEach(function(value, key){
+          var field = document.createElement('input');
+          field.type = 'hidden';
+          field.name = key;
+          field.value = value;
+          postForm.appendChild(field);
+        });
+        document.body.appendChild(postForm);
+        postForm.submit();
+        postForm.remove();
+      });
+    })();
+  </script>
+
+  <script>
+    (function(){
+      var target = document.getElementById('bssc-goal-stat');
+      if (!target) return;
+      var timer = null, played = false, inView = false;
+      function update(){
+        if (timer !== null) { window.clearTimeout(timer); timer = null; }
+        if (played || !inView || document.hidden) return;
+        timer = window.setTimeout(function(){
+          timer = null;
+          if (played || !inView || document.hidden) return;
+          played = true;
+          target.classList.add('is-achieved');
+          document.getElementById('bssc-goal-status').textContent = '2026 goal exceeded. Bike build and giveaway complete.';
+          if (observer) observer.disconnect();
+          window.removeEventListener('scroll', check);
+          window.removeEventListener('resize', check);
+          document.removeEventListener('visibilitychange', update);
+        }, 3000);
+      }
+      function check(){
+        var rect = target.getBoundingClientRect();
+        var visible = rect.bottom > 0 && rect.top < window.innerHeight &&
+          Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0) >= Math.min(rect.height * .5, window.innerHeight * .5);
+        if (visible !== inView) { inView = visible; update(); }
+      }
+      var observer = null;
+      if ('IntersectionObserver' in window){
+        observer = new IntersectionObserver(function(entries){
+          inView = entries[0].isIntersecting && entries[0].intersectionRatio >= .5;
+          update();
+        }, {threshold:[0,.5]});
+        observer.observe(target);
+      } else {
+        window.addEventListener('scroll', check, {passive:true});
+        window.addEventListener('resize', check);
+        check();
+      }
+      document.addEventListener('visibilitychange', update);
+    })();
+  </script>
+<style>html,body{margin:0;font-family:Verdana,sans-serif;font-size:16px;line-height:1.6;background:#050505;color:#fff}*{box-sizing:border-box}h1{font-size:clamp(28px,4vw,42px);line-height:1.15}h2{font-size:26px;line-height:1.25}h3{font-size:20px}a.btn,a[class*="donate-btn"],a[class*="cta-button"]{min-height:48px;border-radius:14px;padding:12px 20px;font-size:16px}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #ffb8af;outline-offset:4px}img{max-width:100%}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}</style><style>[data-bssc-events] .tile{padding:20px;border:1px solid #444;border-radius:16px;background:#111}[data-bssc-events] h3{margin:8px 0}[data-bssc-events] a{display:inline-block;padding:12px 16px;border:1px solid #777;border-radius:14px;min-height:48px;color:#fff}.event-date{color:#ffaaa4;font-weight:bold}</style><script defer src="https://bsscvb-maker.github.io/bsscportal/public-website.js?v=20261220-transparent-partners"></script>
+
+<script defer src="https://bsscvb-maker.github.io/bsscportal/public-partners-extra-20261220.js"></script><script>(function(){document.querySelectorAll("form").forEach(function(f){var note=document.createElement("p");note.style.cssText="padding:12px;background:#242424;color:#fff";note.innerHTML='For now, please submit using the <a style="color:#fff;text-decoration:underline" href="https://boneshakerssocialclub.com/volunteer-with-bssc">current official form</a>.';f.prepend(note);f.addEventListener("submit",function(e){e.preventDefault();e.stopImmediatePropagation();},true);f.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(function(b){b.disabled=true;});});})();</script></body></html>

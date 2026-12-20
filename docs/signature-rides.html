@@ -1,9 +1,8 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>BoneShakers: Rides, Parades & Events</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Signature Rides | BoneShakers Social Club</title>
+  
+  
+  
 
   <style>
     :root{
@@ -154,87 +153,14 @@
     .desc p{ margin: 6px 0; }
     .desc .meta{ font-size:.95rem; color:#d0d0d0; }
     .desc .headline{ color:#ffffff; font-weight:800; }
-  
-/* BoneShakers shared fixed navigation */
-.bsscGlobalHeader{position:fixed;top:0;left:0;right:0;width:100%;z-index:999;background:#000;color:#fff;border-bottom:1px solid rgba(255,255,255,.08);font-family:Verdana,Arial,sans-serif}
-.bsscBrandTag{max-width:1180px;margin:0 auto;text-align:center;padding:12px 20px 16px}
-.bsscBrandTag .bsscBrandName{font-size:27px;line-height:1.15;margin:0 0 5px}
-.bsscBrandTag .bsscBrandLine{font-size:25px;line-height:1.25;margin:0}
-.bsscBrandTag .bsscBrandLine + .bsscBrandLine{margin-top:2px}
-.bsscNavWrap{border-top:1px solid rgba(255,255,255,.04)}
-.bsscMainNav{max-width:1180px;margin:0 auto;display:flex;justify-content:center;align-items:center;gap:6px;padding:0 18px}
-.bsscNavItem{position:relative}
-.bsscNavLink,.bsscNavButton{display:flex;align-items:center;gap:7px;padding:17px 16px;color:#fff;background:transparent;border:0;font:inherit;font-size:11.5pt;letter-spacing:1.8px;text-transform:uppercase;cursor:pointer;white-space:nowrap;text-decoration:none}
-.bsscNavLink:hover,.bsscNavButton:hover{color:#cfcfcf}
-.navChev{font-size:12px;line-height:1;transition:transform .2s ease}
-.bsscNavItem.open .navChev{transform:rotate(180deg)}
-.bsscDropdown{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);min-width:230px;background:#0b0b0d;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.65);z-index:1000;padding:8px}
-.bsscNavItem.open .bsscDropdown{display:block}
-.bsscDropdown a{display:block;padding:11px 12px;border-radius:6px;color:#fff;text-decoration:none;font-size:10.8pt;letter-spacing:.2px}
-.bsscDropdown a:hover{background:rgba(255,255,255,.07)}
-.bsscMobileNavButton{display:none;width:calc(100% - 36px);margin:10px 18px 14px;padding:12px 14px;background:#111;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;font-weight:700;text-align:left}
-body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
-@media(max-width:980px){
- .bsscBrandTag .bsscBrandName{font-size:23px}.bsscBrandTag .bsscBrandLine{font-size:21px}
- .bsscMobileNavButton{display:block}
- .bsscMainNav{display:none;flex-direction:column;align-items:stretch;padding:0 18px 16px}
- .bsscMainNav.mobileOpen{display:flex}
- .bsscNavItem{width:100%}
- .bsscNavLink,.bsscNavButton{width:100%;justify-content:space-between;padding:13px 8px;border-bottom:1px solid rgba(255,255,255,.08)}
- .bsscDropdown{position:static;transform:none;min-width:0;border:0;border-left:2px solid #C1352E;box-shadow:none;background:#09090b;margin:0 0 6px 8px;padding:4px 8px}
-}
-
+  .hero-note{color:var(--muted);margin:0 auto 18px;max-width:650px;font-size:16px}.calendar-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;margin-bottom:8px;border:1px solid var(--red);border-radius:8px;background:#000;color:#fff;text-decoration:none;font-weight:750}.calendar-link:hover{background:var(--red)}.calendar-link:focus-visible{outline:2px solid #fff;outline-offset:3px}.month.is-current{border-color:var(--red)}.current-tag{font-size:11px;font-weight:750;color:#fff;background:#9c2924;border-radius:4px;padding:4px 7px;white-space:nowrap}@media(max-width:400px){.month-head{gap:6px}.current-tag{font-size:10px}}
 </style>
-</head>
-<body>
-<header class="bsscGlobalHeader">
-  <div class="bsscBrandTag">
-    <p class="bsscBrandName">Boneshakers</p>
-    <p class="bsscBrandLine">We ride for fun</p>
-    <p class="bsscBrandLine">We serve with purpose</p>
-    <p class="bsscBrandLine">We show up for each other</p>
-  </div>
-  <button class="bsscMobileNavButton" id="bsscMobileNavButton" type="button" aria-expanded="false">☰ Menu</button>
-  <div class="bsscNavWrap">
-    <nav class="bsscMainNav" id="bsscMainNav" aria-label="Main navigation">
-      <div class="bsscNavItem"><a class="bsscNavLink" href="index.html">Home</a></div>
-      <div class="bsscNavItem">
-        <button class="bsscNavButton" type="button">About <span class="navChev">⌄</span></button>
-        <div class="bsscDropdown">
-          <a href="about.html">Our Story &amp; Mission</a>
-          <a href="board-of-directors.html">Board of Directors</a>
-          <a href="club-support-roles.html">Club Support Roles</a>
-          <a href="https://boneshakerssocialclub.com/gallery">Gallery &amp; Honor Wall</a>
-        </div>
-      </div>
-      <div class="bsscNavItem">
-        <button class="bsscNavButton" type="button">Rides &amp; Events <span class="navChev">⌄</span></button>
-        <div class="bsscDropdown">
-          <a href="events.html">Event Calendar</a>
-          <a href="signature-rides.html">Signature Rides</a>
-          <a href="index.html#meeting-details">General Meeting</a>
-        </div>
-      </div>
-      <div class="bsscNavItem">
-        <button class="bsscNavButton" type="button">Programs <span class="navChev">⌄</span></button>
-        <div class="bsscDropdown"><a href="bikes-for-tykes.html">Bikes for Tykes</a><a href="impact.html">Community Impacts</a></div>
-      </div>
-      <div class="bsscNavItem">
-        <button class="bsscNavButton" type="button">Get Involved <span class="navChev">⌄</span></button>
-        <div class="bsscDropdown"><a href="join.html">Join the BoneShakers</a><a href="contact.html">General Contact</a></div>
-      </div>
-      <div class="bsscNavItem">
-        <button class="bsscNavButton" type="button">Giving &amp; Support <span class="navChev">⌄</span></button>
-        <div class="bsscDropdown"><a href="sponsors.html">Sponsor</a><a href="funding-request.html">Funding Request</a><a href="https://boneshakerssocialclub.com/donate">Donate</a></div>
-      </div>
-      <div class="bsscNavItem"><button class="bsscNavButton" type="button">Shop <span class="navChev">⌄</span></button><div class="bsscDropdown"><a href="marketplace.html">Marketplace</a></div></div>
-      <div class="bsscNavItem"><button class="bsscNavButton" type="button">More <span class="navChev">⌄</span></button><div class="bsscDropdown"><a href="contact.html">Contact</a></div></div>
-    </nav>
-  </div>
-</header>
+<style>#bssc-migration-nav{position:relative;z-index:10000;background:#000;color:#fff;border-bottom:2px solid #c1352e;font-family:Verdana,Arial,sans-serif;line-height:1.45;padding:0;margin:0}#bssc-migration-nav *{box-sizing:border-box}#bssc-migration-nav .mn-inner{max-width:1180px;margin:auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}#bssc-migration-nav .mn-brand{font-size:18px;font-weight:bold;text-decoration:none;color:white}#bssc-migration-nav .mn-links{display:flex;align-items:center;gap:16px;flex-wrap:wrap}#bssc-migration-nav a,#bssc-migration-nav summary{color:white;text-decoration:none;cursor:pointer;font-size:14px}#bssc-migration-nav details{position:relative}#bssc-migration-nav details>div{position:absolute;top:100%;left:0;min-width:180px;background:#101010;border:1px solid #333;padding:6px;box-shadow:0 5px 20px #0008}#bssc-migration-nav details>div>a{display:block;padding:9px 12px;white-space:nowrap}#bssc-migration-nav a:hover,#bssc-migration-nav summary:hover{color:#ef8d87}#bssc-preview-note{background:#242424;color:#eee;padding:6px 12px;text-align:center;font:12px/1.4 Verdana,sans-serif}#bssc-preview-note a{color:#fff;text-decoration:underline}@media(max-width:550px){#bssc-migration-nav .mn-inner{gap:10px}#bssc-migration-nav .mn-links{gap:12px}#bssc-migration-nav details>div{position:absolute;left:0;min-width:150px}}</style></head><body><nav id="bssc-migration-nav" aria-label="Main navigation"><div class="mn-inner"><a class="mn-brand" href="index.html">BoneShakers Social Club</a><div class="mn-links"><a href="index.html">Home</a><details><summary>About</summary><div><a href="about.html">Our Story and Mission</a><a href="impact.html">Our Impact</a><a href="gallery.html">Gallery</a></div></details><details><summary>Events</summary><div><a href="events.html">Event Calendar</a><a href="signature-rides.html">Signature Rides</a><a href="bike-night.html">Bike Night</a></div></details><details><summary>Get involved</summary><div><a href="bikes-for-tykes.html">Bikes for Tykes</a><a href="volunteer.html">Volunteer</a><a href="contact.html">Contact</a></div></details><details><summary>Support</summary><div><a href="sponsors.html">Sponsor</a><a href="ride-partners.html">Ride Partners</a></div></details><a href="https://boneshakerssocialclub.com/marketplace">Marketplace</a><a href="https://boneshakerssocialclub.com/join-the-boneshakers-1">Join</a></div></div></nav><div id="bssc-preview-note">Migration preview · <a href="https://boneshakerssocialclub.com/">Current official website</a></div>
   <header class="hero">
     <div class="wrap">
       <h1 class="title">BoneShakers: Rides, Parades &amp; Events</h1>
+<p class="hero-note">Explore our annual traditions. Select an event for details.<br>Check the calendar for confirmed dates and times.</p>
+<a class="calendar-link" href="events.html" target="_top">View Upcoming Events →</a>
     </div>
   </header>
 
@@ -263,24 +189,6 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
                 <p>Members — your voice matters.<br>
                 Potential new members — this is the best way to learn what we’re about.<br>
                 Guests &amp; newcomers — you’re always welcome to join us.</p>
-              </div>
-            </li>
-
-            <!-- Bike Night -->
-            <li>
-              <button class="item-btn" aria-expanded="false">
-                <span class="dot"></span><span class="label">🏍️ BoneShakers Bike Night</span><span class="chev" aria-hidden="true"></span>
-              </button>
-              <div class="desc" hidden>
-                <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
-
-                <strong>Duration:</strong> 2 hr<br>
-                <strong>Public:</strong> Open to All</p>
-                <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
-
-                <p>Looking for a laid-back evening with good food, cold drinks, and even better company? Ride over and hang out with the BoneShakers Social Club for Bike Night at AJ Gators Sports Bar &amp; Grill. Enjoy drink specials, food deals, and a crowd that knows how to have a good time.</p>
-
-                <p>Membership isn’t required—just roll in, grab a bite, and enjoy the night with fellow riders and friends. All bikes, all people, all vibes welcome.</p>
               </div>
             </li>
 
@@ -316,23 +224,6 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
                 <strong>Time:</strong> 6:30 PM</p>
                 <p class="headline">🔥 BoneShakers General Meeting 🔥</p>
                 <p>It’s that time again, family. General Meeting night at AJ Gators Come out, grab some food &amp; drinks, and let’s handle business while keeping the brotherhood and sisterhood strong.</p>
-              </div>
-            </li>
-
-            <!-- Bike Night -->
-            <li>
-              <button class="item-btn" aria-expanded="false">
-                <span class="dot"></span><span class="label">🏍️ BoneShakers Bike Night</span><span class="chev" aria-hidden="true"></span>
-              </button>
-              <div class="desc" hidden>
-                <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
-
-                <strong>Duration:</strong> 2 hr<br>
-                <strong>Public:</strong> Open to All</p>
-                <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
-
-                <p>Looking for a laid-back evening with good food, cold drinks, and even better company? Ride over and hang out with the BoneShakers Social Club for Bike Night at AJ Gators Sports Bar &amp; Grill. Enjoy drink specials, food deals, and a crowd that knows how to have a good time.</p>
-
               </div>
             </li>
 
@@ -380,22 +271,6 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
                 <p>It’s that time again, family. General Meeting night at AJ Gators Come out, grab some food &amp; drinks, and let’s handle business while keeping the brotherhood and sisterhood strong.</p>
               </div>
             </li>
-
-            <!-- Bike Night -->
-            <li>
-              <button class="item-btn" aria-expanded="false">
-                <span class="dot"></span><span class="label">🏍️ BoneShakers Bike Night</span><span class="chev" aria-hidden="true"></span>
-              </button>
-              <div class="desc" hidden>
-                <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
-
-                <strong>Duration:</strong> 2 hr<br>
-                <strong>Public:</strong> Open to All</p>
-                <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
-
-                <p>Looking for a laid-back evening with good food, cold drinks, and even better company? Ride over and hang out with the BoneShakers Social Club for Bike Night at 615 Bar &amp; Grill.</p>
-              </div>
-            </li>
           </ul>
         </div>
       </div>
@@ -430,11 +305,12 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               <div class="desc" hidden>
                 <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
 
-                <strong>Duration:</strong> 2 hr<br>
+                <strong>When:</strong> Third Tuesday, April–October · 7–9 PM<br>
+<strong>Duration:</strong> 2 hr<br>
                 <strong>Public:</strong> Open to All</p>
                 <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
 
-                <p>Ride over and hang out with the BoneShakers Social Club for Bike Night at 615 Bar &amp; Grill.</p>
+                <p>Ride over and hang out with the BoneShakers Social Club for Bike Night at AJ Gators Sports Bar &amp; Grill.</p>
               </div>
             </li>
 
@@ -448,15 +324,6 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               </div>
             </li>
 
-            <!-- Big Lick Bike, Car & Truck Show -->
-            <li>
-              <button class="item-btn" aria-expanded="false">
-                <span class="dot"></span><span class="label">🏆 Big Lick Bike, Car &amp; Truck Show</span><span class="chev" aria-hidden="true"></span>
-              </button>
-              <div class="desc" hidden>
-                This year’s Car, Bike, and Truck Show is more than just an event—it is a living tribute to our founder, Big Lick. His vision, passion, and dedication laid the foundation for the BoneShakers Social Club. What began as his dream has grown into a brotherhood and sisterhood bound by riding, community, and giving back. Big Lick believed in the power of two wheels and four to bring people together. He inspired us to not only ride but to build a family where loyalty, camaraderie, and service to the community come first. His spirit is alive in every mile we ride, every fundraiser we host, and every bond we share. As we gather at this year’s show—surrounded by the roar of engines, the shine of chrome, and the unity of bikers, drivers, and riders alike—we dedicate this day to him. May the Car, Bike, and Truck Show always carry forward Big Lick’s legacy: celebrating the machines we love, the people we ride with, and the communities we serve.
-              </div>
-            </li>
           </ul>
         </div>
       </div>
@@ -490,7 +357,8 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               <div class="desc" hidden>
                 <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
 
-                <strong>Duration:</strong> 2 hr<br>
+                <strong>When:</strong> Third Tuesday, April–October · 7–9 PM<br>
+<strong>Duration:</strong> 2 hr<br>
                 <strong>Public:</strong> Open to All</p>
                 <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
 
@@ -551,7 +419,8 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               <div class="desc" hidden>
                 <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
 
-                <strong>Duration:</strong> 2 hr<br>
+                <strong>When:</strong> Third Tuesday, April–October · 7–9 PM<br>
+<strong>Duration:</strong> 2 hr<br>
                 <strong>Public:</strong> Open to All</p>
                 <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
 
@@ -600,7 +469,8 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               <div class="desc" hidden>
                 <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
 
-                <strong>Duration:</strong> 2 hr<br>
+                <strong>When:</strong> Third Tuesday, April–October · 7–9 PM<br>
+<strong>Duration:</strong> 2 hr<br>
                 <strong>Public:</strong> Open to All</p>
                 <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
 
@@ -617,15 +487,6 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               </div>
             </li>
 
-            <!-- Bikes for Tykes Christmas in July -->
-            <li>
-              <button class="item-btn" aria-expanded="false">
-                <span class="dot"></span><span class="label">🎄 Bikes for Tykes Christmas in July</span><span class="chev" aria-hidden="true"></span>
-              </button>
-              <div class="desc" hidden>
-                Since 2015, our motto has been simple: Two Wheels, One Mission. This mid-year edition keeps the giving spirit rolling by raising funds to put kids on two wheels. Every dollar helps us purchase bikes for children in our local neighborhoods—because freedom, confidence, and that first-bicycle joy shouldn’t have a season.
-              </div>
-            </li>
           </ul>
         </div>
       </div>
@@ -659,7 +520,8 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
             <div class="desc" hidden>
               <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
 
-              <strong>Duration:</strong> 2 hr<br>
+              <strong>When:</strong> Third Tuesday, April–October · 7–9 PM<br>
+<strong>Duration:</strong> 2 hr<br>
               <strong>Public:</strong> Open to All</p>
               <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
 
@@ -720,7 +582,8 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               <div class="desc" hidden>
                 <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
 
-                <strong>Duration:</strong> 2 hr<br>
+                <strong>When:</strong> Third Tuesday, April–October · 7–9 PM<br>
+<strong>Duration:</strong> 2 hr<br>
                 <strong>Public:</strong> Open to All</p>
                 <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
 
@@ -779,7 +642,8 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               <div class="desc" hidden>
                 <p class="meta"><strong>Where:</strong> AJ Gators Sports Bar &amp; Grill<br>
 
-                <strong>Duration:</strong> 2 hr<br>
+                <strong>When:</strong> Third Tuesday, April–October · 7–9 PM<br>
+<strong>Duration:</strong> 2 hr<br>
                 <strong>Public:</strong> Open to All</p>
                 <p class="headline">Join Us for Bike Night at AJ Gators Sports Bar &amp; Grill!</p>
 
@@ -796,13 +660,16 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               </div>
             </li>
 
-            <!-- Bikes for Tykes Poker Run -->
+            <!-- Bikes for Tykes Charity Concert -->
             <li>
               <button class="item-btn" aria-expanded="false">
-                <span class="dot"></span><span class="label">🃏 Bikes for Tykes Poker Run</span><span class="chev" aria-hidden="true"></span>
+                <span class="dot"></span><span class="label">🎸 Bikes for Tykes Charity Concert</span><span class="chev" aria-hidden="true"></span>
               </button>
               <div class="desc" hidden>
-                Since 2015, our motto has been simple: Two Wheels, One Mission. For over a decade, this event has fueled our mission of giving back by putting kids on two wheels. Through the generosity of riders, sponsors, and supporters, we’ve raised the funds needed to make bicycle ownership possible for countless children across our local neighborhoods. Every bike purchased is more than just a gift—it’s freedom, confidence, and the pure joy of the open road. The Bikes for Tykes Poker Run isn’t just about the ride. It’s about rallying together as a community, ensuring kids experience the same excitement and independence that first bike brings. With every hand played and every mile ridden, we keep the wheels turning for the next generation.
+                <p class="meta"><strong>When:</strong> Sunday, October 11, 2026 · 1:00–6:00 PM<br>
+                <strong>Where:</strong> Elevation 27</p>
+                <p class="headline">🎸 Bikes for Tykes Charity Concert 🎸</p>
+                <p>Join BoneShakers Social Club for an afternoon of live music supporting Bikes for Tykes. Every ticket helps put local children on two wheels with the joy, freedom, and confidence of a bike of their own.</p>
               </div>
             </li>
           </ul>
@@ -837,6 +704,14 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               </button>
               <div class="desc" hidden>
                 A solemn, grateful day where we honor service above self. We arrive early, ride with precision, and keep conduct beyond reproach. Volunteers help with flags, banners, and staging. Thank a veteran, then ride like a professional.
+              </div>
+            </li>
+            <li>
+              <button class="item-btn" aria-expanded="false">
+                <span class="dot"></span><span class="label">🚑 PACH Stuff the Ambulance</span><span class="chev" aria-hidden="true"></span>
+              </button>
+              <div class="desc" hidden>
+                <p class="meta"><strong>When:</strong> Saturday, November 28, 2026 · 3:00–4:30 PM ET<br><strong>Kickstands up:</strong> 3:30 PM ET<br><strong>Meet:</strong> AJ Gator’s at Red Mill · see the Event Calendar for ride details</p><p>Bring a new, unwrapped toy and ride with BoneShakers to Thin Brew Line to support the Princess Anne Courthouse Volunteer Rescue Squad’s Stuff the Medic toy drive. If you can’t ride, you can drop off a toy directly at Thin Brew Line during the event.</p>
               </div>
             </li>
           </ul>
@@ -884,6 +759,15 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
               </div>
             </li>
 
+            <li>
+              <button class="item-btn" aria-expanded="false">
+                <span class="dot"></span><span class="label">🎖️ Veterans Wreath Placement &amp; Ceremony</span><span class="chev" aria-hidden="true"></span>
+              </button>
+              <div class="desc" hidden>
+                <p class="meta"><strong>When:</strong> Saturday, December 12, 2026<br><strong>Where:</strong> Albert G. Horton, Jr. Memorial Veterans Cemetery · 5310 Milners Rd, Suffolk, VA</p><p>Ride with BoneShakers to take part in the Horton Wreath Society’s wreath placement and ceremony. Check the Event Calendar for the latest ride details.</p>
+              </div>
+            </li>
+
             <!-- Bikes for Tykes — Giveaway -->
             <li>
               <button class="item-btn" aria-expanded="false">
@@ -901,6 +785,31 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
   </main>
 
   <script>
+    const monthCards = Array.from(document.querySelectorAll('.months > .month'));
+    let displayedMonth = -1;
+
+    function highlightCurrentMonth() {
+      const month = Number(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        month: 'numeric'
+      }).format(new Date())) - 1;
+      if (month === displayedMonth || monthCards.length !== 12) return;
+      displayedMonth = month;
+
+      const currentCard = monthCards[month];
+      const monthGrid = currentCard.parentElement;
+      monthGrid.querySelector('.current-tag')?.remove();
+      monthCards.forEach(card => card.classList.toggle('is-current', card === currentCard));
+      monthGrid.append(...monthCards.slice(month), ...monthCards.slice(0, month));
+
+      const tag = document.createElement('span');
+      tag.className = 'current-tag';
+      tag.textContent = 'Current month';
+      currentCard.querySelector('.month-head').appendChild(tag);
+    }
+
+    highlightCurrentMonth();
+    setInterval(highlightCurrentMonth, 60000);
     // Accessible toggle for every event "button"
     document.querySelectorAll('.item-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -915,15 +824,6 @@ body.bssc-fixed-header{padding-top:var(--bssc-header-h,0px)}
       // Keyboard support for Enter/Space is native to <button>
     });
   </script>
-<script>
-(function(){
- function sync(){var h=document.querySelector('.bsscGlobalHeader');if(h){document.body.classList.add('bssc-fixed-header');document.documentElement.style.setProperty('--bssc-header-h',h.offsetHeight+'px');}}
- sync();window.addEventListener('load',sync);window.addEventListener('resize',sync);
- var mb=document.getElementById('bsscMobileNavButton'),nav=document.getElementById('bsscMainNav');
- if(mb&&nav){mb.addEventListener('click',function(){var o=nav.classList.toggle('mobileOpen');mb.setAttribute('aria-expanded',o?'true':'false');setTimeout(sync,0);});}
- document.querySelectorAll('.bsscNavButton').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();var item=btn.closest('.bsscNavItem');document.querySelectorAll('.bsscNavItem.open').forEach(function(x){if(x!==item)x.classList.remove('open');});item.classList.toggle('open');});});
- document.addEventListener('click',function(){document.querySelectorAll('.bsscNavItem.open').forEach(function(x){x.classList.remove('open');});});
-})();
-</script>
-</body>
-</html>
+<script defer src="https://bsscvb-maker.github.io/bsscportal/public-website.js?v=20261016-black-final"></script>
+
+</body></html>
