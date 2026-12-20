@@ -17,3 +17,8 @@
 - Copied all 96 public GoDaddy image URLs from the inventory to 94 distinct validated image files (15.6 MB actual unique size).
 - Reviewed all 20 page files against their pre-migration contents; only exact image URL substitutions occurred. All referenced image files exist with expected byte sizes.
 - Import workflow is manual-only for future use. Original website, forms, email and private portal untouched. External third-party logos, public data feed and transactional services remain dependencies.
+
+## Remaining sponsor logos
+- Imported three more source images (WAVY, WTKR, Shadowlawn Eats).
+- Three source URLs failed: Fusion Cycles and Sunrise Cycles returned 403, Commitment Issues returned 404. Replaced with verified matching public logo files already hosted in the club's own sponsor asset directory.
+- Sponsor and media link destinations are unchanged. All GoDaddy and identified third-party image sources now reference local assets. GitHub workflow is manual-only, with no recurring schedule.

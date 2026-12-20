@@ -1,9 +1,6 @@
 name: Stage public website image migration
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/stage-public-images.yml', 'migration/stage-public-images.py']
 permissions:
   contents: write
 concurrency:
