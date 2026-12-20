@@ -26,3 +26,11 @@
 ## Dynamic public media and payment icons
 - Copy of five payment icons with Apache license and attribution. All static HTML image paths are local.
 - Three additional public partner assets copied and a local URL remapper applied to public dynamically inserted images and background styles. Shared public giving-data refresh remains intact; the original portal is unchanged.
+
+## Public services and payment continuity
+- Added an accessible Forms & Requests directory and support navigation on all 21 pages, including a direct verified PayPal donation link.
+- Expanded the guest waiver, funding, event support and merchandise informational pages. Current forms, stock, cart, order routing and cash reservation remain on the existing official service.
+- Removed dormant form markup and submission scripts from contact, sponsor and volunteer pages; the volunteer handoff dialog retains keyboard focus, Escape and the existing official form link.
+- Read-only browser checks confirmed all six public forms render; donation and four sponsorship PayPal hosted pages opened, and fixed amounts match the existing site. No payment, reservation, submission or record changes were made. PayPal and existing submission backends are not modified.
+- GitHub Pages is a static informational host and restricts sensitive transactions and sites primarily facilitating commerce. Keep merchandise checkout and personal-data entry on a separately verified service. Do not retire the .com site until an independently hosted forms/checkout backend has passed sandbox success, failure, duplicate submission and receipt/routing tests. Preserve current email, DNS/MX, private portal and protected member content.
+- Run `python migration/check-public-services.py` to verify handoff links, approved PayPal URLs, preview robots and absence of local submission forms. The check is offline and cannot verify backend receipt or payment capture.
