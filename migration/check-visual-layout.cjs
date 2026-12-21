@@ -32,5 +32,39 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    }
  }
  console.log('PASS shared masthead on all 23 pages at desktop and mobile widths');
+ const comparePages=['about','bike-night','bikes-for-tykes','code-of-conduct','contact','events','gallery','guest-waiver','history','impact','index','join','leadership','marketplace','request-event-support','request-funding','ride-partners','signature-rides','sponsors','volunteer'];
+ for(const name of comparePages){
+   await page.goto('http://127.0.0.1:8765/'+name+'.html');
+   assert.equal(await page.locator('#bssc-legacy-social').count(),1,name+' social footer');
+   assert.equal(await page.locator('#bssc-legacy-social a[aria-label="Facebook Social Link"]').getAttribute('href'),'https://www.facebook.com/boneshakers.sc');
+   assert.equal(await page.locator('#bssc-legacy-social a[aria-label="Instagram Social Link"]').getAttribute('href'),'https://www.instagram.com/boneshakerssc/');
+ }
+ for(const width of [1920,390,320]){
+   await page.setViewportSize({width,height:900});
+   for(const name of ['join','marketplace','about','guest-waiver','request-event-support','request-funding','events']){
+     await page.goto('http://127.0.0.1:8765/'+name+'.html');
+     const target={join:'.bssc-join-phases',marketplace:'.bssc-market-preview',about:'.bssc-about-donation','guest-waiver':'.preview-service','request-event-support':'.preview-service','request-funding':'.preview-service',events:'#preview-events-title'}[name];
+     const box=await page.locator(target).evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,scroll:el.scrollWidth,client:el.clientWidth}));
+     assert(box.left>=-1&&box.right<=width+1&&box.scroll<=box.client+1,JSON.stringify({name,width,...box}));
+     if(name==='join'){
+       assert.equal(await page.locator('.phase-step').count(),6);
+       const columns=await page.locator('.phase-steps').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+       assert.equal(columns,width>980?3:1);
+       assert.equal(await page.locator('.preview-service a').getAttribute('href'),'https://boneshakerssocialclub.com/join-the-boneshakers-1');
+     }
+     if(name==='marketplace'){
+       assert.equal(await page.locator('.market-category-card').count(),4);
+       assert.equal(await page.locator('.market-shop-action').getAttribute('href'),'https://boneshakerssocialclub.com/marketplace');
+       assert.equal(await page.locator('.market-category-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width>520?2:1);
+       for(const a of await page.locator('.market-category-card').all())assert.equal(await a.getAttribute('href'),'https://boneshakerssocialclub.com/marketplace');
+     }
+     if(name==='about'){
+       assert.equal(await page.locator('.mission-payments img').count(),5);
+       assert.equal(await page.locator('.mission-donate').getAttribute('href'),'https://www.paypal.com/donate/?hosted_button_id=M8DNYNXEF5CSW');
+     }
+     if(width!==320)await page.screenshot({path:'visual-results/parity-'+name+'-'+width+'.png'});
+   }
+ }
+ console.log('PASS 20 social footers; seven edited page layouts at 1920, 390 and 320; existing application, checkout and donation destinations');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
