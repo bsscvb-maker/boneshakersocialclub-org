@@ -19,7 +19,7 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    if(width===1920||width===390)await page.screenshot({path:'visual-results/admin-'+width+'.png',fullPage:true});
    console.log('PASS',width, 'no horizontal overflow; menu and administration handoff');
  }
- await page.setViewportSize({width:1920,height:950});await page.goto('http://127.0.0.1:8765/members.html');assert((await page.locator('.account-action').getAttribute('href')).startsWith('https://script.google.com/'));await page.screenshot({path:'visual-results/members-1920.png',fullPage:true});
+ await page.setViewportSize({width:1920,height:950});await page.goto('http://127.0.0.1:8765/members.html');assert.equal(await page.locator('.account-action').getAttribute('href'),'https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec');assert.equal(await page.locator('.account-secondary').getAttribute('href'),'https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz5mh45avqAvKNf7b-0OFvU46_MllMjwXyfGOJwtW0qUwpAA5rQZyKAImq5NAGDSniu/exec');await page.screenshot({path:'visual-results/members-1920.png',fullPage:true});
  await page.goto('http://127.0.0.1:8765/index.html');await page.screenshot({path:'visual-results/home-1920.png'});
  console.log('PASS member handoff and homepage screenshot');
  for(const file of require('node:fs').readdirSync('docs').filter(file=>file.endsWith('.html'))){
