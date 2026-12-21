@@ -125,10 +125,10 @@ const eventually = async (fn, message) => {
     assert.equal(download.suggestedFilename(),'BSSC-Our-Impact.html');
     assert.equal(await download.failure(),null);
     await visit('marketplace.html');
-    assert.equal(await page.locator('.market-shop-action').getAttribute('href'),'https://boneshakerssocialclub.com/marketplace');
+    assert.equal(await page.locator('.market-shop-action').getAttribute('href'),'/marketplace-preview/?category=All%20Gear');
     assert.equal(await page.locator('.market-category-card').count(),4);
     await visit('join.html');
-    assert.equal(await page.locator('.preview-service a').getAttribute('href'),'https://boneshakerssocialclub.com/join-the-boneshakers-1');
+    assert.equal(await page.locator('.preview-service a').getAttribute('href'),'contact.html');
     await visit('members.html');
     assert((await page.locator('.account-action').getAttribute('href')).startsWith('https://script.google.com/'));
     await visit('admin.html');

@@ -29,6 +29,10 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
      await page.locator('.nav-ready').waitFor();
      const nav=await page.locator('.mn-inner').evaluate(node=>({scroll:node.scrollWidth,client:node.clientWidth}));
      assert(nav.scroll<=nav.client+1, file+' header overflows at '+width);
+     const pinned=await page.evaluate(async()=>{const nav=document.querySelector('#bssc-migration-nav');const max=document.documentElement.scrollHeight-innerHeight;const root=document.scrollingElement;const prev=root.style.scrollBehavior;root.style.scrollBehavior='auto';window.scrollTo(0,Math.max(0,Math.min(max,500)));await new Promise(requestAnimationFrame);const result={position:getComputedStyle(nav).position,top:nav.getBoundingClientRect().top,scroll:scrollY};root.style.scrollBehavior=prev;return result});
+     assert.equal(pinned.position,'sticky',file+' header must be sticky');assert(Math.abs(pinned.top)<=1,file+' header moved while scrolling at '+width+': '+JSON.stringify(pinned));
+     if(file==='contact.html'){assert.equal(await page.locator('.contact-alternate').count(),0);assert.equal(await page.locator('a[href="forms-live/contact.html"]').count(),1);}
+
      assert.equal(await page.locator('.mn-links > details > summary').filter({hasText:/^More$/}).count(),0,file+' obsolete More menu');
      assert.equal(await page.locator('.mn-links > a[href="contact.html"]').count(),1,file+' direct Contact link');
      const about=page.locator('.mn-links > details').filter({has:page.locator('summary').filter({hasText:/^About$/})});
@@ -60,13 +64,13 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
        assert.equal(await page.locator('.phase-step').count(),6);
        const columns=await page.locator('.phase-steps').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
        assert.equal(columns,width>980?3:1);
-       assert.equal(await page.locator('.preview-service a').getAttribute('href'),'https://boneshakerssocialclub.com/join-the-boneshakers-1');
+       assert.equal(await page.locator('.preview-service a').getAttribute('href'),'contact.html');
      }
      if(name==='marketplace'){
        assert.equal(await page.locator('.market-category-card').count(),4);
-       assert.equal(await page.locator('.market-shop-action').getAttribute('href'),'https://boneshakerssocialclub.com/marketplace');
+       assert.equal(await page.locator('.market-shop-action').getAttribute('href'),'/marketplace-preview/?category=All%20Gear');
        assert.equal(await page.locator('.market-category-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width>520?2:1);
-       for(const a of await page.locator('.market-category-card').all())assert.equal(await a.getAttribute('href'),'https://boneshakerssocialclub.com/marketplace');
+       for(const a of await page.locator('.market-category-card').all())assert((await a.getAttribute('href')).startsWith('/marketplace-preview/?category='));
      }
      if(name==='about'){
        assert.equal(await page.locator('.mission-payments img').count(),5);
@@ -83,7 +87,7 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    const rect=await card.evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,scroll:el.scrollWidth,client:el.clientWidth}));
    assert(rect.left>=0&&rect.right<=width+1&&rect.scroll<=rect.client+1,JSON.stringify({width,...rect}));
    assert.equal(await card.locator('form').count(),0);
-   assert.equal(await card.locator('a').first().getAttribute('href'),'https://boneshakerssocialclub.com/bft-donation-thank-you');
+   assert.equal(await card.locator('a').first().getAttribute('href'),'forms-live/contact.html');
    assert.equal(await card.locator('a').last().getAttribute('href'),'index.html');
    assert(await card.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0));
    await page.screenshot({path:'visual-results/thank-you-'+width+'.png',fullPage:true});
