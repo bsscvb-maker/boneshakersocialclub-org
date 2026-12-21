@@ -5,7 +5,7 @@ December 21, 2026. This is a development record, not a production launch authori
 ## Deployment and boundaries
 
 - Existing Firebase Spark authentication and role/grant checks retained.
-- Existing Apps Script staging deployment updated in place (version 7); same endpoint; public website and regular Members Only entry unchanged.
+- Existing Apps Script staging deployment updated in place (version 8); same endpoint; public website and regular Members Only entry unchanged.
 - Official roster, attendance, reconciled dues and LMS records are read-only. Profile review and communication drafts use bounded, private Apps Script properties; no incoming profile request changes any roster cell.
 - No invitations, messages, email notifications, or real synthetic test records were sent or saved. No billing, Firebase plan, or production activation changes.
 - Never treat missing or ambiguous records as zero, unpaid, completed, or verified reading. Do not publish private records in GitHub.
@@ -14,7 +14,7 @@ December 21, 2026. This is a development record, not a production launch authori
 
 | Batch | State | Notes |
 |---|---|---|
-| 1 Attendance, dues, training | Pilot implementation deployed | Existing attendance and dues connections verified in authenticated pilot. LMS enrollment, progress and verified completion projected only for authenticated matching official enrollment. No match is not unpaid; no historical coverage assumption. Ordinary member isolation tested synthetically; real ordinary-member E2E still required. |
+| 1 Attendance, dues, training | Pilot implementation deployed | Existing attendance and dues connections verified in authenticated pilot. Revision 8 adds eligibility-aware recorded rates, counts, coverage, club mean and annual history; cloud and fixture tests passed; signed-in visual and ordinary member E2E verification pending. LMS enrollment, progress and verified completion projected only for authenticated matching official enrollment. No match is not unpaid; no historical coverage assumption. Ordinary member isolation tested synthetically; real ordinary-member E2E still required. |
 | 2 Card and profile changes | Partial | Roster-backed digital card; optional ID only if present; request/review workflow and history, synthetic approval/denial tests and live empty queue. Approval records decision only, source update remains pending. Apple Wallet requires proper pass signing assets and device tests. |
 | 3 Communications | Partial | Private drafts, recipient-restricted reads, explicit acknowledgments, opening counts, unread notifications and admin engagement tested with synthetic fixtures. Publication and outbound notifications intentionally disabled; no real communications or attachment access tests. |
 | 4 Member features | Partial | Published references/forms/standards exist; calendar regular meeting/date links verified; recognition uses official membership milestones; sponsor page links actual published ride partners. No approved private document/attachment, award, private discount, voting, or gallery source yet. |
@@ -32,7 +32,7 @@ December 21, 2026. This is a development record, not a production launch authori
 | 5 | Change requests | Private request/review/history workflow added; source updates separate |
 | 6 | Protected information | Backend rejects protected-field edits; synthetic test passed |
 | 7 | Attendance | Existing official history confirmed; corrections and earlier historical coverage pending |
-| 8 | Attendance analytics | Recorded events by year and admin participation aggregates; rates intentionally omitted without verified denominator |
+| 8 | Attendance analytics | Revision 8 supplies personal recorded attendance percentage, verified eligible listed events, attended/missed/unrecorded counts and cohort mean. Local and Apps Script cloud tests passed; new UI deployed to GitHub; authenticated browser verification pending. Admin aggregates remain counts only. |
 | 9 | Digital membership card | Existing branded card polished; official identification optional |
 | 10 | Apple Wallet | Signing assets and device testing required |
 | 11 | Dues | Existing roster status and reconciled payment match; no balance inferred |
@@ -65,3 +65,13 @@ December 21, 2026. This is a development record, not a production launch authori
 Source commits: fe7ffadf (LMS), a6f97bbb (card and profile), ef941ee7 (communications), 4a4ac257 (recognition and analytics), d2cfa520 (roster count clarification).
 
 - Live aggregate reports verified: 2026 active roster count 55 and 2027 active roster count 48; unique-email match counts are reported separately because two roster entries are not uniquely attributable. Attendance totals conservatively exclude ambiguous email rows. Aggregate CSV control rendered; actual download was not exercised. No private member details recorded in this checkpoint.
+
+
+## Dec 21 — attendance revision 8 checkpoint
+
+- Apps Script version 8 deployed in place, same private pilot endpoint and unchanged Firebase identity/grant/active-roster checks. Version 7 is available for rollback; original source and deployment configuration backed up privately outside GitHub.
+- Calculation: explicit Yes / (Yes + No), rounded to one decimal; blanks remain unrecorded, Hangaround excluded, future/pre-eligibility/unnamed events excluded, ambiguous duplicate event headers excluded. Unique annual email and consistent first/last name are required; missing/invalid annual start date leaves percentage N/A while preserving uniquely matched affirmative history. Club average is the mean of qualifying active members' recorded rates; cohorts below five are suppressed.
+- Live official 2026 read-only test: 48 uniquely matched eligible active annual members with verified rates; no unrecorded eligible events among this matched cohort. Five uniquely identified active members lacked verified eligibility dates; two active roster records were not uniquely attributable. 2027 had no dated event headers at inspection (no rates). These are data-quality findings, not roster changes.
+- Apps Script attendanceMetricsSmoke PASS; attendanceMetricsLiveProbe PASS; editorPolicyProbe PASS (synthetic member/admin access and denied unauthorized identities). Local frontend fixture tests passed for percentage bars, safe escaped event text, N/A, zero-event and old response compatibility. JavaScript syntax check passed. No member records or tokens logged or committed.
+- Website commit d23a5537f73927644b7fa954928b1d4587d4e11c; public website preview checks passed. Signed-out live member login gate visible. Signed-in dashboard/attendance visual check and live ordinary-member cross-account isolation still pending; no club-wide launch or notification.
+- Next: authenticated private visual verification, then Phase 4 operational calendar, announcements/publishing, reporting, approved protected documents and resources. Protected sources and publication controls must be verified before use. Apple Wallet remains deferred.
