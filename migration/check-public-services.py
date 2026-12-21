@@ -170,7 +170,7 @@ for path in ROOT.rglob("*.html"):
         assert "member-standalone-pilot" not in path.read_text(encoding="utf-8"), f"Pilot route linked publicly: {path.name}"
 assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in (ROOT / "member-pilot/index.html").read_text(encoding="utf-8"), "Existing v27 pilot changed"
 member_source = (ROOT / "members.html").read_text(encoding="utf-8")
-assert 'class="account-action" href="https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec"' in member_source
+assert 'class="account-action" href="https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec?authuser=bsscvb%40boneshakerssocialclub.com"' in member_source
 assert 'class="account-secondary"' not in member_source
 assert "Restricted · authorized accounts only." in member_source
 assert "Restricted preview" not in member_source
