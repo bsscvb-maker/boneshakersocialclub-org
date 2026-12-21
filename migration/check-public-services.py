@@ -4,7 +4,7 @@ import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin, unquote
 ROOT = Path(__file__).resolve().parents[1] / "docs"
 PORTAL = "https://bsscvb-maker.github.io/bsscportal/"
 MEMBER_TRAINING = "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz5mh45avqAvKNf7b-0OFvU46_MllMjwXyfGOJwtW0qUwpAA5rQZyKAImq5NAGDSniu/exec"
@@ -101,3 +101,42 @@ for route in routes:
 for local, remote in LEGACY.items():
     assert any(r["old_path"] == "/" + remote and r["status"] == "hold_legacy_dependency" for r in routes), f"Legacy service must remain held: {remote}"
 print(f"PASS: {len(pages)} public pages; {len(live_forms)} standalone forms; 8 service fallbacks; 5 approved PayPal links; {len(routes)} old routes classified ({len(candidates)} candidates, {len(routes)-len(candidates)} held); no forms submitted or network calls made.")
+
+# Validate every literal local page/media reference, not only the navigation.
+# Root-relative, relative, encoded and versioned URLs are resolved as a browser
+# would resolve them. "top" is an HTML-defined special fragment.
+class LocalRefs(HTMLParser):
+    def __init__(self):
+        super().__init__(); self.ids = set(); self.refs = []
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if a.get("id"): self.ids.add(a["id"])
+        if tag == "a" and a.get("name"): self.ids.add(a["name"])
+        for attr in ("href", "src", "poster", "data-modal-img", "data-src"):
+            if a.get(attr): self.refs.append((tag, attr, a[attr]))
+        for url in re.findall(r"url\(\s*['\"]?([^'\")\s]+)", a.get("style", "")):
+            self.refs.append((tag, "style", url))
+local_pages = {}
+for path in sorted(ROOT.rglob("*.html")):
+    markup = path.read_text(encoding="utf-8")
+    parsed = LocalRefs(); parsed.feed(markup)
+    for css in re.findall(r"<style\b[^>]*>(.*?)</style>", markup, flags=re.S | re.I):
+        for url in re.findall(r"url\(\s*['\"]?([^'\")\s]+)", css):
+            parsed.refs.append(("style", "url", url))
+    local_pages[path.resolve()] = parsed
+local_count = 0
+for path, parsed in local_pages.items():
+    parent_url = "https://boneshakerssocialclub.org/" + path.relative_to(ROOT.resolve()).as_posix()
+    for tag, attr, value in parsed.refs:
+        if value in ("", "#"): continue
+        resolved = urlsplit(urljoin(parent_url, value))
+        if resolved.scheme not in ("http", "https") or resolved.netloc not in ("boneshakerssocialclub.org", "www.boneshakerssocialclub.org"):
+            continue
+        target = (ROOT / unquote(resolved.path).lstrip("/")).resolve()
+        if resolved.path.endswith("/"): target = target / "index.html"
+        assert target.is_relative_to(ROOT.resolve()) and target.is_file(), f"Broken local reference on {path.name}: {value}"
+        fragment = unquote(resolved.fragment)
+        if tag == "a" and attr == "href" and fragment and fragment.lower() != "top" and target in local_pages:
+            assert fragment in local_pages[target].ids, f"Broken local fragment on {path.name}: {value}"
+        local_count += 1
+print(f"PASS: {local_count} local page, asset and anchor references across {len(local_pages)} HTML documents.")

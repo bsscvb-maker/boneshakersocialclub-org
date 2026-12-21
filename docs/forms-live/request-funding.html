@@ -152,6 +152,7 @@ novalidate><p class="fund-required">Fields marked <span aria-hidden="true">*</sp
       const summaryText = document.getElementById('error-summary-text');
       const summaryList = document.getElementById('error-summary-list');
       const submitBtn = document.getElementById('submitBtn');
+      let submitted = false;
 
       function showError(input, msg){
         const errIds = (input.getAttribute('aria-describedby') || '').split(' ');
@@ -208,6 +209,7 @@ novalidate><p class="fund-required">Fields marked <span aria-hidden="true">*</sp
       });
 
       function updateSubmitState(){
+        if(submitted){ submitBtn.disabled = true; return; }
         let ok = true;
         form.querySelectorAll('[required]').forEach(el=>{
           if(el.type==='checkbox'){ if(!el.checked) ok = false; }
@@ -228,6 +230,7 @@ novalidate><p class="fund-required">Fields marked <span aria-hidden="true">*</sp
       }
 
       form.addEventListener('submit', (e)=>{
+        if(submitted){ e.preventDefault(); return; }
         // Explicitly include both acknowledgement checkboxes for clarity
       const inputs = Array.from(form.querySelectorAll(
       'input[required], textarea[required], select[required]'
@@ -262,6 +265,9 @@ novalidate><p class="fund-required">Fields marked <span aria-hidden="true">*</sp
           invalids[0].focus({preventScroll:true});
         } else {
           summary.style.display = 'none';
+          submitted = true;
+          submitBtn.disabled = true;
+          document.getElementById('fund-submit-status').textContent = 'Submission opened in a new tab. Check the club service response before attempting to resend.';
         }
       });
 

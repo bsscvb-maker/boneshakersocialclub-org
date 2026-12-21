@@ -99,7 +99,7 @@ form.addEventListener("submit", function(e){
     method: "POST",
     body: formData
   })
-  .then(res => res.json())
+  .then(res => { if(!res.ok) throw new Error("The service response could not be verified."); return res.json(); })
   .then(data => {
 
     if (data.ok) {
@@ -129,7 +129,7 @@ form.addEventListener("submit", function(e){
     submitBtn.style.background = "#b30000";
     submitBtn.style.boxShadow = "0 6px 0 #7a0000";
 
-    alert("Submission failed. Please try again.");
+    alert("We couldn’t verify submission. Check your email for a confirmation or contact the club before trying again.");
 
     isSubmitting = false;
 
