@@ -59,13 +59,14 @@ async function api(path,body){
  const user=auth.currentUser;if(!user)throw Error('Please sign in.');
  if(backendMode==='spark'){
   if(!sparkApiUrl)throw Error('Private Spark API is not connected.');
-  let operation=({'/session':'session','/admin/accounts':'adminAccounts','/admin/profile-requests':'adminProfileRequests','/profile-requests':'profileRequest'})[path];
+  let operation=({'/session':'session','/admin/accounts':'adminAccounts','/admin/directory':'adminDirectory','/admin/profile-requests':'adminProfileRequests','/profile-requests':'profileRequest'})[path];
   let payload={};
   const review=path.match(/^\/admin\/profile-requests\/([A-Za-z0-9-]{8,64})$/);
   if(review&&session?.profileRequestsEnabled&&session.role==='admin'&&['approve','reject'].includes(body?.decision)){operation='reviewProfileRequest';payload={requestId:review[1],decision:body.decision};}
   if(path==='/admin/drafts'&&session?.communicationDraftsEnabled&&session.role==='admin'){operation=body===undefined?'adminCommunicationDrafts':'adminCreateCommunicationDraft';if(body!==undefined)payload={draft:body};}
   else if(operation==='profileRequest'&&session?.profileRequestsEnabled&&body&&typeof body==='object')payload={changes:body};
   else if(operation==='profileRequest'||(operation==='adminProfileRequests'&&!session?.profileRequestsEnabled)||(!review&&body!==undefined))throw Error('This private Spark pilot is read-only.');
+  if(operation==='adminDirectory'&&session?.role!=='admin')throw Error('Administrator access required.');
   if(!operation)throw Error('This private Spark pilot is read-only.');
   const endpoint=new URL(sparkApiUrl);
   if(endpoint.origin!=='https://script.google.com'||!/^\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint.pathname)||endpoint.search||endpoint.hash)
@@ -110,6 +111,7 @@ function render(){
   content='<h1>Dues & Payments</h1><div class="panel"><h2>'+val(year)+' roster dues</h2><p>'+val(p.dues)+'</p></div><div class="panel"><h2>Matched payment history</h2>'+(session.payments?.length?'<table class="table"><thead><tr><th>Date</th><th>Amount</th><th>Year</th></tr></thead><tbody>'+session.payments.map(x=>'<tr><td>'+val(x.date)+'</td><td>'+val(x.amount)+' '+val(x.currency)+'</td><td>'+val(x.year)+'</td></tr>').join('')+'</tbody></table>':'<p>'+(Array.isArray(session.payments)?'No reconciled payments matched your roster email and member name.':'Payment history is not connected or unavailable.')+'</p>')+'<p class="muted">Other payers and unmatched payments are not attributed automatically.</p></div>';
  }else if(page==='announcements')content='<h1>Announcements</h1><div class="panel">'+messages(session.announcements)+'</div>';
  else if(page==='communications')content='<h1>Communications</h1><div class="panel"><p>Authenticated opens may be recorded. Opening does not establish reading or understanding.</p>'+messages(session.communications,true)+'<div id="message-detail"></div></div>';
+ else if(page==='directory')content='<h1>Member Directory</h1><div class="panel">'+(session.role==='admin'?'<p>Active roster members. Personal contact and financial information are excluded.</p><div id="directory-results" role="status">Loading official roster…</div>':'<p>Directory access is restricted to administrators during private testing.</p>')+'</div>';
  else if(page==='documents')content='<h1>Club Documents</h1><div class="panel">Protected attachment access is not configured. No files are published.</div>';
  else if(page==='settings')content='<h1>Account Settings</h1><div class="panel"><h2>Signed-in account</h2>'+details([['Roster email',p.email],['Portal role',session.role],['Email verification',auth?.currentUser?.emailVerified?'Verified':'Not verified']])+'<p>Password-reset email delivery is disabled during private testing.</p><button id="settings-logout">Sign out</button></div>';
  else if(Object.hasOwn(resources,page)){const [description,path,caption]=resources[page];content='<h1>'+esc(pages[page])+'</h1><div class="panel"><p>'+esc(description)+'</p>'+(path?'<a class="button" href="'+esc(path.startsWith('https://')?path:club+path)+'" target="_blank" rel="noopener noreferrer">'+esc(caption)+'</a>':'<p class="muted">This section remains private and will be enabled once the official data source has been verified.</p>')+'</div>';}
@@ -119,6 +121,19 @@ function render(){
  root.querySelector('.toggle').onclick=e=>{const side=root.querySelector('.side');side.classList.toggle('open');e.target.setAttribute('aria-expanded',String(side.classList.contains('open')));};
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;root.querySelector('.side').classList.remove('open');root.querySelector('.toggle').setAttribute('aria-expanded','false');});
+ const directory=root.querySelector('#directory-results');
+ if(page==='directory'&&session.role==='admin'&&directory){
+  const currentSession=session;
+  api('/admin/directory').then(data=>{
+   if(session!==currentSession||route()!=='directory'||!directory.isConnected)return;
+   if(!Array.isArray(data.members))throw Error('Directory unavailable.');
+   const rows=data.members;
+   directory.innerHTML='<h2>'+esc(data.year)+' active roster · '+rows.length+' members</h2>'+(data.omitted?'<p>'+esc(data.omitted)+' incomplete or duplicate-name roster entries require review.</p>':'')+'<label>Search members<input id="directory-search" type="search" placeholder="Name, road name, membership type"></label><div id="directory-table"></div>';
+   const table=directory.querySelector('#directory-table'),search=directory.querySelector('#directory-search');
+   const update=()=>{const q=search.value.toLowerCase().trim(),filtered=rows.filter(r=>[r.firstName,r.lastName,r.roadName,r.membershipType,r.currentOffice].some(v=>String(v||'').toLowerCase().includes(q))||[r.firstName,r.lastName].join(' ').toLowerCase().includes(q));table.innerHTML='<p>'+filtered.length+' of '+rows.length+' members</p>'+(filtered.length?'<table class="table"><thead><tr><th>Member</th><th>Road name</th><th>Membership</th><th>Office</th></tr></thead><tbody>'+filtered.map(r=>'<tr><td>'+val([r.firstName,r.lastName].join(' '))+'</td><td>'+val(r.roadName)+'</td><td>'+val(r.membershipType)+'</td><td>'+val(r.currentOffice)+'</td></tr>').join('')+'</tbody></table>':'<p>No matching members.</p>');};
+   search.oninput=update;update();
+  }).catch(()=>{if(directory.isConnected)directory.textContent='The secure directory service is not available yet.';});
+ }
  const form=root.querySelector('#profile-form');
  if(form&&session.sparkReadOnly&&!session.profileRequestsEnabled){form.querySelectorAll('input,button').forEach(el=>el.disabled=true);root.querySelector('#profile-status').textContent='Private Spark pilot is read-only.';}
  if(form&&(!session.sparkReadOnly||session.profileRequestsEnabled))form.onsubmit=async e=>{e.preventDefault();const changes={};for(const [k,v] of new FormData(form))if(v.trim()!==String(p[k]||'').trim())changes[k]=v;const status=root.querySelector('#profile-status');if(!Object.keys(changes).length){status.textContent='No changes submitted.';return;}try{form.querySelector('button').disabled=true;session.pendingProfileRequest=await api('/profile-requests',changes);render();}catch(err){status.textContent=err.message;form.querySelector('button').disabled=false;}};
@@ -243,4 +258,5 @@ else {
  authSDK.onIdTokenChanged(auth,async user=>{viewEpoch++;session=null;if(!user){location.hash='';signInPage();return;}root.textContent='Checking roster access…';await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
+
 </script></body></html>
