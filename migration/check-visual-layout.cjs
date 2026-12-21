@@ -19,6 +19,17 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    if(width===1920||width===390)await page.screenshot({path:'visual-results/admin-'+width+'.png',fullPage:true});
    console.log('PASS',width, 'no horizontal overflow; menu and administration handoff');
  }
+ await page.setViewportSize({width:1920,height:950});await page.goto('http://127.0.0.1:8765/index.html');
+ for(const route of ['admin.html','members.html']){
+   await page.locator('.mn-account summary').click();
+   const [portalTab]=await Promise.all([ctx.waitForEvent('page'),page.locator('.mn-account a[href="'+route+'"]').click()]);
+   await portalTab.waitForURL('http://127.0.0.1:8765/'+route);
+   assert.equal(page.url(),'http://127.0.0.1:8765/index.html');
+   assert.equal(await portalTab.evaluate(()=>window.opener===null),true);
+   assert.notEqual(await portalTab.locator('.account-action').getAttribute('target'),'_blank');
+   await portalTab.close();
+   if(await page.locator('.mn-account').getAttribute('open')!==null)await page.keyboard.press('Escape');
+ }
  await page.setViewportSize({width:1920,height:950});await page.goto('http://127.0.0.1:8765/members.html');assert.equal(await page.locator('.account-action').getAttribute('href'),'https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycby9aaFSajMtRy2En7lRCLTtYJExdA-vZa_WacZr8GIbqbF9038X6tcMSamzuJIgvrrZ/exec');assert.equal(await page.locator('.account-secondary,.account-back,.account-nav').count(),0);assert.equal(await page.locator('main a[href="admin.html"]').count(),0);assert.equal(await page.locator('.mn-account a[href="admin.html"]').count(),1);await page.locator('.mn-account summary').click();assert(await page.locator('.mn-account[open] a[href="admin.html"]').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('.member-ignition').count(),1);assert.equal(await page.locator('.member-ignition button').count(),0);
  for(const motion of ['no-preference','reduce']){
    await page.emulateMedia({reducedMotion:motion});
