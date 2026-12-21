@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
 (async () => {
   const browser = await chromium.launch({headless:true});
   try {
@@ -26,6 +28,8 @@ const { chromium } = require('playwright');
       const variantCount=data.reduce((n,p)=>n+Object.values(p.sizes).reduce((m,s)=>m+s.colors.length,0),0);
       assert.equal(variantCount,284);
       assert.equal(data.filter(p=>p.orderable).length,17);
+      for(const p of data){assert.match(p.image,/^\/assets\/marketplace\/products\/[a-z0-9-]+\.(?:png|jpe?g|webp|svg)$/);assert(fs.statSync(path.join(process.cwd(),'docs',p.image)).size>0,'Missing local product artwork '+p.sku);}
+      const campaigns=await page.locator('.category-card img').evaluateAll(imgs=>imgs.map(x=>x.getAttribute('src')));assert.equal(campaigns.length,4);for(const src of campaigns){assert.match(src,/^\/assets\/marketplace\/campaign-[a-z-]+\.webp$/);assert(fs.statSync(path.join(process.cwd(),'docs',src)).size>0,'Missing local campaign artwork');}
       for(const p of data)for(const s of Object.values(p.sizes))assert.equal(s.cents>0,p.orderable);
       await page.getByRole('button',{name:'Shop All Gear',exact:true}).first().click();
       assert.equal(await page.locator('#products .product').count(),24);
@@ -85,7 +89,7 @@ const { chromium } = require('playwright');
       assert.equal(overflow,false,'Marketplace page must fit '+viewport.width+'px');
       assert.deepEqual(unexpected,[],'Unexpected outgoing request');
       await page.close();
-      console.log('PASS: '+viewport.width+'px — 24 products, 284 variants, 7 disabled, quote/tax, cart replay, filters, isolated owner-only handoff and no real outbound submissions');
+      console.log('PASS: '+viewport.width+'px — 24 products, 284 variants, 7 disabled, quote/tax, cart replay, filters, local artwork, isolated owner-only handoff and no real outbound submissions');
     }
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
