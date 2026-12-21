@@ -18,4 +18,10 @@
           <button id="contact-submit" type="submit">Send Message</button>
           <p id="contact-status" role="status" aria-live="polite" style="margin:0"></p>
           <p class="fine-print">By submitting, you agree that BoneShakers Social Club may reply to your inquiry. Please do not include sensitive personal information.</p>
-        </form><p class="status" id="nativeStatus" role="status"></p></main><script>document.querySelector('form').addEventListener('submit',function(e){const f=e.currentTarget;if(f.dataset.sent){e.preventDefault();return;}if(!f.reportValidity()){e.preventDefault();return;}f.dataset.sent='1';document.getElementById('nativeStatus').textContent='Submission opened in a new tab. Check the club service response before attempting to resend.';});</script></body></html>
+        </form><p class="status" id="nativeStatus" role="status"></p></main><script>
+(()=>{const f=document.querySelector('form'),button=f.querySelector('button[type="submit"]'),phone=f.elements.phone,status=document.getElementById('nativeStatus');
+function validatePhone(){phone.setCustomValidity(!phone.value||(/^[+\d(). -]+$/.test(phone.value)&&phone.value.replace(/\D/g,'').length>=7)?'':'Enter a phone number with at least seven digits.');}
+phone.addEventListener('input',validatePhone);phone.addEventListener('change',validatePhone);
+f.addEventListener('submit',function(e){if(f.dataset.sent){e.preventDefault();return;}validatePhone();if(!f.reportValidity()){e.preventDefault();return;}f.dataset.sent='1';button.disabled=true;status.textContent='Submission opened in a new tab. Check the club service response before attempting to resend.';});
+})();
+</script></body></html>

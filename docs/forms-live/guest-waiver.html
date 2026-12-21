@@ -220,7 +220,7 @@
 
   <input
     id="guardianPhone"
-    name="guardianPhone"
+    name="guardianPhone" type="tel" inputmode="tel"
   >
 </div>
 
@@ -343,8 +343,10 @@ document.addEventListener("DOMContentLoaded", function(){
 
     input.addEventListener("input", function(){
 
-      const digits =
-        input.value.replace(/\D/g,"").slice(0,10);
+      let digits = input.value.replace(/\D/g,"");
+      if(digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1);
+      input.setCustomValidity(digits.length === 0 || digits.length === 10 ? "" : "Enter a valid 10-digit phone number.");
+      if(digits.length > 10) return;
 
       if(digits.length === 0){
 
@@ -400,7 +402,7 @@ document.addEventListener("DOMContentLoaded", function(){
   const waiverCheckRow =
     document.getElementById("waiverCheckRow");
 
-  waiverBox.addEventListener("scroll", function(){
+  function refreshWaiverRead(){
 
     const maximumScroll =
       waiverBox.scrollHeight -
@@ -432,7 +434,9 @@ document.addEventListener("DOMContentLoaded", function(){
 
     }
 
-  });
+  }
+  waiverBox.addEventListener("scroll", refreshWaiverRead);
+  window.addEventListener("resize", refreshWaiverRead);
 
   const age18OrOlder =
     document.querySelectorAll('input[name="age18OrOlder"]');
@@ -463,6 +467,7 @@ document.addEventListener("DOMContentLoaded", function(){
 
         guardianName.value = "";
         guardianPhone.value = "";
+        guardianPhone.setCustomValidity("");
 
       }
 
@@ -478,7 +483,12 @@ document.addEventListener("DOMContentLoaded", function(){
   const submitButton =
     document.getElementById("submitBtn");
 
+  let submissionState = "idle";
   function updateButton(){
+    if(submissionState !== "idle"){
+      submitButton.disabled = true;
+      return;
+    }
 
     const missing=[];
     const fieldLabels={guestFirstName:'first name',guestLastName:'last name',email:'valid email',phone:'phone number',eventName:'event',plannedEventDate:'confirmed event date',age18OrOlder:'age selection',guardianName:'parent/guardian name',guardianPhone:'guardian phone',signatureName:'signature'};
@@ -494,11 +504,13 @@ document.addEventListener("DOMContentLoaded", function(){
   form.addEventListener("change", updateButton);
 
   updateButton();
+  refreshWaiverRead();
 
   form.addEventListener("submit", function(event){
 
     event.preventDefault();
 
+    if(submissionState !== "idle") return;
     if(!form.checkValidity() || agreeWaiver.disabled || !agreeWaiver.checked){
 
       form.reportValidity();
@@ -506,8 +518,10 @@ document.addEventListener("DOMContentLoaded", function(){
 
     }
 
+    submissionState = "sending";
     submitButton.disabled = true;
     submitButton.textContent = "Submitting...";
+    document.getElementById("formStatus").textContent = "Submitting your waiver. Please wait.";
 
     const formData =
       new FormData(form);
@@ -546,12 +560,14 @@ document.addEventListener("DOMContentLoaded", function(){
     )
 
     .then(function(response){
+      if(!response.ok) throw new Error("The service response could not be verified.");
       return response.text();
     })
 
     .then(function(responseText){
 
       if(responseText.startsWith("OK")){
+        submissionState = "sent";
 
         form.classList.add("hidden");
 
@@ -566,8 +582,9 @@ document.addEventListener("DOMContentLoaded", function(){
           responseText
         );
 
-        submitButton.disabled = false;
+        submissionState = "idle";
         submitButton.textContent = "Submit Waiver";
+        updateButton();
 
       }
 
@@ -575,13 +592,10 @@ document.addEventListener("DOMContentLoaded", function(){
 
     .catch(function(error){
 
-      alert(
-        "Network Error:\n" +
-        error
-      );
-
-      submitButton.disabled = false;
+      alert("We couldn’t verify whether your waiver was received. Check for confirmation or contact the club before trying again.");
+      submissionState = "idle";
       submitButton.textContent = "Submit Waiver";
+      updateButton();
 
     });
 

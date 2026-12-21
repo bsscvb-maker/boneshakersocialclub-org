@@ -1,7 +1,7 @@
 name: Public website visual preview checks
 on:
   pull_request:
-    paths: ['docs/**', 'migration/check-visual-layout.cjs', '.github/workflows/visual-preview-checks.yml']
+    paths: ['docs/**', 'migration/check-visual-layout.cjs', 'migration/check-functional-preview.cjs', '.github/workflows/visual-preview-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
           python3 -m http.server 8765 --directory docs > /tmp/bssc-preview-server.log 2>&1 &
           for attempt in {1..10}; do curl -fsS http://127.0.0.1:8765/admin.html >/dev/null && break; sleep 1; done
           node migration/check-visual-layout.cjs
+          node migration/check-functional-preview.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
