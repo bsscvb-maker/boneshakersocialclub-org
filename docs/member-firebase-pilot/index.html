@@ -3,7 +3,7 @@
 #draft-form select,#draft-form textarea{font:inherit;border:1px solid #555;background:#161616;color:#fff;padding:10px;border-radius:6px;min-width:0;width:100%}
 #draft-form textarea{resize:vertical}
 #draft-form button{justify-self:start}
-</style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
+.nav-group{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#bcae99;margin:16px 9px 3px}.side{position:sticky;top:0;height:100vh;overflow-y:auto}.top{position:sticky;top:0;background:#171717;z-index:2}.side nav button{min-height:40px;padding:8px 10px}.side .brand img,.signin img{object-fit:contain}.hero{background:linear-gradient(105deg,rgba(20,14,11,.93),rgba(16,16,16,.7)),url('/assets/public-media/44df7a9e27d71359778c66db.jpg') center/cover}.stat strong{color:#f1d4a0}.content{max-width:1250px}.brand{margin-bottom:15px}@media(max-width:760px){.side{position:static;height:auto;max-height:65vh}.top{position:static}.nav-group{margin-top:10px}} </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
   authDomain: "bssc-members-portal.firebaseapp.com",
@@ -17,10 +17,39 @@ const sparkApiUrl = "https://script.google.com/macros/s/AKfycbxC4Bi2YvRNid9UFk_n
 const backendMode = 'spark';
 
 const root=document.getElementById('app'),club='https://boneshakersocialclub.org';
-const crest=club+'/apple-touch-icon.png';
+const crest=club+'/assets/public-media/8d4694992a84c49f04a6daa2.png';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const val=x=>esc(x==null||x===''?'Not recorded':x);
-const pages={'dashboard':'Dashboard','profile':'My Profile','card':'Membership Card','attendance':'My Attendance','dues':'Dues & Payments','announcements':'Announcements','communications':'Communications','documents':'Club Documents','settings':'Account Settings'};
+const groups=[
+ ['Overview',[['dashboard','Dashboard'],['announcements','Announcements'],['communications','Communications']]],
+ ['My membership',[['profile','My Profile'],['card','Membership Card'],['dues','Dues & Payments'],['attendance','My Attendance']]],
+ ['Club life',[['calendar','Club Calendar'],['directory','Member Directory'],['leadership','Club Leadership'],['recognition','Member Recognition'],['impact','Community Impact']]],
+ ['Club resources',[['documents','Club Documents'],['forms','Member Forms'],['training','Foundations Training'],['standards','Kutt & Patch Standards'],['history','Club History'],['voting','Voting & Surveys'],['gallery','Private Gallery']]],
+ ['Member benefits',[['sponsors','Sponsor Benefits'],['store','Club Store']]],
+ ['Support',[['contact','Contact Leadership'],['settings','Account Settings']]]
+];
+const pages=Object.fromEntries(groups.flatMap(([,items])=>items));
+const resources={
+ calendar:['View upcoming meetings, rides and community events.','/events.html','Open club calendar'],
+ leadership:['Review current club leadership.','/leadership.html','View leadership'],
+ impact:['Explore the club’s charity work.','/impact.html','View community impact'],
+ training:['Open the existing Foundations Training service. Training records and sign-in remain separate.','https://bsscvb-maker.github.io/bsscportal/training/','Open training'],
+ standards:['Review the existing club code of conduct.','/code-of-conduct.html','Read club standards'],
+ history:['Learn more about the history of the club.','/history.html','View club history'],
+ sponsors:['Browse current ride partners. Private discount information is not connected.','/ride-partners.html','View ride partners'],
+ store:['Browse the public marketplace. Private member inventory is not yet connected.','/marketplace.html','Open club store'],
+ contact:['Use the club’s existing contact channel.','/contact.html','Contact the club'],
+ directory:['Private directory records have not been connected.'],
+ recognition:['Approved member recognition records have not been connected.'],
+ forms:['Approved private member forms have not been connected.'],
+ voting:['No authorized ballot or survey is connected.'],
+ gallery:['Approved private media has not been connected.']
+};
+function sectionNav(nav,page){
+ const btn=(key,label)=>'<button data-route="'+key+'" '+(key===page?'aria-current="page"':'')+'>'+esc(label)+'</button>';
+ return groups.map(([label,items])=>'<h3 class="nav-group">'+esc(label)+'</h3>'+items.map(([key,title])=>btn(key,title)).join('')).join('')+(nav.admin?'<h3 class="nav-group">Administration</h3>'+btn('admin',nav.admin):'');
+}
+
 let auth,authSDK,session=null,viewEpoch=0,refreshSequence=0;
 function signInPage(status=''){
  root.innerHTML='<section class="signin"><img src="'+crest+'" alt="Club crest"><h1>Member login</h1><p>Use your approved roster email and password.</p><form id="login"><label>Email<input required name="email" type="email" autocomplete="username"></label><label>Password<input required name="password" type="password" autocomplete="current-password"></label><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><p role="status" class="status">'+esc(status)+'</p><p class="muted">Private development: account setup and password-reset emails are disabled.</p><a href="'+club+'">Return to public website</a></section>';
@@ -79,12 +108,13 @@ function render(){
  else if(page==='communications')content='<h1>Communications</h1><div class="panel"><p>Authenticated opens may be recorded. Opening does not establish reading or understanding.</p>'+messages(session.communications,true)+'<div id="message-detail"></div></div>';
  else if(page==='documents')content='<h1>Club Documents</h1><div class="panel">Protected attachment access is not configured. No files are published.</div>';
  else if(page==='settings')content='<h1>Account Settings</h1><div class="panel">Password-reset email delivery is disabled during private testing.</div>';
+ else if(Object.hasOwn(resources,page)){const [description,path,caption]=resources[page];content='<h1>'+esc(pages[page])+'</h1><div class="panel"><p>'+esc(description)+'</p>'+(path?'<a class="button" href="'+esc(path.startsWith('https://')?path:club+path)+'" target="_blank" rel="noopener noreferrer">'+esc(caption)+'</a>':'<p class="muted">This section remains private and will be enabled once the official data source has been verified.</p>')+'</div>';}
  else if(page==='admin'&&session.sparkReadOnly)content='<h1>Administration</h1>'+(session.profileRequestsEnabled?'<div class="panel"><h2>Profile change requests</h2><p>Approval records a decision only. Official records remain unchanged.</p><div id="requests">Loading…</div></div>':'')+'<div class="panel"><h2>Private pilot account access</h2><p>Read-only grant registry. No account changes or notifications are enabled.</p><div id="account-status" role="status"></div><div id="account-list">Loading…</div></div>'+(session.communicationDraftsEnabled?'<div class="panel"><h2>Private communication drafts</h2><p>Draft only; nothing is published or sent.</p><form id="spark-draft-form"><label>Type<select name="kind"><option value="announcement">Announcement</option><option value="communication">Communication</option></select></label><label>Subject<input required name="subject" maxlength="120"></label><label>Message<textarea name="body" required maxlength="1800" rows="5"></textarea></label><label>Pilot audience<select name="recipientUids" multiple required size="5"></select></label><button disabled class="primary">Save private draft</button></form><p id="draft-status" role="status"></p><div id="draft-list">Loading…</div></div>':'');
  else if(page==='admin')content='<h1>Administration</h1><div class="panel admin-box"><h2>Profile requests</h2><p>Review only. Approval records the decision without altering official club records.</p><div id="requests" role="status">Loading…</div></div><div class="panel"><h2>Communication engagement</h2><p>Authenticated message openings only; not proof of reading. Unopened recipients are not inferred.</p><div id="engagement-list" role="status">Loading…</div><div id="engagement-detail" role="status"></div></div><div class="panel"><h2>Portal account access</h2><p>Revoking access disables the portal grant, not the official membership record.</p><div id="account-status" role="status"></div><div id="account-list">Loading…</div></div><div class="panel"><h2>Communication drafts</h2><p>Drafts are private to administrators. No messages or email notifications will be sent.</p><form id="draft-form"><label>Type<select name="kind"><option value="announcement">Announcement</option><option value="communication">Communication</option></select></label><label>Subject<input name="subject" required maxlength="150"></label><label>Message<textarea name="body" required maxlength="3000" rows="6"></textarea></label><button class="primary">Save private draft</button></form><p id="draft-status" role="status"></p><div id="draft-list">Loading…</div></div>';
- root.innerHTML='<div class="app-shell"><aside class="side"><div class="brand"><img src="'+crest+'" alt="Club crest"><strong>BoneShakers<br>Social Club</strong></div><nav aria-label="Member navigation">'+Object.entries(nav).map(([k,v])=>'<button data-route="'+k+'" '+(k===page?'aria-current="page"':'')+'>'+v+'</button>').join('')+'</nav></aside><div class="main"><header class="top"><button class="toggle" type="button" aria-expanded="false">Menu</button><small>MEMBERS ONLY / '+nav[page]+'</small><div class="actions"><a class="button" href="'+club+'">Public website</a><button id="logout">Sign out</button></div></header><div class="content">'+(session.sparkReadOnly?'<p class="status">Private Spark pilot. Official records remain read-only; publishing and notifications are disabled.</p>':'')+content+'</div><footer class="footer">Private development · BoneShakers Social Club · Virginia Beach, VA</footer></div></div>';
+ root.innerHTML='<div class="app-shell"><aside class="side"><div class="brand"><img src="'+crest+'" alt="Club crest"><strong>BoneShakers<br>Social Club</strong></div><nav aria-label="Member navigation">'+sectionNav(nav,page)+'</nav></aside><div class="main"><header class="top"><button class="toggle" type="button" aria-expanded="false">Menu</button><small>MEMBERS ONLY / '+nav[page]+'</small><div class="actions"><a class="button" href="'+club+'">Public website</a><button id="logout">Sign out</button></div></header><div class="content">'+(session.sparkReadOnly?'<p class="status">Private Spark pilot. Official records remain read-only; publishing and notifications are disabled.</p>':'')+content+'</div><footer class="footer">Private development · BoneShakers Social Club · Virginia Beach, VA</footer></div></div>';
  root.querySelector('.toggle').onclick=e=>{const side=root.querySelector('.side');side.classList.toggle('open');e.target.setAttribute('aria-expanded',String(side.classList.contains('open')));};
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);
- root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;});
+ root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;root.querySelector('.side').classList.remove('open');root.querySelector('.toggle').setAttribute('aria-expanded','false');});
  const form=root.querySelector('#profile-form');
  if(form&&session.sparkReadOnly&&!session.profileRequestsEnabled){form.querySelectorAll('input,button').forEach(el=>el.disabled=true);root.querySelector('#profile-status').textContent='Private Spark pilot is read-only.';}
  if(form&&(!session.sparkReadOnly||session.profileRequestsEnabled))form.onsubmit=async e=>{e.preventDefault();const changes={};for(const [k,v] of new FormData(form))if(v.trim()!==String(p[k]||'').trim())changes[k]=v;const status=root.querySelector('#profile-status');if(!Object.keys(changes).length){status.textContent='No changes submitted.';return;}try{form.querySelector('button').disabled=true;session.pendingProfileRequest=await api('/profile-requests',changes);render();}catch(err){status.textContent=err.message;form.querySelector('button').disabled=false;}};
