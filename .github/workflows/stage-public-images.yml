@@ -24,7 +24,7 @@ jobs:
           class SameHost(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
                   parsed = urllib.parse.urlsplit(newurl)
-                  if parsed.scheme != 'https' or parsed.hostname != 'm.groupme.com':
+                  if parsed.scheme != 'https' or parsed.hostname not in ('m.groupme.com', 'cdn2.groupme.com'):
                       raise ValueError('Unapproved redirect')
                   return super().redirect_request(req, fp, code, msg, headers, newurl)
           out = pathlib.Path('docs/assets/public-media')
