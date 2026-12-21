@@ -31,7 +31,7 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
      assert(nav.scroll<=nav.client+1, file+' header overflows at '+width);
    }
  }
- console.log('PASS shared masthead on all 23 pages at desktop and mobile widths');
+ console.log('PASS shared masthead on all public pages at desktop and mobile widths');
  const comparePages=['about','bike-night','bikes-for-tykes','code-of-conduct','contact','events','gallery','guest-waiver','history','impact','index','join','leadership','marketplace','request-event-support','request-funding','ride-partners','signature-rides','sponsors','volunteer'];
  for(const name of comparePages){
    await page.goto('http://127.0.0.1:8765/'+name+'.html');
@@ -66,5 +66,18 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    }
  }
  console.log('PASS 20 social footers; seven edited page layouts at 1920, 390 and 320; existing application, checkout and donation destinations');
+ for(const width of [1920,390,320]){
+   await page.setViewportSize({width,height:900});
+   await page.goto('http://127.0.0.1:8765/bft-donation-thank-you.html');
+   const card=page.locator('.thank-you');
+   const rect=await card.evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,scroll:el.scrollWidth,client:el.clientWidth}));
+   assert(rect.left>=0&&rect.right<=width+1&&rect.scroll<=rect.client+1,JSON.stringify({width,...rect}));
+   assert.equal(await card.locator('form').count(),0);
+   assert.equal(await card.locator('a').first().getAttribute('href'),'https://boneshakerssocialclub.com/bft-donation-thank-you');
+   assert.equal(await card.locator('a').last().getAttribute('href'),'index.html');
+   assert(await card.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0));
+   await page.screenshot({path:'visual-results/thank-you-'+width+'.png',fullPage:true});
+ }
+ console.log('PASS thank-you layout and fallback at desktop and mobile widths; no receipt submitted');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -43,8 +43,8 @@
     },
     {
       "old_path": "/bft-donation-thank-you",
-      "new_path": null,
-      "status": "hold_unmapped_or_restricted"
+      "new_path": "/bft-donation-thank-you.html",
+      "status": "hold_legacy_dependency"
     },
     {
       "old_path": "/request-event-support",
