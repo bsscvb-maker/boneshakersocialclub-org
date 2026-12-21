@@ -10,7 +10,7 @@ PORTAL = "https://bsscvb-maker.github.io/bsscportal/"
 MEMBER_TRAINING = "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz5mh45avqAvKNf7b-0OFvU46_MllMjwXyfGOJwtW0qUwpAA5rQZyKAImq5NAGDSniu/exec"
 DONATE = "https://www.paypal.com/donate/?hosted_button_id=M8DNYNXEF5CSW"
 PAYPAL = {DONATE, *("https://www.paypal.com/ncp/payment/" + k for k in ("UH8MQU6BXM4RJ", "KLTUG42YR8PML", "CNCP4YM3U7GCU", "CVVPZ9AEARFGS"))}
-LEGACY = {"contact": "contact", "sponsors": "sponsor", "volunteer": "volunteer-with-bssc", "guest-waiver": "guest-waiver", "request-funding": "request-funding", "request-event-support": "request-event-support", "marketplace": "marketplace", "join": "join-the-boneshakers-1"}
+LEGACY = {"contact": "contact", "sponsors": "sponsor", "volunteer": "volunteer-with-bssc", "guest-waiver": "guest-waiver", "request-funding": "request-funding", "request-event-support": "request-event-support", "marketplace": "marketplace", "join": "join-the-boneshakers-1", "bft-donation-thank-you": "bft-donation-thank-you"}
 class Page(HTMLParser):
     def __init__(self):
         super().__init__(); self.hrefs = set(); self.forms = 0; self.robots = set(); self.in_nav = False; self.nav_links = []; self.admin_links = 0
@@ -100,7 +100,7 @@ for route in routes:
         assert status.startswith("hold_"), f"Unexpected route status: {status}"
 for local, remote in LEGACY.items():
     assert any(r["old_path"] == "/" + remote and r["status"] == "hold_legacy_dependency" for r in routes), f"Legacy service must remain held: {remote}"
-print(f"PASS: {len(pages)} public pages; {len(live_forms)} standalone forms; 8 service fallbacks; 5 approved PayPal links; {len(routes)} old routes classified ({len(candidates)} candidates, {len(routes)-len(candidates)} held); no forms submitted or network calls made.")
+print(f"PASS: {len(pages)} public pages; {len(live_forms)} standalone forms; {len(LEGACY)} service fallbacks; 5 approved PayPal links; {len(routes)} old routes classified ({len(candidates)} candidates, {len(routes)-len(candidates)} held); no forms submitted or network calls made.")
 
 # Validate every literal local page/media reference, not only the navigation.
 # Root-relative, relative, encoded and versioned URLs are resolved as a browser
