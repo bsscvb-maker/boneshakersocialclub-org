@@ -1,0 +1,44 @@
+name: Member domain synthetic UI
+on:
+  push:
+    branches: ['staging/club-domain-portals']
+    paths:
+      - 'docs/member-login/**'
+      - 'docs/members/**'
+      - 'docs/assets/js/member-*.mjs'
+      - 'docs/assets/css/member-*.css'
+      - 'docs/assets/js/site-navigation.js'
+      - 'docs/assets/css/site-navigation.css'
+      - 'migration/portal-domain/**'
+      - '.github/workflows/member-domain-synthetic.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run existing relay and auth tests
+        run: node --test migration/portal-domain/portal.test.mjs
+      - name: Prepare isolated test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bssc-ui" --no-save playwright@1.51.1
+          "$RUNNER_TEMP/bssc-ui/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test synthetic dashboard at desktop and mobile widths
+        env:
+          NODE_PATH: ${{ runner.temp }}/bssc-ui/node_modules
+          SCREEN_DIR: ${{ runner.temp }}/bssc-synthetic-screens
+        run: |
+          mkdir -p "$SCREEN_DIR"
+          node --test migration/portal-domain/dashboard-ui.test.cjs
+      - name: Retain fictional-data layout review images
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-member-layout-review
+          path: ${{ runner.temp }}/bssc-synthetic-screens/*.png
+          retention-days: 1
+          if-no-files-found: error
