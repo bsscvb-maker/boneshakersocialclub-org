@@ -29,6 +29,9 @@ const path = require('node:path');
       assert.equal(variantCount,284);
       assert.equal(data.filter(p=>p.orderable).length,17);
       for(const p of data){assert.match(p.image,/^\/assets\/marketplace\/products\/[a-z0-9-]+\.(?:png|jpe?g|webp|svg)$/);assert(fs.statSync(path.join(process.cwd(),'docs',p.image)).size>0,'Missing local product artwork '+p.sku);}
+      const colorArtwork=data.flatMap(p=>Object.entries(p.colorImages||{}).map(([color,src])=>({sku:p.sku,color,src})));
+      assert.equal(colorArtwork.length,41);assert.equal(new Set(colorArtwork.map(x=>x.src)).size,41);
+      for(const item of colorArtwork){assert.match(item.src,/^\/assets\/marketplace\/products\/[a-z0-9-]+\.(?:png|jpe?g|webp|svg)$/);assert(fs.statSync(path.join(process.cwd(),'docs',item.src)).size>0,'Missing color artwork '+item.sku+' '+item.color);}
       const campaigns=await page.locator('.category-card img').evaluateAll(imgs=>imgs.map(x=>x.getAttribute('src')));assert.equal(campaigns.length,4);for(const src of campaigns){assert.match(src,/^\/assets\/marketplace\/campaign-[a-z-]+\.webp$/);assert(fs.statSync(path.join(process.cwd(),'docs',src)).size>0,'Missing local campaign artwork');}
       for(const p of data)for(const s of Object.values(p.sizes))assert.equal(s.cents>0,p.orderable);
       await page.getByRole('button',{name:'Shop All Gear',exact:true}).first().click();
@@ -38,6 +41,15 @@ const path = require('node:path');
       const blocked=page.locator('[data-sku="visor"]');
       assert.equal(await blocked.locator('.add').isDisabled(),true);
       assert.match(await blocked.locator('.price').innerText(),/price pending/i);
+      for(const item of colorArtwork){
+        const product=page.locator('[data-sku="'+item.sku+'"]');
+        const swatch=product.locator('.color-swatch[data-color="'+item.color+'"]');
+        await swatch.click();
+        assert.equal(await swatch.getAttribute('aria-pressed'),'true');
+        assert.equal(await product.locator('img').getAttribute('src'),item.src);
+        assert.equal(await product.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true);
+      }
+      assert.equal(await blocked.locator('.add').isDisabled(),true,'Unpriced visor must remain unavailable after color selection');
       const pin=page.locator('[data-sku="big-lick-pin"]');
       assert.equal(await pin.locator('.price').innerText(),'$20.00');
       await pin.locator('.add').click();
@@ -66,7 +78,7 @@ const path = require('node:path');
       const tee=page.locator('[data-sku="mens-short-sleeve"]');
       await tee.getByLabel("Men's Short Sleeve T-Shirt size").selectOption("2XL");
       assert.equal(await tee.locator('.price').innerText(),'$30.00');
-      await tee.getByLabel("Men's Short Sleeve T-Shirt color").selectOption("Red");
+      await tee.getByRole("button",{name:"Red",exact:true}).click();
       await tee.getByLabel("Men's Short Sleeve T-Shirt quantity").fill("2");
       await tee.locator('.add').click();
       await tee.locator('.add').click();
@@ -89,7 +101,7 @@ const path = require('node:path');
       assert.equal(overflow,false,'Marketplace page must fit '+viewport.width+'px');
       assert.deepEqual(unexpected,[],'Unexpected outgoing request');
       await page.close();
-      console.log('PASS: '+viewport.width+'px — 24 products, 284 variants, 7 disabled, quote/tax, cart replay, filters, local artwork, isolated owner-only handoff and no real outbound submissions');
+      console.log('PASS: '+viewport.width+'px — 24 products, 284 variants, 7 disabled, quote/tax, cart replay, filters, 41 color artworks, local artwork, isolated owner-only handoff and no real outbound submissions');
     }
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
