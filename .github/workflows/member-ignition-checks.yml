@@ -1,0 +1,29 @@
+name: Member login ignition checks
+on:
+  pull_request:
+    paths: ['docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', '.github/workflows/member-ignition-checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Test login UI using isolated Firebase mock
+        env:
+          IGNITION_ENGINE: ${{ matrix.engine }}
+        run: |
+          python3 -m http.server 8765 --directory docs > /tmp/bssc-member-server.log 2>&1 &
+          for attempt in {1..10}; do curl -fsS http://127.0.0.1:8765/member-login/ >/dev/null && break; sleep 1; done
+          node migration/check-member-ignition.cjs
