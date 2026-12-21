@@ -63,8 +63,13 @@ assert "members.html" in pages["admin"].hrefs, "Missing member entry point"
 for name in ("members", "admin"):
     assert (ROOT / "assets/css/account.css").is_file(), "Missing shared account styling"
     assert "assets/css/account.css" in (ROOT / (name + ".html")).read_text(encoding="utf-8"), "Missing account stylesheet"
-for local, remote in LEGACY.items():
-    assert "https://boneshakerssocialclub.com/" + remote in pages[local].hrefs, f"Missing existing service fallback: {local}"
+for path in ROOT.rglob("*.html"):
+    markup = path.read_text(encoding="utf-8")
+    assert not re.search(r"https?://(?:www\.)?boneshakerssocialclub\.com(?:[/:?#\"']|$)", markup, re.I), f"Old website reference on {path.name}"
+assert "contact.html" in pages["join"].hrefs
+assert "contact.html" in pages["code-of-conduct"].hrefs
+assert "forms-live/contact.html" in pages["bft-donation-thank-you"].hrefs
+assert "/marketplace-preview/?category=All%20Gear" in pages["marketplace"].hrefs
 assert PAYPAL <= pages["sponsors"].hrefs, "Missing sponsorship/donation link"
 assert {"contact.html", "volunteer.html", "sponsors.html", "guest-waiver.html", "request-funding.html", "request-event-support.html", "join.html", "code-of-conduct.html"} <= pages["forms"].hrefs
 # Standalone forms are intentionally outside the public-page no-form rule.
@@ -107,7 +112,7 @@ for route in routes:
         assert status.startswith("hold_"), f"Unexpected route status: {status}"
 for local, remote in LEGACY.items():
     assert any(r["old_path"] == "/" + remote and r["status"] == "hold_legacy_dependency" for r in routes), f"Legacy service must remain held: {remote}"
-print(f"PASS: {len(pages)} public pages; {len(live_forms)} standalone forms; {len(LEGACY)} service fallbacks; 5 approved PayPal links; {len(routes)} old routes classified ({len(candidates)} candidates, {len(routes)-len(candidates)} held); no forms submitted or network calls made.")
+print(f"PASS: {len(pages)} public pages; {len(live_forms)} standalone forms; no old-site links; 5 approved PayPal links; {len(routes)} old routes classified ({len(candidates)} candidates, {len(routes)-len(candidates)} held); no forms submitted or network calls made.")
 
 # Validate every literal local page/media reference, not only the navigation.
 # Root-relative, relative, encoded and versioned URLs are resolved as a browser
