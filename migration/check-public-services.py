@@ -34,11 +34,11 @@ for path in sorted(ROOT.glob("*.html")):
     page = Page(); page.feed(markup); pages[path.stem] = page
     if path.name == "members.html":
         # The public menu now opens the existing authenticated Firebase form directly.
-        assert page.hrefs == {"/member-firebase-pilot/"}, "Member entry must have one local login destination"
+        assert page.hrefs == {"/member-login/"}, "Member entry must have one local login destination"
         assert page.forms == 0 and {"noindex", "nofollow", "noarchive"} <= page.robots
-        assert 'http-equiv="refresh" content="0; url=/member-firebase-pilot/"' in markup
-        assert 'location.replace("/member-firebase-pilot/")' in markup and "no-referrer" in markup
-        assert (ROOT / "member-firebase-pilot/index.html").is_file(), "Missing private Firebase login"
+        assert 'http-equiv="refresh" content="0; url=/member-login/"' in markup
+        assert 'location.replace("/member-login/")' in markup and "no-referrer" in markup
+        assert (ROOT / "member-login/index.html").is_file(), "Missing private Firebase login"
         continue
     nav = re.search(r'<nav id="bssc-migration-nav"[^>]*>.*?</nav>', markup, re.S).group()
     assert "<summary>More</summary>" not in nav, f"Obsolete More dropdown on {path.name}"
@@ -181,7 +181,7 @@ assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N
 member_source = (ROOT / "members.html").read_text(encoding="utf-8")
 assert "Administrator preview" not in member_source and "Continue to secure member sign-in" not in member_source
 assert "Administration" not in member_source, "No administrator selection in the member login route"
-firebase_source = (ROOT / "member-firebase-pilot/index.html").read_text(encoding="utf-8")
+firebase_source = (ROOT / "member-login/index.html").read_text(encoding="utf-8")
 assert "signInWithEmailAndPassword" in firebase_source and "getIdToken()" in firebase_source, "Private login must remain authenticated"
 for path in ROOT.rglob("*.html"):
     if path not in (standalone_path, ROOT / "members.html"):
