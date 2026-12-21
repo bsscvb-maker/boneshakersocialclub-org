@@ -15,7 +15,7 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    if(width>980)assert(metrics.copy.x<metrics.photo.x);else assert(metrics.photo.y<metrics.copy.y);
    if(width>1180){await page.locator('.mn-account summary').click();assert(await page.locator('.mn-account[open] a[href="admin.html"]').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('.mn-account').getAttribute('open'),null)}
    else{await page.locator('.mn-toggle').click();await page.locator('.mn-account summary').click();assert(await page.locator('.mn-account[open] a[href="members.html"]').isVisible());await page.keyboard.press('Escape');await page.keyboard.press('Escape');assert.equal(await page.locator('.mn-toggle').getAttribute('aria-expanded'),'false')}
-   assert.equal(await page.locator('.account-action').getAttribute('href'),'https://bsscvb-maker.github.io/bsscportal/');
+   assert.equal(await page.locator('.account-action').getAttribute('href'),'https://bsscvb-maker.github.io/bsscportal/?reauth=1');
    if(width===1920||width===390)await page.screenshot({path:'visual-results/admin-'+width+'.png',fullPage:true});
    console.log('PASS',width, 'no horizontal overflow; menu and administration handoff');
  }

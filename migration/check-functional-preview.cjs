@@ -132,7 +132,7 @@ const eventually = async (fn, message) => {
     await visit('members.html');
     assert((await page.locator('.account-action').getAttribute('href')).startsWith('https://script.google.com/'));
     await visit('admin.html');
-    assert.equal(await page.locator('.account-action').getAttribute('href'),'https://bsscvb-maker.github.io/bsscportal/');
+    assert.equal(await page.locator('.account-action').getAttribute('href'),'https://bsscvb-maker.github.io/bsscportal/?reauth=1');
     console.log('PASS desktop and mobile navigation; rides toggle; history filter and modal; volunteer handoff; impact download; checkout and account link destinations');
 
     // Native contact and volunteer forms: browser validation and single fixture
