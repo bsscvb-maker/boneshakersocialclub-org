@@ -1,0 +1,42 @@
+name: One-time product color image import (read only)
+on:
+  pull_request:
+    paths: ['.github/workflows/marketplace-color-import.yml']
+permissions:
+  contents: read
+jobs:
+  bundle-public-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Download original club-owned public photos
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, pathlib, json, hashlib, concurrent.futures
+          files = json.loads(r'''[{"sku":"mens-short-sleeve-red","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/AF058131-4096-486E-91A4-92477D96CD71.png"},{"sku":"mens-short-sleeve-white","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/D0090C89-D2FA-447A-AEBC-F3605E4776DA.png"},{"sku":"mens-short-sleeve-gray","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/EE3754E1-389B-4F46-9377-41E67D76DC2E.png"},{"sku":"mens-long-sleeve-red","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/0A111455-BAA1-4F6F-B462-1DAA284BCDD8.png"},{"sku":"mens-long-sleeve-white","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/38F30EA0-EEF4-4715-A37D-3772CF6AAF23.png"},{"sku":"mens-long-sleeve-gray","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/4B61E91F-EBAF-4116-8B2A-E7200F06BED0.png"},{"sku":"mens-tank-red","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/ChatGPT%20Image%20Aug%203%2C%202026%2C%2007_13_10%20PM.png"},{"sku":"mens-tank-white","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/ChatGPT%20Image%20Aug%203%2C%202026%2C%2007_15_12%20PM.png"},{"sku":"mens-tank-gray","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/ChatGPT%20Image%20Aug%203%2C%202026%2C%2007_13_56%20PM.png"},{"sku":"mens-pullover-hoodie-red","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/Red.png"},{"sku":"mens-pullover-hoodie-white","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/9AED0176-58DE-4E72-8670-09EF17DBEBAD.png"},{"sku":"mens-pullover-hoodie-gray","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/8687855A-CF3D-4F45-9E37-B63BF396E78C.png"},{"sku":"mens-zip-hoodie-red","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/85B5D86F-A882-4C7E-85D6-8B3AF3D43058.png"},{"sku":"mens-zip-hoodie-white","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/9E4A8164-80F7-4357-A9E0-A26A477DB7D5.png"},{"sku":"mens-zip-hoodie-gray","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/69049BDD-4997-4286-B9FF-9F27560722E6.png"},{"sku":"womens-vneck-red","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/0D5692E1-1DA8-4403-80CA-5865ABE76787.png"},{"sku":"womens-vneck-white","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/86B0E235-539C-48EB-9C94-537C8F5349A4.png"},{"sku":"womens-vneck-gray","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/D2CE0FF3-A5CC-4244-AA2D-DBE7AEB3B3D8.png"},{"sku":"womens-racerback-red","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/ChatGPT%20Image%20Aug%2031%2C%202026%2C%2005_07_37%20PM.png"},{"sku":"womens-racerback-white","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/ChatGPT%20Image%20Aug%2031%2C%202026%2C%2005_08_40%20PM.png"},{"sku":"womens-racerback-gray","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/ChatGPT%20Image%20Aug%2031%2C%202026%2C%2005_09_42%20PM.png"},{"sku":"womens-vneck-long-sleeve-red","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/42BA72E5-EFCC-47B1-93FC-5DA309441194.png"},{"sku":"womens-vneck-long-sleeve-white","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/EB875EC2-325F-4ADB-9F61-FAF2F7859416.png"},{"sku":"womens-vneck-long-sleeve-gray","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/C08E0AB2-FE81-411B-8DDE-DA2572DD26AD.png"},{"sku":"flexfit-hat-red","url":"https://bsscvb-maker.github.io/bsscportal/assets/marketplace/flexfit-red-20261027-black.jpg"},{"sku":"flexfit-hat-white","url":"https://bsscvb-maker.github.io/bsscportal/assets/marketplace/flexfit-white-20261027-black.jpg"},{"sku":"flexfit-hat-gray","url":"https://bsscvb-maker.github.io/bsscportal/assets/marketplace/flexfit-gray-20261027-black.jpg"},{"sku":"beanie-red","url":"https://bsscvb-maker.github.io/bsscportal/assets/marketplace/beanie-red-20261027-black.jpg"}]''')
+          dest = pathlib.Path("marketplace-color-variants")
+          dest.mkdir(exist_ok=True)
+          def fetch(item):
+              r = urllib.request.Request(item["url"],headers={"User-Agent":"Mozilla/5.0"})
+              with urllib.request.urlopen(r,timeout=40) as response:
+                  content = response.read(16*1024*1024+1)
+              assert 0 < len(content) <= 16*1024*1024, item["sku"]
+              if content.startswith(b"\x89PNG\r\n\x1a\n"): ext=".png"
+              elif content.startswith(b"\xff\xd8"): ext=".jpg"
+              elif content.startswith(b"RIFF") and content[8:12]==b"WEBP": ext=".webp"
+              else: raise ValueError("Unexpected image content: "+item["sku"])
+              filename = item["sku"]+ext
+              (dest/filename).write_bytes(content)
+              return {"sku":item["sku"],"filename":filename,"bytes":len(content),"sha256":hashlib.sha256(content).hexdigest(),"source":item["url"]}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              manifest=list(pool.map(fetch,files))
+          (dest/"manifest.json").write_text(json.dumps(manifest,indent=2))
+          print(f"Verified {len(manifest)} original public images ({sum(x['bytes'] for x in manifest)} bytes)")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bssc-marketplace-color-variants
+          path: marketplace-color-variants/
+          if-no-files-found: error
+          retention-days: 2
