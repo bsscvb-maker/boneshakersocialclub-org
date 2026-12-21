@@ -13,11 +13,11 @@
 #bssc-migration-nav summary::after{content:"";width:0;height:0;border:5px solid transparent;border-top-color:currentColor;border-bottom:0}
 #bssc-migration-nav details[open]>summary::after{transform:rotate(180deg)}
 #bssc-migration-nav details{position:relative}
-#bssc-migration-nav details>div{position:absolute;top:100%;right:0;min-width:220px;background:#101010;border:1px solid #333;padding:6px;box-shadow:0 5px 20px #0008}
+#bssc-migration-nav details>div{position:absolute;top:100%;right:0;min-width:220px;background:#000;border:1px solid #333;padding:6px;box-shadow:0 5px 20px #0008}
 #bssc-migration-nav details>div>a{display:block;padding:11px 12px;white-space:nowrap;font-size:14px;font-weight:400;letter-spacing:0}
 #bssc-migration-nav a:hover,#bssc-migration-nav summary:hover{color:#ddd}
 #bssc-migration-nav .mn-links [aria-current=page]{font-weight:750;color:#fff}
-#bssc-migration-nav details>div>a[aria-current=page]{background:#272727}
+#bssc-migration-nav details>div>a[aria-current=page]{background:#000}
 #bssc-migration-nav .mn-account{margin-left:38px}
 #bssc-migration-nav .mn-account>summary{min-width:44px;min-height:44px;justify-content:center}
 #bssc-migration-nav .mn-account>summary::after{display:none}
@@ -29,7 +29,7 @@
 #bssc-migration-nav .mn-toggle{display:none;border:0;background:transparent;color:#fff;padding:10px;min-width:48px;min-height:48px;border-radius:8px;cursor:pointer}
 #bssc-migration-nav .mn-toggle span{display:block;width:25px;height:3px;margin:4px auto;border-radius:4px;background:currentColor}
 #bssc-migration-nav .mn-toggle:focus-visible,#bssc-migration-nav a:focus-visible,#bssc-migration-nav summary:focus-visible{outline:3px solid #f1cf6f;outline-offset:3px}
-#bssc-preview-note{background:#101010;color:#bbb;padding:5px 12px;text-align:center;font:12px/1.4 Verdana,sans-serif}
+#bssc-preview-note{background:#000;color:#bbb;padding:5px 12px;text-align:center;font:12px/1.4 Verdana,sans-serif}
 #bssc-preview-note a{color:#eee;text-decoration:underline}
 @media(max-width:1380px) and (min-width:1181px){
   #bssc-migration-nav .mn-inner{padding-inline:24px;gap:15px}
@@ -41,12 +41,12 @@
 @media(max-width:1180px){
   #bssc-migration-nav .mn-inner{min-height:0;padding:12px 20px 7px;gap:8px;align-items:center;flex-wrap:wrap}
   #bssc-migration-nav .mn-logo{width:78px;height:78px}
-  #bssc-migration-nav .mn-links{flex-basis:100%;flex-direction:column;align-items:stretch;gap:0;background:#080808;margin:0}
+  #bssc-migration-nav .mn-links{flex-basis:100%;flex-direction:column;align-items:stretch;gap:0;background:#000;margin:0}
   #bssc-migration-nav.nav-ready .mn-toggle{display:block;margin-left:auto}
   #bssc-migration-nav.nav-ready .mn-links{display:none}
   #bssc-migration-nav.nav-ready.menu-open .mn-links{display:flex;padding:8px 0 12px}
   #bssc-migration-nav .mn-links>a,#bssc-migration-nav .mn-links summary{display:flex;justify-content:space-between;padding:13px 10px;border-bottom:1px solid #252525;font-size:16px;line-height:1.35}
-  #bssc-migration-nav .mn-links details>div{position:static;padding:0 0 4px 15px;border:0;background:#101010;box-shadow:none}
+  #bssc-migration-nav .mn-links details>div{position:static;padding:0 0 4px 15px;border:0;background:#000;box-shadow:none}
   #bssc-migration-nav .mn-links details>div>a{padding:12px 10px;white-space:normal;font-size:15px}
   #bssc-migration-nav .mn-account{margin-left:0}
   #bssc-migration-nav .mn-account>summary{justify-content:space-between}
@@ -81,7 +81,7 @@
 #bssc-legacy-social a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #bssc-legacy-social .legacy-riderclubs{margin-top:12px;font-size:13px;text-decoration:underline}
 /* Public membership overview, separate from the protected application. */
-.bssc-join-phases{box-sizing:border-box;width:100%;padding:24px 12px;background:#111;color:#fff;font:400 clamp(.92rem,.86rem + .3vw,1rem)/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+.bssc-join-phases{box-sizing:border-box;width:100%;padding:24px 12px;background:#000;color:#fff;font:400 clamp(.92rem,.86rem + .3vw,1rem)/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
 .bssc-join-phases *{box-sizing:border-box}
 .bssc-join-phases .phase-wrap{max-width:940px;margin:auto}
 .bssc-join-phases h1{font:700 clamp(1.4rem,1.2rem + 1.5vw,2rem)/1.25 system-ui,-apple-system,Segoe UI,Arial,sans-serif;text-align:center;color:#fff;margin:0 0 .35rem;padding-bottom:.5rem;letter-spacing:.3px}
@@ -90,7 +90,7 @@
 .bssc-join-phases .phase-kicker{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;justify-content:center;margin:12px 0 18px;color:#cfcfcf;font-size:.95rem;text-align:center}
 .bssc-join-phases .phase-badge{display:inline-flex;font-size:.82rem;background:#c1352e14;border:1px solid #c1352e;border-radius:999px;padding:.25rem .6rem;color:#fff}
 .bssc-join-phases .phase-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 22px}
-.bssc-join-phases .phase-step{background:#0b0b0b;border:1px solid #333;border-radius:12px;padding:12px;position:relative;min-width:0}
+.bssc-join-phases .phase-step{background:#000;border:1px solid #333;border-radius:12px;padding:12px;position:relative;min-width:0}
 .bssc-join-phases .phase-step::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:#c1352e;border-radius:12px 12px 0 0}
 .bssc-join-phases .phase-step h3{font-size:clamp(1.05rem,1rem + .35vw,1.125rem);margin:0 0 .35rem;color:#fff}
 .bssc-join-phases .phase-step small{color:#cfcfcf}
@@ -115,7 +115,7 @@
 .preview-service .service-crest{display:block;max-width:100%;width:104px;height:104px;object-fit:contain;margin:0 auto 12px}
 .preview-service .service-kicker{font-size:.95rem;color:#d8d8d8;margin:6px 0}
 .preview-service .service-subtitle{font-size:clamp(1.12rem,2vw,1.35rem);font-weight:700;margin:0 auto 10px;color:#fff}
-.preview-service .service-guidance{padding:18px 22px;background:#171717;border:1px solid #444;border-left:4px solid #c1352e;border-radius:10px;margin:18px 0}
+.preview-service .service-guidance{padding:18px 22px;background:#000;border:1px solid #444;border-left:4px solid #c1352e;border-radius:10px;margin:18px 0}
 .preview-service .service-guidance h2{font-size:1.25rem;margin:0 0 12px}
 .preview-service .service-guidance ul{margin:0;padding-left:20px}
 .preview-service .service-guidance li+li{margin-top:8px}
@@ -124,23 +124,23 @@
 /* Existing marketplace's campaign presentation; transactions stay on the official shop. */
 .bssc-market-preview{box-sizing:border-box;max-width:1164px;margin:36px auto 48px;padding:0 0 20px;color:#fff;font:400 16px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
 .bssc-market-preview *{box-sizing:border-box}
-.bssc-market-preview .market-shop-intro{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:390px;padding:clamp(28px,5vw,64px);margin:0 0 22px;border:1px solid #383434;border-radius:16px;text-align:left;background-color:#171415;background-image:linear-gradient(90deg,#0b0a0af5,#0b0a0a9c 44%,#0b0a0a12 76%),url("https://bsscvb-maker.github.io/bsscportal/marketplace/campaign-hero.webp");background-position:center,center top;background-size:cover}
+.bssc-market-preview .market-shop-intro{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:390px;padding:clamp(28px,5vw,64px);margin:0 0 22px;border:1px solid #383434;border-radius:16px;text-align:left;background-color:#000;background-image:linear-gradient(90deg,#0b0a0af5,#0b0a0a9c 44%,#0b0a0a12 76%),url("https://bsscvb-maker.github.io/bsscportal/marketplace/campaign-hero.webp");background-position:center,center top;background-size:cover}
 .bssc-market-preview .market-shop-intro h1{font-size:clamp(2.35rem,6vw,4.7rem);font-weight:900;letter-spacing:-.035em;line-height:1.05;margin:0;color:#fff}
 .bssc-market-preview .market-shop-intro p{max-width:38ch;color:#fff;margin:10px 0 0}
 .bssc-market-preview .market-shop-action{display:inline-flex;align-items:center;min-height:42px;padding:8px 24px;margin-top:14px;background:#a92824;border:1px solid #e06a60;border-radius:999px;color:#fff;text-decoration:none;font-size:.88rem;font-weight:700}
 .bssc-market-preview .market-shop-action:hover{background:#861d1a}
 .bssc-market-preview .market-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.bssc-market-preview .market-category-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;width:100%;padding:0;border:1px solid #323232;border-radius:16px;color:#fff;background:#111;text-align:left;text-decoration:none;font:inherit}
-.bssc-market-preview .market-category-card:hover,.bssc-market-preview .market-category-card:focus-visible{border-color:#e26760;background:#191414}
-.bssc-market-preview .market-category-photo{display:block;width:100%;aspect-ratio:16/9;background:#191414;overflow:hidden}
+.bssc-market-preview .market-category-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;width:100%;padding:0;border:1px solid #323232;border-radius:16px;color:#fff;background:#000;text-align:left;text-decoration:none;font:inherit}
+.bssc-market-preview .market-category-card:hover,.bssc-market-preview .market-category-card:focus-visible{border-color:#e26760;background:#000}
+.bssc-market-preview .market-category-photo{display:block;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
 .bssc-market-preview .market-category-photo img{display:block;width:100%;height:100%;object-fit:cover}
 .bssc-market-preview .market-category-caption{padding:14px 17px 17px;display:grid;width:100%;gap:4px}
 .bssc-market-preview .market-category-name{font-size:clamp(1rem,2vw,1.18rem);font-weight:800;line-height:1.25}
 .bssc-market-preview .market-category-sub{color:#c3c3c3;font-size:.86rem}
-.bssc-market-preview .market-ordering{padding:20px 24px;border:1px solid #333;border-radius:14px;margin-top:26px;background:#111}
+.bssc-market-preview .market-ordering{padding:20px 24px;border:1px solid #333;border-radius:14px;margin-top:26px;background:#000}
 .bssc-market-preview .market-ordering h2{font-size:clamp(1.5rem,3vw,2.2rem);margin:16px 0 8px}
 .bssc-market-preview .market-ordering a{color:#fff;font-weight:700;text-decoration:underline}
-.bssc-market-preview .market-ordering .notice{border-left:3px solid #c1352e;padding:12px 16px;background:#222}
+.bssc-market-preview .market-ordering .notice{border-left:3px solid #c1352e;padding:12px 16px;background:#000}
 .bssc-market-preview a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media(max-width:1200px){.bssc-market-preview{margin:26px 20px 40px}}
 @media(max-width:620px){.bssc-market-preview{margin:20px 16px 36px}.bssc-market-preview .market-shop-intro{justify-content:flex-end;min-height:0;padding-top:52%;background-image:linear-gradient(0deg,#0b0a0a 36%,#0b0a0ac0 51%,transparent 78%),url("https://bsscvb-maker.github.io/bsscportal/marketplace/campaign-hero.webp");background-position:center,center top;background-size:cover,100% auto;background-repeat:no-repeat}.bssc-market-preview .market-category-grid{gap:10px}.bssc-market-preview .market-category-caption{padding:12px}.bssc-market-preview .market-category-sub{font-size:.78rem}}
