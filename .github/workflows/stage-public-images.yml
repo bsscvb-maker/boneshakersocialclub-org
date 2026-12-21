@@ -9,16 +9,39 @@ concurrency:
 jobs:
   stage:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Copy and validate public website images
-        run: python3 migration/stage-public-images.py third-party-image
-      - name: Store staged assets in a separate review branch
+      - name: Stage only the three approved 2026 photo originals
+        run: |
+          python3 - <<'PY'
+          import pathlib, urllib.request, urllib.parse
+          entries = {
+              'bft-2026-truck.jpg': 'https://m.groupme.com/uploads/c33b5595d5e14cd9a096adf5c41987e0/4032x3024.original.jpeg',
+              'bft-2026-club.jpg': 'https://m.groupme.com/uploads/f16ab78c299b4ab3ad0c63936a063e1e/5712x4284.original.jpeg',
+              'bft-2026-recipients.jpg': 'https://m.groupme.com/uploads/b260c63c0bdc4266be32463795771af3/4284x5712.original.jpeg',
+          }
+          class SameHost(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  parsed = urllib.parse.urlsplit(newurl)
+                  if parsed.scheme != 'https' or parsed.hostname != 'm.groupme.com':
+                      raise ValueError('Unapproved redirect')
+                  return super().redirect_request(req, fp, code, msg, headers, newurl)
+          out = pathlib.Path('docs/assets/public-media')
+          out.mkdir(parents=True, exist_ok=True)
+          for name, url in entries.items():
+              req = urllib.request.Request(url, headers={'User-Agent':'Mozilla/5.0'})
+              with urllib.request.build_opener(SameHost()).open(req, timeout=30) as response:
+                  data = response.read(12 * 1024 * 1024 + 1)
+                  assert response.headers.get_content_type() == 'image/jpeg', name
+              assert data[:3] == b'\xff\xd8\xff' and len(data) <= 12 * 1024 * 1024, name
+              (out / name).write_bytes(data)
+              print(name, len(data), 'bytes')
+          PY
+      - name: Commit only approved photo copies to staging
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "asset-import-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          git add docs migration/third-party-image-report.json
-          git commit -m "Stage verified public partner logo images"
+          git add docs/assets/public-media/bft-2026-truck.jpg docs/assets/public-media/bft-2026-club.jpg docs/assets/public-media/bft-2026-recipients.jpg
+          git commit -m "Stage three approved Bikes for Tykes 2026 photographs"
           git push origin HEAD
