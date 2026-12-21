@@ -1,0 +1,212 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#101010"><title>Private Firebase Pilot | BoneShakers Social Club</title><style>:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#101010;color:#eee}*{box-sizing:border-box}body{margin:0}button,input{font:inherit}button,a{touch-action:manipulation}button, .button{cursor:pointer;border:1px solid #444;color:#eee;background:#252525;border-radius:6px;padding:10px 15px;text-decoration:none;min-height:44px}button:hover,button:focus-visible,.button:hover{border-color:#d2b075}button.primary{background:#a72c3a;border-color:#a72c3a;color:white}button:disabled{opacity:.5;cursor:not-allowed}a{color:#dbc18f}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(26px,3.6vw,40px);line-height:1.15;margin-bottom:18px}h2{font-size:20px}h3{font-size:16px}.signin{max-width:460px;margin:8vh auto;padding:32px;background:#191919;border:1px solid #3b3632;border-radius:14px}.signin img,.brand img{width:70px;height:70px;object-fit:contain;border-radius:10px}.signin form{display:grid;gap:14px}label{display:grid;gap:5px;color:#ccc}input{border:1px solid #555;background:#161616;color:white;padding:10px;border-radius:6px;min-width:0;width:100%}small,.muted{color:#bdb8ae}.app-shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}.side{background:#171717;border-right:1px solid #38332c;padding:20px 14px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:30px}.brand img{width:52px;height:52px}.brand strong{line-height:1.2}.side nav{display:grid;gap:4px}.side nav button{text-align:left;background:none;border:0;border-radius:4px}.side nav button[aria-current=page]{background:#41362a;color:#f5d59d}.main{min-width:0}.top{display:flex;justify-content:space-between;align-items:center;padding:12px 22px;gap:12px;border-bottom:1px solid #38332c}.top img{width:40px}.content{max-width:1180px;margin:0 auto;padding:28px}.hero{background:linear-gradient(105deg,#261c16,#111);border:1px solid #634c30;padding:28px;border-radius:12px;margin-bottom:20px}.hero p{margin-bottom:0}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px}.stat,.panel{background:#1c1c1c;border:1px solid #383838;padding:19px;border-radius:10px}.stat strong{display:block;font-size:22px;margin:6px 0;overflow-wrap:anywhere}.panel{margin-bottom:18px;overflow:auto}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:14px}.fields dd{margin:4px 0;font-weight:600;overflow-wrap:anywhere}.fields dt{font-size:13px;color:#bfbbb5}.fields div{border-bottom:1px solid #383838;padding:10px 0}.fields label{margin-bottom:9px}.card{max-width:480px;min-height:230px;background:linear-gradient(135deg,#352b21,#141414);border:1px solid #947953;border-radius:16px;padding:24px;margin-bottom:18px}.card h2{font-size:30px;margin:20px 0 8px}.card .brand{margin-bottom:12px}.bar{height:12px;background:#4c3c2b;border-radius:5px;margin:5px 0 15px}.bar span{display:block;height:100%;border-radius:5px;background:#dec18a}.table{width:100%;border-collapse:collapse;text-align:left}.table th,.table td{padding:11px 8px;border-bottom:1px solid #333;vertical-align:top}.list article{border-bottom:1px solid #333;padding:12px 0}.message-body{white-space:pre-wrap;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}.status{color:#dec18a}.error{color:#ffb0aa}.toggle{display:none}.footer{font-size:12px;padding:12px 25px;color:#aaa;border-top:1px solid #333}.pill{display:inline-block;background:#213b2c;color:#b8e5c4;padding:3px 9px;border-radius:22px;font-size:13px}.admin-box{border-left:3px solid #c49c5d;padding-left:12px}@media(max-width:760px){.app-shell{display:block}.side{display:none;border:0}.side.open{display:block}.toggle{display:inline-block}.top{padding:10px;flex-wrap:wrap}.content{padding:18px 14px}.signin{margin:20px 12px;padding:24px}.hero{padding:20px}.table{font-size:14px}.card{padding:18px}}
+#draft-form{display:grid;gap:12px;max-width:720px}
+#draft-form select,#draft-form textarea{font:inherit;border:1px solid #555;background:#161616;color:#fff;padding:10px;border-radius:6px;min-width:0;width:100%}
+#draft-form textarea{resize:vertical}
+#draft-form button{justify-self:start}
+</style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
+const firebaseConfig = Object.freeze({
+  apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
+  authDomain: "bssc-members-portal.firebaseapp.com",
+  projectId: "bssc-members-portal",
+  storageBucket: "bssc-members-portal.firebasestorage.app",
+  messagingSenderId: "236359787541",
+  appId: "1:236359787541:web:81aefac5490ff43988da1c"
+});
+// Active private read-only endpoint; GET and invalid-token POST denied, .org CORS headers verified.
+const sparkApiUrl = "https://script.google.com/macros/s/AKfycbxC4Bi2YvRNid9UFk_nkUzVt86ZOQ-00R2mX2rCTNMdR4zqvcCkeEBxz-diog9rlHw/exec";
+const backendMode = 'spark';
+
+const root=document.getElementById('app'),club='https://boneshakersocialclub.org';
+const crest=club+'/apple-touch-icon.png';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const val=x=>esc(x==null||x===''?'Not recorded':x);
+const pages={'dashboard':'Dashboard','profile':'My Profile','card':'Membership Card','attendance':'My Attendance','dues':'Dues & Payments','announcements':'Announcements','communications':'Communications','documents':'Club Documents','settings':'Account Settings'};
+let auth,authSDK,session=null,viewEpoch=0,refreshSequence=0;
+function signInPage(status=''){
+ root.innerHTML='<section class="signin"><img src="'+crest+'" alt="Club crest"><h1>Member login</h1><p>Use your approved roster email and password.</p><form id="login"><label>Email<input required name="email" type="email" autocomplete="username"></label><label>Password<input required name="password" type="password" autocomplete="current-password"></label><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><p role="status" class="status">'+esc(status)+'</p><p class="muted">Private development: account setup and password-reset emails are disabled.</p><a href="'+club+'">Return to public website</a></section>';
+ root.querySelector('form').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;try{await authSDK.signInWithEmailAndPassword(auth,e.target.email.value,e.target.password.value);}catch{signInPage('Unable to sign in. Check your approved account details.');}};
+}
+async function api(path,body){
+ const user=auth.currentUser;if(!user)throw Error('Please sign in.');
+ if(backendMode==='spark'){
+  if(!sparkApiUrl)throw Error('Private Spark API is not connected.');
+  let operation=({'/session':'session','/admin/accounts':'adminAccounts','/admin/profile-requests':'adminProfileRequests','/profile-requests':'profileRequest'})[path];
+  let payload={};
+  const review=path.match(/^\/admin\/profile-requests\/([A-Za-z0-9-]{8,64})$/);
+  if(review&&session?.profileRequestsEnabled&&session.role==='admin'&&['approve','reject'].includes(body?.decision)){operation='reviewProfileRequest';payload={requestId:review[1],decision:body.decision};}
+  if(path==='/admin/drafts'&&session?.communicationDraftsEnabled&&session.role==='admin'){operation=body===undefined?'adminCommunicationDrafts':'adminCreateCommunicationDraft';if(body!==undefined)payload={draft:body};}
+  else if(operation==='profileRequest'&&session?.profileRequestsEnabled&&body&&typeof body==='object')payload={changes:body};
+  else if(operation==='profileRequest'||(operation==='adminProfileRequests'&&!session?.profileRequestsEnabled)||(!review&&body!==undefined))throw Error('This private Spark pilot is read-only.');
+  if(!operation)throw Error('This private Spark pilot is read-only.');
+  const endpoint=new URL(sparkApiUrl);
+  if(endpoint.origin!=='https://script.google.com'||!/^\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint.pathname)||endpoint.search||endpoint.hash)
+   throw Error('Private API configuration is invalid.');
+  const response=await fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({operation,idToken:await user.getIdToken(),...payload}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+  const data=await response.json();
+  if(!response.ok||data.ok!==true||data.data?.sparkReadOnly!==true){
+    // Firebase identity remains signed in; backend authorization still fails closed.
+    throw Error('Private member service denied access.');
+  }
+  return data.data;
+ }
+ const response=await fetch('/api'+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
+ const data=await response.json();if(!response.ok){if([401,403].includes(response.status)&&auth.currentUser?.uid===user.uid){await authSDK.signOut(auth);}throw Error(data.error||'Request failed.');}return data;
+}
+const details=entries=>'<dl class="fields">'+entries.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+val(v)+'</dd></div>').join('')+'</dl>';
+function messages(list,communication=false){
+ if(!list?.length)return '<p>No approved messages are available.</p>';
+ return '<div class="list">'+list.map(m=>'<article><h3>'+val(m.subject)+'</h3><small>'+val(m.publishedAt?.slice(0,10))+'</small>'+(communication?'<div class="actions"><button data-message="'+esc(m.id)+'">Open message</button></div>':'<p class="message-body">'+val(m.body)+'</p>')+'</article>').join('')+'</div>';
+}
+function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
+function render(){
+ if(!session)return;
+ const p=session.profile,page=route(),name=[p.firstName,p.lastName].filter(Boolean).join(' '),year=p.year,
+ attendance=(session.attendance||[]).find(x=>String(x.year)===year),recent=session.mostRecentEvent;
+ const nav={...pages,...(session.role==='admin'?{admin:'Administration'}:{})};
+ let content='';
+ if(page==='dashboard'){
+  content='<div class="hero"><span class="pill">'+val(p.status)+'</span><h1>Welcome, '+val(name)+'</h1>'+(p.roadName?'<p>Road name: '+val(p.roadName)+'</p>':'')+'<p>We Ride Together, We Serve Together, We Stand Together.</p></div><div class="stats">'+[['Membership type',p.membershipType],['Member since',p.memberSince],['Completed membership years',p.completedMembershipYears],[year+' dues',p.dues],['Recorded events',attendance?.events?.length]].map(([k,v])=>'<div class="stat"><small>'+esc(k)+'</small><strong>'+val(v)+'</strong></div>').join('')+'</div><div class="panel"><h2>Most recent recorded event</h2><p>'+val(recent?.title)+' '+esc(recent?.date||'')+'</p></div><div class="panel"><h2>Club announcements</h2>'+messages(session.announcements)+'</div>';
+ }else if(page==='profile'){
+  const pending=session.pendingProfileRequest?.status;content='<h1>My Profile</h1><div class="panel"><h2>Official record</h2>'+details([['Legal first name',p.firstName],['Legal last name',p.lastName],['Roster email',p.email],['Date of birth',p.dateOfBirth],['Member since',p.memberSince],['Officer position',p.currentOffice],['Membership status',p.status],['Dues status',p.dues]])+'</div><div class="panel"><h2>Request a profile change</h2><p>Official fields remain unchanged until authorized review and update.</p>'+(pending?'<p class="status">'+esc(pending)+'</p>':'')+'<form id="profile-form"><div class="fields">'+[['phone','Telephone'],['address','Address'],['city','City'],['state','State'],['zip','ZIP'],['roadName','Road name'],['membershipType','Membership type']].map(([key,label])=>'<label>'+label+'<input name="'+key+'" value="'+esc(p[key]||'')+'"></label>').join('')+'</div><button class="primary" '+(['Pending review','Approved; source update pending'].includes(pending)?'disabled':'')+'>Submit for approval</button><p role="status" id="profile-status"></p></form></div>';
+ }else if(page==='card'){
+  content='<h1>Digital Membership Card</h1><article class="card"><div class="brand"><img src="'+crest+'" alt="Club crest"><strong>BoneShakers<br>Social Club</strong></div><h2>'+val(name)+'</h2><p>'+esc(p.roadName||'')+'</p>'+details([['Membership',p.membershipType],['Status',p.status],['Member since',p.memberSince]])+'</article><p>Valid only while signed in and authorized. Apple Wallet signing is not configured.</p>';
+ }else if(page==='attendance'){
+  const known=(session.attendance||[]).filter(x=>Array.isArray(x.events)),max=Math.max(...known.map(x=>x.events.length),1);
+  content='<h1>My Attendance</h1><div class="panel"><h2>Recorded events by year</h2>'+(known.length?known.map(x=>'<div>'+x.year+': '+x.events.length+' events</div><div class="bar"><span style="width:'+Math.round(x.events.length/max*100)+'%"></span></div>').join(''):'<p>Attendance unavailable.</p>')+'<small>Counts include explicit Yes entries. Attendance rates are not shown because event coverage has not been verified.</small></div>'+known.map(x=>'<div class="panel"><h2>'+x.year+' participation</h2>'+(x.events.length?'<table class="table"><thead><tr><th>Event</th><th>Date</th></tr></thead><tbody>'+x.events.map(e=>'<tr><td>'+esc(e.title)+'</td><td>'+esc(e.date)+'</td></tr>').join('')+'</tbody></table>':'No affirmative attendance recorded.')+'</div>').join('');
+ }else if(page==='dues'){
+  content='<h1>Dues & Payments</h1><div class="panel"><h2>'+val(year)+' roster dues</h2><p>'+val(p.dues)+'</p></div><div class="panel"><h2>Matched payment history</h2>'+(session.payments?.length?'<table class="table"><thead><tr><th>Date</th><th>Amount</th><th>Year</th></tr></thead><tbody>'+session.payments.map(x=>'<tr><td>'+val(x.date)+'</td><td>'+val(x.amount)+' '+val(x.currency)+'</td><td>'+val(x.year)+'</td></tr>').join('')+'</tbody></table>':'<p>No reconciled payments matched to both your roster email and member name, or source unavailable.</p>')+'<p class="muted">Other payers and unmatched payments are not attributed automatically.</p></div>';
+ }else if(page==='announcements')content='<h1>Announcements</h1><div class="panel">'+messages(session.announcements)+'</div>';
+ else if(page==='communications')content='<h1>Communications</h1><div class="panel"><p>Authenticated opens may be recorded. Opening does not establish reading or understanding.</p>'+messages(session.communications,true)+'<div id="message-detail"></div></div>';
+ else if(page==='documents')content='<h1>Club Documents</h1><div class="panel">Protected attachment access is not configured. No files are published.</div>';
+ else if(page==='settings')content='<h1>Account Settings</h1><div class="panel">Password-reset email delivery is disabled during private testing.</div>';
+ else if(page==='admin'&&session.sparkReadOnly)content='<h1>Administration</h1>'+(session.profileRequestsEnabled?'<div class="panel"><h2>Profile change requests</h2><p>Approval records a decision only. Official records remain unchanged.</p><div id="requests">Loading…</div></div>':'')+'<div class="panel"><h2>Private pilot account access</h2><p>Read-only grant registry. No account changes or notifications are enabled.</p><div id="account-status" role="status"></div><div id="account-list">Loading…</div></div>'+(session.communicationDraftsEnabled?'<div class="panel"><h2>Private communication drafts</h2><p>Draft only; nothing is published or sent.</p><form id="spark-draft-form"><label>Type<select name="kind"><option value="announcement">Announcement</option><option value="communication">Communication</option></select></label><label>Subject<input required name="subject" maxlength="120"></label><label>Message<textarea name="body" required maxlength="1800" rows="5"></textarea></label><label>Pilot audience<select name="recipientUids" multiple required size="5"></select></label><button disabled class="primary">Save private draft</button></form><p id="draft-status" role="status"></p><div id="draft-list">Loading…</div></div>':'');
+ else if(page==='admin')content='<h1>Administration</h1><div class="panel admin-box"><h2>Profile requests</h2><p>Review only. Approval records the decision without altering official club records.</p><div id="requests" role="status">Loading…</div></div><div class="panel"><h2>Communication engagement</h2><p>Authenticated message openings only; not proof of reading. Unopened recipients are not inferred.</p><div id="engagement-list" role="status">Loading…</div><div id="engagement-detail" role="status"></div></div><div class="panel"><h2>Portal account access</h2><p>Revoking access disables the portal grant, not the official membership record.</p><div id="account-status" role="status"></div><div id="account-list">Loading…</div></div><div class="panel"><h2>Communication drafts</h2><p>Drafts are private to administrators. No messages or email notifications will be sent.</p><form id="draft-form"><label>Type<select name="kind"><option value="announcement">Announcement</option><option value="communication">Communication</option></select></label><label>Subject<input name="subject" required maxlength="150"></label><label>Message<textarea name="body" required maxlength="3000" rows="6"></textarea></label><button class="primary">Save private draft</button></form><p id="draft-status" role="status"></p><div id="draft-list">Loading…</div></div>';
+ root.innerHTML='<div class="app-shell"><aside class="side"><div class="brand"><img src="'+crest+'" alt="Club crest"><strong>BoneShakers<br>Social Club</strong></div><nav aria-label="Member navigation">'+Object.entries(nav).map(([k,v])=>'<button data-route="'+k+'" '+(k===page?'aria-current="page"':'')+'>'+v+'</button>').join('')+'</nav></aside><div class="main"><header class="top"><button class="toggle" type="button" aria-expanded="false">Menu</button><small>MEMBERS ONLY / '+nav[page]+'</small><div class="actions"><a class="button" href="'+club+'">Public website</a><button id="logout">Sign out</button></div></header><div class="content">'+(session.sparkReadOnly?'<p class="status">Private Spark pilot. Official records remain read-only; publishing and notifications are disabled.</p>':'')+content+'</div><footer class="footer">Private development · BoneShakers Social Club · Virginia Beach, VA</footer></div></div>';
+ root.querySelector('.toggle').onclick=e=>{const side=root.querySelector('.side');side.classList.toggle('open');e.target.setAttribute('aria-expanded',String(side.classList.contains('open')));};
+ root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);
+ root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;});
+ const form=root.querySelector('#profile-form');
+ if(form&&session.sparkReadOnly&&!session.profileRequestsEnabled){form.querySelectorAll('input,button').forEach(el=>el.disabled=true);root.querySelector('#profile-status').textContent='Private Spark pilot is read-only.';}
+ if(form&&(!session.sparkReadOnly||session.profileRequestsEnabled))form.onsubmit=async e=>{e.preventDefault();const changes={};for(const [k,v] of new FormData(form))if(v.trim()!==String(p[k]||'').trim())changes[k]=v;const status=root.querySelector('#profile-status');if(!Object.keys(changes).length){status.textContent='No changes submitted.';return;}try{form.querySelector('button').disabled=true;session.pendingProfileRequest=await api('/profile-requests',changes);render();}catch(err){status.textContent=err.message;form.querySelector('button').disabled=false;}};
+ root.querySelectorAll('[data-message]').forEach(b=>b.onclick=async()=>{const m=session.communications.find(x=>x.id===b.dataset.message);if(!m)return;try{const opened=await api('/communications/'+encodeURIComponent(m.id)+'/open',{});const panel=root.querySelector('#message-detail');if(panel)panel.innerHTML='<h2>'+val(m.subject)+'</h2><p class="message-body">'+val(opened.message?.body)+'</p>';}catch(err){const panel=root.querySelector('#message-detail');if(panel)panel.textContent=err.message;}});
+ if(page==='admin'){loadAccounts();if(session.profileRequestsEnabled||!session.sparkReadOnly)loadRequests();if(!session.sparkReadOnly){loadEngagement();loadDrafts();}else if(session.communicationDraftsEnabled){loadSparkDrafts();}}
+}
+async function loadRequests(){
+ const box=root.querySelector('#requests');try{const data=await api('/admin/profile-requests');if(!box.isConnected)return;box.innerHTML=data.requests.length?data.requests.map(r=>'<article><h3>Request '+esc(r.id)+'</h3>'+details(Object.entries(r.changes||{}))+'<p>'+val(r.status)+'</p>'+(r.status==='Pending review'?'<div class="actions"><button data-review="approve" data-id="'+esc(r.id)+'">Approve</button><button data-review="reject" data-id="'+esc(r.id)+'">Reject</button></div>':'')+'</article>').join(''):'No profile requests.';
+ box.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{try{b.disabled=true;await api('/admin/profile-requests/'+encodeURIComponent(b.dataset.id),{decision:b.dataset.review});loadRequests();}catch(err){box.textContent=err.message;}});}catch(err){if(box.isConnected)box.textContent=err.message;}
+}
+async function loadEngagement(){
+ const list=root.querySelector('#engagement-list'),detail=root.querySelector('#engagement-detail');
+ try{
+  const data=await api('/admin/communications');
+  if(!list?.isConnected)return;
+  list.innerHTML=(data.truncated?'<p>Showing the first 100 published messages.</p>':'')+(data.communications.length?'<div class="list">'+data.communications.map(m=>'<article><h3>'+val(m.subject)+'</h3><button data-engagement="'+esc(m.id)+'">View open history</button></article>').join('')+'</div>':'<p>No published communications.</p>');
+  let request=0;
+  list.querySelectorAll('[data-engagement]').forEach(b=>b.onclick=async()=>{
+   const current=++request;detail.textContent='Loading authenticated opens…';
+   try{
+    const report=await api('/admin/communications/'+encodeURIComponent(b.dataset.engagement)+'/engagement');
+    if(current!==request||!detail.isConnected)return;
+    detail.innerHTML='<h3>Open history</h3>'+(report.truncated?'<p>Showing the first 100 member records.</p>':'')+(report.entries.length?'<table class="table"><thead><tr><th>Account</th><th>First opened</th><th>Last opened</th><th>Opens</th></tr></thead><tbody>'+report.entries.map(r=>'<tr><td>'+val(r.email||r.uid)+'</td><td>'+val(r.firstOpenedAt)+'</td><td>'+val(r.lastOpenedAt)+'</td><td>'+val(r.openCount)+'</td></tr>').join('')+'</tbody></table>':'<p>No authenticated opens recorded.</p>');
+   }catch(err){if(current===request&&detail.isConnected)detail.textContent=err.message;}
+  });
+ }catch(err){if(list?.isConnected)list.textContent=err.message;}
+}
+async function loadAccounts(){
+ const box=root.querySelector('#account-list'),status=root.querySelector('#account-status');
+ try{
+  const data=await api('/admin/accounts');
+  if(!box?.isConnected)return;
+  box.innerHTML=(data.truncated?'<p>Showing the first 100 portal accounts.</p>':'')+(data.accounts.length?'<div class="list">'+data.accounts.map(a=>'<article><h3>'+val(a.email||a.uid)+'</h3>'+details([['Role',a.role],['Portal grant',a.enabled?'Enabled':'Disabled'],['Private pilot',a.pilot?'Yes':'No']])+(a.enabled&&!a.ownAccount&&!session.sparkReadOnly?'<button data-revoke="'+esc(a.uid)+'">Revoke portal access</button>':a.ownAccount?'<p>Current account</p>':'')+'</article>').join('')+'</div>':'<p>No portal grants available.</p>');
+  box.querySelectorAll('[data-revoke]').forEach(b=>b.onclick=()=>{
+   const card=b.closest('article'),account=data.accounts.find(a=>a.uid===b.dataset.revoke);
+   if(!account||!card)return;
+   const confirmation=document.createElement('div');confirmation.className='actions';
+   const note=document.createElement('p');note.textContent='Confirm revocation for '+(account.email||account.uid)+'?';
+   const accept=document.createElement('button');accept.textContent='Confirm revoke';
+   const cancel=document.createElement('button');cancel.textContent='Cancel';
+   confirmation.append(note,accept,cancel);b.replaceWith(confirmation);
+   cancel.onclick=()=>confirmation.replaceWith(b);
+   accept.onclick=async()=>{
+    accept.disabled=true;cancel.disabled=true;
+    try{
+     const result=await api('/admin/accounts/'+encodeURIComponent(account.uid)+'/revoke',{});
+     if(status?.isConnected){status.textContent=result.status;await loadAccounts();}
+    }catch(err){if(status?.isConnected)status.textContent=err.message;accept.disabled=false;cancel.disabled=false;}
+   };
+  });
+ }catch(err){if(box?.isConnected)box.textContent=err.message;}
+}
+async function loadDrafts(){
+ const box=root.querySelector('#draft-list'),form=root.querySelector('#draft-form'),status=root.querySelector('#draft-status');
+ if(!form||!box)return;
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const button=form.querySelector('button'),payload=Object.fromEntries(new FormData(form));
+  button.disabled=true;
+  try{const result=await api('/admin/drafts',payload);if(form.isConnected){form.reset();status.textContent=result.status;await loadDrafts();}}
+  catch(err){if(status.isConnected)status.textContent=err.message;}
+  finally{if(button.isConnected)button.disabled=false;}
+ };
+ try{
+  const result=await api('/admin/drafts');
+  if(!box.isConnected)return;
+  box.innerHTML=(result.truncated?'<p>Showing the first 100 drafts.</p>':'')+(result.drafts.length?'<div class="list">'+result.drafts.map(d=>'<article><small>'+val(d.kind)+'</small><h3>'+val(d.subject)+'</h3><p class="message-body">'+val(d.body)+'</p></article>').join('')+'</div>':'<p>No saved drafts.</p>');
+ }catch(err){if(box.isConnected)box.textContent=err.message;}
+}
+
+async function loadSparkDrafts(){
+ const form=root.querySelector('#spark-draft-form'),box=root.querySelector('#draft-list'),status=root.querySelector('#draft-status');
+ if(!form||!box)return;
+ try{
+  const [accounts,drafts]=await Promise.all([api('/admin/accounts'),api('/admin/drafts')]);
+  if(!form.isConnected)return;
+  const select=form.elements.recipientUids;
+  select.replaceChildren();
+  for(const a of accounts.accounts.filter(a=>a.enabled&&a.pilot)){
+   const o=document.createElement('option');o.value=a.uid;o.textContent=a.email;select.append(o);
+  }
+  form.querySelector('button').disabled=!select.options.length;
+  box.innerHTML=drafts.drafts.length?drafts.drafts.map(d=>'<article><h3>'+val(d.subject)+'</h3><p class="message-body">'+val(d.body)+'</p><small>'+val(d.kind)+' · '+d.recipientUids.length+' selected pilot recipients · Draft</small></article>').join(''):'<p>No saved drafts.</p>';
+  form.onsubmit=async e=>{
+   e.preventDefault();const b=form.querySelector('button');b.disabled=true;
+   try{const draft={kind:form.elements.kind.value,subject:form.elements.subject.value,body:form.elements.body.value,recipientUids:Array.from(select.selectedOptions,o=>o.value)};
+    await api('/admin/drafts',draft);if(form.isConnected){form.reset();status.textContent='Private draft saved. No communication sent.';await loadSparkDrafts();}}
+   catch(err){if(status.isConnected)status.textContent=err.message;}finally{if(b.isConnected)b.disabled=!select.options.length;}
+  };
+ }catch(err){if(box.isConnected)box.textContent=err.message;}
+}
+
+function identityGate(user, message){
+ session=null;
+ root.innerHTML='<section class="signin"><img src="'+crest+'" alt="Club crest"><h1>Firebase sign-in successful</h1><p role="status">'+esc(message)+'</p><p>Official club records are protected and will remain unavailable until your pilot authorization is confirmed.</p><div class="actions">'+(!user.emailVerified?'<button id="verify-email" type="button">Send verification email</button>':'')+'<button id="retry-access" type="button" class="primary">Check access again</button><button id="gate-logout" type="button">Sign out</button></div><p id="gate-status" role="status" class="status"></p></section>';
+ root.querySelector('#gate-logout').onclick=()=>authSDK.signOut(auth);
+ root.querySelector('#retry-access').onclick=async()=>{try{await user.reload();await user.getIdToken(true);await refresh();}catch{const s=root.querySelector('#gate-status');if(s)s.textContent='Could not refresh your sign-in. Please try again.';}};
+ const send=root.querySelector('#verify-email');
+ if(send)send.onclick=async()=>{send.disabled=true;try{await authSDK.sendEmailVerification(user);root.querySelector('#gate-status').textContent='Verification email sent to your signed-in account. Follow the link, then check access again.';}catch{root.querySelector('#gate-status').textContent='Unable to send verification email. Try again later.';send.disabled=false;}};
+}
+async function refresh(){
+ const uid=auth?.currentUser?.uid;
+ if(!uid)return;
+ const epoch=viewEpoch,request=++refreshSequence;
+ session=null;root.textContent='Checking authorization…';
+ const current=()=>epoch===viewEpoch&&request===refreshSequence&&auth.currentUser?.uid===uid;
+ try{
+ const user=auth.currentUser;
+ if(!user.emailVerified){if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
+ const value=await api('/session');if(current()){session=value;render();}
+ }catch(err){if(current()){session=null;identityGate(auth.currentUser,'Your Firebase account is verified, but private pilot access is not yet authorized or the service is unavailable.');}}
+}
+window.addEventListener('hashchange',()=>{if(session)render()});
+window.addEventListener('pageshow',e=>{if(e.persisted){session=null;root.textContent='Checking authorization…';refresh();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser)refresh();});
+if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
+else {
+ try{
+ const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
+ authSDK=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
+ auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
+ authSDK.onIdTokenChanged(auth,async user=>{viewEpoch++;session=null;if(!user){location.hash='';signInPage();return;}root.textContent='Checking roster access…';await refresh();});
+ }catch{signInPage('Authentication could not be initialized.');}
+}
+</script></body></html>
