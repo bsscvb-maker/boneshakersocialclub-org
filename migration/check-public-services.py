@@ -38,14 +38,14 @@ for path in sorted(ROOT.glob("*.html")):
     assert 'href="gallery.html"' in about and nav.count('href="gallery.html"') == 1, f"Gallery not in About on {path.name}"
     assert re.search(r'</details><a href="contact.html"[^>]*>Contact</a><details class="mn-account">', nav), f"Contact must be directly beside account on {path.name}"
     account = re.search(r'<details class="mn-account">.*?</details>', nav, re.S).group()
-    assert re.findall(r'<a href="([^"]+)"', account) == (["members.html"] if path.stem == "members" else ["members.html", "admin.html"]), f"Unexpected account dropdown on {path.name}"
+    assert re.findall(r'<a href="([^"]+)"', account) == ["members.html", "admin.html"], f"Unexpected account dropdown on {path.name}"
     assert markup.count('aria-controls="bssc-site-links"') == 1, f"Missing or duplicate mobile menu on {path.name}"
     assert 'id="bssc-site-links"' in markup and 'aria-expanded="false"' in markup, f"Invalid mobile menu metadata on {path.name}"
     assert "assets/css/site-navigation.css" in markup and "assets/js/site-navigation.js" in markup, f"Missing shared navigation assets on {path.name}"
     assert page.forms == 0, f"Unexpected form on {path.name}"
     assert {"noindex", "nofollow"} <= page.robots, f"Missing preview robots on {path.name}"
     assert {"forms.html", DONATE} <= page.hrefs, f"Missing public service navigation on {path.name}"
-    assert page.admin_links == (0 if path.stem == "members" else 1), f"Unexpected Administration link count on {path.name}"
+    assert page.admin_links == 1, f"Unexpected Administration link count on {path.name}"
     assert page.nav_links.count("members.html") == 1, f"Missing or duplicate Members Only link on {path.name}"
     for link in page.nav_links:
         url = urlsplit(link)
@@ -58,7 +58,7 @@ for path in sorted(ROOT.glob("*.html")):
             assert (ROOT / link.split("#")[0]).is_file(), f"Missing local route {link}"
 assert MEMBER_TRAINING not in pages["members"].hrefs, "Training entry must not appear on member login"
 assert PORTAL in pages["admin"].hrefs, "Missing existing administration sign-in"
-assert "admin.html" not in pages["members"].hrefs, "Member entry must not link to administration"
+assert "admin.html" in pages["members"].hrefs, "Separate administration entry must remain in the global account dropdown"
 assert "members.html" in pages["admin"].hrefs, "Missing member entry point"
 for name in ("members", "admin"):
     assert (ROOT / "assets/css/account.css").is_file(), "Missing shared account styling"
@@ -170,12 +170,12 @@ for path in ROOT.rglob("*.html"):
         assert "member-standalone-pilot" not in path.read_text(encoding="utf-8"), f"Pilot route linked publicly: {path.name}"
 assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in (ROOT / "member-pilot/index.html").read_text(encoding="utf-8"), "Existing v27 pilot changed"
 member_source = (ROOT / "members.html").read_text(encoding="utf-8")
-assert 'class="account-action" href="https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec"' in member_source
+assert 'class="account-action" href="https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec?authuser=bsscvb%40boneshakerssocialclub.com"' in member_source
 assert 'class="account-secondary"' not in member_source
 assert "Restricted · authorized accounts only." in member_source
 assert "Restricted preview" not in member_source
 assert "Return to website" not in member_source
-assert "Administration" not in member_source
+assert "Administration" not in member_source.split("<main", 1)[1], "Administration must not appear in the member login content"
 for path in ROOT.rglob("*.html"):
     if path not in (standalone_path, ROOT / "members.html"):
         assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in path.read_text(encoding="utf-8"), f"Restricted deployment linked from {path.name}"
