@@ -1,4 +1,4 @@
-import {mountMemberHome} from '/member-preview/member-home.mjs';
+import {mountMemberHome} from './member-dashboard.mjs';
 import {createMemberClient} from './member-domain-client.mjs';
 const login=document.querySelector('#member-login'),dashboard=document.querySelector('#member-dashboard'),form=document.querySelector('#member-form'),email=document.querySelector('#email'),password=document.querySelector('#password'),toggle=document.querySelector('#show-password'),submit=document.querySelector('#sign-in'),status=document.querySelector('#status');
 const client=createMemberClient({fetcher:fetch.bind(window)});

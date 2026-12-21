@@ -1,0 +1,97 @@
+// Synthetic browser regression. Never sends a real password or retrieves a club roster.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const http=require('node:http');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const docs=path.resolve(__dirname,'../../docs');
+const mime={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
+const snapshot={role:'member',profile:{firstName:'Example',lastName:'Rider',year:2026,membershipType:'Regular',classification:'Rider',yearsOfMembership:'4',codeOfConduct:'Yes',waiver:'Signed',dues:'Paid'},renewal:{year:2027,status:'Paid',deadline:'2026-11-03'},contactDetails:{roadName:'Demo',email:'example@example.invalid',phone:'555-0100',memberSince:'2022',city:'Example',state:'VA',zip:'00000'},attendanceSummary:{year:2026,count:4,matchedEventCount:3,tier:'Example tier',events:[{title:'General meeting',date:'2026-12-01'},{title:'Bike night',date:'2026-11-15'},{title:'Volunteer event',date:'2026-02-15'}]},resources:[],announcements:[]};
+const sendJSON=(route,value)=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST,GET,OPTIONS','access-control-allow-headers':'content-type'},body:JSON.stringify(value)});
+async function noOverflow(page){
+  const dims=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,content:document.documentElement.scrollWidth}));
+  assert.ok(dims.content<=dims.viewport+1,JSON.stringify(dims));
+}
+test('responsive member sign-in and attendance-first dashboard, synthetic credentials only',async()=>{
+  const server=http.createServer(async(req,res)=>{
+    try{
+      let pathname=new URL(req.url,'http://localhost').pathname;
+      if(pathname==='/member-login'||pathname==='/members')pathname+='/';
+      if(pathname.endsWith('/'))pathname+='index.html';
+      const filename=path.resolve(docs,'.'+pathname);
+      if(!filename.startsWith(docs+path.sep))throw Error('bad path');
+      const body=await fs.readFile(filename);
+      res.writeHead(200,{'Content-Type':mime[path.extname(filename)]||'application/octet-stream'});
+      res.end(body);
+    }catch{res.writeHead(404);res.end();}
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  let browser;
+  try{
+    browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox'],headless:true});
+    for(const width of [1440,768,390,320]){
+      const page=await browser.newPage({viewport:{width,height:900}});
+      let authCalls=0,relayCalls=0,errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.route('**/api/member/config',route=>sendJSON(route,{mode:'pilot',apiKey:'synthetic_public_key_00001'}));
+      await page.route('https://identitytoolkit.googleapis.com/**',async route=>{
+        if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'content-type'}});
+        authCalls++;assert.deepEqual(route.request().postDataJSON(),{email:'example@example.invalid',password:'example-password',returnSecureToken:true});
+        await sendJSON(route,{idToken:'synthetic.test.signature',expiresIn:'3600'});
+      });
+      await page.route('**/api/member/session',async route=>{
+        relayCalls++;assert.deepEqual(route.request().postDataJSON(),{idToken:'synthetic.test.signature'});
+        await sendJSON(route,snapshot);
+      });
+      await page.route('https://boneshakerssocialclub.org/**',async route=>{
+        const pathname=new URL(route.request().url()).pathname;
+        const filename=path.resolve(docs,'.'+pathname);
+        if(!filename.startsWith(docs+path.sep))return route.abort();
+        try{await route.fulfill({status:200,contentType:mime[path.extname(filename)],body:await fs.readFile(filename)});}catch{await route.abort();}
+      });
+      await page.goto(origin+'/member-login');
+      await page.getByRole('button',{name:'Sign in',exact:true}).waitFor({state:'visible'});
+      await page.waitForFunction(()=>!document.querySelector('#sign-in').disabled);
+      await page.getByRole('img',{name:'BoneShakers Social Club'}).waitFor();
+      await page.getByRole('img',{name:'Bikes for Tykes'}).waitFor();
+      await noOverflow(page);
+      const card=await page.locator('.login-card').boundingBox();
+      assert.ok(card.width<=561&&card.width>=Math.min(width-40,550));
+      await page.getByLabel('Email address').fill('example@example.invalid');
+      await page.getByLabel('Password',{exact:true}).fill('example-password');
+      await page.getByRole('button',{name:'Show password'}).click();
+      assert.equal(await page.locator('#password').getAttribute('type'),'text');
+      await page.getByRole('button',{name:'Hide password'}).click();
+      assert.equal(await page.locator('#password').getAttribute('type'),'password');
+      if(process.env.SCREEN_DIR&&[1440,390].includes(width))await page.screenshot({path:process.env.SCREEN_DIR+'/login-'+width+'.png',fullPage:true});
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();
+      await page.getByRole('heading',{name:'My attendance',exact:true}).waitFor();
+      assert.equal(new URL(page.url()).pathname,'/members');
+      assert.equal(authCalls,1);assert.equal(relayCalls,1);
+      assert.equal(await page.locator('.mh-attendance-number').textContent(),'4');
+      assert.equal(await page.locator('.mh-month').count(),12);
+      assert.equal(await page.locator('.mh-mini-card').count(),1);
+      assert.equal(await page.getByRole('heading',{name:'Digital membership card',exact:true}).count(),1);
+      await noOverflow(page);
+      if(process.env.SCREEN_DIR&&[1440,390].includes(width))await page.screenshot({path:process.env.SCREEN_DIR+'/dashboard-'+width+'.png',fullPage:true});
+      await page.getByRole('button',{name:'View full attendance history'}).click();
+      await page.getByRole('heading',{name:'Recorded events'}).waitFor();
+      assert.equal(await page.locator('.mh-event').count(),3);
+      if(width<=900){await page.getByRole('button',{name:'Dashboard menu'}).click();await page.getByRole('button',{name:'Close dashboard menu',exact:true}).waitFor();}
+      await page.getByRole('button',{name:'Membership Card',exact:true}).click();
+      await page.getByRole('heading',{name:'Digital Membership Card',exact:true}).waitFor();
+      await page.getByRole('button',{name:'View my profile'}).click();
+      await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();
+      assert.equal(await page.getByRole('button',{name:'Submit changes for approval'}).isDisabled(),true);
+      await page.getByRole('button',{name:'Sign out'}).click();
+      await page.getByRole('heading',{name:'Welcome, BoneShaker.'}).waitFor();
+      assert.equal(await page.locator('#password').inputValue(),'');
+      assert.equal(await page.locator('#member-dashboard').textContent(),'');
+      assert.equal(new URL(page.url()).pathname,'/member-login');
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+});
