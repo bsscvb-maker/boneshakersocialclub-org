@@ -5,7 +5,7 @@ December 21, 2026. This is a development record, not a production launch authori
 ## Deployment and boundaries
 
 - Existing Firebase Spark authentication and role/grant checks retained.
-- Existing Apps Script staging deployment updated in place (version 6); same endpoint; public website and regular Members Only entry unchanged.
+- Existing Apps Script staging deployment updated in place (version 7); same endpoint; public website and regular Members Only entry unchanged.
 - Official roster, attendance, reconciled dues and LMS records are read-only. Profile review and communication drafts use bounded, private Apps Script properties; no incoming profile request changes any roster cell.
 - No invitations, messages, email notifications, or real synthetic test records were sent or saved. No billing, Firebase plan, or production activation changes.
 - Never treat missing or ambiguous records as zero, unpaid, completed, or verified reading. Do not publish private records in GitHub.
@@ -19,7 +19,7 @@ December 21, 2026. This is a development record, not a production launch authori
 | 3 Communications | Partial | Private drafts, recipient-restricted reads, explicit acknowledgments, opening counts, unread notifications and admin engagement tested with synthetic fixtures. Publication and outbound notifications intentionally disabled; no real communications or attachment access tests. |
 | 4 Member features | Partial | Published references/forms/standards exist; calendar regular meeting/date links verified; recognition uses official membership milestones; sponsor page links actual published ride partners. No approved private document/attachment, award, private discount, voting, or gallery source yet. |
 | 5 Administration and analytics | Partial | Existing read-only grant and roster directory; profile decisions and drafts; administrator-only aggregate roster/attendance reports added, including annual source snapshots and aggregate CSV. Revocation, corrections, full history before available years, and advanced communication analytics remain open. |
-| 6 Final verification | In progress | No launch or switch of the regular Members Only button until Todd explicitly approves. |
+| 6 Final verification | In progress | All 24 live navigation destinations (23 member + admin), signed-in refresh, Back/Forward and signed-out gate passed. Phone/tablet live widths were not verified (browser continued reporting desktop width); actual logout and ordinary member E2E remain pending. No launch or switch of the regular Members Only button until Todd explicitly approves. |
 
 ## Original 27 requirements reconciliation
 
@@ -60,6 +60,8 @@ December 21, 2026. This is a development record, not a production launch authori
 - Profile changes: synthetic field validation, cross-member isolation, duplicate request denial, administrator decisions, no official update. Admin empty queue visible.
 - Communications: synthetic draft isolation, recipient authorization, repeat opens, acknowledgment, and admin-only engagement. Live private draft form and no approved messages verified.
 - Analytics: synthetic duplicate exclusion and aggregate-only projection checks passed.
-- Frontend JavaScript syntax checked before each update. GitHub Pages and public preview checks passed for the LMS, profile, and communications commits; analytics commit pending deployment verification at this checkpoint.
+- Frontend JavaScript syntax checked before each update. GitHub Pages and public preview checks passed for the LMS, profile, and communications commits; analytics and roster-count clarification commits also passed public preview checks and Pages deployment.
 
-Source commits: fe7ffadf (LMS), a6f97bbb (card and profile), ef941ee7 (communications), 4a4ac257 (recognition and analytics).
+Source commits: fe7ffadf (LMS), a6f97bbb (card and profile), ef941ee7 (communications), 4a4ac257 (recognition and analytics), d2cfa520 (roster count clarification).
+
+- Live aggregate reports verified: 2026 active roster count 55 and 2027 active roster count 48; unique-email match counts are reported separately because two roster entries are not uniquely attributable. Attendance totals conservatively exclude ambiguous email rows. Aggregate CSV control rendered; actual download was not exercised. No private member details recorded in this checkpoint.
