@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin, unquote
 ROOT = Path(__file__).resolve().parents[1] / "docs"
-PORTAL = "https://bsscvb-maker.github.io/bsscportal/"
+PORTAL = "https://bsscvb-maker.github.io/bsscportal/?reauth=1"
 MEMBER_TRAINING = "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz5mh45avqAvKNf7b-0OFvU46_MllMjwXyfGOJwtW0qUwpAA5rQZyKAImq5NAGDSniu/exec"
 DONATE = "https://www.paypal.com/donate/?hosted_button_id=M8DNYNXEF5CSW"
 PAYPAL = {DONATE, *("https://www.paypal.com/ncp/payment/" + k for k in ("UH8MQU6BXM4RJ", "KLTUG42YR8PML", "CNCP4YM3U7GCU", "CVVPZ9AEARFGS"))}
