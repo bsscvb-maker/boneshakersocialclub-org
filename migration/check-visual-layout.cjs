@@ -19,7 +19,24 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    if(width===1920||width===390)await page.screenshot({path:'visual-results/admin-'+width+'.png',fullPage:true});
    console.log('PASS',width, 'no horizontal overflow; menu and administration handoff');
  }
- await page.setViewportSize({width:1920,height:950});await page.goto('http://127.0.0.1:8765/members.html');assert.equal(await page.locator('.account-action').getAttribute('href'),'https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec');assert.equal(await page.locator('.account-secondary,.account-back,.account-nav').count(),0);assert.equal(await page.locator('a[href="admin.html"]').count(),0);assert.equal(await page.locator('.member-ignition').count(),1);assert.equal(await page.locator('.ignition-dark').evaluate(el=>getComputedStyle(el).animationName),'ignition-dark');assert.equal(await page.locator('.ignition-dark').evaluate(el=>getComputedStyle(el).animationIterationCount),'infinite');assert.equal(await page.locator('.ignition-hand').evaluate(el=>getComputedStyle(el).animationIterationCount),'infinite');await page.locator('.member-ignition').evaluate(async el=>{const image=new Image();image.src=getComputedStyle(el).backgroundImage.match(/url\(["']?(.*?)["']?\)/)[1];await image.decode();if(image.naturalWidth!==1024||image.naturalHeight!==1536)throw Error('Unexpected ignition sprite dimensions')});await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.ignition-dark').evaluate(el=>getComputedStyle(el).opacity),'0');assert.equal(await page.locator('.ignition-hand').evaluate(el=>getComputedStyle(el).opacity),'0');await page.screenshot({path:'visual-results/members-1920.png',fullPage:true});await page.getByRole('button',{name:'Play ignition animation'}).click();assert.equal(await page.locator('.ignition-dark').evaluate(el=>getComputedStyle(el).animationIterationCount),'infinite');await page.getByRole('button',{name:'Pause ignition animation'}).click();assert.equal(await page.locator('.ignition-dark').evaluate(el=>getComputedStyle(el).animationPlayState),'paused');await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.setViewportSize({width:1920,height:950});await page.goto('http://127.0.0.1:8765/members.html');assert.equal(await page.locator('.account-action').getAttribute('href'),'https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec');assert.equal(await page.locator('.account-secondary,.account-back,.account-nav').count(),0);assert.equal(await page.locator('a[href="admin.html"]').count(),0);assert.equal(await page.locator('.member-ignition').count(),1);assert.equal(await page.locator('.member-ignition button').count(),0);
+ for(const motion of ['no-preference','reduce']){
+   await page.emulateMedia({reducedMotion:motion});
+   for(const name of ['knob','lit','starter']){
+     const info=await page.locator('.ignition-'+name).evaluate(el=>({name:getComputedStyle(el).animationName,iterations:getComputedStyle(el).animationIterationCount,duration:getComputedStyle(el).animationDuration,state:getComputedStyle(el).animationPlayState}));
+     assert.deepEqual(info,{name:'ignition-'+name,iterations:'infinite',duration:'7s',state:'running'});
+   }
+ }
+ await page.locator('.member-ignition').evaluate(async el=>{const image=new Image();image.src=getComputedStyle(el).backgroundImage.match(/url\(["']?(.*?)["']?\)/)[1];await image.decode();if(image.naturalWidth!==1536||image.naturalHeight!==1024)throw Error('Unexpected ignition sprite dimensions')});
+ const stages=await page.locator('.member-ignition').evaluate(el=>{
+   const nodes=[...el.querySelectorAll('span')];const animations=nodes.map(n=>n.getAnimations()[0]);
+   animations.forEach(a=>a.pause());
+   const sample=t=>{animations.forEach(a=>a.currentTime=t);return nodes.map(n=>Number(getComputedStyle(n).opacity));};
+   const states=[sample(500),sample(1800),sample(2900),sample(5100),sample(7500),sample(8800)];
+   animations.forEach(a=>a.play());return states;
+ });
+ assert.deepEqual(stages[0],[0,0,0]);assert.equal(stages[1][0],1);assert.equal(stages[2][1],1);assert.equal(stages[3][2],1);assert.deepEqual(stages[4],[0,0,0]);assert.equal(stages[5][0],1);
+ await page.screenshot({path:'visual-results/members-1920.png',fullPage:true});await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('http://127.0.0.1:8765/index.html');await page.screenshot({path:'visual-results/home-1920.png'});
  console.log('PASS member handoff and homepage screenshot');
  for(const file of require('node:fs').readdirSync('docs').filter(file=>file.endsWith('.html'))){
