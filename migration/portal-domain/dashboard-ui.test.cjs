@@ -33,7 +33,7 @@ test('responsive member sign-in and attendance-first dashboard, synthetic creden
     browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox'],headless:true});
     for(const width of [1440,768,390,320]){
       const page=await browser.newPage({viewport:{width,height:900}});
-      let authCalls=0,relayCalls=0,errors=[];
+      let authCalls=0,relayCalls=0,profileCalls=0,errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.route('**/api/member/config',route=>sendJSON(route,{mode:'pilot',apiKey:'synthetic_public_key_00001'}));
       await page.route('https://identitytoolkit.googleapis.com/**',async route=>{
@@ -43,7 +43,11 @@ test('responsive member sign-in and attendance-first dashboard, synthetic creden
       });
       await page.route('**/api/member/session',async route=>{
         relayCalls++;assert.deepEqual(route.request().postDataJSON(),{idToken:'synthetic.test.signature'});
-        await sendJSON(route,snapshot);
+        await sendJSON(route,{...snapshot,profileRequestsEnabled:width>320,editableFields:['city','phone']});
+      });
+      await page.route('**/api/member/profile',async route=>{
+        profileCalls++;assert.deepEqual(route.request().postDataJSON(),{idToken:'synthetic.test.signature',changes:{city:'Fictional changed city'}});
+        await sendJSON(route,{id:'synthetic-request',status:'Pending review'});
       });
       await page.route('https://boneshakerssocialclub.org/**',async route=>{
         const pathname=new URL(route.request().url()).pathname;
@@ -59,13 +63,13 @@ test('responsive member sign-in and attendance-first dashboard, synthetic creden
       await noOverflow(page);
       const card=await page.locator('.login-card').boundingBox();
       assert.ok(card.width<=561&&card.width>=Math.min(width-40,550));
+      if(process.env.SCREEN_DIR&&[1440,390].includes(width))await page.screenshot({path:process.env.SCREEN_DIR+'/login-'+width+'.png',fullPage:true});
       await page.getByLabel('Email address').fill('example@example.invalid');
       await page.getByLabel('Password',{exact:true}).fill('example-password');
       await page.getByRole('button',{name:'Show password'}).click();
       assert.equal(await page.locator('#password').getAttribute('type'),'text');
       await page.getByRole('button',{name:'Hide password'}).click();
       assert.equal(await page.locator('#password').getAttribute('type'),'password');
-      if(process.env.SCREEN_DIR&&[1440,390].includes(width))await page.screenshot({path:process.env.SCREEN_DIR+'/login-'+width+'.png',fullPage:true});
       await page.getByRole('button',{name:'Sign in',exact:true}).click();
       await page.getByRole('heading',{name:'My attendance',exact:true}).waitFor();
       assert.equal(new URL(page.url()).pathname,'/members');
@@ -84,7 +88,20 @@ test('responsive member sign-in and attendance-first dashboard, synthetic creden
       await page.getByRole('heading',{name:'Digital Membership Card',exact:true}).waitFor();
       await page.getByRole('button',{name:'View my profile'}).click();
       await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();
-      assert.equal(await page.getByRole('button',{name:'Submit changes for approval'}).isDisabled(),true);
+      const submitRequest=page.getByRole('button',{name:'Submit changes for approval'});
+      if(width>320){
+        assert.equal(await submitRequest.isDisabled(),false);
+        assert.equal(await page.getByLabel('Roster email').getAttribute('readonly'),'');
+        await page.locator('input[name=city]').fill('Fictional changed city');
+        await submitRequest.click();
+        await page.getByText('Your request has been submitted for web administrator review. Your official profile has not changed.').waitFor();
+        assert.equal(profileCalls,1);
+        assert.equal(await page.locator('input[name=city]').inputValue(),'Example');
+        assert.equal(await submitRequest.isDisabled(),true);
+      }else{
+        assert.equal(await submitRequest.isDisabled(),true);
+        assert.equal(profileCalls,0);
+      }
       await page.getByRole('button',{name:'Sign out'}).click();
       await page.getByRole('heading',{name:'Welcome, BoneShaker.'}).waitFor();
       assert.equal(await page.locator('#password').inputValue(),'');

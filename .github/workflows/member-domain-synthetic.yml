@@ -29,4 +29,14 @@ jobs:
       - name: Test synthetic dashboard at desktop and mobile widths
         env:
           NODE_PATH: ${{ runner.temp }}/bssc-ui/node_modules
-        run: node --test migration/portal-domain/dashboard-ui.test.cjs
+          SCREEN_DIR: ${{ runner.temp }}/bssc-synthetic-screens
+        run: |
+          mkdir -p "$SCREEN_DIR"
+          node --test migration/portal-domain/dashboard-ui.test.cjs
+      - name: Retain fictional-data layout review images
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-member-layout-review
+          path: ${{ runner.temp }}/bssc-synthetic-screens/*.png
+          retention-days: 1
+          if-no-files-found: error
