@@ -29,6 +29,10 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
      await page.locator('.nav-ready').waitFor();
      const nav=await page.locator('.mn-inner').evaluate(node=>({scroll:node.scrollWidth,client:node.clientWidth}));
      assert(nav.scroll<=nav.client+1, file+' header overflows at '+width);
+     const pinned=await page.evaluate(async()=>{const nav=document.querySelector('#bssc-migration-nav');const max=document.documentElement.scrollHeight-innerHeight;const root=document.scrollingElement;const prev=root.style.scrollBehavior;root.style.scrollBehavior='auto';window.scrollTo(0,Math.max(0,Math.min(max,500)));await new Promise(requestAnimationFrame);const result={position:getComputedStyle(nav).position,top:nav.getBoundingClientRect().top,scroll:scrollY};root.style.scrollBehavior=prev;return result});
+     assert.equal(pinned.position,'sticky',file+' header must be sticky');assert(Math.abs(pinned.top)<=1,file+' header moved while scrolling at '+width+': '+JSON.stringify(pinned));
+     if(file==='contact.html'){assert.equal(await page.locator('.contact-alternate').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');}
+
      assert.equal(await page.locator('.mn-links > details > summary').filter({hasText:/^More$/}).count(),0,file+' obsolete More menu');
      assert.equal(await page.locator('.mn-links > a[href="contact.html"]').count(),1,file+' direct Contact link');
      const about=page.locator('.mn-links > details').filter({has:page.locator('summary').filter({hasText:/^About$/})});

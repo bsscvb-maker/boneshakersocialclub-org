@@ -1,5 +1,5 @@
 /* Shared navigation — matches the club's existing .com masthead. */
-#bssc-migration-nav{display:block;position:relative;inset:auto;width:100%;z-index:10000;background:#000;color:#fff;border:0;font-family:Arial,Helvetica,sans-serif;line-height:1.45;padding:0;margin:0;box-shadow:none}
+#bssc-migration-nav{display:block;position:sticky;inset:0 0 auto;width:100%;z-index:10000;background:#000;color:#fff;border:0;font-family:Arial,Helvetica,sans-serif;line-height:1.45;padding:0;margin:0;box-shadow:none}
 #bssc-migration-nav *{box-sizing:border-box}
 #bssc-migration-nav .mn-inner{width:100%;max-width:none;margin:0;padding:6px 22px 2px;min-height:136px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:nowrap}
 #bssc-migration-nav .mn-brand{display:flex;align-items:center;flex:none;text-decoration:none;color:#fff;position:relative}
@@ -147,3 +147,12 @@
 @media(max-width:520px){.bssc-market-preview .market-category-grid{grid-template-columns:1fr}}
 
 @media(max-width:400px){.bssc-market-preview .market-shop-intro h1{font-size:clamp(1.65rem,8.2vw,2.1rem)}.bssc-market-preview .market-ordering{padding:16px}.bssc-about-donation .mission-donate{padding:16px 20px}}
+
+/* Keep the shared masthead visible, with room for anchors and secondary navigation. */
+:root{--bssc-header-height:136px;scroll-padding-top:calc(var(--bssc-header-height) + 16px)}
+html:has(.section-nav){scroll-padding-top:calc(var(--bssc-header-height) + 88px)}
+html:has(.sticky){scroll-padding-top:calc(var(--bssc-header-height) + 90px)}
+@media(max-width:1180px){
+ :root{--bssc-header-height:97px}
+ #bssc-migration-nav.nav-ready.menu-open .mn-links{position:absolute;top:100%;left:0;right:0;max-height:calc(100vh - var(--bssc-header-height));max-height:calc(100dvh - var(--bssc-header-height));overflow-y:auto;overscroll-behavior:contain;padding:8px 20px 12px;box-shadow:0 8px 15px #0008}
+}
