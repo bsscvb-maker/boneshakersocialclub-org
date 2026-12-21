@@ -148,7 +148,7 @@ for path, parsed in local_pages.items():
         local_count += 1
 print(f"PASS: {local_count} local page, asset and anchor references across {len(local_pages)} HTML documents.")
 
-# Isolated standalone pilot handoff must remain unlinked and contain no credentials
+# Owner-approved restricted member preview must contain no credentials
 # or private data. The Apps Script deployment, not this static page, enforces access.
 standalone_path = ROOT / "member-standalone-pilot/index.html"
 standalone = standalone_path.read_text(encoding="utf-8")
@@ -164,4 +164,11 @@ for path in ROOT.rglob("*.html"):
     if path != standalone_path:
         assert "member-standalone-pilot" not in path.read_text(encoding="utf-8"), f"Pilot route linked publicly: {path.name}"
 assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in (ROOT / "member-pilot/index.html").read_text(encoding="utf-8"), "Existing v27 pilot changed"
-print("PASS: standalone pilot handoff is unlinked, contains no sign-in form, and preserves existing entry routes.")
+member_source = (ROOT / "members.html").read_text(encoding="utf-8")
+assert 'class="account-action" href="https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec"' in member_source
+assert 'class="account-secondary" href="' + MEMBER_TRAINING + '"' in member_source
+assert "Restricted preview" in member_source
+for path in ROOT.rglob("*.html"):
+    if path not in (standalone_path, ROOT / "members.html"):
+        assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in path.read_text(encoding="utf-8"), f"Restricted deployment linked from {path.name}"
+print("PASS: member entrance routes to the restricted pilot; existing training entry preserved.")
