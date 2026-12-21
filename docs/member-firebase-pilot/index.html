@@ -105,6 +105,19 @@ const standardsSections=[['Quick safety checklist','safety'],['Respect and broth
 function formsPanel(){return '<h1>Member Forms</h1><div class="panel"><h2>Official club forms and requests</h2><div class="list">'+memberForms.map(([name,path,description])=>'<article><h3>'+esc(name)+'</h3><p>'+esc(description)+'</p>'+resourceLink(path,'Open '+name.toLowerCase())+'</article>').join('')+'</div><p class="muted">These are existing club public forms. No private forms have been connected.</p></div>';}
 function docsPanel(){return '<h1>Club Documents</h1><div class="panel"><h2>Published club reference material</h2><div class="list">'+[['Club Code of Conduct','/code-of-conduct.html'],['Club history and legacy','/history.html'],['Club mission','/about.html'],['Club leadership','/leadership.html']].map(([name,path])=>'<article><h3>'+esc(name)+'</h3>'+resourceLink(path,'View reference')+'</article>').join('')+'</div></div><div class="panel"><h2>Private member documents</h2><p>Protected attachments have not been connected. No confidential files are published.</p></div>';}
 function standardsPanel(){return '<h1>Kutt & Patch Standards</h1><div class="panel"><h2>Official Code of Conduct</h2><p>Use the published club standards below. Private patch specifications are not connected.</p><div class="list">'+standardsSections.map(([label,id])=>'<article>'+resourceLink('/code-of-conduct.html#'+id,label)+'</article>').join('')+'</div></div>';}
+function trainingPanel(){
+ const t=session.training,valid=t&&typeof t.status==='string'&&t.totalSections===7;
+ const counted=valid&&Number.isInteger(t.passedSections)&&t.passedSections>=0&&t.passedSections<=7;
+ const link='<a class="button" href="https://bsscvb-maker.github.io/bsscportal/training/" target="_blank" rel="noopener noreferrer">Open Foundations Training</a>';
+ return '<h1>Foundations Training</h1><div class="panel"><h2>My official training record</h2>'+
+ (valid?'<p><strong>'+val(t.status)+'</strong></p>'+
+ (counted?'<p>'+t.passedSections+' of 7 section quizzes passed'+(t.status==='Completed'?' (recorded online)':'')+'</p><div class="bar" role="progressbar" aria-label="Recorded section quizzes passed" aria-valuemin="0" aria-valuemax="7" aria-valuenow="'+t.passedSections+'"><span style="width:'+Math.round(t.passedSections/7*100)+'%"></span></div>':'')+
+ (t.completedAt?'<p>Verified completion: '+val(t.completedAt)+'</p>':'')+
+ (t.dueAt&&t.status!=='Completed'?'<p>Due: '+val(t.dueAt)+'</p>':'')+
+ '<p class="muted">Only the active official enrollment matching your roster identity is displayed. A signed in-person completion may not have online quiz records.</p>':
+ '<p>Training records are currently unavailable. Contact club leadership if this continues.</p>')+
+ '</div><div class="panel"><h2>Training service</h2><p>Open the existing Foundations Training service to complete lessons, quizzes or attestation. Its sign-in remains separate.</p>'+link+'</div>';
+}
 function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
 function render(){
  if(!session)return;
@@ -113,9 +126,9 @@ function render(){
  const nav={...pages,...(session.role==='admin'?{admin:'Administration'}:{})};
  let content='';
  if(page==='dashboard'){
-  const stats=[['Membership status',p.status,'profile'],['Membership type',p.membershipType,'profile'],['Member since',p.memberSince,'profile'],['Completed membership years',p.completedMembershipYears,'profile'],[(year||'Current')+' dues',p.dues,'dues'],['Recorded events',attendance?.events?.length,'attendance']];
+  const stats=[['Membership status',p.status,'profile'],['Membership type',p.membershipType,'profile'],['Member since',p.memberSince,'profile'],['Completed membership years',p.completedMembershipYears,'profile'],[(year||'Current')+' dues',p.dues,'dues'],['Recorded events',attendance?.events?.length,'attendance'],['Foundations training',session.training?.status,'training']];
   const tiles=stats.map(([k,v,route])=>'<button class="stat stat-link" data-route="'+route+'"><small>'+esc(k)+'</small><strong>'+val(v)+'</strong><span>View details →</span></button>').join('');
-  const quick=[['card','Digital membership card'],['profile','My membership profile'],['attendance','Attendance history'],['dues','Dues and payments'],['calendar','Upcoming club events'],['documents','Club documents']];
+  const quick=[['card','Digital membership card'],['profile','My membership profile'],['attendance','Attendance history'],['dues','Dues and payments'],['calendar','Upcoming club events'],['training','Foundations Training'],['documents','Club documents']];
   content='<div class="hero"><span class="pill">'+val(p.status)+'</span><h1>Welcome, '+val(name)+'</h1>'+(p.roadName?'<p>Road name: '+val(p.roadName)+'</p>':'')+'<p>We Ride Together, We Serve Together, We Stand Together.</p></div><div class="stats">'+tiles+'</div><div class="dashboard-pair"><div class="panel"><h2>Most recent recorded event</h2><p>'+val(recent?.title)+' '+esc(recent?.date||'')+'</p><button data-route="attendance">View attendance history</button></div><div class="panel"><h2>Club announcements</h2>'+messages(session.announcements)+'<button data-route="announcements">View announcements</button></div></div><div class="panel"><h2>Quick access</h2><div class="quick-grid">'+quick.map(([id,label])=>'<button data-route="'+id+'">'+esc(label)+'</button>').join('')+'</div></div>';
 
  }else if(page==='profile'){
@@ -123,13 +136,14 @@ function render(){
  }else if(page==='card'){
   content='<h1>Digital Membership Card</h1><article class="card"><div class="brand"><img src="'+crest+'" alt="Club crest"><strong>BoneShakers<br>Social Club</strong></div><h2>'+val(name)+'</h2><p>'+esc(p.roadName||'')+'</p>'+details([['Membership',p.membershipType],['Status',p.status],['Member since',p.memberSince],['Member number',p.memberNumber],['Current officer position',p.currentOffice],['Roster year',p.year],['Dues status',p.dues]])+'</article><p>Valid only while signed in and authorized. Apple Wallet signing is not configured.</p>';
  }else if(page==='attendance'){
-  const known=(session.attendance||[]).filter(x=>Array.isArray(x.events)),max=Math.max(...known.map(x=>x.events.length),1);
+  const known=(session.attendance||[]).filter(x=>Array.isArray(x.events)&&/^\d{4}$/.test(String(x.year))),max=Math.max(...known.map(x=>x.events.length),1);
   content='<h1>My Attendance</h1><div class="panel"><h2>Recorded events by year</h2>'+(known.length?known.map(x=>'<div>'+x.year+': '+x.events.length+' events</div><div class="bar"><span style="width:'+Math.round(x.events.length/max*100)+'%"></span></div>').join(''):'<p>Attendance unavailable.</p>')+'<small>Counts include explicit Yes entries. Attendance rates are not shown because event coverage has not been verified.</small></div>'+known.map(x=>'<div class="panel"><h2>'+x.year+' participation</h2>'+(x.events.length?'<table class="table"><thead><tr><th>Event</th><th>Date</th></tr></thead><tbody>'+x.events.map(e=>'<tr><td>'+esc(e.title)+'</td><td>'+esc(e.date)+'</td></tr>').join('')+'</tbody></table>':'No affirmative attendance recorded.')+'</div>').join('');
  }else if(page==='dues'){
   content='<h1>Dues & Payments</h1><div class="panel"><h2>'+val(year)+' roster dues</h2><p>'+val(p.dues)+'</p></div><div class="panel"><h2>Matched payment history</h2>'+(session.payments?.length?'<table class="table"><thead><tr><th>Date</th><th>Amount</th><th>Year</th></tr></thead><tbody>'+session.payments.map(x=>'<tr><td>'+val(x.date)+'</td><td>'+val(x.amount)+' '+val(x.currency)+'</td><td>'+val(x.year)+'</td></tr>').join('')+'</tbody></table>':'<p>'+(Array.isArray(session.payments)?'No reconciled payments matched your roster email and member name.':'Payment history is not connected or unavailable.')+'</p>')+'<p class="muted">Other payers and unmatched payments are not attributed automatically.</p></div>';
  }else if(page==='announcements')content='<h1>Announcements</h1><div class="panel">'+messages(session.announcements)+'</div>';
  else if(page==='communications')content='<h1>Communications</h1><div class="panel"><p>Authenticated opens may be recorded. Opening does not establish reading or understanding.</p>'+messages(session.communications,true)+'<div id="message-detail"></div></div>';
  else if(page==='directory')content='<h1>Member Directory</h1><div class="panel">'+(session.role==='admin'?'<p>Active roster members. Personal contact and financial information are excluded.</p><div id="directory-results" role="status">Loading official roster…</div>':'<p>Directory access is restricted to administrators during private testing.</p>')+'</div>';
+ else if(page==='training')content=trainingPanel();
  else if(page==='calendar')content=calendarPanel();
  else if(page==='forms')content=formsPanel();
  else if(page==='documents')content=docsPanel();
