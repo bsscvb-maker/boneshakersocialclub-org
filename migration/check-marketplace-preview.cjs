@@ -6,10 +6,13 @@ const { chromium } = require('playwright');
     const base = 'http://127.0.0.1:8765';
     for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
       const page = await browser.newPage({viewport});
-      const unexpected = [];
-      await page.route('**/*', route => {
+      const unexpected = [], handoffs = [];
+      const gateway = "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbydPLdX5A9LO_7IPUmNm3mrEPqBLxGZa0gYw4qVUX_wXKK0cNRsvwk_ZvHBBm53yfGXxA/exec";
+      await page.context().route('**/*', route => {
         const r=route.request(), u=r.url();
         if(u.startsWith(base+'/')&&r.method()==='GET') return route.continue();
+        // Intercept the only explicit owner-only test handoff; no real backend request is made.
+        if(u===gateway&&r.method()==='POST'){handoffs.push(Object.fromEntries(new URLSearchParams(r.postData())));return route.fulfill({status:200,contentType:'text/html',body:'<h1>Isolated owner test verifier</h1>'});}
         if(r.resourceType()==='image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>'});
         unexpected.push({method:r.method(),type:r.resourceType()});return route.abort();
       });
@@ -42,8 +45,17 @@ const { chromium } = require('playwright');
       assert.equal(await page.locator('#tax-amount').innerText(),'$1.24');
       assert.equal(await page.locator('#total-amount').innerText(),'$21.84');
       assert.equal(await page.getByRole('button',{name:'Checkout disabled in preview'}).isDisabled(),true);
+      const [popup]=await Promise.all([page.context().waitForEvent('page'),page.getByRole('button',{name:'Owner-only checkout verification',exact:true}).click()]);
+      await popup.waitForLoadState('domcontentloaded');
+      assert.equal(handoffs.length,1);
+      const handoff=handoffs[0];assert.deepEqual(Object.keys(handoff).sort(),['action','cart','requestId','source']);
+      assert.equal(handoff.action,'open_checkout');assert.equal(handoff.source,'org');
+      assert.match(handoff.requestId,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+      assert.deepEqual(JSON.parse(handoff.cart),[{sku:'big-lick-pin',size:'OS',color:'',qty:1}]);
+      await popup.close();
       await page.getByRole('button',{name:/Remove BSSC Lapel Pin/}).click();
       assert.equal(await page.locator('#cart-count').innerText(),'0');
+      assert.equal(await page.getByRole('button',{name:'Owner-only checkout verification',exact:true}).isDisabled(),true);
       await page.locator('#close-cart').click();
       await page.locator('#category-filters').getByRole('button',{name:'Apparel',exact:true}).click();
       assert.equal(await page.locator('#products .product').count(),8);
@@ -73,7 +85,7 @@ const { chromium } = require('playwright');
       assert.equal(overflow,false,'Marketplace page must fit '+viewport.width+'px');
       assert.deepEqual(unexpected,[],'Unexpected outgoing request');
       await page.close();
-      console.log('PASS: '+viewport.width+'px — 24 products, 284 variants, 7 disabled, quote/tax, cart replay, filters and no outbound submissions');
+      console.log('PASS: '+viewport.width+'px — 24 products, 284 variants, 7 disabled, quote/tax, cart replay, filters, isolated owner-only handoff and no real outbound submissions');
     }
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
