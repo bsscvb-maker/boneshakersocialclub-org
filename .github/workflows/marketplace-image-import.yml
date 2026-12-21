@@ -1,0 +1,42 @@
+name: One-time merchandise image import (read only)
+on:
+  pull_request:
+    paths: ['.github/workflows/marketplace-image-import.yml']
+permissions:
+  contents: read
+jobs:
+  bundle-public-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Download original club-owned public photos
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, pathlib, json, hashlib, concurrent.futures
+          files = json.loads(r'''[{"sku":"mens-short-sleeve","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/357B1582-78D6-444F-9390-ABF0ECC4FBB9.png","ext":".png"},{"sku":"mens-long-sleeve","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/72C00E7A-77DD-42D3-8958-61E875E3CA61.png","ext":".png"},{"sku":"mens-tank","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/ChatGPT%20Image%20Aug%203%2C%202026%2C%2007_12_07%20PM.png","ext":".png"},{"sku":"mens-pullover-hoodie","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/E62E6668-766F-4F7E-91C1-89038BD3EDB6.png","ext":".png"},{"sku":"mens-zip-hoodie","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/1CEDB8B3-830C-4023-9605-C01F62DF837D.png","ext":".png"},{"sku":"womens-vneck","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/2ECAA5AF-B9BD-4F81-B8E0-04AA88E0D1A4.png","ext":".png"},{"sku":"womens-racerback","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/ChatGPT%20Image%20Aug%2031%2C%202026%2C%2005_05_41%20PM.png","ext":".png"},{"sku":"womens-vneck-long-sleeve","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/31C4D1CF-0F96-4C67-93A1-EB0C72635DAB.png","ext":".png"},{"sku":"standard-can-koozie","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/1DB94A6C-F5C0-49D3-9256-1E1224D00D5C.png","ext":".png"},{"sku":"slim-can-koozie","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/2944D826-64EC-4459-826F-D9275E7A0BAB.png","ext":".png"},{"sku":"zippered-bottle-koozie","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/D8ABCD70-4A0A-469A-9E76-5998298E665E.png","ext":".png"},{"sku":"big-lick-pin","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/BigLick%20Lapel%20Pin.png","ext":".png"},{"sku":"bssc-logo-sticker","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/36933589-8FBA-44B9-A645-57A4FF6E4040.png","ext":".png"},{"sku":"bssc-ring","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/IMG_7007.png","ext":".png"},{"sku":"anniv-20-patch","url":"https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/BSSC%2020th%20Year%20Logo.jpg","ext":".jpg"},{"sku":"challenge-coin","url":"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/Coin%20-%20BBK.png","ext":".png"}]''')
+          dest = pathlib.Path("marketplace-originals")
+          dest.mkdir(exist_ok=True)
+          def fetch(item):
+              r = urllib.request.Request(item["url"],headers={"User-Agent":"Mozilla/5.0"})
+              with urllib.request.urlopen(r,timeout=40) as response:
+                  content = response.read(16*1024*1024+1)
+              assert 0 < len(content) <= 16*1024*1024, item["sku"]
+              if content.startswith(b"\x89PNG\r\n\x1a\n"): ext=".png"
+              elif content.startswith(b"\xff\xd8"): ext=".jpg"
+              elif content.startswith(b"RIFF") and content[8:12]==b"WEBP": ext=".webp"
+              else: raise ValueError("Unexpected image content: "+item["sku"])
+              filename = item["sku"]+ext
+              (dest/filename).write_bytes(content)
+              return {"sku":item["sku"],"filename":filename,"bytes":len(content),"sha256":hashlib.sha256(content).hexdigest(),"source":item["url"]}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              manifest=list(pool.map(fetch,files))
+          (dest/"manifest.json").write_text(json.dumps(manifest,indent=2))
+          print(f"Verified {len(manifest)} original public images ({sum(x['bytes'] for x in manifest)} bytes)")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bssc-marketplace-originals
+          path: marketplace-originals/
+          if-no-files-found: error
+          retention-days: 2
