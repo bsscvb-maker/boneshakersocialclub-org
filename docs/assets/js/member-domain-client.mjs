@@ -22,6 +22,13 @@ export function createMemberClient({fetcher,now=Date.now}){
     expiresAt=expiration;token=result.idToken;profileEnabled=snapshot.profileRequestsEnabled===true;return snapshot;
    }catch(e){if(attempt===generation)signOut();throw denied();}
   },
+  async refreshSession(){
+   const attempt=generation,current=token;
+   if(!current||!remaining())throw denied();
+   const snapshot=await send('/api/member/session',{idToken:current});
+   if(attempt!==generation||token!==current||!remaining()||snapshot?.role!=='member'||!snapshot.profile||typeof snapshot.profile.firstName!=='string')throw denied();
+   profileEnabled=snapshot.profileRequestsEnabled===true;return snapshot;
+  },
   async requestProfileChanges(changes){
    const attempt=generation,current=token;
    if(!current||!profileEnabled||!remaining()||requestInFlight||!changes||typeof changes!=='object'||Array.isArray(changes))throw denied();

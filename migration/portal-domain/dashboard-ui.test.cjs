@@ -6,7 +6,7 @@ const http=require('node:http');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const docs=path.resolve(__dirname,'../../docs');
-const mime={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
+const mime={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.js':'text/javascript','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
 const snapshot={role:'member',profile:{firstName:'Example',lastName:'Rider',year:2026,membershipType:'Regular',classification:'Rider',yearsOfMembership:'4',codeOfConduct:'Yes',waiver:'Signed',dues:'Paid'},renewal:{year:2027,status:'Paid',deadline:'2026-11-03'},contactDetails:{roadName:'Demo',email:'example@example.invalid',phone:'555-0100',memberSince:'2022',city:'Example',state:'VA',zip:'00000'},attendanceSummary:{year:2026,count:4,matchedEventCount:3,tier:'Example tier',events:[{title:'General meeting',date:'2026-12-01'},{title:'Bike night',date:'2026-11-15'},{title:'Volunteer event',date:'2026-02-15'}]},resources:[],announcements:[]};
 const sendJSON=(route,value)=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST,GET,OPTIONS','access-control-allow-headers':'content-type'},body:JSON.stringify(value)});
 async function noOverflow(page){
@@ -81,7 +81,23 @@ test('responsive member sign-in and attendance-first dashboard, synthetic creden
       assert.equal(await page.getByRole('heading',{name:'Digital membership card',exact:true}).count(),1);
       await noOverflow(page);
       if(process.env.SCREEN_DIR&&[1440,390].includes(width))await page.screenshot({path:process.env.SCREEN_DIR+'/dashboard-'+width+'.png',fullPage:true});
+      const toolbar=page.getByRole('navigation',{name:'Page navigation'});
+      const back=toolbar.getByRole('button',{name:'Back',exact:true}),forward=toolbar.getByRole('button',{name:'Forward',exact:true}),home=toolbar.getByRole('button',{name:'Home',exact:true}),refresh=toolbar.getByRole('button',{name:'Refresh',exact:true});
+      assert.equal(await back.isDisabled(),true);assert.equal(await forward.isDisabled(),true);assert.equal(await home.isDisabled(),true);
       await page.getByRole('button',{name:'View full attendance history'}).click();
+      await page.getByRole('heading',{name:'Recorded events'}).waitFor();
+      await back.click();await page.getByRole('heading',{name:'My attendance',exact:true}).waitFor();
+      await forward.click();await page.getByRole('heading',{name:'Recorded events'}).waitFor();
+      await page.evaluate(()=>history.back());await page.getByRole('heading',{name:'My attendance',exact:true}).waitFor();
+      await page.evaluate(()=>history.forward());await page.getByRole('heading',{name:'Recorded events'}).waitFor();
+      await refresh.click();await page.waitForFunction(()=>!document.querySelector('[data-travel=refresh]').disabled);
+      assert.equal(relayCalls,2);await page.getByRole('heading',{name:'Recorded events'}).waitFor();
+      assert.equal(await page.evaluate(()=>JSON.stringify(history.state).includes('synthetic.test.signature')),false);
+      await home.click();await page.getByRole('heading',{name:'My attendance',exact:true}).waitFor();
+      await back.click();await page.getByRole('heading',{name:'Recorded events'}).waitFor();
+      await forward.click();await page.getByRole('heading',{name:'My attendance',exact:true}).waitFor();
+      await back.click();await page.getByRole('heading',{name:'Recorded events'}).waitFor();
+      
       await page.getByRole('heading',{name:'Recorded events'}).waitFor();
       assert.equal(await page.locator('.mh-event').count(),3);
       if(width<=900){await page.getByRole('button',{name:'Dashboard menu'}).click();await page.getByRole('button',{name:'Close dashboard menu',exact:true}).waitFor();}
@@ -108,7 +124,28 @@ test('responsive member sign-in and attendance-first dashboard, synthetic creden
       assert.equal(await page.locator('#password').inputValue(),'');
       assert.equal(await page.locator('#member-dashboard').textContent(),'');
       assert.equal(new URL(page.url()).pathname,'/member-login');
+      await page.evaluate(()=>new Promise(resolve=>{window.addEventListener('popstate',resolve,{once:true});history.back();}));
+      await page.getByRole('heading',{name:'Welcome, BoneShaker.'}).waitFor();
+      assert.equal(await page.locator('#member-dashboard').textContent(),'');
+      assert.equal(new URL(page.url()).pathname,'/member-login');
       assert.deepEqual(errors,[]);
+      await page.close();
+    }
+    for(const width of [1440,390,320]){
+      const page=await browser.newPage({viewport:{width,height:900}});
+      await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+      await page.goto(origin+'/index.html');
+      const controls=page.getByRole('group',{name:'Page navigation'});await controls.waitFor();
+      const goBack=controls.getByRole('button',{name:'Back',exact:true}),goForward=controls.getByRole('button',{name:'Forward',exact:true}),goHome=controls.getByRole('button',{name:'Home',exact:true}),refreshPublic=controls.getByRole('button',{name:'Refresh',exact:true});
+      await noOverflow(page);
+      if(width<=1180)await page.getByRole('button',{name:'Open menu'}).click();
+      await page.locator('#bssc-migration-nav .mn-links > a[href="contact.html"]').click();
+      await page.waitForURL('**/contact.html');await controls.waitFor();await noOverflow(page);
+      await goBack.click();await page.waitForURL('**/index.html');await controls.waitFor();
+      await goForward.click();await page.waitForURL('**/contact.html');await controls.waitFor();
+      await refreshPublic.click();await page.waitForLoadState('domcontentloaded');await controls.waitFor();
+      assert.equal(new URL(page.url()).pathname,'/contact.html');
+      await goHome.click();await page.waitForURL('**/index.html');await controls.waitFor();
       await page.close();
     }
   }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

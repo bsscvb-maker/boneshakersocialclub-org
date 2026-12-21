@@ -30,3 +30,20 @@
  .mh-hero h1{font-size:27px;margin-bottom:7px}
  .mh-hero-copy p{font-size:14px;margin-bottom:10px}
 }
+
+/* Actual navigation history controls on every signed-in section. */
+.mh-header{flex-wrap:wrap}
+.mh-browser-nav{display:flex;align-items:center;gap:6px;flex-basis:100%;margin-top:2px}
+.mh-browser-nav .mh-button{min-height:40px;font-size:13px;padding:7px 11px;gap:5px;flex:none}
+.mh-browser-nav .mh-button span{font-size:17px;line-height:1}
+.mh-browser-nav .mh-button:disabled{opacity:.43}
+@media(min-width:1181px){
+ .mh-header .mh-browser-nav{order:0;flex-basis:auto;margin:0}
+ .mh-header #mh-breadcrumb{order:-1}
+ .mh-header .mh-public,.mh-header .mh-avatar,.mh-header [data-sign-out]{order:1}
+}
+@media(max-width:900px){
+ .mh-browser-nav{gap:5px;justify-content:space-between}
+ .mh-header .mh-browser-nav .mh-button{flex:1;min-width:0;min-height:44px;padding:6px 4px;font-size:12px;white-space:nowrap}
+}
+@media(max-width:340px){.mh-browser-nav .mh-button span{display:none}}

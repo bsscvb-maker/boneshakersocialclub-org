@@ -7,6 +7,8 @@ on:
       - 'docs/members/**'
       - 'docs/assets/js/member-*.mjs'
       - 'docs/assets/css/member-*.css'
+      - 'docs/assets/js/site-navigation.js'
+      - 'docs/assets/css/site-navigation.css'
       - 'migration/portal-domain/**'
       - '.github/workflows/member-domain-synthetic.yml'
 permissions:

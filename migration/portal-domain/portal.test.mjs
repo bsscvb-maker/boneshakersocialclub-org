@@ -82,3 +82,11 @@ test('Apps Script adapter independently defaults closed and accepts only the ver
  assert.equal(post({action:'session',idToken:token}).profileRequestsEnabled,true);
  assert.deepEqual(post(change),{id:'synthetic-request',status:'Pending review'});assert.equal(calls,1);
 });
+test('refresh reauthorizes using the in-memory session only and does not extend expiry',async()=>{
+ let now=1000,calls=0,allow=true;const c=createMemberClient({now:()=>now,fetcher:async(url,opts)=>{
+ if(url==='/api/member/config')return json({mode:'pilot',apiKey:key});
+ if(url.startsWith('https://'))return json({idToken:token,expiresIn:3600});
+ calls++;assert.deepEqual(JSON.parse(opts.body),{idToken:token});return json(allow?{role:'member',profile:{firstName:'Synthetic'}}:{role:'admin',profile:{firstName:'Denied'}});
+ }});await c.initialize();await c.signIn('member@example.invalid','synthetic');now+=2000;assert.equal((await c.refreshSession()).role,'member');assert.equal(c.remaining(),898000);
+ allow=false;await assert.rejects(c.refreshSession());c.signOut();await assert.rejects(c.refreshSession());assert.equal(calls,3);
+});
