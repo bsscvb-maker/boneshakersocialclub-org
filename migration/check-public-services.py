@@ -140,3 +140,21 @@ for path, parsed in local_pages.items():
             assert fragment in local_pages[target].ids, f"Broken local fragment on {path.name}: {value}"
         local_count += 1
 print(f"PASS: {local_count} local page, asset and anchor references across {len(local_pages)} HTML documents.")
+
+# Isolated standalone pilot handoff must remain unlinked and contain no credentials
+# or private data. The Apps Script deployment, not this static page, enforces access.
+standalone_path = ROOT / "member-standalone-pilot/index.html"
+standalone = standalone_path.read_text(encoding="utf-8")
+pilot = Page(); pilot.feed(standalone)
+assert {"noindex", "nofollow", "noarchive"} <= pilot.robots
+assert pilot.forms == 0
+assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" in pilot.hrefs
+assert set(link for link in pilot.hrefs if urlsplit(link).scheme) == {"https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec"}
+assert {"/", "/members.html", "/contact.html"} <= pilot.hrefs
+assert not re.search(r"<(?:script|iframe|input)\b", standalone, re.I)
+assert "no-referrer" in standalone and "/assets/css/account.css" in standalone
+for path in ROOT.rglob("*.html"):
+    if path != standalone_path:
+        assert "member-standalone-pilot" not in path.read_text(encoding="utf-8"), f"Pilot route linked publicly: {path.name}"
+assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in (ROOT / "member-pilot/index.html").read_text(encoding="utf-8"), "Existing v27 pilot changed"
+print("PASS: standalone pilot handoff is unlinked, contains no sign-in form, and preserves existing entry routes.")
