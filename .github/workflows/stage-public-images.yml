@@ -12,14 +12,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Stage only the three approved 2026 photo originals
+      - name: Stage the selected 2026 volunteer photo
         run: |
           python3 - <<'PY'
           import pathlib, urllib.request, urllib.parse
           entries = {
-              'bft-2026-truck.jpg': 'https://m.groupme.com/uploads/c33b5595d5e14cd9a096adf5c41987e0/4032x3024.original.jpeg',
-              'bft-2026-club.jpg': 'https://m.groupme.com/uploads/f16ab78c299b4ab3ad0c63936a063e1e/5712x4284.original.jpeg',
-              'bft-2026-recipients.jpg': 'https://m.groupme.com/uploads/b260c63c0bdc4266be32463795771af3/4284x5712.original.jpeg',
+              'bft-2026-volunteers.jpg': 'https://m.groupme.com/uploads/e2958a9d78434e9c89fde0932177625d/5712x4284.original.jpeg',
           }
           class SameHost(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -38,10 +36,10 @@ jobs:
               (out / name).write_bytes(data)
               print(name, len(data), 'bytes')
           PY
-      - name: Commit only approved photo copies to staging
+      - name: Commit selected photo to staging
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/assets/public-media/bft-2026-truck.jpg docs/assets/public-media/bft-2026-club.jpg docs/assets/public-media/bft-2026-recipients.jpg
-          git commit -m "Stage three approved Bikes for Tykes 2026 photographs"
+          git add docs/assets/public-media/bft-2026-volunteers.jpg
+          git commit -m "Stage Bikes for Tykes volunteer distribution photo"
           git push origin HEAD
