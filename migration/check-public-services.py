@@ -39,6 +39,8 @@ for path in sorted(ROOT.glob("*.html")):
     assert re.search(r'</details><a href="contact.html"[^>]*>Contact</a><details class="mn-account">', nav), f"Contact must be directly beside account on {path.name}"
     account = re.search(r'<details class="mn-account">.*?</details>', nav, re.S).group()
     assert re.findall(r'<a href="([^"]+)"', account) == ["members.html", "admin.html"], f"Unexpected account dropdown on {path.name}"
+    for link in re.findall(r'<a\b[^>]+>', account):
+        assert 'target="_blank"' in link and 'rel="nofollow noopener noreferrer"' in link, f"Account links must open a separate protected tab on {path.name}"
     assert markup.count('aria-controls="bssc-site-links"') == 1, f"Missing or duplicate mobile menu on {path.name}"
     assert 'id="bssc-site-links"' in markup and 'aria-expanded="false"' in markup, f"Invalid mobile menu metadata on {path.name}"
     assert "assets/css/site-navigation.css" in markup and "assets/js/site-navigation.js" in markup, f"Missing shared navigation assets on {path.name}"
