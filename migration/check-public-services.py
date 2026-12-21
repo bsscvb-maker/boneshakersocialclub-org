@@ -32,6 +32,14 @@ pages = {}
 for path in sorted(ROOT.glob("*.html")):
     markup = path.read_text(encoding="utf-8")
     page = Page(); page.feed(markup); pages[path.stem] = page
+    if path.name == "members.html":
+        # The public menu now opens the existing authenticated Firebase form directly.
+        assert page.hrefs == {"/member-firebase-pilot/"}, "Member entry must have one local login destination"
+        assert page.forms == 0 and {"noindex", "nofollow", "noarchive"} <= page.robots
+        assert 'http-equiv="refresh" content="0; url=/member-firebase-pilot/"' in markup
+        assert 'location.replace("/member-firebase-pilot/")' in markup and "no-referrer" in markup
+        assert (ROOT / "member-firebase-pilot/index.html").is_file(), "Missing private Firebase login"
+        continue
     nav = re.search(r'<nav id="bssc-migration-nav"[^>]*>.*?</nav>', markup, re.S).group()
     assert "<summary>More</summary>" not in nav, f"Obsolete More dropdown on {path.name}"
     about = re.search(r"<details><summary>About</summary>.*?</details>", nav, re.S).group()
@@ -60,9 +68,8 @@ for path in sorted(ROOT.glob("*.html")):
             assert (ROOT / link.split("#")[0]).is_file(), f"Missing local route {link}"
 assert MEMBER_TRAINING not in pages["members"].hrefs, "Training entry must not appear on member login"
 assert PORTAL in pages["admin"].hrefs, "Missing existing administration sign-in"
-assert "admin.html" in pages["members"].hrefs, "Separate administration entry must remain in the global account dropdown"
 assert "members.html" in pages["admin"].hrefs, "Missing member entry point"
-for name in ("members", "admin"):
+for name in ("admin",):
     assert (ROOT / "assets/css/account.css").is_file(), "Missing shared account styling"
     assert "assets/css/account.css" in (ROOT / (name + ".html")).read_text(encoding="utf-8"), "Missing account stylesheet"
 for path in ROOT.rglob("*.html"):
@@ -172,12 +179,10 @@ for path in ROOT.rglob("*.html"):
         assert "member-standalone-pilot" not in path.read_text(encoding="utf-8"), f"Pilot route linked publicly: {path.name}"
 assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in (ROOT / "member-pilot/index.html").read_text(encoding="utf-8"), "Existing v27 pilot changed"
 member_source = (ROOT / "members.html").read_text(encoding="utf-8")
-assert 'class="account-action" href="https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycby9aaFSajMtRy2En7lRCLTtYJExdA-vZa_WacZr8GIbqbF9038X6tcMSamzuJIgvrrZ/exec"' in member_source
-assert 'class="account-secondary"' not in member_source
-assert "Restricted · authorized accounts only." in member_source
-assert "Restricted preview" not in member_source
-assert "Return to website" not in member_source
-assert "Administration" not in member_source.split("<main", 1)[1], "Administration must not appear in the member login content"
+assert "Administrator preview" not in member_source and "Continue to secure member sign-in" not in member_source
+assert "Administration" not in member_source, "No administrator selection in the member login route"
+firebase_source = (ROOT / "member-firebase-pilot/index.html").read_text(encoding="utf-8")
+assert "signInWithEmailAndPassword" in firebase_source and "getIdToken()" in firebase_source, "Private login must remain authenticated"
 for path in ROOT.rglob("*.html"):
     if path not in (standalone_path, ROOT / "members.html"):
         assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in path.read_text(encoding="utf-8"), f"Restricted deployment linked from {path.name}"
