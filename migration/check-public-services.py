@@ -32,6 +32,13 @@ pages = {}
 for path in sorted(ROOT.glob("*.html")):
     markup = path.read_text(encoding="utf-8")
     page = Page(); page.feed(markup); pages[path.stem] = page
+    nav = re.search(r'<nav id="bssc-migration-nav"[^>]*>.*?</nav>', markup, re.S).group()
+    assert "<summary>More</summary>" not in nav, f"Obsolete More dropdown on {path.name}"
+    about = re.search(r"<details><summary>About</summary>.*?</details>", nav, re.S).group()
+    assert 'href="gallery.html"' in about and nav.count('href="gallery.html"') == 1, f"Gallery not in About on {path.name}"
+    assert re.search(r'</details><a href="contact.html"[^>]*>Contact</a><details class="mn-account">', nav), f"Contact must be directly beside account on {path.name}"
+    account = re.search(r'<details class="mn-account">.*?</details>', nav, re.S).group()
+    assert re.findall(r'<a href="([^"]+)"', account) == ["members.html", "admin.html"], f"Unexpected account dropdown on {path.name}"
     assert markup.count('aria-controls="bssc-site-links"') == 1, f"Missing or duplicate mobile menu on {path.name}"
     assert 'id="bssc-site-links"' in markup and 'aria-expanded="false"' in markup, f"Invalid mobile menu metadata on {path.name}"
     assert "assets/css/site-navigation.css" in markup and "assets/js/site-navigation.js" in markup, f"Missing shared navigation assets on {path.name}"

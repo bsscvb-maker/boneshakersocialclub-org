@@ -29,6 +29,16 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
      await page.locator('.nav-ready').waitFor();
      const nav=await page.locator('.mn-inner').evaluate(node=>({scroll:node.scrollWidth,client:node.clientWidth}));
      assert(nav.scroll<=nav.client+1, file+' header overflows at '+width);
+     assert.equal(await page.locator('.mn-links > details > summary').filter({hasText:/^More$/}).count(),0,file+' obsolete More menu');
+     assert.equal(await page.locator('.mn-links > a[href="contact.html"]').count(),1,file+' direct Contact link');
+     const about=page.locator('.mn-links > details').filter({has:page.locator('summary').filter({hasText:/^About$/})});
+     assert.equal(await about.locator('a[href="gallery.html"]').count(),1,file+' Gallery in About');
+     if(width===390)await page.locator('.mn-toggle').click();
+     await about.locator('summary').click();
+     assert(await about.locator('a[href="gallery.html"]').isVisible());
+     const menu=await about.locator('div').evaluate(el=>({scroll:el.scrollHeight,client:el.clientHeight}));
+     assert(menu.scroll<=menu.client+1,file+' About dropdown has internal overflow');
+     await page.keyboard.press('Escape');
    }
  }
  console.log('PASS shared masthead on all public pages at desktop and mobile widths');
