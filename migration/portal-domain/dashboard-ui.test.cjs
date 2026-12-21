@@ -77,6 +77,7 @@ test('responsive member sign-in and attendance-first dashboard, synthetic creden
       assert.equal(await page.locator('.mh-attendance-number').textContent(),'4');
       assert.equal(await page.locator('.mh-month').count(),12);
       assert.equal(await page.locator('.mh-mini-card').count(),1);
+      assert.equal(await page.getByRole('button',{name:'Dashboard menu'}).isVisible(),width<=900);
       assert.equal(await page.getByRole('heading',{name:'Digital membership card',exact:true}).count(),1);
       await noOverflow(page);
       if(process.env.SCREEN_DIR&&[1440,390].includes(width))await page.screenshot({path:process.env.SCREEN_DIR+'/dashboard-'+width+'.png',fullPage:true});
