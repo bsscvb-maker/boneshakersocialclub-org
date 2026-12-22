@@ -88,6 +88,18 @@ async function run(browser,label,options,missing=false){
  } else {assert.equal(await page.locator('.toggle').isVisible(),false);assert.equal(await page.locator('#member-side').isVisible(),true);}
 
  if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'.png',fullPage:true,animations:'disabled'});}
+ await page.evaluate(()=>location.hash='card');
+ await page.locator('.credential-card:not(.credential-back)').waitFor();
+ assert.match(await page.locator('.credential-name').innerText(),/Preview Member/);
+ assert.equal(await page.locator('.credential-road .road-patch').count(),missing?0:1);
+ assert.match(await page.locator('.credential-top .mx-status').innerText(),missing?/INACTIVE/i:/ACTIVE/i);
+ assert.ok(await page.locator('.credential-emblem img').evaluate(img=>img.complete&&img.naturalWidth>0),'Crest image decoded');
+ assert.ok(await page.evaluate(()=>{const e=document.querySelector('.credential-card'),r=e.getBoundingClientRect();return r.width>0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1;}),'Credential fits viewport');
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-credential.png',fullPage:true,animations:'disabled'});
+ await page.locator('#mx-card-flip').click();await page.locator('.credential-back').waitFor();assert.match(await page.locator('.credential-detail-grid').innerText(),/Preview Member/);
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-credential-back.png',fullPage:true,animations:'disabled'});
+ await page.locator('#mx-card-flip').click();await page.locator('.credential-name').waitFor();
+ await page.evaluate(()=>location.hash='dashboard');await page.locator('.cockpit-v3').waitFor();
  await page.locator('.moto-training-button').click();
  await page.getByRole('heading',{name:'Foundations Training',exact:true}).waitFor();
  if(!missing){const overflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
