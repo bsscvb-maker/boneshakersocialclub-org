@@ -65,6 +65,80 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 @media(max-width:1100px){.command-center.cockpit-v2 .flight-main{grid-template-columns:repeat(2,minmax(0,1fr))}.command-center .flight-primary{grid-row:auto}.command-center .flight-trend{grid-column:auto}}
 @media(max-width:650px){.command-center.cockpit-v2 .flight-main{grid-template-columns:minmax(0,1fr)}.command-center.cockpit-v2 .flight-hero{padding:20px;min-height:0}.command-center .flight-history-col{font-size:10px}.command-center .flight-history-col strong{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.command-center .flight-dial .dial-value,.command-center .flight-history-track i{animation:none}}
+/* Motorcycle instrument cluster — authenticated dashboard only */
+.app-shell .cockpit-v3{--ice:#75dcf8;--gold:#ffc37a;--dim:#9aabb4;--metal:#252d34;isolation:isolate;color:#f4f7fa;max-width:1200px;margin:auto;font-variant-numeric:tabular-nums}
+.cockpit-v3 .moto-header{margin:0 0 18px}
+.cockpit-v3 .moto-motto{font-size:clamp(18px,2.6vw,33px);font-weight:850;letter-spacing:-.025em;text-align:center;line-height:1.2;color:#fff;margin:0 0 20px;text-wrap:balance}
+.cockpit-v3 .moto-welcome{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:14px;padding:24px;border:1px solid #393e44;border-top:2px solid #b51e32;border-radius:12px;background:radial-gradient(ellipse at 5% 100%,#501124 0,transparent 52%),linear-gradient(150deg,#16191d,#080a0d)}
+.cockpit-v3 .moto-welcome h1{font-size:clamp(17px,2.6vw,29px);font-weight:650;margin:0;color:#e9edf2;overflow-wrap:anywhere}
+.cockpit-v3 .moto-road{font-size:clamp(40px,6.8vw,96px);font-weight:1000;line-height:.97;letter-spacing:-.055em;text-transform:uppercase;margin:8px 0 0;overflow-wrap:anywhere;color:#fff;text-shadow:0 2px 0 #8d9195,0 4px 14px #000,0 0 28px #e24b5140;font-style:italic}
+.cockpit-v3 .moto-status{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:clamp(16px,2.4vw,25px);font-weight:900;letter-spacing:.07em;white-space:nowrap;border:1px solid currentColor;border-radius:7px;box-shadow:inset 0 0 20px #000}
+.cockpit-v3 .moto-status i{width:11px;height:11px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor}
+.cockpit-v3 .moto-status.active{color:#54f39d;background:#092219;text-shadow:0 0 10px #54f39d70}
+.cockpit-v3 .moto-status.inactive{color:#ff6976;background:#2a0a10}
+.cockpit-v3 .moto-status.unknown{color:#ffc37a;background:#251b0e;font-size:14px}
+.cockpit-v3 .moto-cluster{padding:clamp(12px,2.5vw,26px);border:2px solid #424951;border-radius:28px 28px 34px 34px;background:radial-gradient(ellipse at 50% 15%,#263b48 0,transparent 47%),repeating-linear-gradient(135deg,#ffffff02 0 1px,transparent 1px 5px),linear-gradient(160deg,#1e242a,#080b0e 50%,#11161c);box-shadow:inset 0 1px 1px #9a9fa5,inset 0 -5px 13px #000,0 15px 35px #000a}
+.cockpit-v3 .moto-top-line{display:flex;justify-content:center;align-items:center;gap:12px;margin:0 auto 18px}
+.cockpit-v3 .moto-top-line label{color:var(--dim);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+.app-shell .cockpit-v3 #dashboard-year{appearance:auto;color:#f2f8fb;background:#0a1015;border:1px solid #627380;padding:8px 14px;border-radius:7px;font:700 16px system-ui;min-height:44px}
+.cockpit-v3 .moto-instruments{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:clamp(10px,1.6vw,22px)}
+.cockpit-v3 .moto-instrument{min-width:0;text-align:center}
+.cockpit-v3 h2{font-size:clamp(12px,1.35vw,16px);font-weight:800;letter-spacing:.055em;text-transform:uppercase;margin:0 0 7px;color:#e5ecf0}
+.cockpit-v3 .moto-dial{display:block;width:100%;height:auto;max-width:310px;margin:0 auto;overflow:visible;filter:drop-shadow(0 5px 9px #000)}
+.cockpit-v3 .moto-dial.speed{max-width:385px}
+.cockpit-v3 .moto-rim{fill:#2b343d;stroke:#7d8994;stroke-width:1.5}
+.cockpit-v3 .moto-face{fill:#080d12;stroke:#111d26;stroke-width:4}
+.cockpit-v3 .moto-dial .tick-major{stroke:#e6f5ff;stroke-width:2.3}
+.cockpit-v3 .moto-dial .tick-minor{stroke:#586975;stroke-width:1}
+.cockpit-v3 .moto-track,.cockpit-v3 .moto-fill{fill:none;stroke-width:7;stroke-linecap:round}
+.cockpit-v3 .moto-track{stroke:#243741}
+.cockpit-v3 .moto-fill{stroke:var(--ice);filter:drop-shadow(0 0 4px #75dcf8);animation:moto-arc .9s cubic-bezier(.2,.8,.2,1) both}
+.cockpit-v3 .tach .moto-fill{stroke:var(--gold);filter:drop-shadow(0 0 4px #ffc37a)}
+@keyframes moto-arc{from{stroke-dasharray:0 100}to{stroke-dasharray:var(--fill) 100}}
+.cockpit-v3 .moto-scale{font-size:11px;fill:#d6e2e9;text-anchor:middle;font-weight:650}
+.cockpit-v3 .moto-needle{transform-origin:120px 120px;animation:moto-needle .95s cubic-bezier(.2,.8,.2,1) both}
+.cockpit-v3 .moto-needle path{fill:#ff545d;filter:drop-shadow(0 0 3px #ff5050)}
+.cockpit-v3 .moto-needle circle{fill:#e4e9eb;stroke:#343b41;stroke-width:3}
+@keyframes moto-needle{from{transform:rotate(-135deg)}to{transform:rotate(var(--angle))}}
+.cockpit-v3 .moto-lcd{fill:#0f222a;stroke:#35515d;stroke-width:1}
+.cockpit-v3 .moto-dial .dial-number{fill:var(--ice);font-size:26px;font-weight:850;text-anchor:middle;letter-spacing:-.04em}
+.cockpit-v3 .tach .dial-number{fill:var(--gold)}
+.cockpit-v3 .moto-unit{fill:#b5c5cf;font-size:7px;font-weight:700;text-anchor:middle;letter-spacing:.1em}
+.cockpit-v3 .moto-readouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px auto 0;max-width:360px}
+.cockpit-v3 .moto-readouts div{border:1px solid #35434d;background:#090f14;border-radius:6px;padding:9px 4px}
+.cockpit-v3 .moto-readouts small{display:block;color:var(--dim);font-size:11px;font-weight:650;line-height:1.2}
+.cockpit-v3 .moto-readouts strong{display:block;font-size:clamp(19px,2.4vw,29px);font-weight:800;color:var(--ice);line-height:1.3}
+.cockpit-v3 .moto-readouts .moto-good{color:#63e2a1}.cockpit-v3 .moto-readouts .moto-warn{color:var(--gold)}
+.cockpit-v3 .moto-membership{padding:14px 9px;align-self:center}
+.cockpit-v3 .odometer{display:grid;gap:8px;background:#060a0d;border:2px solid #66717a;border-radius:10px;padding:13px 8px;box-shadow:inset 0 3px 12px #000,0 3px 12px #0007;margin:20px auto 13px;max-width:230px}
+.cockpit-v3 .odo-digits{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+.cockpit-v3 .odo-digits span{display:grid;place-items:center;min-width:41px;min-height:62px;border-radius:5px;background:linear-gradient(#151d24 0 48%,#030507 49% 51%,#26313a 52% 100%);border:1px solid #485761;font:800 clamp(33px,4.1vw,54px)/1 ui-monospace,monospace;color:#e7f8ff;text-shadow:0 0 12px #75dcf850}
+.cockpit-v3 .odometer>span{font-size:10px;letter-spacing:.13em;font-weight:650;color:var(--dim)}
+.cockpit-v3 .moto-since{font-size:12px;color:var(--dim);margin:12px 0 22px}
+.cockpit-v3 .moto-since strong{color:#f2f5f8;display:block;overflow-wrap:anywhere}
+.cockpit-v3 .moto-mileage{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:relative}
+.cockpit-v3 .moto-mileage:before{content:"";position:absolute;left:9%;right:9%;top:6px;height:2px;background:#53616a}
+.cockpit-v3 .moto-mark{display:grid;justify-items:center;gap:7px;position:relative;color:var(--dim);font-size:10px;white-space:nowrap}
+.cockpit-v3 .moto-mark i{width:14px;height:14px;border-radius:3px;border:1px solid #72818c;background:#16212b}
+.cockpit-v3 .moto-mark.achieved i{background:var(--ice);border-color:#d9f7ff;box-shadow:0 0 11px var(--ice)}
+.cockpit-v3 .moto-training{display:flex;justify-content:center;margin:22px 0 0;border-top:1px solid #3d4951;padding-top:14px}
+.app-shell .cockpit-v3 .moto-training-button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #475764;border-radius:9px;padding:8px 16px;background:#080c0f;max-width:100%;overflow-wrap:anywhere}
+.cockpit-v3 .moto-training-button svg{flex-shrink:0;filter:drop-shadow(0 0 6px currentColor)}
+.cockpit-v3 .moto-training-button small{display:block;font-size:10px;letter-spacing:.1em;color:#c2ced4}
+.cockpit-v3 .moto-training-button strong{font-size:17px;display:block;color:inherit}
+.cockpit-v3 .moto-training-button.good{color:#62efa0}.cockpit-v3 .moto-training-button.alert{color:#ff636a}.cockpit-v3 .moto-training-button.caution{color:#ffc37a}
+.cockpit-v3 .moto-unavailable{margin:12px 0 0;text-align:center;color:var(--dim);font-size:13px}
+.cockpit-v3 .moto-events{margin:18px 0 0;padding:18px 20px;border:1px solid #39454d;border-radius:12px;background:linear-gradient(130deg,#172027,#080b0e)}
+.cockpit-v3 .moto-events h2{font-size:16px;color:#f0f5fa}
+.cockpit-v3 .moto-events ol{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:14px 0 0;padding:0}
+.cockpit-v3 .moto-events li{display:grid;gap:5px;border-left:3px solid #b51e32;padding:2px 10px;min-width:0;overflow-wrap:anywhere}
+.cockpit-v3 .moto-events time{color:var(--ice);font-size:12px;font-weight:750}
+.cockpit-v3 .moto-events small{color:var(--dim);font-size:12px}
+.cockpit-v3 .moto-events p{margin:8px 0 0;color:var(--dim)}
+@media(max-width:1040px) and (min-width:761px){.cockpit-v3 .moto-instruments{grid-template-columns:repeat(2,minmax(0,1fr))}.cockpit-v3 .moto-membership{order:3;grid-column:1/-1;max-width:440px;width:100%;justify-self:center}.cockpit-v3 .moto-dial.speed{max-width:310px}}
+@media(max-width:760px){.cockpit-v3 .moto-welcome{padding:16px;gap:10px}.cockpit-v3 .moto-road{font-size:clamp(34px,9vw,56px)}.cockpit-v3 .moto-status{font-size:14px;gap:5px;padding:7px 9px}.cockpit-v3 .moto-status i{width:8px;height:8px}.cockpit-v3 .moto-cluster{padding:14px;border-radius:20px}.cockpit-v3 .moto-instruments{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 10px;align-items:start}.cockpit-v3 .moto-attendance{grid-column:1/-1;order:-1}.cockpit-v3 .moto-dial.speed{max-width:280px}.cockpit-v3 .moto-membership{padding:0;align-self:center}.cockpit-v3 .moto-mileage{gap:2px}.cockpit-v3 .moto-mark{font-size:9px}.cockpit-v3 .moto-readouts small{font-size:10px}.cockpit-v3 .moto-events ol{grid-template-columns:1fr;gap:16px}}
+@media(max-width:385px){.cockpit-v3 .moto-welcome{grid-template-columns:1fr}.cockpit-v3 .moto-status{grid-row:1;justify-self:end}.cockpit-v3 .moto-instruments{grid-template-columns:1fr}.cockpit-v3 .moto-participation{order:1}.cockpit-v3 .moto-membership{order:2}.cockpit-v3 .moto-mileage{max-width:260px;margin:auto}.cockpit-v3 .moto-dial.tach{max-width:230px}}
+@media(prefers-reduced-motion:reduce){.cockpit-v3 .moto-needle,.cockpit-v3 .moto-fill{animation:none}}
 </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
@@ -290,6 +364,7 @@ function attendancePanel(){
  return '<h1>My Attendance</h1><p class="muted">Official annual attendance. Dates before membership eligibility, future events, Hangaround and unnamed event columns are excluded. Blank entries remain unrecorded.</p>'+(cards||'<div class="panel"><p>Attendance records are unavailable.</p></div>');
 }
 function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
+let dashboardSelection={uid:null,year:null};
 function render(){
  if(!session)return;
  const p=session.profile,page=route(),name=[p.firstName,p.lastName].filter(Boolean).join(' '),year=p.year,
@@ -297,30 +372,52 @@ function render(){
  const nav={...pages,...(session.role==='admin'?{admin:'Administration'}:{})};
  let content='';
  if(page==='dashboard'){
+  const currentYear=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date()));
+  const annual=(Array.isArray(session.attendance)?session.attendance:[]).filter(x=>x&&/^\d{4}$/.test(String(x.year)));
+  const earliest=Math.min(2025,currentYear,...annual.map(x=>Number(x.year)));
+  const available=Array.from({length:currentYear-earliest+1},(_,i)=>String(currentYear-i));
+  const selected=dashboardSelection.uid===authorizedUid&&available.includes(dashboardSelection.year)?dashboardSelection.year:String(currentYear);
+  const record=annual.find(x=>String(x.year)===selected),m=record?.metrics;
   const validRate=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
-  const verified=m=>!!m&&[m.eligibleEvents,m.attended,m.missed,m.unrecorded,m.recordedEvents].every(v=>Number.isInteger(v)&&v>=0)&&m.eligibleEvents===m.attended+m.missed+m.unrecorded&&m.recordedEvents===m.attended+m.missed;
-  const m=attendance?.metrics,validCounts=verified(m),rate=validCounts&&m.recordedEvents>0&&validRate(m.recordedPercentage)?m.recordedPercentage:null;
-  const club=m?.clubAverage??attendance?.clubAverage;
-  const stats=[['Membership status',p.status,'profile'],['Membership type',p.membershipType,'profile'],['Member since',p.memberSince,'profile'],['Completed membership years',p.completedMembershipYears,'profile'],[(year||'Current')+' dues',p.dues,'dues'],['Recorded events attended',validCounts?m.attended:null,'attendance'],['Foundations training',session.training?.status,'training']];
-  const tiles=stats.map(([k,v,route])=>'<button class="stat stat-link" data-route="'+route+'"><small>'+esc(k)+'</small><strong>'+val(v)+'</strong></button>').join('');
-  const dialTicks=Array.from({length:51},(_,i)=>'<line x1="110" y1="14" x2="110" y2="'+(i%5===0?25:19)+'" transform="rotate('+(i*5.4-135)+' 110 110)" class="'+(i%5===0?'tick-major':'tick-minor')+'"/>').join('');
-  const arc='M 48 172 A 88 88 0 1 1 172 172';
-  const gauge='<svg viewBox="0 0 220 200" class="flight-dial" aria-hidden="true">'+dialTicks+'<path d="'+arc+'" pathLength="100" class="dial-track"/>'+(rate===null?'':'<path d="'+arc+'" pathLength="100" class="dial-value" style="--dash:'+rate+';stroke-dasharray:'+rate+' 100"/>')+'<text x="110" y="110" class="dial-number">'+attendancePercent(rate)+'</text><text x="110" y="131" class="dial-label">RECORDED ATTENDANCE</text><text x="45" y="191" class="dial-label">0</text><text x="175" y="191" class="dial-label">100</text></svg>';
-  const attendanceInstrument='<section class="panel flight-instrument flight-primary"><div class="flight-eyebrow">01 / ATTENDANCE</div><h2>Attendance instrument</h2><div class="flight-gauge-wrap">'+gauge+'</div><p class="sr-flight">My recorded attendance: '+attendancePercent(rate)+'</p><div class="flight-substats"><div><small>Club average</small><strong>'+attendancePercent(club)+'</strong></div><div><small>Recorded events</small><strong>'+(validCounts?m.recordedEvents:'N/A')+'</strong></div></div><p class="muted">Attended ÷ recorded eligible events. Unrecorded events are not counted as missed.</p><button data-route="attendance">Attendance history</button></section>';
+  const verified=m&&[m.eligibleEvents,m.attended,m.missed,m.unrecorded,m.recordedEvents].every(v=>Number.isInteger(v)&&v>=0)&&m.eligibleEvents===m.attended+m.missed+m.unrecorded&&m.recordedEvents===m.attended+m.missed;
+  const recorded=verified?m.recordedEvents:null,attended=verified?m.attended:null,missed=verified?m.missed:null;
+  const rate=recorded>0?100*attended/recorded:null,club=m?.clubAverage??record?.clubAverage;
   const yearsRaw=p.completedMembershipYears;
   const years=(typeof yearsRaw==='number'||typeof yearsRaw==='string')&&String(yearsRaw).trim()!==''&&Number.isInteger(Number(yearsRaw))&&Number(yearsRaw)>=0?Number(yearsRaw):null;
+  const status=String(p.status||'').trim();
+  const statusTone=/^active$/i.test(status)?'active':status?'inactive':'unknown';
+  const statusText=statusTone==='unknown'?'STATUS UNKNOWN':statusTone==='active'?'ACTIVE':'INACTIVE';
+  const training=String(session.training?.status||'Not recorded').trim()||'Not recorded';
+  const trainingTone=/^completed$/i.test(training)?'good':/overdue|expired|incomplete|not started/i.test(training)?'alert':'caution';
+  const point=(r,a)=>[120+r*Math.sin(a*Math.PI/180),120-r*Math.cos(a*Math.PI/180)];
+  const arc='M 57.77 182.23 A 88 88 0 1 1 182.23 182.23';
+  function dial(value,max,display,label,kind){
+   const ratio=value!==null&&max>0?Math.min(1,Math.max(0,value/max)):null;
+   const steps=kind==='speed'?50:40,major=kind==='speed'?10:10;
+   const ticks=Array.from({length:steps+1},(_,i)=>{
+    const angle=-135+i*270/steps,outer=point(105,angle),inner=point(i%major===0?92:99,angle);
+    return '<line x1="'+outer[0].toFixed(2)+'" y1="'+outer[1].toFixed(2)+'" x2="'+inner[0].toFixed(2)+'" y2="'+inner[1].toFixed(2)+'" class="'+(i%major===0?'tick-major':'tick-minor')+'"/>';
+   }).join('');
+   const divisions=kind==='speed'?5:4;
+   const labels=Array.from({length:divisions+1},(_,i)=>{
+    const pos=point(72,-135+i*270/divisions),n=max===null?'–':Math.round(max*i/divisions);
+    return '<text x="'+pos[0].toFixed(2)+'" y="'+(pos[1]+3).toFixed(2)+'" class="moto-scale">'+n+'</text>';
+   }).join('');
+   const angle=ratio===null?null:-135+ratio*270;
+   return '<svg class="moto-dial '+kind+'" viewBox="0 0 240 240" role="img" aria-label="'+esc(label+': '+display)+'"><circle class="moto-rim" cx="120" cy="120" r="116"/><circle class="moto-face" cx="120" cy="120" r="109"/>'+ticks+'<path d="'+arc+'" pathLength="100" class="moto-track"/>'+(ratio===null?'':'<path d="'+arc+'" pathLength="100" class="moto-fill" style="--fill:'+ratio*100+';stroke-dasharray:'+ratio*100+' 100"/>')+labels+(angle===null?'':'<g class="moto-needle" style="--angle:'+angle+'deg" transform="rotate('+angle+' 120 120)"><path d="M 116 135 L 120 39 L 124 135 Z"/><circle cx="120" cy="120" r="7"/></g>')+'<rect x="66" y="155" width="108" height="46" rx="7" class="moto-lcd"/><text x="120" y="184" class="dial-number">'+esc(display)+'</text><text x="120" y="196" class="moto-unit">'+esc(label)+'</text></svg>';
+  }
+  const gauge=dial(rate,100,attendancePercent(rate),'ATTENDANCE','speed');
+  const tachMax=recorded!==null?Math.max(4,Math.ceil(recorded/4)*4):null;
+  const tach=dial(attended,tachMax,attended===null?'N/A':String(attended),'EVENTS ATTENDED','tach');
   const marks=[1,5,10,15,20];
-  const milestones='<section class="panel flight-instrument"><div class="flight-eyebrow">02 / MEMBERSHIP</div><h2>Membership journey</h2><div class="flight-number">'+(years===null?'N/A':years)+'</div><p>Completed membership years · Since '+val(p.memberSince)+'</p><div class="flight-track">'+marks.map(n=>'<div class="flight-mark '+(years!==null&&years>=n?'achieved':'')+'"><i aria-hidden="true"></i><span>'+n+' yr</span><span class="sr-flight">'+(years===null?'Unknown':years>=n?'Reached':'Not reached')+'</span></div>').join('')+'</div><p class="muted">Tenure markers, not award eligibility.</p><button data-route="recognition">Membership milestones</button></section>';
-  const counts=[['Attended',m?.attended],['Missed',m?.missed],['Unrecorded',m?.unrecorded]];
-  const total=validCounts?m.eligibleEvents:0;
-  const participation='<section class="panel flight-instrument"><div class="flight-eyebrow">03 / TELEMETRY</div><h2>Participation telemetry</h2><p class="muted">'+val(year)+' eligible event records</p>'+(validCounts?counts.map(([label,n],i)=>'<div class="flight-bar"><span>'+label+'</span><strong>'+n+'</strong><div aria-hidden="true"><i class="flight-series-'+i+'" style="width:'+(total?100*n/total:0)+'%"></i></div></div>').join('')+'<p class="muted">'+total+' eligible events total.</p>':'<p>Verified event counts unavailable.</p>')+'<button data-route="attendance">Attendance history</button></section>';
-  const annual=(Array.isArray(session.attendance)?session.attendance:[]).filter(x=>x&&/^\d{4}$/.test(String(x.year))).sort((a,b)=>Number(a.year)-Number(b.year));
-  const annualRows=annual.slice(-6).map(x=>{const v=x.metrics;return {year:String(x.year),value:verified(v)&&v.recordedEvents>0&&validRate(v.recordedPercentage)?v.recordedPercentage:null};});
-  const trend='<section class="panel flight-instrument flight-trend"><div class="flight-eyebrow">04 / HISTORY</div><h2>Annual recorded attendance</h2><p class="muted">Official annual records · 0–100% scale</p>'+(annualRows.length?'<div class="flight-history">'+annualRows.map(x=>'<div class="flight-history-col"><strong>'+attendancePercent(x.value)+'</strong><div class="flight-history-track" aria-hidden="true">'+(x.value===null?'':'<i style="height:'+x.value+'%"></i>')+'</div><span>'+esc(x.year)+'</span></div>').join('')+'</div>':'<p>No annual attendance data available.</p>')+'<button data-route="attendance">Full attendance records</button></section>';
+  const membership='<section class="moto-instrument moto-membership"><h2>Membership Journey</h2><div class="odometer" aria-label="'+(years===null?'Membership tenure unknown':years+' completed years')+'"><div class="odo-digits">'+(years===null?'<span>–</span><span>–</span>':String(years).padStart(2,'0').split('').map(d=>'<span>'+d+'</span>').join(''))+'</div><span>COMPLETED YEARS</span></div><p class="moto-since">Member since <strong>'+val(p.memberSince)+'</strong></p><div class="moto-mileage" aria-label="Membership milestones">'+marks.map(n=>'<div class="moto-mark '+(years!==null&&years>=n?'achieved':'')+'"><i aria-hidden="true"></i><span>'+n+' yr</span><span class="sr-flight">'+(years===null?'Unknown':years>=n?'Reached':'Not reached')+'</span></div>').join('')+'</div></section>';
+  const speed='<section class="moto-instrument moto-attendance"><h2>Attendance Instrument</h2>'+gauge+'<div class="moto-readouts"><div><small>Club average</small><strong>'+attendancePercent(validRate(club)?club:null)+'</strong></div><div><small>Recorded events</small><strong>'+(recorded===null?'N/A':recorded)+'</strong></div></div></section>';
+  const participation='<section class="moto-instrument moto-participation"><h2>Participation Telemetry</h2>'+tach+'<div class="moto-readouts"><div><small>Attended</small><strong class="moto-good">'+(attended===null?'N/A':attended)+'</strong></div><div><small>Did not attend</small><strong class="moto-warn">'+(missed===null?'N/A':missed)+'</strong></div></div></section>';
   const upcoming=Array.isArray(session.clubEvents?.events)?session.clubEvents.events.slice(0,3):null;
-  const eventPanel='<section class="panel cockpit-events flight-instrument"><div class="flight-eyebrow">05 / MISSION SCHEDULE</div><h2>Upcoming club events</h2>'+(upcoming?(upcoming.length?'<ol class="cockpit-timeline">'+upcoming.map(e=>'<li><time>'+val(e.date)+'</time><strong>'+val(e.title)+'</strong><small>'+val(e.location||'Location not listed')+'</small></li>').join('')+'</ol>':'<p>No upcoming events listed.</p>'):'<p>Event register unavailable.</p>')+'<button data-route="calendar">Club calendar</button></section>';
-  const quick=[['card','Digital membership card'],['profile','My membership profile'],['attendance','Attendance history'],['dues','Dues and payments'],['calendar','Upcoming club events'],['training','Foundations Training'],['documents','Club documents'],['announcements','Club announcements'],['communications','Club communications'],['leadership','Club leadership']];
-  content='<div class="command-center cockpit-v2"><div class="hero flight-hero"><div class="hud-kicker">BSSC / MEMBER COMMAND CENTER</div><span class="pill">'+val(p.status)+'</span><h1>Welcome, '+val(name)+'</h1>'+(p.roadName?'<p>Road name: '+val(p.roadName)+'</p>':'')+'<p>We Ride Together, We Serve Together, We Stand Together.</p><div class="flight-eyebrow flight-hero-footer">MEMBER RECORD / '+val(year)+'</div></div><div class="flight-deck flight-main">'+attendanceInstrument+milestones+participation+trend+eventPanel+'</div><section class="flight-roster"><h2>Member systems</h2><div class="stats">'+tiles+'</div></section><div class="dashboard-pair"><div class="panel"><h2>Most recent recorded event</h2><p>'+val(recent?.title)+' '+esc(recent?.date||'')+'</p><button data-route="attendance">View attendance history</button></div><div class="panel"><h2>Club announcements</h2>'+messages(session.announcements)+'<button data-route="announcements">View announcements</button></div></div><div class="panel"><h2>Quick access</h2><div class="quick-grid">'+quick.map(([id,label])=>'<button data-route="'+id+'">'+esc(label)+'</button>').join('')+'</div></div></div>';
+  const events='<section class="moto-events"><h2>Upcoming Club Events</h2>'+(upcoming?(upcoming.length?'<ol>'+upcoming.map(e=>'<li><time>'+val(e.date)+'</time><strong>'+val(e.title)+'</strong><small>'+val(e.location||'Location not listed')+'</small></li>').join('')+'</ol>':'<p>No upcoming events.</p>'):'<p>Event information is unavailable.</p>')+'</section>';
+  const engine='<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M11 17h7l5-5h10l4 6h5v15h-6l-4 5H18l-7-7H6V18h5z"/><path d="M18 7h15M25 7v5M2 20v10m4-5H2M21 19v12m-6-6h12"/></svg>';
+  const trainingPanel='<section class="moto-training"><button class="moto-training-button '+trainingTone+'" data-route="training">'+engine+'<span><small>FOUNDATIONS TRAINING</small><strong>'+esc(training)+'</strong></span></button></section>';
+  content='<div class="command-center cockpit-v3"><header class="moto-header"><div class="moto-motto">We Ride Together. We Serve Together. We Stand Together.</div><div class="moto-welcome"><div><h1>Welcome, '+val(name)+'</h1>'+(String(p.roadName||'').trim()?'<p class="moto-road">'+val(p.roadName)+'</p>':'')+'</div><div class="moto-status '+statusTone+'"><i aria-hidden="true"></i>'+statusText+'</div></div></header><div class="moto-cluster"><div class="moto-top-line"><label for="dashboard-year">Attendance year</label><select id="dashboard-year">'+available.map(y=>'<option value="'+y+'" '+(y===selected?'selected':'')+'>'+y+'</option>').join('')+'</select></div><div class="moto-instruments">'+membership+speed+participation+'</div>'+(!verified?'<p class="moto-unavailable">No verified attendance records for '+selected+'.</p>':'')+trainingPanel+'</div>'+events+'</div>';
  }else if(page==='profile'){
   const pending=session.pendingProfileRequest?.status;content='<h1>My Profile</h1><div class="panel"><h2>Official membership record</h2><p class="muted">Your information below comes from the official club roster.</p>'+details([['Legal first name',p.firstName],['Legal last name',p.lastName],['Roster email',p.email],['Date of birth',p.dateOfBirth],['Member since',p.memberSince],['Officer position',p.currentOffice],['Membership status',p.status],['Dues status',p.dues],['Road name',p.roadName],['Membership type',p.membershipType],['Completed membership years',p.completedMembershipYears]])+'</div><div class="panel"><h2>Request a profile change</h2><p>Request changes to the approved profile fields below. An administrator can approve or reject the request; official records remain unchanged until an authorized source update.</p>'+(pending?'<p class="status">'+esc(pending)+'</p>':'')+'<form id="profile-form"><div class="fields">'+[['phone','Telephone'],['address','Address'],['city','City'],['state','State'],['zip','ZIP'],['roadName','Road name'],['membershipType','Membership type']].map(([key,label])=>'<label>'+label+'<input name="'+key+'" value="'+esc(p[key]||'')+'"></label>').join('')+'</div><button class="primary" '+(!session.profileRequestsEnabled&&session.sparkReadOnly||['Pending review','Approved; source update pending'].includes(pending)?'disabled':'')+'>Submit for approval</button><p role="status" id="profile-status"></p></form></div>'+((session.profileRequestHistory||[]).length?'<div class="panel"><h2>Request history</h2><div class="list">'+session.profileRequestHistory.map(r=>'<article><h3>'+val(r.status)+'</h3><p>'+val(r.createdAt)+'</p>'+details(Object.entries(r.changes||{}))+'</article>').join('')+'</div></div>':'');
  }else if(page==='card'){
@@ -348,6 +445,8 @@ function render(){
  root.querySelector('.toggle').onclick=e=>{const side=root.querySelector('.side');side.classList.toggle('open');e.target.setAttribute('aria-expanded',String(side.classList.contains('open')));};
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);root.querySelector('.side').classList.remove('open');root.querySelector('.toggle').setAttribute('aria-expanded','false');});
+ const yearPicker=root.querySelector('#dashboard-year');
+ if(yearPicker)yearPicker.onchange=()=>{dashboardSelection={uid:authorizedUid,year:yearPicker.value};render();root.querySelector('#dashboard-year')?.focus({preventScroll:true});};
  const historyBox=root.querySelector('#member-financial-history');
  if(historyBox){const currentEpoch=viewEpoch, currentUid=authorizedUid;api('/financial-history').then(result=>{if(historyBox.isConnected&&viewEpoch===currentEpoch&&authorizedUid===currentUid&&auth.currentUser?.uid===currentUid&&route()===page)historyBox.parentElement.innerHTML=financialHistoryPanel(page,result.financialHistory);}).catch(()=>{if(historyBox.isConnected&&viewEpoch===currentEpoch&&authorizedUid===currentUid)historyBox.textContent='Your private financial history is temporarily unavailable.';});}
  const directory=root.querySelector('#directory-results');
@@ -520,7 +619,7 @@ else {
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
  authSDK=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
  auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
- authSDK.onIdTokenChanged(auth,async user=>{if(user&&authorizedUid===user.uid&&session&&user.emailVerified&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
+ authSDK.onIdTokenChanged(auth,async user=>{if(user&&authorizedUid===user.uid&&session&&user.emailVerified&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){dashboardSelection={uid:null,year:null};location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
 
