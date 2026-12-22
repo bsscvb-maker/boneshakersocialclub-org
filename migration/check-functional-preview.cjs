@@ -35,6 +35,7 @@ const eventually = async (fn, message) => {
       if (req.method() === 'GET' || req.method() === 'HEAD') return route.continue();
       unexpected.push({url, method:req.method()}); return route.abort();
     }
+    if(url.startsWith('https://www.gstatic.com/firebasejs/'))return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:url.includes('firebase-app.js')?'export const initializeApp=x=>x;':'export const getAuth=()=>({currentUser:null});export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(_,cb)=>queueMicrotask(()=>cb(null));'});
     // No external connection, even when an endpoint is requested.
     if (req.method() === 'POST' && mock && url === mock.url) {
       const m = mock;
@@ -130,7 +131,11 @@ const eventually = async (fn, message) => {
     await visit('join.html');
     assert.equal(await page.locator('.preview-service a').getAttribute('href'),'contact.html');
     await visit('members.html');
-    assert((await page.locator('.account-action').getAttribute('href')).startsWith('https://script.google.com/'));
+    await page.waitForURL(base+'/member-login/');
+    await page.getByRole('heading',{name:'Member login'}).waitFor();
+    assert(await page.getByRole('button',{name:'Sign in'}).isEnabled());
+    assert(await page.getByRole('button',{name:'Forgot password?'}).isVisible());
+    assert(await page.getByRole('button',{name:'Forgot username?'}).isVisible());
     await visit('admin.html');
     assert.equal(await page.locator('.account-action').getAttribute('href'),'https://bsscvb-maker.github.io/bsscportal/?reauth=1');
     console.log('PASS desktop and mobile navigation; rides toggle; history filter and modal; volunteer handoff; impact download; checkout and account link destinations');
