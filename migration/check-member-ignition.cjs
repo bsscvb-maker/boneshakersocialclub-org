@@ -34,7 +34,7 @@ async function run(browser, label, options, blockVideo=false){
  assert.equal(await page.locator('.ignition-off').evaluate(img=>img.naturalWidth>0),true);
  assert.equal(await stage.evaluate(el=>el.getBoundingClientRect().width>0&&el.getBoundingClientRect().right<=innerWidth),true);
  await page.getByRole('button',{name:'Forgot username?'}).click();
- await page.getByRole('heading',{name:'Recover your username'}).waitFor();
+ await page.getByRole('heading',{name:'Forgot username?'}).waitFor();
  assert.equal(await page.getByRole('link',{name:'contact the club'}).getAttribute('href'),'/contact.html');
  await page.getByRole('button',{name:'Back to sign in'}).click();
  await page.locator('#member-email').fill('test@example.invalid');
@@ -42,7 +42,10 @@ async function run(browser, label, options, blockVideo=false){
  assert.equal(await page.locator('#reset-email').inputValue(),'test@example.invalid');
  await page.locator('#reset-email').fill('missing@example.invalid');
  await page.getByRole('button',{name:'Send reset link'}).click();
- await page.getByText('If an eligible account matches that email, you will receive a password reset link.').waitFor();
+ await page.getByText('If registered, you’ll receive a reset link. Check your inbox.').waitFor();
+ assert.equal(await page.locator('#password-reset').isHidden(),true);
+ await page.getByRole('button',{name:'Back to sign in'}).click();
+ await page.getByRole('button',{name:'Forgot password?'}).click();
  await page.getByRole('button',{name:'Send reset link'}).click();
  await page.getByText('Please wait one minute before requesting another reset link.').waitFor();
  await page.getByRole('button',{name:'Back to sign in'}).click();
@@ -50,7 +53,7 @@ async function run(browser, label, options, blockVideo=false){
  await page.locator('#member-email').fill('test@example.invalid');
  await page.getByRole('button',{name:'Forgot password?'}).click();
  await page.getByRole('button',{name:'Send reset link'}).click();
- await page.getByText('If an eligible account matches that email, you will receive a password reset link.').waitFor();
+ await page.getByText('If registered, you’ll receive a reset link. Check your inbox.').waitFor();
  await page.getByRole('button',{name:'Back to sign in'}).click();
  await password.fill('wrong');
  await page.getByRole('button',{name:'Show password'}).click();

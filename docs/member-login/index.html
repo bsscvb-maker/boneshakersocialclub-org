@@ -38,7 +38,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 @media(prefers-reduced-motion:reduce){.signin .ignition-stage img{transition:none}}
 
 .recovery-actions{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0}.recovery-actions button{border:0;background:transparent;color:#eee;text-decoration:underline;padding:0;min-height:44px}.recovery-panel{border:1px solid #444;border-radius:8px;padding:16px;margin-top:10px}.recovery-panel[hidden]{display:none}.recovery-panel p{margin-bottom:10px}.recovery-panel form{margin-bottom:10px}.recovery-panel a{color:#fff}.recovery-panel button{min-height:44px}
-</style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
+ .signin [hidden]{display:none!important}.recovery-panel{border:0;padding:0;margin:16px 0}.recovery-panel #close-recovery{background:transparent;border:0;padding-left:0;text-decoration:underline}</style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
   authDomain: "bssc-members-portal.firebaseapp.com",
@@ -99,14 +99,14 @@ async function playIgnition(stage){
   const played=await new Promise(resolve=>{
    let timeout,startTimeout,done=false;
    const finish=value=>{if(done)return;done=true;clearTimeout(timeout);clearTimeout(startTimeout);video.removeEventListener('timeupdate',progress);video.removeEventListener('ended',ended);video.removeEventListener('error',failed);video.removeEventListener('stalled',failed);resolve(value);};
-   const progress=()=>{if(video.currentTime>0){clearTimeout(startTimeout);stage.dataset.playing='true';if(video.currentTime>=3)state('on');}};
+   const progress=()=>{if(video.currentTime>0){clearTimeout(startTimeout);stage.dataset.playing='true';if(video.currentTime>=3)state('on');if(Number.isFinite(video.duration)&&video.currentTime>=Math.max(3,video.duration-.6)){state('on');hideVideo();finish(true);}}};
    const ended=()=>finish(true),failed=()=>finish(false);
    video.addEventListener('timeupdate',progress);video.addEventListener('ended',ended);video.addEventListener('error',failed);video.addEventListener('stalled',failed);
    startTimeout=setTimeout(()=>finish(false),1800);timeout=setTimeout(()=>finish(false),10000);
    try{video.muted=true;video.currentTime=0;Promise.resolve(video.play()).then(()=>{if(done&&stage.dataset.playing!=='true')video.pause();},failed);}catch{failed();}
   });
   if(!played){await fallback();return;}
-  state('on');hideVideo();await delay(250);
+  state('on');hideVideo();await delay(400);
  }catch{await fallback();}
 }
 function signInPage(status=''){
@@ -116,22 +116,22 @@ function signInPage(status=''){
  let resetPending=false,resetAt=0;
  const setRecovery=mode=>{
   if(loginAttempt||resetPending)return;
-  recovery.hidden=!mode;forgotUsername.setAttribute('aria-expanded',String(mode==='username'));forgotPassword.setAttribute('aria-expanded',String(mode==='password'));
+  form.hidden=!!mode;root.querySelector('.recovery-actions').hidden=!!mode;root.querySelector('.login-fields h1').hidden=!!mode;recovery.hidden=!mode;forgotUsername.setAttribute('aria-expanded',String(mode==='username'));forgotPassword.setAttribute('aria-expanded',String(mode==='password'));
   if(!mode){recovery.replaceChildren();return;}
   const close='<button id="close-recovery" type="button">Back to sign in</button>';
   if(mode==='username'){
-   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Recover your username</h2><p>Your username is the email address registered with your membership. Check the email address used for club communications.</p><p>If you are unsure which address is registered, <a href="/contact.html">contact the club</a> so an authorized officer can verify your identity privately. We never display registered email addresses to visitors.</p>'+close;
+   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Forgot username?</h2><p>Use your registered email address or <a href="/contact.html">contact the club</a>.</p>'+close;
   }else{
-   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Reset your password</h2><p>Enter your registered email address. If the account can receive a reset email, follow its secure link to choose a new password.</p><form id="password-reset"><label for="reset-email">Registered email<input id="reset-email" name="email" type="email" autocomplete="email" required></label><button class="primary" type="submit">Send reset link</button></form><p id="reset-status" role="status" aria-live="polite"></p>'+close;
+   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Reset password</h2><form id="password-reset"><label for="reset-email">Email address<input id="reset-email" name="email" type="email" autocomplete="email" required></label><button class="primary" type="submit">Send reset link</button></form><p id="reset-status" role="status" aria-live="polite"></p>'+close;
    const resetForm=recovery.querySelector('#password-reset'),resetStatus=recovery.querySelector('#reset-status');
    resetForm.elements.email.value=form.elements.email.value.trim();
    resetForm.onsubmit=async e=>{
     e.preventDefault();if(resetPending||loginAttempt||!auth)return;
     if(Date.now()-resetAt<60000){resetStatus.textContent='Please wait one minute before requesting another reset link.';return;}
     resetPending=true;resetAt=Date.now();const button=resetForm.querySelector('button');button.disabled=true;resetStatus.textContent='Processing your request…';
-    const generic='If an eligible account matches that email, you will receive a password reset link. Check your inbox and spam folder.';
-    try{await authSDK.sendPasswordResetEmail(auth,resetForm.elements.email.value.trim());if(resetStatus.isConnected)resetStatus.textContent=generic;}
-    catch(err){if(resetStatus.isConnected)resetStatus.textContent=['auth/network-request-failed','auth/too-many-requests','auth/operation-not-allowed'].includes(err?.code)?'Reset service is temporarily unavailable. Please try again later or contact the club.':generic;}
+    const generic='If registered, you’ll receive a reset link. Check your inbox.';const complete=()=>{if(resetStatus.isConnected){resetForm.hidden=true;resetStatus.textContent=generic;}};
+    try{await authSDK.sendPasswordResetEmail(auth,resetForm.elements.email.value.trim());complete();}
+    catch(err){if(['auth/network-request-failed','auth/too-many-requests','auth/operation-not-allowed'].includes(err?.code)){if(resetStatus.isConnected)resetStatus.textContent='Unable to send. Try again later.';}else complete();}
     finally{resetPending=false;if(button.isConnected)button.disabled=false;}
    };
   }
@@ -437,7 +437,7 @@ async function refresh(){
  const uid=auth?.currentUser?.uid;
  if(!uid||loginAttempt)return;
  const epoch=viewEpoch,request=++refreshSequence;
- session=null;root.textContent='Checking authorization…';
+ session=null;if(!root.querySelector('.ignition-stage[data-state="on"]'))root.textContent='Checking authorization…';
  const current=()=>epoch===viewEpoch&&request===refreshSequence&&auth.currentUser?.uid===uid;
  try{
  const user=auth.currentUser;
@@ -454,7 +454,7 @@ else {
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
  authSDK=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
  auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
- authSDK.onIdTokenChanged(auth,async user=>{viewEpoch++;session=null;if(!user){location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt)await loginAttempt;if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;root.textContent='Checking roster access…';await refresh();});
+ authSDK.onIdTokenChanged(auth,async user=>{viewEpoch++;session=null;if(!user){location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt)await loginAttempt;if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
 
