@@ -35,7 +35,8 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .password-wrap input{padding-right:74px}
 .password-toggle{position:absolute;right:3px;top:50%;transform:translateY(-50%);min-width:64px;min-height:40px;padding:4px 10px;background:#252525;border-color:#444;font-size:14px}
 @media(max-width:760px){.signin .ignition-stage{border-radius:9px}.signin.login-with-video{gap:16px}.password-toggle{min-height:44px}}
-@media(prefers-reduced-motion:reduce){.signin .ignition-stage img{transition:none}}
+html[data-member-motion="off"] .signin .ignition-stage img{transition:none}
+.member-motion-choice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0;color:#d6dce2;font-size:14px}.member-motion-choice label{margin:0;font-size:inherit}.member-motion-choice select{width:auto;min-width:120px;min-height:40px;margin:0;padding:6px 9px}.cockpit-v3 .moto-top-line{flex-wrap:wrap}.cockpit-v3 .member-motion-choice{margin:0;gap:6px}
 
 .recovery-actions{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0}.recovery-actions button{border:0;background:transparent;color:#eee;text-decoration:underline;padding:0;min-height:44px}.recovery-panel{border:1px solid #444;border-radius:8px;padding:16px;margin-top:10px}.recovery-panel[hidden]{display:none}.recovery-panel p{margin-bottom:10px}.recovery-panel form{margin-bottom:10px}.recovery-panel a{color:#fff}.recovery-panel button{min-height:44px}
  .signin [hidden]{display:none!important}.recovery-panel{border:0;padding:0;margin:16px 0}.recovery-panel #close-recovery{background:transparent;border:0;padding-left:0;text-decoration:underline}
@@ -138,7 +139,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 @media(max-width:1040px) and (min-width:761px){.cockpit-v3 .moto-instruments{grid-template-columns:repeat(2,minmax(0,1fr))}.cockpit-v3 .moto-membership{order:3;grid-column:1/-1;max-width:440px;width:100%;justify-self:center}.cockpit-v3 .moto-dial.speed{max-width:310px}}
 @media(max-width:760px){.cockpit-v3 .moto-welcome{padding:16px;gap:10px}.cockpit-v3 .moto-road{font-size:clamp(34px,9vw,56px)}.cockpit-v3 .moto-status{font-size:14px;gap:5px;padding:7px 9px}.cockpit-v3 .moto-status i{width:8px;height:8px}.cockpit-v3 .moto-cluster{padding:14px;border-radius:20px}.cockpit-v3 .moto-instruments{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 10px;align-items:start}.cockpit-v3 .moto-attendance{grid-column:1/-1;order:-1}.cockpit-v3 .moto-dial.speed{max-width:280px}.cockpit-v3 .moto-membership{padding:0;align-self:center}.cockpit-v3 .moto-mileage{gap:2px}.cockpit-v3 .moto-mark{font-size:9px}.cockpit-v3 .moto-readouts small{font-size:10px}.cockpit-v3 .moto-events ol{grid-template-columns:1fr;gap:16px}}
 @media(max-width:385px){.cockpit-v3 .moto-welcome{grid-template-columns:1fr}.cockpit-v3 .moto-status{grid-row:1;justify-self:end}.cockpit-v3 .moto-instruments{grid-template-columns:1fr}.cockpit-v3 .moto-participation{order:1}.cockpit-v3 .moto-membership{order:2}.cockpit-v3 .moto-mileage{max-width:260px;margin:auto}.cockpit-v3 .moto-dial.tach{max-width:230px}}
-@media(prefers-reduced-motion:reduce){.cockpit-v3 .moto-needle,.cockpit-v3 .moto-fill{animation:none}}
+html[data-member-motion="off"] .cockpit-v3 .moto-needle,html[data-member-motion="off"] .cockpit-v3 .moto-fill{animation:none}
 /* Member experience: mobile-first, independent from the dashboard and sign-in. */
 .mx{--mx-red:#ff4256;--mx-green:#56f5a2;--mx-muted:#b2bbc8;--mx-line:#343943;display:grid;gap:18px;min-width:0}
 .mx h1,.mx h2,.mx h3,.mx p{margin:0}.mx h1{font-weight:900;letter-spacing:-.035em}.mx h2{font-size:19px}.mx small,.mx .muted{color:var(--mx-muted)!important}
@@ -179,7 +180,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .cockpit-v3 .moto-dial.tach .moto-digit-value{fill:var(--gold);filter:drop-shadow(0 0 2px #ffc37a77)}
 .cockpit-v3 .moto-dial .moto-counter-symbol{font-size:17px}
 @media(max-width:760px){.cockpit-v3 .moto-readouts .moto-roll{font-size:clamp(15px,4.6vw,21px)}.cockpit-v3 .moto-participation .moto-readouts .moto-roll{font-size:clamp(14px,3.8vw,20px)}}
-@media(prefers-reduced-motion:reduce){.cockpit-v3 .moto-needle,.cockpit-v3 .moto-fill{animation:none}.cockpit-v3 .moto-roll-character{will-change:auto}}
+html[data-member-motion="off"] .cockpit-v3 .moto-roll-character{will-change:auto}
 /* Mobile navigation is a self-contained drawer, not a second header above the page. */
 .app-shell .mobile-menu-close,.app-shell .menu-backdrop{display:none}
 @media(max-width:760px){
@@ -348,6 +349,21 @@ function policyRefresh(force=false){
 }
 setInterval(policyRefresh,5000);
 
+// Member-only motorcycle animations have an independent, browser-local preference.
+const MEMBER_MOTION_KEY='bssc-member-motion-v1';
+const motionDevice=matchMedia('(prefers-reduced-motion: reduce)');
+const motionChoices=['on','off','system'];
+let memberMotion='on';
+try{const saved=localStorage.getItem(MEMBER_MOTION_KEY);if(motionChoices.includes(saved))memberMotion=saved;}catch{}
+function motionIsOff(){return memberMotion==='off'||(memberMotion==='system'&&motionDevice.matches);}
+function syncMemberMotion(){document.documentElement.dataset.memberMotion=motionIsOff()?'off':'on';}
+syncMemberMotion();
+motionDevice.addEventListener?.('change',()=>{if(memberMotion==='system')syncMemberMotion();});
+function motionPreference(){return '<div class="member-motion-choice"><label for="member-motion">Animations</label><select id="member-motion"><option value="on" '+(memberMotion==='on'?'selected':'')+'>On</option><option value="off" '+(memberMotion==='off'?'selected':'')+'>Off</option><option value="system" '+(memberMotion==='system'?'selected':'')+'>Device setting</option></select></div>';}
+function bindMotionPreference(dashboard=false){
+ const picker=root.querySelector('#member-motion');if(!picker)return;
+ picker.onchange=()=>{if(!motionChoices.includes(picker.value))return;memberMotion=picker.value;try{localStorage.setItem(MEMBER_MOTION_KEY,memberMotion);}catch{}syncMemberMotion();if(dashboard){render();root.querySelector('#member-motion')?.focus({preventScroll:true});}};
+}
 const ignitionMedia='/assets/public-media/member-ignition-';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function playIgnition(stage){
@@ -356,15 +372,15 @@ async function playIgnition(stage){
  const state=next=>{stage.dataset.state=next;};
  const hideVideo=()=>{stage.dataset.playing='false';try{video.pause();}catch{}};
  const fallback=async()=>{hideVideo();if(stage.dataset.state!=='on'){state('turn');await delay(500);}state('on');await delay(900);};
- if(matchMedia('(prefers-reduced-motion: reduce)').matches){state('on');await delay(300);return;}
+ if(motionIsOff()){state('on');await delay(100);return;}
  try{
   const played=await new Promise(resolve=>{
    let timeout,startTimeout,done=false;
    const finish=value=>{if(done)return;done=true;clearTimeout(timeout);clearTimeout(startTimeout);video.removeEventListener('timeupdate',progress);video.removeEventListener('ended',ended);video.removeEventListener('error',failed);video.removeEventListener('stalled',failed);resolve(value);};
-   const progress=()=>{if(video.currentTime>0){clearTimeout(startTimeout);stage.dataset.playing='true';if(video.currentTime>=3)state('on');if(Number.isFinite(video.duration)&&video.currentTime>=Math.max(3,video.duration-.6)){state('on');hideVideo();finish(true);}}};
+   const progress=()=>{if(motionIsOff()){state('on');hideVideo();finish(true);return;}if(video.currentTime>0){clearTimeout(startTimeout);stage.dataset.playing='true';if(video.currentTime>=3)state('on');}};
    const ended=()=>finish(true),failed=()=>finish(false);
    video.addEventListener('timeupdate',progress);video.addEventListener('ended',ended);video.addEventListener('error',failed);video.addEventListener('stalled',failed);
-   startTimeout=setTimeout(()=>finish(false),900);timeout=setTimeout(()=>finish(false),4500);
+   startTimeout=setTimeout(()=>finish(false),1800);timeout=setTimeout(()=>finish(false),Math.max(9000,Number.isFinite(video.duration)?video.duration/1.5*1000+3000:9000));
    try{video.muted=true;video.playbackRate=1.5;video.currentTime=0;Promise.resolve(video.play()).then(()=>{if(done&&stage.dataset.playing!=='true')video.pause();},failed);}catch{failed();}
   });
   if(!played){await fallback();return;}
@@ -376,7 +392,8 @@ const sharedUser=user=>typeof user?.email==='string'&&user.email.toLowerCase().e
 const personalUsername=user=>sharedUser(user)?user.email.slice(0,-sharedAliasSuffix.length):'';
 function signInPage(status=''){
  releasePatchUrl();
- root.innerHTML='<section class="signin login-with-video"><div class="login-fields"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Member login</h1><form id="login"><label for="member-email">Email<input id="member-email" required name="email" type="email" autocomplete="username"></label><label for="member-password">Password</label><div class="password-wrap"><input id="member-password" required name="password" type="password" autocomplete="current-password"><button class="password-toggle" type="button" aria-controls="member-password" aria-label="Show password" aria-pressed="false">Show</button></div><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><div class="shared-login-toggle"><button id="shared-login-mode" type="button">Shared-email member login</button><p id="shared-login-help" hidden>Use your personal username and privately issued activation code or password. Contact leadership for help with recovery.</p></div><div class="recovery-actions"><button id="forgot-username" type="button" aria-controls="recovery-panel" aria-expanded="false">Forgot username?</button><button id="forgot-password" type="button" aria-controls="recovery-panel" aria-expanded="false" '+(!auth?'disabled':'')+'>Forgot password?</button><button id="setup-member" type="button" aria-controls="recovery-panel" '+(!auth?'disabled':'')+'>Set up member access</button></div><section id="recovery-panel" class="recovery-panel" hidden aria-labelledby="recovery-title"></section><p role="status" class="status" aria-live="polite">'+esc(status)+'</p><a href="'+club+'">Return to public website</a></div><div class="ignition-stage" data-state="off" data-playing="false" role="img" aria-label="Road Glide motorcycle ignition sequence"><img class="ignition-off" src="'+ignitionMedia+'off.jpg" alt=""><img class="ignition-turn" src="'+ignitionMedia+'turn.jpg" alt=""><img class="ignition-on" src="'+ignitionMedia+'on.jpg" alt=""><video class="ignition-video" aria-hidden="true" muted playsinline webkit-playsinline preload="auto" poster="'+ignitionMedia+'off.jpg" src="'+ignitionMedia+'sequence.mp4"></video></div></section>';
+ root.innerHTML='<section class="signin login-with-video"><div class="login-fields"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Member login</h1><form id="login"><label for="member-email">Email<input id="member-email" required name="email" type="email" autocomplete="username"></label><label for="member-password">Password</label><div class="password-wrap"><input id="member-password" required name="password" type="password" autocomplete="current-password"><button class="password-toggle" type="button" aria-controls="member-password" aria-label="Show password" aria-pressed="false">Show</button></div><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><div class="shared-login-toggle"><button id="shared-login-mode" type="button">Shared-email member login</button><p id="shared-login-help" hidden>Use your personal username and privately issued activation code or password. Contact leadership for help with recovery.</p></div><div class="recovery-actions"><button id="forgot-username" type="button" aria-controls="recovery-panel" aria-expanded="false">Forgot username?</button><button id="forgot-password" type="button" aria-controls="recovery-panel" aria-expanded="false" '+(!auth?'disabled':'')+'>Forgot password?</button><button id="setup-member" type="button" aria-controls="recovery-panel" '+(!auth?'disabled':'')+'>Set up member access</button></div><section id="recovery-panel" class="recovery-panel" hidden aria-labelledby="recovery-title"></section><p role="status" class="status" aria-live="polite">'+esc(status)+'</p>'+motionPreference()+'<a href="'+club+'">Return to public website</a></div><div class="ignition-stage" data-state="off" data-playing="false" role="img" aria-label="Road Glide motorcycle ignition sequence"><img class="ignition-off" src="'+ignitionMedia+'off.jpg" alt=""><img class="ignition-turn" src="'+ignitionMedia+'turn.jpg" alt=""><img class="ignition-on" src="'+ignitionMedia+'on.jpg" alt=""><video class="ignition-video" aria-hidden="true" muted playsinline webkit-playsinline preload="auto" poster="'+ignitionMedia+'off.jpg" src="'+ignitionMedia+'sequence.mp4"></video></div></section>';
+ bindMotionPreference();
  const form=root.querySelector('#login'),password=form.elements.password,toggle=form.querySelector('.password-toggle');
  const forgotUsername=root.querySelector('#forgot-username'),forgotPassword=root.querySelector('#forgot-password'),setupMember=root.querySelector('#setup-member'),recovery=root.querySelector('#recovery-panel');
  let resetPending=false,resetAt=0,sharedMode=false;
@@ -699,11 +716,10 @@ function motoSvgCounter(value,display,percent=false){
  }).join('')+'</g>';
 }
 function startMotoCounters(cockpit){
- if(!cockpit||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(!cockpit||motionIsOff())return;
  const meters=[...cockpit.querySelectorAll('[data-moto-counter]')].map(el=>({el,chars:[...el.querySelectorAll('.moto-roll-character')],value:Number(el.dataset.value),decimals:Number(el.dataset.decimals),width:Number(el.dataset.width),suffix:el.dataset.suffix||'',last:null}));
  if(!meters.length)return;
  const start=performance.now();
- const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const draw=(m,progress,final=false)=>{
   const value=final?m.value:m.value*progress;
   const formatted=(m.decimals?value.toFixed(m.decimals):String(Math.floor(value+0.000001))).padStart(m.width+(m.decimals?m.decimals+1:0),'0')+m.suffix;
@@ -723,7 +739,7 @@ function startMotoCounters(cockpit){
  let lastDraw=-Infinity;
  const frame=now=>{
   if(!cockpit.isConnected)return;
-  const t=reduce.matches?1:Math.min(1,Math.max(0,(now-start)/MOTO_SWEEP_MS));
+  const t=motionIsOff()?1:Math.min(1,Math.max(0,(now-start)/MOTO_SWEEP_MS));
   if(t===1||now-lastDraw>=45){
    const eased=t*t*(3-2*t);meters.forEach(m=>{draw(m,eased,t===1);if(t===1)m.el.dataset.motoState='complete';});lastDraw=now;
   }
@@ -820,7 +836,7 @@ function render(){
   const events='<section class="moto-events"><h2>Upcoming Club Events</h2>'+(upcoming?(upcoming.length?'<ol>'+upcoming.map(e=>'<li><time>'+val(e.date)+'</time><strong>'+val(e.title)+'</strong><small>'+val(e.location||'Location not listed')+'</small></li>').join('')+'</ol>':'<p>No upcoming events.</p>'):'<p>Event information is unavailable.</p>')+'</section>';
   const engine='<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M11 17h7l5-5h10l4 6h5v15h-6l-4 5H18l-7-7H6V18h5z"/><path d="M18 7h15M25 7v5M2 20v10m4-5H2M21 19v12m-6-6h12"/></svg>';
   const trainingPanel='<section class="moto-training"><button class="moto-training-button '+trainingTone+'" data-route="training">'+engine+'<span><small>FOUNDATIONS TRAINING</small><strong>'+esc(training)+'</strong></span></button></section>';
-  content='<div class="command-center cockpit-v3"><header class="moto-header"><div class="moto-motto">We Ride Together. We Serve Together. We Stand Together.</div><div class="moto-welcome"><div><h1>Welcome, '+val(name)+'</h1>'+(String(p.roadName||'').trim()?'<p class="moto-road">'+roadPatch(p.roadName)+'</p>':'')+'</div><div class="moto-status '+statusTone+'"><i aria-hidden="true"></i>'+statusText+'</div></div></header><div class="moto-cluster"><div class="moto-top-line"><label for="dashboard-year">Attendance year</label><select id="dashboard-year">'+available.map(y=>'<option value="'+y+'" '+(y===selected?'selected':'')+'>'+y+'</option>').join('')+'</select></div><div class="moto-instruments">'+membership+speed+participation+'</div>'+(!verified?'<p class="moto-unavailable">No verified attendance records for '+selected+'.</p>':'')+trainingPanel+'</div>'+events+'</div>';
+  content='<div class="command-center cockpit-v3"><header class="moto-header"><div class="moto-motto">We Ride Together. We Serve Together. We Stand Together.</div><div class="moto-welcome"><div><h1>Welcome, '+val(name)+'</h1>'+(String(p.roadName||'').trim()?'<p class="moto-road">'+roadPatch(p.roadName)+'</p>':'')+'</div><div class="moto-status '+statusTone+'"><i aria-hidden="true"></i>'+statusText+'</div></div></header><div class="moto-cluster"><div class="moto-top-line"><label for="dashboard-year">Attendance year</label><select id="dashboard-year">'+available.map(y=>'<option value="'+y+'" '+(y===selected?'selected':'')+'>'+y+'</option>').join('')+'</select>'+motionPreference()+'</div><div class="moto-instruments">'+membership+speed+participation+'</div>'+(!verified?'<p class="moto-unavailable">No verified attendance records for '+selected+'.</p>':'')+trainingPanel+'</div>'+events+'</div>';
  }else if(page==='profile'){
   const pending=session.pendingProfileRequest?.status;content='<div class="mx"><h1>My Profile</h1><section class="mx-surface mx-identity"><img src="'+crest+'" alt="BoneShakers crest"><div>'+mxStatus(p)+'<div class="mx-road">'+(p.roadName?roadPatch(p.roadName):val(name))+'</div><p class="mx-name">'+val(p.roadName?name:p.membershipType)+'</p></div></section><div class="mx-grid">'+mxStat('Member since',p.memberSince||'N/A')+mxStat('Completed years',p.completedMembershipYears??'N/A')+'<div class="mx-surface mx-stat dues-'+duesTone(p.dues)+'"><small>Dues status</small><strong>'+esc(duesLabel(p.dues))+'</strong></div>'+'</div><div class="mx-surface"><h2>Official membership record</h2>'+details([['Legal first name',p.firstName],['Legal last name',p.lastName],['Roster email',p.email],['Date of birth',p.dateOfBirth],['Officer position',p.currentOffice||'No position recorded'],['Membership type',membershipLabel(p.membershipType)]])+'</div><div class="mx-surface"><h2>Request a profile change</h2><p>Update the personal details that need correcting and submit for review. Club leadership will verify your request before updating the official roster. Your membership type, status and officer position are managed by the club.</p>'+(pending?'<p class="status">'+esc(pending)+'</p>':'')+'<form id="profile-form"><div class="fields">'+[['firstName','First name'],['lastName','Last name'],['email','Email address'],['dateOfBirth','Date of birth'],['phone','Telephone'],['address','Address'],['city','City'],['state','State'],['zip','ZIP'],['roadName','Road name']].filter(([key])=>!session.profileRequestsEnabled||!Array.isArray(session.editableFields)||session.editableFields.includes(key)).map(([key,label])=>'<label>'+label+'<input name="'+key+'" value="'+esc(p[key]||'')+'"></label>').join('')+'</div><button class="primary" '+(!session.profileRequestsEnabled&&session.sparkReadOnly||['Pending review','Approved; source update pending'].includes(pending)?'disabled':'')+'>Submit for approval</button><p role="status" id="profile-status"></p></form></div>'+((session.profileRequestHistory||[]).length?'<div class="mx-surface"><h2>Request history</h2><div class="list">'+session.profileRequestHistory.map(r=>'<article><h3>'+val(r.status)+'</h3><p>'+val(r.createdAt)+'</p>'+details(Object.entries(r.changes||{}))+'</article>').join('')+'</div></div>':'')+'</div>';
  }else if(page==='card'){
@@ -850,7 +866,7 @@ function render(){
  root.innerHTML='<div class="app-shell"><aside id="member-side" class="side"><div class="menu-drawer-head"><div class="brand"><img src="'+crest+'" alt="BoneShakers Social Club logo"><strong>BoneShakers<br>Social Club</strong></div><button class="mobile-menu-close" type="button" aria-label="Close menu">×</button></div><nav aria-label="Member navigation">'+sectionNav(nav,page)+'</nav></aside><button class="menu-backdrop" type="button" tabindex="-1" aria-label="Close menu backdrop" hidden></button><div class="main"><header class="top"><button class="toggle" type="button" aria-expanded="false" aria-controls="member-side"><svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button><small>MEMBERS ONLY / '+nav[page]+'</small><div class="portal-navigation" aria-label="Page navigation"><button id="portal-back" aria-label="Back">←</button><button id="portal-forward" aria-label="Forward">→</button><button id="portal-refresh" aria-label="Refresh page">↻</button></div><div class="actions"><a class="button" href="'+club+'">Public website</a><button id="logout">Sign out</button></div></header><div class="content">'+content+'</div><footer class="footer">BoneShakers Social Club · Virginia Beach, VA</footer></div></div>';
  const closeMenu=bindMemberMenu();bindPortalNavigation();
  if(page==='calendar')bindClubCalendar();if(page==='leadership')loadLeadership();if(page==='impact')loadImpact();if(page==='standards')loadPatchDiagram();if(page==='documents')bindBylaws();if(page==='forms')bindLiveForms();if(page==='training')bindCertificate();if(page==='voting')loadElection();if(page==='settings')bindSettings();if(page==='directory')bindMemberRelay();
- if(page==='dashboard')startMotoCounters(root.querySelector('.cockpit-v3'));
+ if(page==='dashboard'){bindMotionPreference(true);startMotoCounters(root.querySelector('.cockpit-v3'));}
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
