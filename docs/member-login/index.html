@@ -483,7 +483,7 @@ async function refresh(ignition=null,quiet=false){
  const uid=auth?.currentUser?.uid;
  if(!uid||(loginAttempt&&!ignition))return;
  const retain=quiet&&session&&authorizedUid===uid&&auth.currentUser.emailVerified;
- if(retain&&backgroundRefresh)return backgroundRefresh;
+ if(retain&&backgroundRefresh)return;
  const epoch=viewEpoch,request=++refreshSequence;
  if(!retain){session=null;authorizedUid=null;}if(!retain&&!ignition&&!root.querySelector('.ignition-stage[data-state="on"]'))root.textContent='Checking authorization…';
  const current=()=>epoch===viewEpoch&&request===refreshSequence&&auth.currentUser?.uid===uid;
