@@ -329,11 +329,11 @@ function idleStart(uid){
 }
 function memberActivity(e){if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
 for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
-function policyRefresh(){
+function policyRefresh(force=false){
  if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt)return;
  const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());
  const changed=String(session.profile?.year)!==year;
- if(changed||Date.now()-lastPolicyCheck>=60000){lastPolicyCheck=Date.now();refresh(null,!changed);}
+ if(force||changed||Date.now()-lastPolicyCheck>=60000){lastPolicyCheck=Date.now();refresh(null,!changed);}
 }
 setInterval(policyRefresh,5000);
 
@@ -955,7 +955,7 @@ async function refresh(ignition=null,quiet=false){
 }
 window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;backgroundRefresh=null;root.textContent='Checking authorization…';refresh();}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){policyRefresh();if(!session)refresh(null,true);}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
