@@ -5,6 +5,7 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  const ctx=await browser.newContext();
  await ctx.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8765/')?route.continue():route.abort());
+ await ctx.route('https://www.gstatic.com/firebasejs/**',route=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:route.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':'export const getAuth=()=>({currentUser:null});export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(_,cb)=>queueMicrotask(()=>cb(null));'}));
  const page=await ctx.newPage();
  const sizes=[1920,1440,1280,1181,1180,768,390,320];
  for(const width of sizes){
@@ -23,34 +24,30 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  for(const route of ['admin.html','members.html']){
    await page.locator('.mn-account summary').click();
    const [portalTab]=await Promise.all([ctx.waitForEvent('page'),page.locator('.mn-account a[href="'+route+'"]').click()]);
-   await portalTab.waitForURL('http://127.0.0.1:8765/'+route);
+   await portalTab.waitForURL('http://127.0.0.1:8765/'+(route==='members.html'?'member-login/':route));
    assert.equal(page.url(),'http://127.0.0.1:8765/index.html');
    assert.equal(await portalTab.evaluate(()=>window.opener===null),true);
-   assert.notEqual(await portalTab.locator('.account-action').getAttribute('target'),'_blank');
+   if(route==='admin.html')assert.notEqual(await portalTab.locator('.account-action').getAttribute('target'),'_blank');
+   else await portalTab.getByRole('heading',{name:'Member login'}).waitFor();
    await portalTab.close();
    if(await page.locator('.mn-account').getAttribute('open')!==null)await page.keyboard.press('Escape');
  }
- await page.setViewportSize({width:1920,height:950});await page.goto('http://127.0.0.1:8765/members.html');assert.equal(await page.locator('.account-action').getAttribute('href'),'https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycby9aaFSajMtRy2En7lRCLTtYJExdA-vZa_WacZr8GIbqbF9038X6tcMSamzuJIgvrrZ/exec');assert.equal(await page.locator('.account-secondary,.account-back,.account-nav').count(),0);assert.equal(await page.locator('main a[href="admin.html"]').count(),0);assert.equal(await page.locator('.mn-account a[href="admin.html"]').count(),1);await page.locator('.mn-account summary').click();assert(await page.locator('.mn-account[open] a[href="admin.html"]').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('.member-ignition').count(),1);assert.equal(await page.locator('.member-ignition button').count(),0);
- for(const motion of ['no-preference','reduce']){
-   await page.emulateMedia({reducedMotion:motion});
-   for(const name of ['knob','lit','starter']){
-     const info=await page.locator('.ignition-'+name).evaluate(el=>({name:getComputedStyle(el).animationName,iterations:getComputedStyle(el).animationIterationCount,duration:getComputedStyle(el).animationDuration,state:getComputedStyle(el).animationPlayState}));
-     assert.deepEqual(info,{name:'ignition-'+name,iterations:'infinite',duration:'7s',state:'running'});
-   }
+ for(const width of [1920,390,320]){
+   await page.setViewportSize({width,height:900});
+   await page.goto('http://127.0.0.1:8765/members.html');
+   await page.waitForURL('http://127.0.0.1:8765/member-login/');
+   await page.getByRole('heading',{name:'Member login'}).waitFor();
+   assert(await page.getByRole('button',{name:'Sign in'}).isEnabled());
+   assert(await page.getByRole('button',{name:'Forgot username?'}).isVisible());
+   assert(await page.getByRole('button',{name:'Forgot password?'}).isVisible());
+   assert(await page.locator('.ignition-stage').isVisible());
+   assert.equal(await page.locator('.ignition-stage').getAttribute('data-state'),'off');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'member login overflows');
+   await page.screenshot({path:'visual-results/members-'+width+'.png',fullPage:true});
  }
- await page.locator('.member-ignition').evaluate(async el=>{const image=new Image();image.src=getComputedStyle(el).backgroundImage.match(/url\(["']?(.*?)["']?\)/)[1];await image.decode();if(image.naturalWidth!==1536||image.naturalHeight!==1024)throw Error('Unexpected ignition sprite dimensions')});
- const stages=await page.locator('.member-ignition').evaluate(el=>{
-   const nodes=[...el.querySelectorAll('span')];const animations=nodes.map(n=>n.getAnimations()[0]);
-   animations.forEach(a=>a.pause());
-   const sample=t=>{animations.forEach(a=>a.currentTime=t);return nodes.map(n=>Number(getComputedStyle(n).opacity));};
-   const states=[sample(500),sample(1800),sample(2900),sample(5100),sample(7500),sample(8800)];
-   animations.forEach(a=>a.play());return states;
- });
- assert.deepEqual(stages[0],[0,0,0]);assert.equal(stages[1][0],1);assert.equal(stages[2][1],1);assert.equal(stages[3][2],1);assert.deepEqual(stages[4],[0,0,0]);assert.equal(stages[5][0],1);
- await page.screenshot({path:'visual-results/members-1920.png',fullPage:true});await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('http://127.0.0.1:8765/index.html');await page.screenshot({path:'visual-results/home-1920.png'});
  console.log('PASS member handoff and homepage screenshot');
- for(const file of require('node:fs').readdirSync('docs').filter(file=>file.endsWith('.html'))){
+ for(const file of require('node:fs').readdirSync('docs').filter(file=>file.endsWith('.html')&&file!=='members.html')){
    for(const width of [1920,390]){
      await page.setViewportSize({width,height:900});
      await page.goto('http://127.0.0.1:8765/'+file);
