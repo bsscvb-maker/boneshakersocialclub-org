@@ -27,12 +27,20 @@ function memberHistoryProject_(profile, currentRoster, annualRosters, ledgers, o
   for(const year of ['2025','2026']){
     const historical=roster(annualRosters[year]);
     const nameAuthorized=uniqueName(current,name,email)&&uniqueName(historical,name,email);
-    const ledger=table(ledgers[year],['Date','Category','Subcategory','Description','Payee/Payer','Amount','Type']);
+    const ledger=table(ledgers[year],['Date','Category','Subcategory','Description','Payee/Payer','Amount','Type','Activity']);
     if(!nameAuthorized)continue;
     for(const r of ledger){
-      if(key(r.Type)!=='income'||key(r['Payee/Payer'])!==name)continue;
+      if(key(r.Type)!=='income')continue;
       const day=date(r.Date),amount=cents(r.Amount),sub=key(r.Subcategory),cat=key(r.Category);
       if(!day||!day.startsWith(year+'-')||amount===null||amount<=0)continue;
+      // The finance ledger contains PayPal renewals miscoded as Bank Fees / Processing Fee.
+      // Require explicit membership activity, an exact named renewal description and positive income.
+      const renewal=key(r.Description).match(/^renewal (\d{4}) [–—-] (.+)$/);
+      if(cat==='bank fees'&&sub==='processing fee'&&key(r.Activity)==='membership'&&key(r['Payee/Payer'])==='paypal'&&renewal&&renewal[2]===name&&Number(renewal[1])>=Number(year)&&Number(renewal[1])<=Number(year)+1){
+        payments.push({date:day,amountCents:amount,description:'Renewal dues ('+renewal[1]+')'});
+        continue;
+      }
+      if(key(r['Payee/Payer'])!==name)continue;
       if(cat==='donations'&&['individual donation','member donation','event donation','donation','pass the plate'].includes(sub))donations.push({date:day,amountCents:amount,description:sub==='event donation'?'Event donation':'Club donation'});
       const paymentLabels={'dues':'Membership dues','new member':'New member dues','renewal':'Renewal dues','prospect – partial dues':'Prospect partial dues','patched – partial dues':'Patch dues (partial)'};
       if(cat==='membership'&&Object.prototype.hasOwnProperty.call(paymentLabels,sub)){
