@@ -14,8 +14,8 @@ async function run(browser,label,options,missing=false){
  const mock=missing?{...fixture,profile:{...fixture.profile,completedMembershipYears:null},attendance:[],clubEvents:null}:fixture;
  const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
  await ctx.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':authModule}));
- let calls=0;
- await ctx.route('https://script.google.com/**',r=>{const body=r.request().postDataJSON();assert.equal(body.operation,'session');assert.equal(body.idToken,'synthetic-token');calls++;return r.fulfill({json:{ok:true,data:mock},headers:{'access-control-allow-origin':'*'}});});
+ let calls=0,deny=false,hold=false;
+ await ctx.route('https://script.google.com/**',r=>{const body=r.request().postDataJSON();assert.equal(body.operation,'session');assert.equal(body.idToken,'synthetic-token');calls++;if(hold)await new Promise(resolve=>setTimeout(resolve,700));return r.fulfill({json:deny?{ok:false}:{ok:true,data:mock},headers:{'access-control-allow-origin':'*'}});});
  await ctx.route('https://boneshakersocialclub.org/**',r=>r.abort());
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);
@@ -37,6 +37,17 @@ async function run(browser,label,options,missing=false){
  if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'.png',fullPage:true,animations:'disabled'});}
  await page.locator('.flight-primary button').click();
  await page.getByRole('heading',{name:'My Attendance',exact:true}).waitFor();
+ if(!missing){
+  hold=true;const before=calls;
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForTimeout(150);
+  assert.equal(await page.getByRole('heading',{name:'My Attendance',exact:true}).count(),1);
+  await page.waitForTimeout(850);assert.ok(calls>before);
+  deny=true;hold=false;
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor();
+  assert.equal(await page.locator('.app-shell').count(),0);
+ }
  assert.deepEqual(errors,[]);
  await ctx.close();console.log('PASS '+label);
 }
