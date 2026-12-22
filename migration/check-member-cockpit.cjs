@@ -68,7 +68,9 @@ async function run(browser,label,options,missing=false){
   await page.getByRole('dialog',{name:'Member menu'}).waitFor();
   assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'true');
   assert.equal(await page.locator('.main').evaluate(el=>el.inert),true);
-  assert.ok(await page.locator('#member-side').evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<2&&r.height<=innerHeight+2&&el.scrollHeight>el.clientHeight;}),'Drawer must fit viewport and scroll independently');
+  for(const summary of await page.locator('#member-side .member-nav-group > summary').all()){await summary.click();}
+  assert.ok(await page.locator('#member-side').evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<2&&r.height<=innerHeight+2;}),'Drawer must fit viewport');
+  assert.equal(await page.locator('#member-side').evaluate(el=>getComputedStyle(el).overflowY),'auto');
   await page.getByRole('button',{name:'Close menu',exact:true}).click();
   assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
   assert.equal(await page.locator('.main').evaluate(el=>el.inert),false);
@@ -80,7 +82,8 @@ async function run(browser,label,options,missing=false){
   assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
   await page.getByRole('button',{name:'Menu',exact:true}).click();
   if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-menu.png',animations:'disabled'});}
-  await page.getByRole('button',{name:'My Profile',exact:true}).click();
+  const membershipGroup=page.locator('#member-side summary').filter({hasText:'My Membership'});if(!await membershipGroup.evaluate(el=>el.parentElement.open))await membershipGroup.click();
+  await page.locator('#member-side').getByRole('button',{name:'Profile & Membership Card',exact:true}).click();
   await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();
   assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
   await page.getByRole('button',{name:'Menu',exact:true}).click();
