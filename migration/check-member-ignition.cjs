@@ -12,7 +12,7 @@ export const onIdTokenChanged=(_,cb)=>{callback=cb;queueMicrotask(()=>cb(null));
 export async function signInWithEmailAndPassword(a,email,password){
  await new Promise(r=>setTimeout(r,100));
  if(password!=='test-success')throw Error('Invalid');
- a.currentUser={uid:'test-user',emailVerified:false};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};
+ a.currentUser={uid:'test-user',email,emailVerified:false,getIdToken:async()=> 'synthetic-token'};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};
 }
 export async function createUserWithEmailAndPassword(a,email,password){a.currentUser={uid:'setup-test',emailVerified:false};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};}
 export async function sendPasswordResetEmail(a,email){
@@ -92,12 +92,13 @@ async function run(browser, label, options, blockVideo=false){
  console.log('PASS '+label);
  await context.close();
 }
+async function testShared(browser,options){const context=await browser.newContext(options);let operations=[];await context.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?appMock:authMock}));await context.route('https://script.google.com/**',r=>{const x=r.request().postDataJSON();operations.push(x.operation);assert.equal(x.idToken,'synthetic-token');if(x.operation==='activateShared')assert.equal(x.newPassword,'synthetic-new-password');return r.fulfill({json:{ok:true,data:x.operation==='session'?{sparkReadOnly:true,activationRequired:true}:{sparkReadOnly:true,activated:true}},headers:{'access-control-allow-origin':'*'}});});const page=await context.newPage();await page.goto(testUrl);await page.getByRole('button',{name:'Shared-email member login'}).click();assert.equal(await page.locator('#member-email').getAttribute('type'),'text');await page.locator('#member-email').fill('synthetic-person');await page.locator('#member-password').fill('test-success');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Activate your personal member login'}).waitFor();assert.equal(await page.locator('.app-shell').count(),0);await page.locator('#shared-activation input[name=newPassword]').fill('synthetic-new-password');await page.locator('#shared-activation input[name=confirmation]').fill('synthetic-new-password');await page.getByRole('button',{name:'Activate account'}).click();await page.getByRole('heading',{name:'Member login'}).waitFor();assert.deepEqual(operations,['session','activateShared']);await context.close();console.log('PASS shared email username and first-time activation');}
 (async()=>{
  const engine=process.env.IGNITION_ENGINE==='webkit'?webkit:chromium;
  const browser=await engine.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});
  try{
  await run(browser,'desktop actual video', {viewport:{width:1440,height:900}});
  await run(browser,'iPhone layout + blocked autoplay fallback', {...devices['iPhone 13'], defaultBrowserType:undefined},true);
- await run(browser,'iPhone layout + reduced motion', {...devices['iPhone 13'], defaultBrowserType:undefined,reducedMotion:'reduce'});
+ await run(browser,'iPhone layout + reduced motion', {...devices['iPhone 13'], defaultBrowserType:undefined,reducedMotion:'reduce'});await testShared(browser,{viewport:{width:1440,height:900},reducedMotion:'reduce'});await testShared(browser,{...devices['iPhone 13'],defaultBrowserType:undefined,reducedMotion:'reduce'});
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
