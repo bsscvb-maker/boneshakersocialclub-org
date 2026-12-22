@@ -14,6 +14,10 @@ export async function signInWithEmailAndPassword(a,email,password){
  if(password!=='test-success')throw Error('Invalid');
  a.currentUser={uid:'test-user',emailVerified:false};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};
 }
+export async function sendPasswordResetEmail(a,email){
+ if(email==='missing@example.invalid')throw Object.assign(Error('Missing'),{code:'auth/user-not-found'});
+ if(email==='offline@example.invalid')throw Object.assign(Error('Network'),{code:'auth/network-request-failed'});
+}
 export const signOut=async()=>{auth.currentUser=null;callback(null);};
 `;
 async function run(browser, label, options, blockVideo=false){
@@ -29,7 +33,25 @@ async function run(browser, label, options, blockVideo=false){
  assert.equal(await stage.getAttribute('data-state'),'off');
  assert.equal(await page.locator('.ignition-off').evaluate(img=>img.naturalWidth>0),true);
  assert.equal(await stage.evaluate(el=>el.getBoundingClientRect().width>0&&el.getBoundingClientRect().right<=innerWidth),true);
+ await page.getByRole('button',{name:'Forgot username?'}).click();
+ await page.getByRole('heading',{name:'Recover your username'}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'contact the club'}).getAttribute('href'),'/contact.html');
+ await page.getByRole('button',{name:'Back to sign in'}).click();
  await page.locator('#member-email').fill('test@example.invalid');
+ await page.getByRole('button',{name:'Forgot password?'}).click();
+ assert.equal(await page.locator('#reset-email').inputValue(),'test@example.invalid');
+ await page.locator('#reset-email').fill('missing@example.invalid');
+ await page.getByRole('button',{name:'Send reset link'}).click();
+ await page.getByText('If an eligible account matches that email, you will receive a password reset link.').waitFor();
+ await page.getByRole('button',{name:'Send reset link'}).click();
+ await page.getByText('Please wait one minute before requesting another reset link.').waitFor();
+ await page.getByRole('button',{name:'Back to sign in'}).click();
+ await page.reload();await stage.waitFor();
+ await page.locator('#member-email').fill('test@example.invalid');
+ await page.getByRole('button',{name:'Forgot password?'}).click();
+ await page.getByRole('button',{name:'Send reset link'}).click();
+ await page.getByText('If an eligible account matches that email, you will receive a password reset link.').waitFor();
+ await page.getByRole('button',{name:'Back to sign in'}).click();
  await password.fill('wrong');
  await page.getByRole('button',{name:'Show password'}).click();
  assert.equal(await password.getAttribute('type'),'text');

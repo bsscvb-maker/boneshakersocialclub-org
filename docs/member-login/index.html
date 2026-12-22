@@ -36,6 +36,8 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .password-toggle{position:absolute;right:3px;top:50%;transform:translateY(-50%);min-width:64px;min-height:40px;padding:4px 10px;background:#252525;border-color:#444;font-size:14px}
 @media(max-width:760px){.signin .ignition-stage{border-radius:9px}.signin.login-with-video{gap:16px}.password-toggle{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.signin .ignition-stage img{transition:none}}
+
+.recovery-actions{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0}.recovery-actions button{border:0;background:transparent;color:#eee;text-decoration:underline;padding:0;min-height:44px}.recovery-panel{border:1px solid #444;border-radius:8px;padding:16px;margin-top:10px}.recovery-panel[hidden]{display:none}.recovery-panel p{margin-bottom:10px}.recovery-panel form{margin-bottom:10px}.recovery-panel a{color:#fff}.recovery-panel button{min-height:44px}
 </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
@@ -108,17 +110,45 @@ async function playIgnition(stage){
  }catch{await fallback();}
 }
 function signInPage(status=''){
- root.innerHTML='<section class="signin login-with-video"><div class="login-fields"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Member login</h1><form id="login"><label for="member-email">Email<input id="member-email" required name="email" type="email" autocomplete="username"></label><label for="member-password">Password</label><div class="password-wrap"><input id="member-password" required name="password" type="password" autocomplete="current-password"><button class="password-toggle" type="button" aria-controls="member-password" aria-label="Show password" aria-pressed="false">Show</button></div><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><p role="status" class="status" aria-live="polite">'+esc(status)+'</p><a href="'+club+'">Return to public website</a></div><div class="ignition-stage" data-state="off" data-playing="false" role="img" aria-label="Road Glide motorcycle ignition sequence"><img class="ignition-off" src="'+ignitionMedia+'off.jpg" alt=""><img class="ignition-turn" src="'+ignitionMedia+'turn.jpg" alt=""><img class="ignition-on" src="'+ignitionMedia+'on.jpg" alt=""><video class="ignition-video" aria-hidden="true" muted playsinline webkit-playsinline preload="auto" poster="'+ignitionMedia+'off.jpg" src="'+ignitionMedia+'sequence.mp4"></video></div></section>';
+ root.innerHTML='<section class="signin login-with-video"><div class="login-fields"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Member login</h1><form id="login"><label for="member-email">Email<input id="member-email" required name="email" type="email" autocomplete="username"></label><label for="member-password">Password</label><div class="password-wrap"><input id="member-password" required name="password" type="password" autocomplete="current-password"><button class="password-toggle" type="button" aria-controls="member-password" aria-label="Show password" aria-pressed="false">Show</button></div><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><div class="recovery-actions"><button id="forgot-username" type="button" aria-controls="recovery-panel" aria-expanded="false">Forgot username?</button><button id="forgot-password" type="button" aria-controls="recovery-panel" aria-expanded="false" '+(!auth?'disabled':'')+'>Forgot password?</button></div><section id="recovery-panel" class="recovery-panel" hidden aria-labelledby="recovery-title"></section><p role="status" class="status" aria-live="polite">'+esc(status)+'</p><a href="'+club+'">Return to public website</a></div><div class="ignition-stage" data-state="off" data-playing="false" role="img" aria-label="Road Glide motorcycle ignition sequence"><img class="ignition-off" src="'+ignitionMedia+'off.jpg" alt=""><img class="ignition-turn" src="'+ignitionMedia+'turn.jpg" alt=""><img class="ignition-on" src="'+ignitionMedia+'on.jpg" alt=""><video class="ignition-video" aria-hidden="true" muted playsinline webkit-playsinline preload="auto" poster="'+ignitionMedia+'off.jpg" src="'+ignitionMedia+'sequence.mp4"></video></div></section>';
  const form=root.querySelector('#login'),password=form.elements.password,toggle=form.querySelector('.password-toggle');
+ const forgotUsername=root.querySelector('#forgot-username'),forgotPassword=root.querySelector('#forgot-password'),recovery=root.querySelector('#recovery-panel');
+ let resetPending=false,resetAt=0;
+ const setRecovery=mode=>{
+  if(loginAttempt||resetPending)return;
+  recovery.hidden=!mode;forgotUsername.setAttribute('aria-expanded',String(mode==='username'));forgotPassword.setAttribute('aria-expanded',String(mode==='password'));
+  if(!mode){recovery.replaceChildren();return;}
+  const close='<button id="close-recovery" type="button">Back to sign in</button>';
+  if(mode==='username'){
+   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Recover your username</h2><p>Your username is the email address registered with your membership. Check the email address used for club communications.</p><p>If you are unsure which address is registered, <a href="/contact.html">contact the club</a> so an authorized officer can verify your identity privately. We never display registered email addresses to visitors.</p>'+close;
+  }else{
+   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Reset your password</h2><p>Enter your registered email address. If the account can receive a reset email, follow its secure link to choose a new password.</p><form id="password-reset"><label for="reset-email">Registered email<input id="reset-email" name="email" type="email" autocomplete="email" required></label><button class="primary" type="submit">Send reset link</button></form><p id="reset-status" role="status" aria-live="polite"></p>'+close;
+   const resetForm=recovery.querySelector('#password-reset'),resetStatus=recovery.querySelector('#reset-status');
+   resetForm.elements.email.value=form.elements.email.value.trim();
+   resetForm.onsubmit=async e=>{
+    e.preventDefault();if(resetPending||loginAttempt||!auth)return;
+    if(Date.now()-resetAt<60000){resetStatus.textContent='Please wait one minute before requesting another reset link.';return;}
+    resetPending=true;resetAt=Date.now();const button=resetForm.querySelector('button');button.disabled=true;resetStatus.textContent='Processing your request…';
+    const generic='If an eligible account matches that email, you will receive a password reset link. Check your inbox and spam folder.';
+    try{await authSDK.sendPasswordResetEmail(auth,resetForm.elements.email.value.trim());if(resetStatus.isConnected)resetStatus.textContent=generic;}
+    catch(err){if(resetStatus.isConnected)resetStatus.textContent=['auth/network-request-failed','auth/too-many-requests','auth/operation-not-allowed'].includes(err?.code)?'Reset service is temporarily unavailable. Please try again later or contact the club.':generic;}
+    finally{resetPending=false;if(button.isConnected)button.disabled=false;}
+   };
+  }
+  recovery.querySelector('#close-recovery').onclick=()=>{setRecovery(null);(mode==='username'?forgotUsername:forgotPassword).focus();};
+  recovery.querySelector('#recovery-title').focus();
+ };
+ forgotUsername.onclick=()=>setRecovery('username');
+ forgotPassword.onclick=()=>setRecovery('password');
  toggle.onclick=()=>{const shown=password.type==='password';password.type=shown?'text':'password';toggle.textContent=shown?'Hide':'Show';toggle.setAttribute('aria-label',shown?'Hide password':'Show password');toggle.setAttribute('aria-pressed',String(shown));};
  form.onsubmit=async e=>{
-  e.preventDefault();if(loginAttempt)return;
+  e.preventDefault();if(loginAttempt||resetPending)return;
   const button=form.querySelector('[type="submit"]'),stage=root.querySelector('.ignition-stage'),status=root.querySelector('.status');
   button.disabled=true;toggle.disabled=true;password.type='password';toggle.textContent='Show';toggle.setAttribute('aria-label','Show password');toggle.setAttribute('aria-pressed','false');
   status.textContent='Checking password…';
   let release;const pending=new Promise(resolve=>{release=resolve;});loginAttempt=pending;
   try{
-   const result=await authSDK.signInWithEmailAndPassword(auth,form.elements.email.value,password.value);
+   const result=await authSDK.signInWithEmailAndPassword(auth,form.elements.email.value.trim(),password.value);
    if(auth.currentUser?.uid===result.user.uid){password.value='';status.textContent='Password accepted. Starting ignition…';await playIgnition(stage);}
   }catch{signInPage('Unable to sign in. Check your approved account details.');}
   finally{loginAttempt=null;release();}
@@ -397,7 +427,7 @@ async function loadSparkDrafts(){
 
 function identityGate(user, message){
  session=null;
- root.innerHTML='<section class="signin"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Firebase sign-in successful</h1><p role="status">'+esc(message)+'</p><p>Official club records are protected and will remain unavailable until your pilot authorization is confirmed.</p><div class="actions">'+(!user.emailVerified?'<button id="verify-email" type="button">Send verification email</button>':'')+'<button id="retry-access" type="button" class="primary">Check access again</button><button id="gate-logout" type="button">Sign out</button></div><p id="gate-status" role="status" class="status"></p></section>';
+ root.innerHTML='<section class="signin"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Firebase sign-in successful</h1><p role="status">'+esc(message)+'</p><p>Official club records are protected and will remain unavailable until your member authorization is confirmed.</p><div class="actions">'+(!user.emailVerified?'<button id="verify-email" type="button">Send verification email</button>':'')+'<button id="retry-access" type="button" class="primary">Check access again</button><button id="gate-logout" type="button">Sign out</button></div><p id="gate-status" role="status" class="status"></p></section>';
  root.querySelector('#gate-logout').onclick=()=>authSDK.signOut(auth);
  root.querySelector('#retry-access').onclick=async()=>{try{await user.reload();await user.getIdToken(true);await refresh();}catch{const s=root.querySelector('#gate-status');if(s)s.textContent='Could not refresh your sign-in. Please try again.';}};
  const send=root.querySelector('#verify-email');
@@ -413,7 +443,7 @@ async function refresh(){
  const user=auth.currentUser;
  if(!user.emailVerified){if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
  const value=await api('/session');if(current()){session=value;render();}
- }catch(err){if(current()){session=null;identityGate(auth.currentUser,'Your Firebase account is verified, but private pilot access is not yet authorized or the service is unavailable.');}}
+ }catch(err){if(current()){session=null;identityGate(auth.currentUser,'Your email is verified, but member access is not yet authorized or the service is unavailable.');}}
 }
 window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!loginAttempt){session=null;root.textContent='Checking authorization…';refresh();}});
