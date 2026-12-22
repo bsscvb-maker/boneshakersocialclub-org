@@ -23,6 +23,14 @@ async function run(browser,label,options,missing=false){
  await page.goto(url);
  await page.locator('.cockpit-v3').waitFor();
  assert.ok(calls>0);
+ const settle=()=>page.waitForFunction(()=>!document.querySelector('[data-moto-state="running"]'),null,{timeout:8000});
+ if(!missing&&options.reducedMotion!=='reduce'){
+  const interim=await page.waitForFunction(()=>{const e=document.querySelector('.moto-attendance .moto-readouts [data-moto-counter][data-value="53"]');const dial=document.querySelector('.speed .moto-needle');return e?.dataset.motoState==='running'&&Number(e.textContent)>0&&Number(e.textContent)<53&&getComputedStyle(dial).animationDuration==='2.6s';},null,{timeout:5000});
+  assert.ok(interim);
+  const svgValue=await page.locator('.moto-dial.speed').getAttribute('aria-label');
+  assert.equal(svgValue,'ATTENDANCE: 81.1%','accessible result remains exact during motion');
+ }
+ await settle();
  assert.equal(await page.locator('.moto-instrument').count(),3);
  assert.equal(await page.locator('.moto-status').textContent(),missing?'INACTIVE':'ACTIVE');
  assert.equal(await page.locator('.moto-dial.speed .dial-number').textContent(),missing?'N/A':'81.1%');
@@ -33,18 +41,47 @@ async function run(browser,label,options,missing=false){
  assert.ok(!(await page.locator('.cockpit-v3').innerText()).match(/Member Command Center|Unrecorded|Quick access|Annual recorded attendance|Mission schedule|Member systems/i));
  if(!missing){
   assert.equal(await page.locator('.moto-road').innerText(),'IRON RIDER');
-  assert.deepEqual(await page.locator('.moto-attendance .moto-readouts strong').allTextContents(),['65%','53']);
-  assert.deepEqual(await page.locator('.moto-participation .moto-readouts strong').allTextContents(),['43','10']);
+  assert.deepEqual(await page.locator('.moto-attendance .moto-readouts .moto-roll').allTextContents(),['65%','53']);
+  assert.deepEqual(await page.locator('.moto-participation .moto-readouts .moto-roll').allTextContents(),['43','10']);
   assert.equal(await page.locator('#dashboard-year').inputValue(),String(currentYear));
   if(options.viewport?.width>=1200){const r=await page.locator('.moto-instrument').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().x));assert.ok(r[0]<r[1]&&r[1]<r[2]);}
+  assert.equal(await page.locator('.odo-digits .moto-roll').textContent(),'07');
   await page.locator('#dashboard-year').selectOption(String(currentYear-1));
+  await settle();
   assert.equal(await page.locator('.moto-dial.speed .dial-number').textContent(),'75%');
-  assert.deepEqual(await page.locator('.moto-attendance .moto-readouts strong').allTextContents(),['55%','8']);
-  assert.deepEqual(await page.locator('.moto-participation .moto-readouts strong').allTextContents(),['6','2']);
+  assert.deepEqual(await page.locator('.moto-attendance .moto-readouts .moto-roll').allTextContents(),['55%','8']);
+  assert.deepEqual(await page.locator('.moto-participation .moto-readouts .moto-roll').allTextContents(),['6','2']);
   await page.locator('#dashboard-year').selectOption(String(currentYear));
-  if(options.reducedMotion==='reduce')assert.equal(await page.locator('.moto-needle').first().evaluate(el=>getComputedStyle(el).animationName),'none');
+  await settle();
+  if(options.reducedMotion==='reduce'){assert.equal(await page.locator('.moto-needle').first().evaluate(el=>getComputedStyle(el).animationName),'none');assert.equal(await page.locator('[data-moto-state=running]').count(),0);}
  }else{assert.equal(await page.locator('.moto-road').count(),0);assert.match(await page.locator('.moto-unavailable').innerText(),/No verified attendance records/);}
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
+ if(options.viewport?.width<=760){
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  await page.getByRole('dialog',{name:'Member menu'}).waitFor();
+  assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'true');
+  assert.equal(await page.locator('.main').evaluate(el=>el.inert),true);
+  assert.ok(await page.locator('#member-side').evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<2&&r.height<=innerHeight+2&&el.scrollHeight>el.clientHeight;}),'Drawer must fit viewport and scroll independently');
+  await page.getByRole('button',{name:'Close menu',exact:true}).click();
+  assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('.main').evaluate(el=>el.inert),false);
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  await page.locator('.menu-backdrop').click({position:{x:options.viewport.width-8,y:Math.min(200,options.viewport.height-10)}});
+  assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-menu.png',animations:'disabled'});}
+  await page.getByRole('button',{name:'My Profile',exact:true}).click();
+  await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();
+  assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+  await page.locator('.cockpit-v3').waitFor();await settle();
+ } else {assert.equal(await page.locator('.toggle').isVisible(),false);assert.equal(await page.locator('#member-side').isVisible(),true);}
+
  if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'.png',fullPage:true,animations:'disabled'});}
  await page.locator('.moto-training-button').click();
  await page.getByRole('heading',{name:'Foundations Training',exact:true}).waitFor();
@@ -68,7 +105,8 @@ async function run(browser,label,options,missing=false){
  const engine=process.env.IGNITION_ENGINE==='webkit'?webkit:chromium;
  const browser=await engine.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});try{
  await run(browser,'desktop',{viewport:{width:1440,height:900}});
- await run(browser,'iphone',{...devices['iPhone 13'],defaultBrowserType:undefined,reducedMotion:'reduce'});
+ await run(browser,'iphone',{...devices['iPhone 13'],defaultBrowserType:undefined});
+ await run(browser,'small-phone-reduced',{viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  await run(browser,'missing-records',{viewport:{width:375,height:812}},true);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
