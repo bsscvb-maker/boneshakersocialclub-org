@@ -304,6 +304,39 @@ function sectionNav(nav,page){
 
 let financialCache=null,directoryCache=null,impactCache=null;
 let auth,authSDK,session=null,viewEpoch=0,refreshSequence=0,loginAttempt=null,authorizedUid=null,backgroundRefresh=null;
+
+// Keep authentication and private data bounded by actual human interaction.
+const IDLE_LIMIT_MS=15*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
+let idleUid=null,lastMemberActivity=0,idleTimer=null,idleNotice='',lastPolicyCheck=0,idleSigningOut=false,idleExpiredUid=null;
+function idleSave(){try{sessionStorage.setItem(IDLE_STORAGE_KEY,JSON.stringify({uid:idleUid,time:lastMemberActivity}));}catch{}}
+function idleClear(){clearTimeout(idleTimer);idleTimer=null;idleUid=null;lastMemberActivity=0;try{sessionStorage.removeItem(IDLE_STORAGE_KEY);}catch{}}
+function idleExpire(){
+ if(idleSigningOut||!auth?.currentUser)return true;
+ idleSigningOut=true;idleExpiredUid=auth.currentUser.uid;idleNotice='You were signed out after 15 minutes of inactivity. Please sign in again.';
+ viewEpoch++;refreshSequence++;session=null;authorizedUid=null;backgroundRefresh=null;financialCache=null;directoryCache=null;impactCache=null;idleClear();
+ root.textContent='Signing out for your security…';
+ Promise.resolve(authSDK.signOut(auth)).catch(()=>{signInPage(idleNotice);}).finally(()=>{idleSigningOut=false;});
+ return true;
+}
+function idleCheck(){if(idleSigningOut||(idleExpiredUid&&auth?.currentUser?.uid===idleExpiredUid))return true;if(!idleUid||!auth?.currentUser)return false;if(Date.now()-lastMemberActivity>=IDLE_LIMIT_MS)return idleExpire();return false;}
+function idleSchedule(){clearTimeout(idleTimer);if(idleUid)idleTimer=setTimeout(()=>{if(!idleCheck())idleSchedule();},Math.max(1,IDLE_LIMIT_MS-(Date.now()-lastMemberActivity)));}
+function idleStart(uid){
+ if(idleExpiredUid===uid)return false;
+ if(idleUid===uid)return !idleCheck();
+ idleUid=uid;lastMemberActivity=Date.now();
+ try{const saved=JSON.parse(sessionStorage.getItem(IDLE_STORAGE_KEY)||'null');if(saved?.uid===uid&&Number.isFinite(saved.time)&&saved.time<=Date.now())lastMemberActivity=saved.time;}catch{}
+ if(idleCheck())return false;idleSave();idleSchedule();return true;
+}
+function memberActivity(e){if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
+for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
+function policyRefresh(force=false){
+ if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt)return;
+ const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());
+ const changed=String(session.profile?.year)!==year;
+ if(force||changed||Date.now()-lastPolicyCheck>=60000){lastPolicyCheck=Date.now();refresh(null,!changed);}
+}
+setInterval(policyRefresh,5000);
+
 const ignitionMedia='/assets/public-media/member-ignition-';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function playIgnition(stage){
@@ -329,9 +362,9 @@ async function playIgnition(stage){
 }
 function signInPage(status=''){
  releasePatchUrl();
- root.innerHTML='<section class="signin login-with-video"><div class="login-fields"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Member login</h1><form id="login"><label for="member-email">Email<input id="member-email" required name="email" type="email" autocomplete="username"></label><label for="member-password">Password</label><div class="password-wrap"><input id="member-password" required name="password" type="password" autocomplete="current-password"><button class="password-toggle" type="button" aria-controls="member-password" aria-label="Show password" aria-pressed="false">Show</button></div><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><div class="recovery-actions"><button id="forgot-username" type="button" aria-controls="recovery-panel" aria-expanded="false">Forgot username?</button><button id="forgot-password" type="button" aria-controls="recovery-panel" aria-expanded="false" '+(!auth?'disabled':'')+'>Forgot password?</button></div><section id="recovery-panel" class="recovery-panel" hidden aria-labelledby="recovery-title"></section><p role="status" class="status" aria-live="polite">'+esc(status)+'</p><a href="'+club+'">Return to public website</a></div><div class="ignition-stage" data-state="off" data-playing="false" role="img" aria-label="Road Glide motorcycle ignition sequence"><img class="ignition-off" src="'+ignitionMedia+'off.jpg" alt=""><img class="ignition-turn" src="'+ignitionMedia+'turn.jpg" alt=""><img class="ignition-on" src="'+ignitionMedia+'on.jpg" alt=""><video class="ignition-video" aria-hidden="true" muted playsinline webkit-playsinline preload="auto" poster="'+ignitionMedia+'off.jpg" src="'+ignitionMedia+'sequence.mp4"></video></div></section>';
+ root.innerHTML='<section class="signin login-with-video"><div class="login-fields"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Member login</h1><form id="login"><label for="member-email">Email<input id="member-email" required name="email" type="email" autocomplete="username"></label><label for="member-password">Password</label><div class="password-wrap"><input id="member-password" required name="password" type="password" autocomplete="current-password"><button class="password-toggle" type="button" aria-controls="member-password" aria-label="Show password" aria-pressed="false">Show</button></div><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><div class="recovery-actions"><button id="forgot-username" type="button" aria-controls="recovery-panel" aria-expanded="false">Forgot username?</button><button id="forgot-password" type="button" aria-controls="recovery-panel" aria-expanded="false" '+(!auth?'disabled':'')+'>Forgot password?</button><button id="setup-member" type="button" aria-controls="recovery-panel" '+(!auth?'disabled':'')+'>Set up member access</button></div><section id="recovery-panel" class="recovery-panel" hidden aria-labelledby="recovery-title"></section><p role="status" class="status" aria-live="polite">'+esc(status)+'</p><a href="'+club+'">Return to public website</a></div><div class="ignition-stage" data-state="off" data-playing="false" role="img" aria-label="Road Glide motorcycle ignition sequence"><img class="ignition-off" src="'+ignitionMedia+'off.jpg" alt=""><img class="ignition-turn" src="'+ignitionMedia+'turn.jpg" alt=""><img class="ignition-on" src="'+ignitionMedia+'on.jpg" alt=""><video class="ignition-video" aria-hidden="true" muted playsinline webkit-playsinline preload="auto" poster="'+ignitionMedia+'off.jpg" src="'+ignitionMedia+'sequence.mp4"></video></div></section>';
  const form=root.querySelector('#login'),password=form.elements.password,toggle=form.querySelector('.password-toggle');
- const forgotUsername=root.querySelector('#forgot-username'),forgotPassword=root.querySelector('#forgot-password'),recovery=root.querySelector('#recovery-panel');
+ const forgotUsername=root.querySelector('#forgot-username'),forgotPassword=root.querySelector('#forgot-password'),setupMember=root.querySelector('#setup-member'),recovery=root.querySelector('#recovery-panel');
  let resetPending=false,resetAt=0;
  const setRecovery=mode=>{
   if(loginAttempt||resetPending)return;
@@ -340,6 +373,17 @@ function signInPage(status=''){
   const close='<button id="close-recovery" type="button">Back to sign in</button>';
   if(mode==='username'){
    recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Forgot username?</h2><p>Use your registered email address or <a href="/contact.html">contact the club</a>.</p>'+close;
+  }else if(mode==='setup'){
+   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Set up member access</h2><p>Use the email address on your club roster. Verified active members whose 2027 dues are paid or exempt can access the portal starting January 1.</p><form id="member-setup"><label for="setup-email">Roster email<input id="setup-email" name="email" type="email" autocomplete="email" required></label><label for="setup-password">Create password<input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="8" required></label><label for="setup-confirm">Confirm password<input id="setup-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label><button class="primary" type="submit">Create account</button></form><p id="setup-status" role="status" aria-live="polite"></p>'+close;
+   const setupForm=recovery.querySelector('#member-setup'),setupStatus=recovery.querySelector('#setup-status');setupForm.elements.email.value=form.elements.email.value.trim();
+   setupForm.onsubmit=async e=>{
+    e.preventDefault();if(loginAttempt||resetPending||!auth)return;
+    if(setupForm.elements.password.value!==setupForm.elements.confirmPassword.value){setupStatus.textContent='Passwords do not match.';return;}
+    let release;loginAttempt=new Promise(resolve=>{release=resolve;});const button=setupForm.querySelector('button');button.disabled=true;setupStatus.textContent='Creating your account…';
+    try{const result=await authSDK.createUserWithEmailAndPassword(auth,setupForm.elements.email.value.trim(),setupForm.elements.password.value);setupForm.reset();if(auth.currentUser?.uid===result.user.uid&&idleStart(result.user.uid))identityGate(result.user,'Account created. Verify your roster email, then check access. 2027 member access begins January 1.');}
+    catch{if(setupStatus.isConnected)setupStatus.textContent='Unable to create account. If you already have one, return to sign in or reset your password.';}
+    finally{loginAttempt=null;release();if(button.isConnected)button.disabled=false;}
+   };
   }else{
    recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Reset password</h2><form id="password-reset"><label for="reset-email">Email address<input id="reset-email" name="email" type="email" autocomplete="email" required></label><button class="primary" type="submit">Send reset link</button></form><p id="reset-status" role="status" aria-live="polite"></p>'+close;
    const resetForm=recovery.querySelector('#password-reset'),resetStatus=recovery.querySelector('#reset-status');
@@ -354,11 +398,12 @@ function signInPage(status=''){
     finally{resetPending=false;if(button.isConnected)button.disabled=false;}
    };
   }
-  recovery.querySelector('#close-recovery').onclick=()=>{setRecovery(null);(mode==='username'?forgotUsername:forgotPassword).focus();};
+  recovery.querySelector('#close-recovery').onclick=()=>{setRecovery(null);(mode==='username'?forgotUsername:mode==='setup'?setupMember:forgotPassword).focus();};
   recovery.querySelector('#recovery-title').focus();
  };
  forgotUsername.onclick=()=>setRecovery('username');
  forgotPassword.onclick=()=>setRecovery('password');
+ setupMember.onclick=()=>setRecovery('setup');
  toggle.onclick=()=>{const shown=password.type==='password';password.type=shown?'text':'password';toggle.textContent=shown?'Hide':'Show';toggle.setAttribute('aria-label',shown?'Hide password':'Show password');toggle.setAttribute('aria-pressed',String(shown));};
  form.onsubmit=async e=>{
   e.preventDefault();if(loginAttempt||resetPending)return;
@@ -367,7 +412,7 @@ function signInPage(status=''){
   status.textContent='Checking password…';
   let release;const pending=new Promise(resolve=>{release=resolve;});loginAttempt=pending;
   try{
-   const result=await authSDK.signInWithEmailAndPassword(auth,form.elements.email.value.trim(),password.value);
+   const result=await authSDK.signInWithEmailAndPassword(auth,form.elements.email.value.trim(),password.value);idleExpiredUid=null;if(!idleStart(result.user.uid))return;
    if(auth.currentUser?.uid===result.user.uid){password.value='';status.textContent='Password accepted. Starting ignition…';const ignition=playIgnition(stage);await refresh(ignition);}
   }catch{signInPage('Unable to sign in. Check your approved account details.');}
   finally{loginAttempt=null;release();}
@@ -893,7 +938,7 @@ function identityGate(user, message){
 }
 async function refresh(ignition=null,quiet=false){
  const uid=auth?.currentUser?.uid;
- if(!uid||(loginAttempt&&!ignition))return;
+ if(!uid||idleCheck()||(loginAttempt&&!ignition))return;
  const retain=quiet&&session&&authorizedUid===uid&&auth.currentUser.emailVerified;
  if(retain&&backgroundRefresh)return;
  const epoch=viewEpoch,request=++refreshSequence;
@@ -909,15 +954,15 @@ async function refresh(ignition=null,quiet=false){
  }catch(err){if(ignition)await ignition;if(current()){session=null;identityGate(auth.currentUser,'Your email is verified, but member access is not yet authorized or the service is unavailable.');}}
 }
 window.addEventListener('hashchange',()=>{if(session)render()});
-window.addEventListener('pageshow',e=>{if(e.persisted&&!loginAttempt){session=null;authorizedUid=null;backgroundRefresh=null;root.textContent='Checking authorization…';refresh();}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser)refresh(null,true);});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;backgroundRefresh=null;root.textContent='Checking authorization…';refresh();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
  authSDK=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
  auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
- authSDK.onIdTokenChanged(auth,async user=>{if(user&&authorizedUid===user.uid&&session&&user.emailVerified&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;financialCache=null;directoryCache=null;impactCache=null;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){dashboardSelection={uid:null,year:null};location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
+ authSDK.onIdTokenChanged(auth,async user=>{if(user&&!idleStart(user.uid))return;if(user&&authorizedUid===user.uid&&session&&user.emailVerified&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;financialCache=null;directoryCache=null;impactCache=null;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){idleClear();idleExpiredUid=null;dashboardSelection={uid:null,year:null};location.hash='';signInPage(idleNotice);idleNotice='';return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
 

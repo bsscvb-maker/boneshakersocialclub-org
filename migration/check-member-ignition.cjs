@@ -14,6 +14,7 @@ export async function signInWithEmailAndPassword(a,email,password){
  if(password!=='test-success')throw Error('Invalid');
  a.currentUser={uid:'test-user',emailVerified:false};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};
 }
+export async function createUserWithEmailAndPassword(a,email,password){a.currentUser={uid:'setup-test',emailVerified:false};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};}
 export async function sendPasswordResetEmail(a,email){
  if(email==='missing@example.invalid')throw Object.assign(Error('Missing'),{code:'auth/user-not-found'});
  if(email==='offline@example.invalid')throw Object.assign(Error('Network'),{code:'auth/network-request-failed'});
@@ -70,6 +71,23 @@ async function run(browser, label, options, blockVideo=false){
  if(blockVideo){await page.locator('.ignition-stage[data-state="turn"]').waitFor();await page.locator('.ignition-stage[data-state="on"]').waitFor();}
  else await page.waitForFunction(()=>document.querySelector('.ignition-stage')?.dataset.state==='on',{},{timeout:12000});
  await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor({timeout:15000});
+ await page.clock.install();
+ await page.clock.fastForward(14*60*1000);
+ await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor();
+ await page.keyboard.press('Shift');
+ await page.clock.fastForward(14*60*1000);
+ await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor();
+ await page.clock.fastForward(60*1000);
+ await page.getByText('You were signed out after 15 minutes of inactivity. Please sign in again.').waitFor();
+ await page.getByRole('button',{name:'Set up member access'}).click();
+ await page.locator('#setup-email').fill('setup@example.invalid');
+ await page.locator('#setup-password').fill('test-setup-password');
+ await page.locator('#setup-confirm').fill('not-matching');
+ await page.getByRole('button',{name:'Create account'}).click();
+ await page.getByText('Passwords do not match.').waitFor();
+ await page.locator('#setup-confirm').fill('test-setup-password');
+ await page.getByRole('button',{name:'Create account'}).click();
+ await page.getByText('Account created. Verify your roster email, then check access. 2027 member access begins January 1.').waitFor();
  assert.deepEqual(errors,[]);
  console.log('PASS '+label);
  await context.close();
