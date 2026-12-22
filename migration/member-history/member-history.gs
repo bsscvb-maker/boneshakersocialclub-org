@@ -13,7 +13,7 @@ function memberHistoryProject_(profile, currentRoster, annualRosters, ledgers, o
   const fin=table(orderFinancials,['Order ID','Customer','Payment Status','Total Sale']);
   const items=table(itemHistory,['Order ID','Item Ordered','Qty','Payment Status']);
   const paid=v=>/^paid(?:\s|$)/i.test(v);
-  const merchandise=[],donations=[];const allPaid=[];
+  const merchandise=[],donations=[],payments=[];const allPaid=[];
   for(const o of orderRows){
     const id=o['Order ID'], day=date(o['Order Received']), amount=cents(o['Order Total']);
     const f=fin.filter(r=>r['Order ID']===id), lines=items.filter(r=>r['Order ID']===id);
@@ -34,6 +34,11 @@ function memberHistoryProject_(profile, currentRoster, annualRosters, ledgers, o
       const day=date(r.Date),amount=cents(r.Amount),sub=key(r.Subcategory),cat=key(r.Category);
       if(!day||!day.startsWith(year+'-')||amount===null||amount<=0)continue;
       if(cat==='donations'&&['individual donation','member donation','event donation','donation','pass the plate'].includes(sub))donations.push({date:day,amountCents:amount,description:sub==='event donation'?'Event donation':'Club donation'});
+      const paymentLabels={'dues':'Membership dues','new member':'New member dues','renewal':'Renewal dues','prospect – partial dues':'Prospect partial dues','patched – partial dues':'Patch dues (partial)'};
+      if(cat==='membership'&&Object.prototype.hasOwnProperty.call(paymentLabels,sub)){
+        payments.push({date:day,amountCents:amount,description:paymentLabels[sub]});
+        continue;
+      }
       if(cat!=='merchandise'||!['sales','merchandise sales','patch sales','pin sales','presales'].includes(sub))continue;
       // Orders are authoritative for online purchases. Suppress potentially overlapping ledger receipts,
       // even if dates differ, rather than double-count or guess allocation of fees.
@@ -43,5 +48,5 @@ function memberHistoryProject_(profile, currentRoster, annualRosters, ledgers, o
     }
   }
   const sort=(a,b)=>b.date.localeCompare(a.date);
-  return {donations:donations.sort(sort),merchandise:merchandise.sort(sort),currency:'USD',coverage:'verified-matches-only'};
+  return {donations:donations.sort(sort),merchandise:merchandise.sort(sort),payments:payments.sort(sort),currency:'USD',coverage:'verified-matches-only'};
 }
