@@ -505,31 +505,27 @@ function scheduledMeetings(now=new Date()){
 function upcomingEvents(){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));const today=parts.year+'-'+parts.month+'-'+parts.day;const next=scheduledMeetings()[0];const list=(Array.isArray(session.clubEvents?.events)?session.clubEvents.events:[]).filter(e=>e&&e.date>=today&&!/cancelled|canceled/i.test(e.status||'')&&!/board of directors|board meeting/i.test(e.title||''));if(next&&!list.some(e=>e.date===next.date&&/general meeting/i.test(e.title)))list.push({date:next.date,title:'General Meeting',location:'AJ Gators at Sandbridge · 6:30 PM',status:'Regular schedule'});if(session.boardAccess===true&&Array.isArray(session.boardEvents))list.push(...session.boardEvents.filter(e=>e&&e.date>=today));return list.sort((a,b)=>String(a.date).localeCompare(String(b.date)));}
 const resourceLink=(path,label)=>'<a class="button" href="'+esc(club+path)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
 function leadershipRole(value){const key=String(value||'').toLowerCase().replace(/[^a-z]/g,'');return ({president:'President',vicepresident:'Vice President',vp:'Vice President',treasurer:'Treasurer',secretary:'Secretary',director:'Director',boardmember:'Director',sgtarms:'Sergeant-at-Arms',sgtatarms:'Sergeant-at-Arms',sergeantatarms:'Sergeant-at-Arms',roadcaptain:'Road Captain',tailgunner:'Tail Gunner',wellnessambassador:'Wellness Ambassador'})[key]||'';}
+function leadershipRoles(value){return [...new Set((Array.isArray(value)?value:[value]).flatMap(v=>String(v||'').split(/[;,\n|]+/)).map(leadershipRole).filter(Boolean))];}
 function leadershipGroups(members,publicCards){
  const key=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
  const name=m=>[m.firstName,m.lastName].filter(Boolean).join(' ').trim();
  const aliases={'steve':'Steve Leone','austin':'Austin Reiter','david':'David Reed'};
  const canonical=c=>key(aliases[key(c.name)]||c.name);
- const named=n=>members.find(m=>key(name(m))===key(n));
- const forRole=r=>members.filter(m=>leadershipRole(m.currentOffice)===r);
+ const roles=m=>leadershipRoles(m.currentOffice);
+ const forRole=r=>members.filter(m=>roles(m).includes(r));
  const profiles=n=>publicCards.filter(c=>canonical(c)===key(n));
  const descriptions={'Director':'Serves on the Board of Directors.','Wellness Ambassador':'Serves as the club’s Wellness Ambassador.'};
  const card=(role,m, fallbackName='')=>{
    const full=m?name(m):fallbackName;
-   if(!full)return {role,name:'Not listed in roster',bio:''};
+   if(!full)return {role,name:'Position not assigned',bio:''};
    const ps=profiles(full),specific=ps.find(c=>c.role===role);
    const portrait=ps.find(c=>c.role==='Director')||specific||ps[0];
    return {role,name:full,src:portrait?.src||'',bio:specific?.bio||descriptions[role]||'No profile for this position has been published.'};
  };
  const officers=['President','Vice President','Treasurer','Secretary'].map(r=>card(r,forRole(r)[0]));
- const secondary=['James Henning','Ben Dillon','David Reed'];
- const directors=[...secondary.map(n=>named(n)).filter(Boolean),...forRole('Director').filter(m=>!secondary.some(n=>key(n)===key(name(m))))].map(m=>card('Director',m));
- const appointed=['Sergeant-at-Arms','Road Captain','Tail Gunner','Wellness Ambassador'].map(r=>{
-   const explicit=r==='Wellness Ambassador'?'David Reed':'';
-   const published=publicCards.find(c=>c.role===r);
-   const fallback=explicit||(published?(aliases[key(published.name)]||published.name):'');
-   return card(r,forRole(r)[0]||named(fallback));
- });
+ const directorRank=m=>roles(m).includes('Sergeant-at-Arms')?0:roles(m).length===1?1:2;
+ const directors=forRole('Director').sort((a,b)=>directorRank(a)-directorRank(b)).map(m=>card('Director',m));
+ const appointed=['Sergeant-at-Arms','Road Captain','Tail Gunner','Wellness Ambassador'].map(r=>card(r,forRole(r)[0]));
  return {officers,directors,appointed};
 }
 async function loadLeadership(){
