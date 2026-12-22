@@ -349,7 +349,7 @@ function render(){
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);root.querySelector('.side').classList.remove('open');root.querySelector('.toggle').setAttribute('aria-expanded','false');});
  const historyBox=root.querySelector('#member-financial-history');
- if(historyBox){const currentSession=session, currentUid=authorizedUid;api('/financial-history').then(result=>{if(historyBox.isConnected&&session===currentSession&&authorizedUid===currentUid&&auth.currentUser?.uid===currentUid&&route()===page)historyBox.parentElement.innerHTML=financialHistoryPanel(page,result.financialHistory);}).catch(()=>{if(historyBox.isConnected&&session===currentSession&&authorizedUid===currentUid)historyBox.textContent='Your private financial history is temporarily unavailable.';});}
+ if(historyBox){const currentEpoch=viewEpoch, currentUid=authorizedUid;api('/financial-history').then(result=>{if(historyBox.isConnected&&viewEpoch===currentEpoch&&authorizedUid===currentUid&&auth.currentUser?.uid===currentUid&&route()===page)historyBox.parentElement.innerHTML=financialHistoryPanel(page,result.financialHistory);}).catch(()=>{if(historyBox.isConnected&&viewEpoch===currentEpoch&&authorizedUid===currentUid)historyBox.textContent='Your private financial history is temporarily unavailable.';});}
  const directory=root.querySelector('#directory-results');
  if(page==='directory'&&session.role==='admin'&&directory){
   const currentSession=session;
