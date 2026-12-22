@@ -185,7 +185,7 @@ async function api(path,body){
  const user=auth.currentUser;if(!user)throw Error('Please sign in.');
  if(backendMode==='spark'){
   if(!sparkApiUrl)throw Error('Private Spark API is not connected.');
-  let operation=({'/session':'session','/admin/accounts':'adminAccounts','/admin/directory':'adminDirectory','/admin/analytics':'adminAnalytics','/admin/profile-requests':'adminProfileRequests','/profile-requests':'profileRequest'})[path];
+  let operation=({'/session':'session','/financial-history':'financialHistory','/admin/accounts':'adminAccounts','/admin/directory':'adminDirectory','/admin/analytics':'adminAnalytics','/admin/profile-requests':'adminProfileRequests','/profile-requests':'profileRequest'})[path];
   let payload={};
   const review=path.match(/^\/admin\/profile-requests\/([A-Za-z0-9-]{8,64})$/);
   if(review&&session?.profileRequestsEnabled&&session.role==='admin'&&['approve','reject'].includes(body?.decision)){operation='reviewProfileRequest';payload={requestId:review[1],decision:body.decision};}
@@ -241,8 +241,8 @@ function calendarPanel(){
 const memberForms=[['Guest waiver','/guest-waiver.html','Waiver for guest participation'],['Volunteer','/volunteer.html','Volunteer with the club'],['Funding request','/request-funding.html','Request charitable funding'],['Event support','/request-event-support.html','Request club event support'],['Membership','/join.html','Membership information'],['Sponsorship','/sponsors.html','Club sponsorship opportunities'],['Contact','/contact.html','Reach the club']];
 const standardsSections=[['Quick safety checklist','safety'],['Respect and brotherhood/sisterhood','rule-1'],['Commitment and participation','rule-2'],['Lawful and safe riding','rule-3'],['Confidentiality','rule-4'],['No violence or criminal activity','rule-5'],['Chain of command','rule-6'],['Support for members','rule-7'],['Club property and colors','rule-8'],['Representation','rule-9'],['Community service','rule-10'],['Official communications','rule-11'],['Prospect expectations','rule-12'],['Club unity','rule-13'],['Violations and discipline','violations']];
 function formsPanel(){return '<h1>Member Forms</h1><div class="panel"><h2>Official club forms and requests</h2><div class="list">'+memberForms.map(([name,path,description])=>'<article><h3>'+esc(name)+'</h3><p>'+esc(description)+'</p>'+resourceLink(path,'Open '+name.toLowerCase())+'</article>').join('')+'</div><p class="muted">These are existing club public forms. No private forms have been connected.</p></div>';}
-function financialHistoryPanel(kind){
- const donation=kind==='donations', title=donation?'Donation History':'Merchandise History', history=session.financialHistory;
+function financialHistoryPanel(kind,history){
+ const donation=kind==='donations', title=donation?'Donation History':'Merchandise History';
  const rows=history?.currency==='USD'&&Array.isArray(history[kind])?history[kind]:null;
  const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
  if(!rows)return '<h1>'+title+'</h1><div class="panel"><p>Your private financial history is currently unavailable.</p></div>';
@@ -329,7 +329,7 @@ function render(){
   content=attendancePanel();
  }else if(page==='dues'){
   content='<h1>Dues & Payments</h1><div class="panel"><h2>'+val(year)+' roster dues</h2><p>'+val(p.dues)+'</p></div><div class="panel"><h2>Matched payment history</h2><p class="muted">Only reconciled payments linked to your membership appear here.</p>'+(session.payments?.length?'<table class="table"><thead><tr><th>Date</th><th>Amount</th><th>Year</th></tr></thead><tbody>'+session.payments.map(x=>'<tr><td>'+val(x.date)+'</td><td>'+val(x.amount)+' '+val(x.currency)+'</td><td>'+val(x.year)+'</td></tr>').join('')+'</tbody></table>':'<p>'+(Array.isArray(session.payments)?'No reconciled payments matched your roster email and member name.':'Payment history is not connected or unavailable.')+'</p>')+'<p class="muted">Other payers and unmatched payments are not attributed automatically.</p></div>';
- }else if(page==='donations'||page==='merchandise'){content=financialHistoryPanel(page);
+ }else if(page==='donations'||page==='merchandise'){content='<h1>'+esc(page==='donations'?'Donation History':'Merchandise History')+'</h1><div id="member-financial-history" class="panel" role="status">Loading verified private history…</div>';
  }else if(page==='announcements')content='<h1>Announcements</h1><div class="panel">'+messages(session.announcements)+'<div id="message-detail"></div></div>';
  else if(page==='communications')content='<h1>Communications</h1><div class="panel"><h2>Club message notifications</h2><p>'+esc([...(session.communications||[]),...(session.announcements||[])].filter(m=>m.unread).length)+' unread club messages</p><button data-route="announcements">View announcements</button></div><div class="panel">'+messages(session.communications,true)+'<div id="message-detail"></div></div>';
  else if(page==='directory')content='<h1>Member Directory</h1><div class="panel">'+(session.role==='admin'?'<p>Active roster members. Personal contact and financial information are excluded.</p><div id="directory-results" role="status">Loading official roster…</div>':'<p>Directory access is restricted to administrators during private testing.</p>')+'</div>';
@@ -348,6 +348,8 @@ function render(){
  root.querySelector('.toggle').onclick=e=>{const side=root.querySelector('.side');side.classList.toggle('open');e.target.setAttribute('aria-expanded',String(side.classList.contains('open')));};
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);root.querySelector('.side').classList.remove('open');root.querySelector('.toggle').setAttribute('aria-expanded','false');});
+ const historyBox=root.querySelector('#member-financial-history');
+ if(historyBox){const currentSession=session, currentUid=authorizedUid;api('/financial-history').then(result=>{if(historyBox.isConnected&&session===currentSession&&authorizedUid===currentUid&&auth.currentUser?.uid===currentUid&&route()===page)historyBox.parentElement.innerHTML=financialHistoryPanel(page,result.financialHistory);}).catch(()=>{if(historyBox.isConnected&&session===currentSession&&authorizedUid===currentUid)historyBox.textContent='Your private financial history is temporarily unavailable.';});}
  const directory=root.querySelector('#directory-results');
  if(page==='directory'&&session.role==='admin'&&directory){
   const currentSession=session;
