@@ -112,7 +112,7 @@ function sectionNav(nav,page){
  return groups.map(([label,items])=>'<h3 class="nav-group">'+esc(label)+'</h3>'+items.map(([key,title])=>btn(key,title)).join('')).join('')+(nav.admin?'<h3 class="nav-group">Administration</h3>'+btn('admin',nav.admin):'');
 }
 
-let auth,authSDK,session=null,viewEpoch=0,refreshSequence=0,loginAttempt=null;
+let auth,authSDK,session=null,viewEpoch=0,refreshSequence=0,loginAttempt=null,authorizedUid=null,backgroundRefresh=null;
 const ignitionMedia='/assets/public-media/member-ignition-';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function playIgnition(stage){
@@ -472,35 +472,40 @@ async function loadSparkDrafts(){
 }
 
 function identityGate(user, message){
- session=null;
+ session=null;authorizedUid=null;
  root.innerHTML='<section class="signin"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Firebase sign-in successful</h1><p role="status">'+esc(message)+'</p><p>Official club records are protected and will remain unavailable until your member authorization is confirmed.</p><div class="actions">'+(!user.emailVerified?'<button id="verify-email" type="button">Send verification email</button>':'')+'<button id="retry-access" type="button" class="primary">Check access again</button><button id="gate-logout" type="button">Sign out</button></div><p id="gate-status" role="status" class="status"></p></section>';
  root.querySelector('#gate-logout').onclick=()=>authSDK.signOut(auth);
  root.querySelector('#retry-access').onclick=async()=>{try{await user.reload();await user.getIdToken(true);await refresh();}catch{const s=root.querySelector('#gate-status');if(s)s.textContent='Could not refresh your sign-in. Please try again.';}};
  const send=root.querySelector('#verify-email');
  if(send)send.onclick=async()=>{send.disabled=true;try{await authSDK.sendEmailVerification(user);root.querySelector('#gate-status').textContent='Verification email sent to your signed-in account. Follow the link, then check access again.';}catch{root.querySelector('#gate-status').textContent='Unable to send verification email. Try again later.';send.disabled=false;}};
 }
-async function refresh(ignition=null){
+async function refresh(ignition=null,quiet=false){
  const uid=auth?.currentUser?.uid;
  if(!uid||(loginAttempt&&!ignition))return;
+ const retain=quiet&&session&&authorizedUid===uid&&auth.currentUser.emailVerified;
+ if(retain&&backgroundRefresh)return;
  const epoch=viewEpoch,request=++refreshSequence;
- session=null;if(!ignition&&!root.querySelector('.ignition-stage[data-state="on"]'))root.textContent='Checking authorization…';
+ if(!retain){session=null;authorizedUid=null;}if(!retain&&!ignition&&!root.querySelector('.ignition-stage[data-state="on"]'))root.textContent='Checking authorization…';
  const current=()=>epoch===viewEpoch&&request===refreshSequence&&auth.currentUser?.uid===uid;
  try{
  const user=auth.currentUser;
  if(!user.emailVerified){if(ignition)await ignition;if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
- const value=await api('/session');if(ignition)await ignition;if(current()){session=value;render();}
+ let timer;const check=Promise.race([api('/session'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Authorization timeout')),10000);})]).finally(()=>clearTimeout(timer));
+ if(retain)backgroundRefresh=check;
+ let value;try{value=await check;}finally{if(backgroundRefresh===check)backgroundRefresh=null;}
+ if(ignition)await ignition;if(current()){const unchanged=retain&&JSON.stringify(session)===JSON.stringify(value);session=value;authorizedUid=uid;if(!unchanged)render();}
  }catch(err){if(ignition)await ignition;if(current()){session=null;identityGate(auth.currentUser,'Your email is verified, but member access is not yet authorized or the service is unavailable.');}}
 }
 window.addEventListener('hashchange',()=>{if(session)render()});
-window.addEventListener('pageshow',e=>{if(e.persisted&&!loginAttempt){session=null;root.textContent='Checking authorization…';refresh();}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser)refresh();});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!loginAttempt){session=null;authorizedUid=null;backgroundRefresh=null;root.textContent='Checking authorization…';refresh();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser)refresh(null,true);});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
  authSDK=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
  auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
- authSDK.onIdTokenChanged(auth,async user=>{viewEpoch++;session=null;if(!user){location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
+ authSDK.onIdTokenChanged(auth,async user=>{if(user&&authorizedUid===user.uid&&session&&user.emailVerified&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
 
