@@ -96,7 +96,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .cockpit-v3 .tach .moto-fill{stroke:var(--gold);filter:drop-shadow(0 0 4px #ffc37a)}
 @keyframes moto-arc{from{stroke-dasharray:0 100}to{stroke-dasharray:var(--fill) 100}}
 .cockpit-v3 .moto-scale{font-size:11px;fill:#d6e2e9;text-anchor:middle;font-weight:650}
-.cockpit-v3 .moto-needle{transform-origin:120px 120px;animation:moto-needle .95s cubic-bezier(.2,.8,.2,1) both}
+.cockpit-v3 .moto-needle{transform-box:view-box;transform-origin:120px 120px;transform:rotate(var(--angle));animation:moto-needle .95s cubic-bezier(.2,.8,.2,1) both}
 .cockpit-v3 .moto-needle path{fill:#ff545d;filter:drop-shadow(0 0 3px #ff5050)}
 .cockpit-v3 .moto-needle circle{fill:#e4e9eb;stroke:#343b41;stroke-width:3}
 @keyframes moto-needle{from{transform:rotate(-135deg)}to{transform:rotate(var(--angle))}}
@@ -400,7 +400,7 @@ function render(){
    }).join('');
    const divisions=kind==='speed'?5:4;
    const labels=Array.from({length:divisions+1},(_,i)=>{
-    const pos=point(72,-135+i*270/divisions),n=max===null?'–':Math.round(max*i/divisions);
+    const pos=i===0?[52,205]:i===divisions?[188,205]:point(72,-135+i*270/divisions),n=max===null?'–':Math.round(max*i/divisions);
     return '<text x="'+pos[0].toFixed(2)+'" y="'+(pos[1]+3).toFixed(2)+'" class="moto-scale">'+n+'</text>';
    }).join('');
    const angle=ratio===null?null:-135+ratio*270;
