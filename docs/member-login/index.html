@@ -93,7 +93,7 @@ async function playIgnition(stage){
  const video=stage.querySelector('video');
  const state=next=>{stage.dataset.state=next;};
  const hideVideo=()=>{stage.dataset.playing='false';try{video.pause();}catch{}};
- const fallback=async()=>{hideVideo();if(stage.dataset.state!=='on'){state('turn');await delay(650);}state('on');await delay(900);};
+ const fallback=async()=>{hideVideo();if(stage.dataset.state!=='on'){state('turn');await delay(500);}state('on');await delay(350);};
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){state('on');await delay(300);return;}
  try{
   const played=await new Promise(resolve=>{
@@ -102,11 +102,11 @@ async function playIgnition(stage){
    const progress=()=>{if(video.currentTime>0){clearTimeout(startTimeout);stage.dataset.playing='true';if(video.currentTime>=3)state('on');if(Number.isFinite(video.duration)&&video.currentTime>=Math.max(3,video.duration-.6)){state('on');hideVideo();finish(true);}}};
    const ended=()=>finish(true),failed=()=>finish(false);
    video.addEventListener('timeupdate',progress);video.addEventListener('ended',ended);video.addEventListener('error',failed);video.addEventListener('stalled',failed);
-   startTimeout=setTimeout(()=>finish(false),1800);timeout=setTimeout(()=>finish(false),10000);
-   try{video.muted=true;video.currentTime=0;Promise.resolve(video.play()).then(()=>{if(done&&stage.dataset.playing!=='true')video.pause();},failed);}catch{failed();}
+   startTimeout=setTimeout(()=>finish(false),900);timeout=setTimeout(()=>finish(false),4500);
+   try{video.muted=true;video.playbackRate=1.5;video.currentTime=0;Promise.resolve(video.play()).then(()=>{if(done&&stage.dataset.playing!=='true')video.pause();},failed);}catch{failed();}
   });
   if(!played){await fallback();return;}
-  state('on');hideVideo();await delay(400);
+  state('on');hideVideo();await delay(150);
  }catch{await fallback();}
 }
 function signInPage(status=''){
@@ -149,7 +149,7 @@ function signInPage(status=''){
   let release;const pending=new Promise(resolve=>{release=resolve;});loginAttempt=pending;
   try{
    const result=await authSDK.signInWithEmailAndPassword(auth,form.elements.email.value.trim(),password.value);
-   if(auth.currentUser?.uid===result.user.uid){password.value='';status.textContent='Password accepted. Starting ignition…';await playIgnition(stage);}
+   if(auth.currentUser?.uid===result.user.uid){password.value='';status.textContent='Password accepted. Starting ignition…';const ignition=playIgnition(stage);await refresh(ignition);}
   }catch{signInPage('Unable to sign in. Check your approved account details.');}
   finally{loginAttempt=null;release();}
  };
@@ -433,17 +433,17 @@ function identityGate(user, message){
  const send=root.querySelector('#verify-email');
  if(send)send.onclick=async()=>{send.disabled=true;try{await authSDK.sendEmailVerification(user);root.querySelector('#gate-status').textContent='Verification email sent to your signed-in account. Follow the link, then check access again.';}catch{root.querySelector('#gate-status').textContent='Unable to send verification email. Try again later.';send.disabled=false;}};
 }
-async function refresh(){
+async function refresh(ignition=null){
  const uid=auth?.currentUser?.uid;
- if(!uid||loginAttempt)return;
+ if(!uid||(loginAttempt&&!ignition))return;
  const epoch=viewEpoch,request=++refreshSequence;
- session=null;if(!root.querySelector('.ignition-stage[data-state="on"]'))root.textContent='Checking authorization…';
+ session=null;if(!ignition&&!root.querySelector('.ignition-stage[data-state="on"]'))root.textContent='Checking authorization…';
  const current=()=>epoch===viewEpoch&&request===refreshSequence&&auth.currentUser?.uid===uid;
  try{
  const user=auth.currentUser;
- if(!user.emailVerified){if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
- const value=await api('/session');if(current()){session=value;render();}
- }catch(err){if(current()){session=null;identityGate(auth.currentUser,'Your email is verified, but member access is not yet authorized or the service is unavailable.');}}
+ if(!user.emailVerified){if(ignition)await ignition;if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
+ const value=await api('/session');if(ignition)await ignition;if(current()){session=value;render();}
+ }catch(err){if(ignition)await ignition;if(current()){session=null;identityGate(auth.currentUser,'Your email is verified, but member access is not yet authorized or the service is unavailable.');}}
 }
 window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!loginAttempt){session=null;root.textContent='Checking authorization…';refresh();}});
@@ -454,7 +454,7 @@ else {
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
  authSDK=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
  auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
- authSDK.onIdTokenChanged(auth,async user=>{viewEpoch++;session=null;if(!user){location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt)await loginAttempt;if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
+ authSDK.onIdTokenChanged(auth,async user=>{viewEpoch++;session=null;if(!user){location.hash='';signInPage();return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
 
