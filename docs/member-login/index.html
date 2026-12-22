@@ -93,7 +93,7 @@ async function playIgnition(stage){
  const video=stage.querySelector('video');
  const state=next=>{stage.dataset.state=next;};
  const hideVideo=()=>{stage.dataset.playing='false';try{video.pause();}catch{}};
- const fallback=async()=>{hideVideo();if(stage.dataset.state!=='on'){state('turn');await delay(500);}state('on');await delay(350);};
+ const fallback=async()=>{hideVideo();if(stage.dataset.state!=='on'){state('turn');await delay(500);}state('on');await delay(900);};
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){state('on');await delay(300);return;}
  try{
   const played=await new Promise(resolve=>{
