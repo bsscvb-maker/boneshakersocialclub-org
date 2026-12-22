@@ -21,8 +21,9 @@ export async function sendPasswordResetEmail(a,email){
 }
 export const signOut=async()=>{auth.currentUser=null;callback(null);};
 `;
-async function run(browser, label, options, blockVideo=false){
+async function run(browser, label, options, blockVideo=false, motionMode='on'){
  const context=await browser.newContext(options);
+ if(motionMode!=='on')await context.addInitScript(mode=>localStorage.setItem('bssc-member-motion-v1',mode),motionMode);
  if(blockVideo)await context.addInitScript(()=>{HTMLMediaElement.prototype.play=function(){return Promise.reject(new DOMException('Blocked','NotAllowedError'));};});
  await context.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?appMock:authMock}));
  const page=await context.newPage();
@@ -99,6 +100,7 @@ async function testShared(browser,options){const context=await browser.newContex
  try{
  await run(browser,'desktop actual video', {viewport:{width:1440,height:900}});
  await run(browser,'iPhone layout + blocked autoplay fallback', {...devices['iPhone 13'], defaultBrowserType:undefined},true);
- await run(browser,'iPhone layout + reduced motion', {...devices['iPhone 13'], defaultBrowserType:undefined,reducedMotion:'reduce'});await testShared(browser,{viewport:{width:1440,height:900},reducedMotion:'reduce'});await testShared(browser,{...devices['iPhone 13'],defaultBrowserType:undefined,reducedMotion:'reduce'});
+ await run(browser,'desktop reduced motion + portal animations On', {viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ await run(browser,'iPhone layout + device reduced motion', {...devices['iPhone 13'], defaultBrowserType:undefined,reducedMotion:'reduce'},false,'system');await testShared(browser,{viewport:{width:1440,height:900},reducedMotion:'reduce'});await testShared(browser,{...devices['iPhone 13'],defaultBrowserType:undefined,reducedMotion:'reduce'});
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
