@@ -12,9 +12,8 @@ const fixture={
  training:{status:'Completed',totalSections:7,passedSections:7,completedAt:'2026-11-23T13:29:16Z',issuedAt:'2026-11-23T14:00:00Z',certificateId:'BSSC-SYNTHETIC-CERT'},
  announcements:[],communications:[]
 };
-async function run(browser,label,options,missing=false,motionMode='on'){
+async function run(browser,label,options,missing=false){
  const ctx=await browser.newContext(options);
- if(motionMode!=='on')await ctx.addInitScript(mode=>localStorage.setItem('bssc-member-motion-v1',mode),motionMode);
  const mock=missing?{...fixture,profile:{...fixture.profile,status:'Inactive',roadName:'',completedMembershipYears:null},attendance:[],clubEvents:null,training:null}:fixture;
  const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
  await ctx.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':authModule}));
@@ -26,7 +25,7 @@ async function run(browser,label,options,missing=false,motionMode='on'){
  await page.locator('.cockpit-v3').waitFor();
  assert.ok(calls>0);assert.equal(new URL(page.url()).hash,'#dashboard');assert.equal(await page.getByRole('button',{name:'Announcements',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Private Gallery',exact:true}).count(),0);
  const settle=()=>page.waitForFunction(()=>!document.querySelector('[data-moto-state="running"]'),null,{timeout:8000});
- if(!missing&&motionMode!=='off'&&!(motionMode==='system'&&options.reducedMotion==='reduce')){
+ if(!missing){
   const interim=await page.waitForFunction(()=>{const e=document.querySelector('.moto-attendance .moto-readouts [data-moto-counter][data-value="53"]');const dial=document.querySelector('.speed .moto-needle');return e?.dataset.motoState==='running'&&Number(e.textContent)>0&&Number(e.textContent)<53&&getComputedStyle(dial).animationDuration==='5s';},null,{timeout:5000});
   assert.ok(interim);
   // At ~3 seconds the slower sweep must still be underway, rather than jumping to its final value.
@@ -60,7 +59,7 @@ async function run(browser,label,options,missing=false,motionMode='on'){
   assert.deepEqual(await page.locator('.moto-participation .moto-readouts .moto-roll').allTextContents(),['6','2']);
   await page.locator('#dashboard-year').selectOption(String(currentYear));
   await settle();
-  if(motionMode==='off'||(motionMode==='system'&&options.reducedMotion==='reduce')){assert.equal(await page.locator('.moto-needle').first().evaluate(el=>getComputedStyle(el).animationName),'none');assert.equal(await page.locator('[data-moto-state=running]').count(),0);}
+  assert.notEqual(await page.locator('.moto-needle').first().evaluate(el=>getComputedStyle(el).animationName),'none');assert.equal(await page.locator('#member-motion').count(),0);
  }else{assert.equal(await page.locator('.moto-road').count(),0);assert.match(await page.locator('.moto-unavailable').innerText(),/No verified attendance records/);}
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
  if(options.viewport?.width<=760){
@@ -137,7 +136,7 @@ async function run(browser,label,options,missing=false,motionMode='on'){
  await run(browser,'desktop',{viewport:{width:1440,height:900}});
  await run(browser,'iphone',{...devices['iPhone 13'],defaultBrowserType:undefined});
  await run(browser,'desktop-reduced-default-on',{viewport:{width:1440,height:900},reducedMotion:'reduce'});
- await run(browser,'small-phone-device-reduced',{viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'},false,'system');
+ await run(browser,'small-phone-reduced-always-on',{viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  await run(browser,'missing-records',{viewport:{width:375,height:812}},true);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
