@@ -1,7 +1,7 @@
 name: Member login ignition checks
 on:
   pull_request:
-    paths: ['docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', '.github/workflows/member-ignition-checks.yml']
+    paths: ['docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', 'migration/check-member-cockpit.cjs', '.github/workflows/member-ignition-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,3 +27,10 @@ jobs:
           python3 -m http.server 8765 --directory docs > /tmp/bssc-member-server.log 2>&1 &
           for attempt in {1..10}; do curl -fsS http://127.0.0.1:8765/member-login/ >/dev/null && break; sleep 1; done
           node migration/check-member-ignition.cjs
+          COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-member-cockpit.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cockpit-${{ matrix.engine }}
+          path: /tmp/cockpit-shots/
+          if-no-files-found: ignore
