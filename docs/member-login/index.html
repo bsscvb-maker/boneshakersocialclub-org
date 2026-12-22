@@ -161,7 +161,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 @media(max-width:350px){.mx-grid{grid-template-columns:1fr}.mx-card-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{body.mx-printing,body.mx-printing #app,body.mx-printing .app-shell,body.mx-printing .main,body.mx-printing .content{background:#fff!important;color:#111!important;display:block!important;overflow:visible!important;padding:0!important;margin:0!important;max-width:none!important}body.mx-printing .side,body.mx-printing .top,body.mx-printing .footer,body.mx-printing .mx>.mx-head,body.mx-printing .mx>.mx-grid,body.mx-printing .mx>.mx-surface,body.mx-printing .mx>.muted{display:none!important}body.mx-printing .mx-print{display:block!important;color:#111!important;font:12pt/1.45 system-ui,sans-serif}body.mx-printing .mx-print table{width:100%;border-collapse:collapse}body.mx-printing .mx-print td,body.mx-printing .mx-print th{border-bottom:1px solid #b7b7b7;padding:8px;text-align:left}body.mx-printing .mx-print p{margin:12px 0}}
 /* Ignition-style rolling digits. Keep the static metric accessible and never animate N/A. */
-.cockpit-v3{--moto-sweep:2600ms;--moto-ease:cubic-bezier(.333333,0,.666667,1)}
+.cockpit-v3{--moto-sweep:5000ms;--moto-ease:cubic-bezier(.333333,0,.666667,1)}
 .cockpit-v3 .moto-fill,.cockpit-v3 .moto-needle{animation-duration:var(--moto-sweep);animation-timing-function:var(--moto-ease)}
 .cockpit-v3 .moto-roll{display:inline-flex;align-items:center;justify-content:center;gap:.08em;max-width:100%;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:middle;letter-spacing:0}
 .cockpit-v3 .moto-roll-cell{display:inline-grid;place-items:center;flex:0 0 auto;min-width:.68em;height:1.28em;overflow:hidden;border:1px solid #43535d;border-radius:.13em;background:linear-gradient(#142028 0 47%,#080c11 49% 51%,#23313b 53%);box-shadow:inset 0 1px 2px #000a;color:inherit;text-shadow:0 0 .25em currentColor}
@@ -453,7 +453,7 @@ const attendancePercent=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100
 const attendanceMetricCount=v=>Number.isInteger(v)&&v>=0?v:'N/A';
 function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
 // Display values come only from the verified metric calculation; final values remain accessible.
-const MOTO_SWEEP_MS=2600;
+const MOTO_SWEEP_MS=5000;
 function motoCounterSpec(value,percent=false,minWidth=1){
  if(typeof value!=='number'||!Number.isFinite(value)||value<0||(!percent&&!Number.isSafeInteger(value))||percent&&value>100)return null;
  const decimals=percent&&Number(value.toFixed(1))%1!==0?1:0;

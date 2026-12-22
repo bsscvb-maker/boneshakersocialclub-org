@@ -25,8 +25,13 @@ async function run(browser,label,options,missing=false){
  assert.ok(calls>0);
  const settle=()=>page.waitForFunction(()=>!document.querySelector('[data-moto-state="running"]'),null,{timeout:8000});
  if(!missing&&options.reducedMotion!=='reduce'){
-  const interim=await page.waitForFunction(()=>{const e=document.querySelector('.moto-attendance .moto-readouts [data-moto-counter][data-value="53"]');const dial=document.querySelector('.speed .moto-needle');return e?.dataset.motoState==='running'&&Number(e.textContent)>0&&Number(e.textContent)<53&&getComputedStyle(dial).animationDuration==='2.6s';},null,{timeout:5000});
+  const interim=await page.waitForFunction(()=>{const e=document.querySelector('.moto-attendance .moto-readouts [data-moto-counter][data-value="53"]');const dial=document.querySelector('.speed .moto-needle');return e?.dataset.motoState==='running'&&Number(e.textContent)>0&&Number(e.textContent)<53&&getComputedStyle(dial).animationDuration==='5s';},null,{timeout:5000});
   assert.ok(interim);
+  // At ~3 seconds the slower sweep must still be underway, rather than jumping to its final value.
+  await page.waitForTimeout(2800);
+  const progress=await page.locator('.moto-attendance .moto-readouts [data-moto-counter][data-value="53"]').evaluate(e=>({state:e.dataset.motoState,value:Number(e.textContent)}));
+  assert.equal(progress.state,'running');
+  assert.ok(progress.value>0&&progress.value<53,'Odometer is still counting after the previous 2.6s duration');
   const svgValue=await page.locator('.moto-dial.speed').getAttribute('aria-label');
   assert.equal(svgValue,'ATTENDANCE: 81.1%','accessible result remains exact during motion');
  }
