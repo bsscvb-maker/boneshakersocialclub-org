@@ -21,9 +21,8 @@ export async function sendPasswordResetEmail(a,email){
 }
 export const signOut=async()=>{auth.currentUser=null;callback(null);};
 `;
-async function run(browser, label, options, blockVideo=false, motionMode='on'){
+async function run(browser, label, options, blockVideo=false){
  const context=await browser.newContext(options);
- if(motionMode!=='on')await context.addInitScript(mode=>localStorage.setItem('bssc-member-motion-v1',mode),motionMode);
  if(blockVideo)await context.addInitScript(()=>{HTMLMediaElement.prototype.play=function(){return Promise.reject(new DOMException('Blocked','NotAllowedError'));};});
  await context.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?appMock:authMock}));
  const page=await context.newPage();
@@ -35,25 +34,27 @@ async function run(browser, label, options, blockVideo=false, motionMode='on'){
  assert.equal(await stage.getAttribute('data-state'),'off');
  assert.equal(await page.locator('.ignition-off').evaluate(img=>img.naturalWidth>0),true);
  assert.equal(await stage.evaluate(el=>el.getBoundingClientRect().width>0&&el.getBoundingClientRect().right<=innerWidth),true);
+ const openOptions=async()=>{if(!await page.locator('.login-options').evaluate(e=>e.open))await page.getByText('Login options & help',{exact:true}).click();};
+ assert.equal(await page.locator('.login-options').evaluate(e=>e.open),false);await openOptions();
  await page.getByRole('button',{name:'Forgot username?'}).click();
  await page.getByRole('heading',{name:'Forgot username?'}).waitFor();
  assert.equal(await page.getByRole('link',{name:'contact the club'}).getAttribute('href'),'/contact.html');
  await page.getByRole('button',{name:'Back to sign in'}).click();
  await page.locator('#member-email').fill('test@example.invalid');
- await page.getByRole('button',{name:'Forgot password?'}).click();
+ await openOptions();await page.getByRole('button',{name:'Forgot password?'}).click();
  assert.equal(await page.locator('#reset-email').inputValue(),'test@example.invalid');
  await page.locator('#reset-email').fill('missing@example.invalid');
  await page.getByRole('button',{name:'Send reset link'}).click();
  await page.getByText('If registered, you’ll receive a reset link. Check your inbox.').waitFor();
  assert.equal(await page.locator('#password-reset').isHidden(),true);
  await page.getByRole('button',{name:'Back to sign in'}).click();
- await page.getByRole('button',{name:'Forgot password?'}).click();
+ await openOptions();await page.getByRole('button',{name:'Forgot password?'}).click();
  await page.getByRole('button',{name:'Send reset link'}).click();
  await page.getByText('Please wait one minute before requesting another reset link.').waitFor();
  await page.getByRole('button',{name:'Back to sign in'}).click();
  await page.reload();await stage.waitFor();
  await page.locator('#member-email').fill('test@example.invalid');
- await page.getByRole('button',{name:'Forgot password?'}).click();
+ await openOptions();await page.getByRole('button',{name:'Forgot password?'}).click();
  await page.getByRole('button',{name:'Send reset link'}).click();
  await page.getByText('If registered, you’ll receive a reset link. Check your inbox.').waitFor();
  await page.getByRole('button',{name:'Back to sign in'}).click();
@@ -68,7 +69,7 @@ async function run(browser, label, options, blockVideo=false, motionMode='on'){
  await page.locator('#member-email').fill('test@example.invalid');
  await password.fill('test-success');
  await page.getByRole('button',{name:'Sign in'}).click();
- await page.getByText('Password accepted. Starting ignition…').waitFor();
+ await page.locator('.signin.igniting').waitFor();assert.equal(await page.locator('.login-fields').isHidden(),true);assert.equal(await page.locator('#member-motion').count(),0);assert.ok(await stage.evaluate(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right<=innerWidth&&r.bottom<=innerHeight+1;}));
  if(blockVideo){await page.locator('.ignition-stage[data-state="turn"]').waitFor();await page.locator('.ignition-stage[data-state="on"]').waitFor();}
  else await page.waitForFunction(()=>document.querySelector('.ignition-stage')?.dataset.state==='on',{},{timeout:12000});
  await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor({timeout:15000});
@@ -80,7 +81,7 @@ async function run(browser, label, options, blockVideo=false, motionMode='on'){
  await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor();
  await page.clock.fastForward(60*1000);
  await page.getByText('You were signed out after 15 minutes of inactivity. Please sign in again.').waitFor();
- await page.getByRole('button',{name:'Set up member access'}).click();
+ await openOptions();await page.getByRole('button',{name:'Set up member access'}).click();
  await page.locator('#setup-email').fill('setup@example.invalid');
  await page.locator('#setup-password').fill('test-setup-password');
  await page.locator('#setup-confirm').fill('not-matching');
@@ -93,7 +94,7 @@ async function run(browser, label, options, blockVideo=false, motionMode='on'){
  console.log('PASS '+label);
  await context.close();
 }
-async function testShared(browser,options){const context=await browser.newContext(options);let operations=[];await context.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?appMock:authMock}));await context.route('https://script.google.com/**',r=>{const x=r.request().postDataJSON();operations.push(x.operation);assert.equal(x.idToken,'synthetic-token');if(x.operation==='activateShared')assert.equal(x.newPassword,'synthetic-new-password');return r.fulfill({json:{ok:true,data:x.operation==='session'?{sparkReadOnly:true,activationRequired:true}:{sparkReadOnly:true,activated:true}},headers:{'access-control-allow-origin':'*'}});});const page=await context.newPage();await page.goto(testUrl);await page.getByRole('button',{name:'Shared-email member login'}).click();assert.equal(await page.locator('#member-email').getAttribute('type'),'text');await page.locator('#member-email').fill('synthetic-person');await page.locator('#member-password').fill('test-success');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Activate your personal member login'}).waitFor();assert.equal(await page.locator('.app-shell').count(),0);await page.locator('#shared-activation input[name=newPassword]').fill('synthetic-new-password');await page.locator('#shared-activation input[name=confirmation]').fill('synthetic-new-password');await page.getByRole('button',{name:'Activate account'}).click();await page.getByRole('heading',{name:'Member login'}).waitFor();assert.deepEqual(operations,['session','activateShared']);await context.close();console.log('PASS shared email username and first-time activation');}
+async function testShared(browser,options){const context=await browser.newContext(options);let operations=[];await context.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?appMock:authMock}));await context.route('https://script.google.com/**',r=>{const x=r.request().postDataJSON();operations.push(x.operation);assert.equal(x.idToken,'synthetic-token');if(x.operation==='activateShared')assert.equal(x.newPassword,'synthetic-new-password');return r.fulfill({json:{ok:true,data:x.operation==='session'?{sparkReadOnly:true,activationRequired:true}:{sparkReadOnly:true,activated:true}},headers:{'access-control-allow-origin':'*'}});});const page=await context.newPage();await page.goto(testUrl);await page.getByText('Login options & help',{exact:true}).click();await page.getByRole('button',{name:'Shared-email member login'}).click();assert.equal(await page.locator('#member-email').getAttribute('type'),'text');await page.locator('#member-email').fill('synthetic-person');await page.locator('#member-password').fill('test-success');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('heading',{name:'Activate your personal member login'}).waitFor();assert.equal(await page.locator('.app-shell').count(),0);await page.locator('#shared-activation input[name=newPassword]').fill('synthetic-new-password');await page.locator('#shared-activation input[name=confirmation]').fill('synthetic-new-password');await page.getByRole('button',{name:'Activate account'}).click();await page.getByRole('heading',{name:'Member login'}).waitFor();assert.deepEqual(operations,['session','activateShared']);await context.close();console.log('PASS shared email username and first-time activation');}
 (async()=>{
  const engine=process.env.IGNITION_ENGINE==='webkit'?webkit:chromium;
  const browser=await engine.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});
@@ -101,6 +102,6 @@ async function testShared(browser,options){const context=await browser.newContex
  await run(browser,'desktop actual video', {viewport:{width:1440,height:900}});
  await run(browser,'iPhone layout + blocked autoplay fallback', {...devices['iPhone 13'], defaultBrowserType:undefined},true);
  await run(browser,'desktop reduced motion + portal animations On', {viewport:{width:1440,height:900},reducedMotion:'reduce'});
- await run(browser,'iPhone layout + device reduced motion', {...devices['iPhone 13'], defaultBrowserType:undefined,reducedMotion:'reduce'},false,'system');await testShared(browser,{viewport:{width:1440,height:900},reducedMotion:'reduce'});await testShared(browser,{...devices['iPhone 13'],defaultBrowserType:undefined,reducedMotion:'reduce'});
+ await run(browser,'iPhone layout + reduced motion always on', {...devices['iPhone 13'], defaultBrowserType:undefined,reducedMotion:'reduce'});await testShared(browser,{viewport:{width:1440,height:900},reducedMotion:'reduce'});await testShared(browser,{...devices['iPhone 13'],defaultBrowserType:undefined,reducedMotion:'reduce'});
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
