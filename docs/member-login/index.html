@@ -112,7 +112,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .cockpit-v3 .moto-membership{padding:14px 9px;align-self:center}
 .cockpit-v3 .odometer{display:grid;gap:8px;background:#060a0d;border:2px solid #66717a;border-radius:10px;padding:13px 8px;box-shadow:inset 0 3px 12px #000,0 3px 12px #0007;margin:20px auto 13px;max-width:230px}
 .cockpit-v3 .odo-digits{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
-.cockpit-v3 .odo-digits span{display:grid;place-items:center;min-width:41px;min-height:62px;border-radius:5px;background:linear-gradient(#151d24 0 48%,#030507 49% 51%,#26313a 52% 100%);border:1px solid #485761;font:800 clamp(33px,4.1vw,54px)/1 ui-monospace,monospace;color:#e7f8ff;text-shadow:0 0 12px #75dcf850}
+.cockpit-v3 .odo-digits>span:not(.moto-roll){display:grid;place-items:center;min-width:41px;min-height:62px;border-radius:5px;background:linear-gradient(#151d24 0 48%,#030507 49% 51%,#26313a 52% 100%);border:1px solid #485761;font:800 clamp(33px,4.1vw,54px)/1 ui-monospace,monospace;color:#e7f8ff;text-shadow:0 0 12px #75dcf850}
 .cockpit-v3 .odometer>span{font-size:10px;letter-spacing:.13em;font-weight:650;color:var(--dim)}
 .cockpit-v3 .moto-since{font-size:12px;color:var(--dim);margin:12px 0 22px}
 .cockpit-v3 .moto-since strong{color:#f2f5f8;display:block;overflow-wrap:anywhere}
@@ -160,6 +160,49 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 @media(max-width:600px){.mx{gap:12px}.mx-surface{padding:16px;border-radius:13px}.mx-identity{grid-template-columns:65px minmax(0,1fr);gap:12px}.mx-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mx-stat{min-height:92px;padding:13px}.mx-stat strong{font-size:clamp(20px,6vw,30px)}.mx-card{padding:18px;gap:14px;aspect-ratio:auto;min-height:235px}.mx-card-brand{font-size:10px}.mx-card-watermark{width:57%;opacity:.15;right:0}.mx-card-bottom{gap:8px}.mx-card-label{font-size:9px;letter-spacing:.055em}.mx-status{font-size:12px}.mx-items{grid-template-columns:repeat(2,minmax(0,1fr))}.mx-order-top strong{font-size:21px}.mx-transaction{gap:8px;grid-template-columns:34px minmax(0,1fr) auto}.mx-transaction .mx-symbol{width:34px;height:34px}.mx-receipt button{width:100%}}
 @media(max-width:350px){.mx-grid{grid-template-columns:1fr}.mx-card-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{body.mx-printing,body.mx-printing #app,body.mx-printing .app-shell,body.mx-printing .main,body.mx-printing .content{background:#fff!important;color:#111!important;display:block!important;overflow:visible!important;padding:0!important;margin:0!important;max-width:none!important}body.mx-printing .side,body.mx-printing .top,body.mx-printing .footer,body.mx-printing .mx>.mx-head,body.mx-printing .mx>.mx-grid,body.mx-printing .mx>.mx-surface,body.mx-printing .mx>.muted{display:none!important}body.mx-printing .mx-print{display:block!important;color:#111!important;font:12pt/1.45 system-ui,sans-serif}body.mx-printing .mx-print table{width:100%;border-collapse:collapse}body.mx-printing .mx-print td,body.mx-printing .mx-print th{border-bottom:1px solid #b7b7b7;padding:8px;text-align:left}body.mx-printing .mx-print p{margin:12px 0}}
+/* Ignition-style rolling digits. Keep the static metric accessible and never animate N/A. */
+.cockpit-v3{--moto-sweep:2600ms;--moto-ease:cubic-bezier(.333333,0,.666667,1)}
+.cockpit-v3 .moto-fill,.cockpit-v3 .moto-needle{animation-duration:var(--moto-sweep);animation-timing-function:var(--moto-ease)}
+.cockpit-v3 .moto-roll{display:inline-flex;align-items:center;justify-content:center;gap:.08em;max-width:100%;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:middle;letter-spacing:0}
+.cockpit-v3 .moto-roll-cell{display:inline-grid;place-items:center;flex:0 0 auto;min-width:.68em;height:1.28em;overflow:hidden;border:1px solid #43535d;border-radius:.13em;background:linear-gradient(#142028 0 47%,#080c11 49% 51%,#23313b 53%);box-shadow:inset 0 1px 2px #000a;color:inherit;text-shadow:0 0 .25em currentColor}
+.cockpit-v3 .moto-roll-character{display:block;line-height:1;will-change:transform;transform:translateY(0)}
+.cockpit-v3 .moto-roll-plain{display:inline-block;align-self:center;min-width:.3em;text-align:center}
+.cockpit-v3 .moto-roll-plain:last-child{font-size:.64em}
+.cockpit-v3 .moto-readouts strong{font-size:clamp(17px,2.2vw,27px);white-space:nowrap}
+.cockpit-v3 .moto-readouts div{min-width:0;padding-inline:3px}
+.cockpit-v3 .moto-readouts .moto-roll{max-width:100%;font-size:clamp(16px,2.15vw,26px)}
+.cockpit-v3 .odo-digits .moto-roll{font-size:clamp(33px,4.1vw,54px);font-weight:800;gap:5px;color:#e7f8ff}
+.cockpit-v3 .odo-digits .moto-roll-cell{height:1.18em;min-width:.78em;border-radius:5px}
+.cockpit-v3 .moto-dial .moto-digit-tile{fill:#17262e;stroke:#48606d;stroke-width:.7}
+.cockpit-v3 .moto-dial .moto-digit-split{stroke:#080e13;stroke-width:1;opacity:.8}
+.cockpit-v3 .moto-dial .moto-digit-value{font:850 25px ui-monospace,SFMono-Regular,Consolas,monospace;fill:var(--ice);text-anchor:middle;letter-spacing:0;filter:drop-shadow(0 0 2px #75dcf877)}
+.cockpit-v3 .moto-dial.tach .moto-digit-value{fill:var(--gold);filter:drop-shadow(0 0 2px #ffc37a77)}
+.cockpit-v3 .moto-dial .moto-counter-symbol{font-size:17px}
+@media(max-width:760px){.cockpit-v3 .moto-readouts .moto-roll{font-size:clamp(15px,4.6vw,21px)}.cockpit-v3 .moto-participation .moto-readouts .moto-roll{font-size:clamp(14px,3.8vw,20px)}}
+@media(prefers-reduced-motion:reduce){.cockpit-v3 .moto-needle,.cockpit-v3 .moto-fill{animation:none}.cockpit-v3 .moto-roll-character{will-change:auto}}
+/* Mobile navigation is a self-contained drawer, not a second header above the page. */
+.app-shell .mobile-menu-close,.app-shell .menu-backdrop{display:none}
+@media(max-width:760px){
+ .app-shell .top{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;position:sticky;top:0;padding:9px 12px;z-index:10}
+ .app-shell .top>small{font-size:clamp(13px,4vw,17px);line-height:1.2;min-width:0;overflow-wrap:anywhere;letter-spacing:0}
+ .app-shell .top .toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:80px;height:44px;padding:8px 10px;font-weight:700}
+ .app-shell .top .toggle svg{flex:none}
+ .app-shell .top .actions{grid-column:1/-1;display:flex;gap:8px;width:100%;margin:0}
+ .app-shell .top .actions>*{min-height:44px;padding:7px 8px;font-size:13px;text-align:center;flex:1;display:grid;place-items:center}
+ .app-shell .side{position:fixed;inset:0 auto 0 0;z-index:1002;width:min(340px,88vw);height:100%;height:100dvh;max-height:none;padding:0 13px max(20px,env(safe-area-inset-bottom));overflow:auto;overflow-x:hidden;overscroll-behavior:contain;box-shadow:12px 0 55px #000a;border-right:1px solid #3b454f;scrollbar-width:thin;display:none}
+ .app-shell.menu-open .side{display:block;animation:member-menu-in 180ms ease-out}
+ .app-shell .side .menu-drawer-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#000;border-bottom:1px solid #30333a;padding:max(12px,env(safe-area-inset-top)) 0 10px}
+ .app-shell .side .menu-drawer-head .brand{margin:0;gap:8px}
+ .app-shell .side .menu-drawer-head .brand img{width:44px;height:44px}
+ .app-shell .side .menu-drawer-head .brand strong{font-size:14px;line-height:1.15}
+ .app-shell .mobile-menu-close{display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0;font-size:25px;line-height:1;border-color:#58626c}
+ .app-shell .side nav{padding-top:8px}
+ .app-shell .side nav button{padding:11px 12px;min-height:48px;font-size:15px}
+ .app-shell.menu-open .menu-backdrop{display:block;position:fixed;inset:0;z-index:1001;border:0;border-radius:0;background:#000a!important;touch-action:none;min-height:0;padding:0}
+ html:has(.app-shell.menu-open),body:has(.app-shell.menu-open){overflow:hidden;overscroll-behavior:none}
+ @keyframes member-menu-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+ @media(prefers-reduced-motion:reduce){.app-shell.menu-open .side{animation:none}}
+}
 </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
@@ -409,6 +452,97 @@ function trainingPanel(){
 const attendancePercent=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100?v.toFixed(1).replace(/\.0$/,'')+'%':'N/A';
 const attendanceMetricCount=v=>Number.isInteger(v)&&v>=0?v:'N/A';
 function route(){const key=location.hash.slice(1);return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
+// Display values come only from the verified metric calculation; final values remain accessible.
+const MOTO_SWEEP_MS=2600;
+function motoCounterSpec(value,percent=false,minWidth=1){
+ if(typeof value!=='number'||!Number.isFinite(value)||value<0||(!percent&&!Number.isSafeInteger(value))||percent&&value>100)return null;
+ const decimals=percent&&Number(value.toFixed(1))%1!==0?1:0;
+ const final=value.toFixed(decimals);
+ const width=Math.max(minWidth,final.split('.')[0].length);
+ const suffix=percent?'%':'';
+ return {value,decimals,width,suffix,display:final.padStart(width+(decimals?decimals+1:0),'0')+suffix};
+}
+const motoAttrs=s=>' data-moto-counter data-value="'+s.value+'" data-decimals="'+s.decimals+'" data-width="'+s.width+'" data-suffix="'+s.suffix+'" data-moto-state="complete"';
+function motoHtmlCounter(value,percent=false,width=1,fallback='N/A',accessible=true){
+ const spec=motoCounterSpec(value,percent,width);
+ if(!spec)return esc(fallback);
+ return (accessible?'<span class="sr-flight">'+esc(percent?attendancePercent(value):String(value))+'</span>':'')+'<span class="moto-roll" aria-hidden="true"'+motoAttrs(spec)+'>'+[...spec.display].map(c=>/\d/.test(c)?'<span class="moto-roll-cell"><span class="moto-roll-character">'+c+'</span></span>':'<span class="moto-roll-plain moto-roll-character">'+esc(c)+'</span>').join('')+'</span>';
+}
+function motoSvgCounter(value,display,percent=false){
+ const spec=motoCounterSpec(value,percent);
+ if(!spec)return '<text x="120" y="184" class="dial-number">'+esc(display)+'</text>';
+ const widths=[...spec.display].map(c=>/\d/.test(c)?18:9),total=widths.reduce((a,b)=>a+b,0);
+ let cursor=120-total/2;
+ return '<g class="moto-roll-svg dial-number" aria-hidden="true"'+motoAttrs(spec)+'>'+[...spec.display].map((c,i)=>{
+  const w=widths[i],x=cursor+w/2;cursor+=w;
+  return /\d/.test(c)?'<rect x="'+(x-w/2+1)+'" y="162" width="'+(w-2)+'" height="27" rx="2.5" class="moto-digit-tile"/><path d="M '+(x-w/2+2)+' 175.5 H '+(x+w/2-2)+'" class="moto-digit-split"/><text x="'+x+'" y="184" class="moto-digit-value moto-roll-character">'+c+'</text>':'<text x="'+x+'" y="183" class="moto-digit-value moto-counter-symbol moto-roll-character">'+esc(c)+'</text>';
+ }).join('')+'</g>';
+}
+function startMotoCounters(cockpit){
+ if(!cockpit||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const meters=[...cockpit.querySelectorAll('[data-moto-counter]')].map(el=>({el,chars:[...el.querySelectorAll('.moto-roll-character')],value:Number(el.dataset.value),decimals:Number(el.dataset.decimals),width:Number(el.dataset.width),suffix:el.dataset.suffix||'',last:null}));
+ if(!meters.length)return;
+ const start=performance.now();
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ const draw=(m,progress,final=false)=>{
+  const value=final?m.value:m.value*progress;
+  const formatted=(m.decimals?value.toFixed(m.decimals):String(Math.floor(value+0.000001))).padStart(m.width+(m.decimals?m.decimals+1:0),'0')+m.suffix;
+  // Use integer rounding only for percentage readouts with no decimal part at rest.
+  const text=final&&m.suffix?value.toFixed(m.decimals).padStart(m.width+(m.decimals?m.decimals+1:0),'0')+m.suffix:formatted;
+  if(text===m.last)return;m.last=text;
+  m.chars.forEach((el,i)=>{
+   const next=text[i];if(next===undefined||el.textContent===next)return;
+   el.textContent=next;
+   if(el.animate&&/\d/.test(next)&&!final){
+    el.getAnimations?.().forEach(a=>a.cancel());
+    el.animate([{transform:'translateY(.32em)',opacity:.72},{transform:'translateY(0)',opacity:1}],{duration:85,easing:'ease-out'});
+   }
+  });
+ };
+ meters.forEach(m=>{m.el.dataset.motoState='running';draw(m,0,false);});
+ let lastDraw=-Infinity;
+ const frame=now=>{
+  if(!cockpit.isConnected)return;
+  const t=reduce.matches?1:Math.min(1,Math.max(0,(now-start)/MOTO_SWEEP_MS));
+  if(t===1||now-lastDraw>=45){
+   const eased=t*t*(3-2*t);meters.forEach(m=>{draw(m,eased,t===1);if(t===1)m.el.dataset.motoState='complete';});lastDraw=now;
+  }
+  if(t<1)requestAnimationFrame(frame);
+ };
+ requestAnimationFrame(frame);
+}
+let activeMenuCleanup=null;
+function bindMemberMenu(){
+ activeMenuCleanup?.();
+ const shell=root.querySelector('.app-shell'),side=shell.querySelector('.side'),toggle=shell.querySelector('.toggle'),close=shell.querySelector('.mobile-menu-close'),backdrop=shell.querySelector('.menu-backdrop'),main=shell.querySelector('.main');
+ const mobile=matchMedia('(max-width:760px)');
+ function setMenu(open,restore=true){
+  if(open&&!mobile.matches)return;
+  shell.classList.toggle('menu-open',open);side.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));
+  backdrop.hidden=!open;
+  main.inert=open;
+  if(open){side.setAttribute('role','dialog');side.setAttribute('aria-modal','true');side.setAttribute('aria-label','Member menu');close.focus({preventScroll:true});}
+  else{side.removeAttribute('role');side.removeAttribute('aria-modal');side.removeAttribute('aria-label');if(restore&&mobile.matches&&toggle.isConnected)toggle.focus({preventScroll:true});}
+ }
+ toggle.onclick=()=>setMenu(true);
+ close.onclick=()=>setMenu(false);
+ backdrop.onclick=()=>setMenu(false);
+ const keydown=e=>{
+  if(!shell.classList.contains('menu-open'))return;
+  if(e.key==='Escape'){e.preventDefault();setMenu(false);return;}
+  if(e.key==='Tab'){
+   const focusable=[...side.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled])')].filter(x=>x.getClientRects().length);
+   if(!focusable.length){e.preventDefault();return;}
+   if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1).focus();}
+   else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0].focus();}
+  }
+ };
+ const change=e=>{if(!e.matches)setMenu(false,false);};
+ side.addEventListener('keydown',keydown);mobile.addEventListener('change',change);
+ activeMenuCleanup=()=>{side.removeEventListener('keydown',keydown);mobile.removeEventListener('change',change);if(shell.isConnected)setMenu(false,false);};
+ return ()=>setMenu(false,false);
+}
+
 let dashboardSelection={uid:null,year:null};
 function render(){
  if(!session)return;
@@ -449,15 +583,15 @@ function render(){
     return '<text x="'+pos[0].toFixed(2)+'" y="'+(pos[1]+3).toFixed(2)+'" class="moto-scale">'+n+'</text>';
    }).join('');
    const angle=ratio===null?null:-135+ratio*270;
-   return '<svg class="moto-dial '+kind+'" viewBox="0 0 240 240" role="img" aria-label="'+esc(label+': '+display)+'"><circle class="moto-rim" cx="120" cy="120" r="116"/><circle class="moto-face" cx="120" cy="120" r="109"/>'+ticks+'<path d="'+arc+'" pathLength="100" class="moto-track"/>'+(ratio===null?'':'<path d="'+arc+'" pathLength="100" class="moto-fill" style="--fill:'+ratio*100+';stroke-dasharray:'+ratio*100+' 100"/>')+labels+(angle===null?'':'<g class="moto-needle" style="--angle:'+angle+'deg" transform="rotate('+angle+' 120 120)"><path d="M 116 135 L 120 39 L 124 135 Z"/><circle cx="120" cy="120" r="7"/></g>')+'<rect x="66" y="155" width="108" height="46" rx="7" class="moto-lcd"/><text x="120" y="184" class="dial-number">'+esc(display)+'</text><text x="120" y="196" class="moto-unit">'+esc(label)+'</text></svg>';
+   return '<svg class="moto-dial '+kind+'" viewBox="0 0 240 240" role="img" aria-label="'+esc(label+': '+display)+'"><circle class="moto-rim" cx="120" cy="120" r="116"/><circle class="moto-face" cx="120" cy="120" r="109"/>'+ticks+'<path d="'+arc+'" pathLength="100" class="moto-track"/>'+(ratio===null?'':'<path d="'+arc+'" pathLength="100" class="moto-fill" style="--fill:'+ratio*100+';stroke-dasharray:'+ratio*100+' 100"/>')+labels+(angle===null?'':'<g class="moto-needle" style="--angle:'+angle+'deg" transform="rotate('+angle+' 120 120)"><path d="M 116 135 L 120 39 L 124 135 Z"/><circle cx="120" cy="120" r="7"/></g>')+'<rect x="66" y="155" width="108" height="46" rx="7" class="moto-lcd"/>'+motoSvgCounter(value,display,kind==='speed')+'<text x="120" y="196" class="moto-unit">'+esc(label)+'</text></svg>';
   }
   const gauge=dial(rate,100,attendancePercent(rate),'ATTENDANCE','speed');
   const tachMax=recorded!==null?Math.max(4,Math.ceil(recorded/4)*4):null;
   const tach=dial(attended,tachMax,attended===null?'N/A':String(attended),'EVENTS ATTENDED','tach');
   const marks=[1,5,10,15,20];
-  const membership='<section class="moto-instrument moto-membership"><h2>Membership Journey</h2><div class="odometer" aria-label="'+(years===null?'Membership tenure unknown':years+' completed years')+'"><div class="odo-digits">'+(years===null?'<span>–</span><span>–</span>':String(years).padStart(2,'0').split('').map(d=>'<span>'+d+'</span>').join(''))+'</div><span>COMPLETED YEARS</span></div><p class="moto-since">Member since <strong>'+val(p.memberSince)+'</strong></p><div class="moto-mileage" aria-label="Membership milestones">'+marks.map(n=>'<div class="moto-mark '+(years!==null&&years>=n?'achieved':'')+'"><i aria-hidden="true"></i><span>'+n+' yr</span><span class="sr-flight">'+(years===null?'Unknown':years>=n?'Reached':'Not reached')+'</span></div>').join('')+'</div></section>';
-  const speed='<section class="moto-instrument moto-attendance"><h2>Attendance Instrument</h2>'+gauge+'<div class="moto-readouts"><div><small>Club average</small><strong>'+attendancePercent(validRate(club)?club:null)+'</strong></div><div><small>Recorded events</small><strong>'+(recorded===null?'N/A':recorded)+'</strong></div></div></section>';
-  const participation='<section class="moto-instrument moto-participation"><h2>Participation Telemetry</h2>'+tach+'<div class="moto-readouts"><div><small>Attended</small><strong class="moto-good">'+(attended===null?'N/A':attended)+'</strong></div><div><small>Did not attend</small><strong class="moto-warn">'+(missed===null?'N/A':missed)+'</strong></div></div></section>';
+  const membership='<section class="moto-instrument moto-membership"><h2>Membership Journey</h2><div class="odometer" aria-label="'+(years===null?'Membership tenure unknown':years+' completed years')+'"><div class="odo-digits">'+(years===null?'<span>–</span><span>–</span>':motoHtmlCounter(years,false,2,'N/A',false))+'</div><span>COMPLETED YEARS</span></div><p class="moto-since">Member since <strong>'+val(p.memberSince)+'</strong></p><div class="moto-mileage" aria-label="Membership milestones">'+marks.map(n=>'<div class="moto-mark '+(years!==null&&years>=n?'achieved':'')+'"><i aria-hidden="true"></i><span>'+n+' yr</span><span class="sr-flight">'+(years===null?'Unknown':years>=n?'Reached':'Not reached')+'</span></div>').join('')+'</div></section>';
+  const speed='<section class="moto-instrument moto-attendance"><h2>Attendance Instrument</h2>'+gauge+'<div class="moto-readouts"><div><small>Club average</small><strong>'+motoHtmlCounter(validRate(club)?club:null,true)+'</strong></div><div><small>Recorded events</small><strong>'+motoHtmlCounter(recorded)+'</strong></div></div></section>';
+  const participation='<section class="moto-instrument moto-participation"><h2>Participation Telemetry</h2>'+tach+'<div class="moto-readouts"><div><small>Attended</small><strong class="moto-good">'+motoHtmlCounter(attended)+'</strong></div><div><small>Did not attend</small><strong class="moto-warn">'+motoHtmlCounter(missed)+'</strong></div></div></section>';
   const upcoming=Array.isArray(session.clubEvents?.events)?session.clubEvents.events.slice(0,3):null;
   const events='<section class="moto-events"><h2>Upcoming Club Events</h2>'+(upcoming?(upcoming.length?'<ol>'+upcoming.map(e=>'<li><time>'+val(e.date)+'</time><strong>'+val(e.title)+'</strong><small>'+val(e.location||'Location not listed')+'</small></li>').join('')+'</ol>':'<p>No upcoming events.</p>'):'<p>Event information is unavailable.</p>')+'</section>';
   const engine='<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M11 17h7l5-5h10l4 6h5v15h-6l-4 5H18l-7-7H6V18h5z"/><path d="M18 7h15M25 7v5M2 20v10m4-5H2M21 19v12m-6-6h12"/></svg>';
@@ -486,10 +620,11 @@ function render(){
  else if(Object.hasOwn(resources,page)){const [description,path,caption]=resources[page];content='<h1>'+esc(pages[page])+'</h1><div class="panel"><p>'+esc(description)+'</p>'+(path?'<a class="button" href="'+esc(path.startsWith('https://')?path:club+path)+'" target="_blank" rel="noopener noreferrer">'+esc(caption)+'</a>':'<p class="muted">This section remains private and will be enabled once the official data source has been verified.</p>')+'</div>';}
  else if(page==='admin'&&session.sparkReadOnly)content='<h1>Administration</h1><div class="panel"><h2>Membership & attendance reporting</h2><p>Read-only aggregates from official roster and attendance tabs.</p><div id="analytics-results" role="status">Loading…</div></div>'+(session.profileRequestsEnabled?'<div class="panel"><h2>Profile change requests</h2><p>Approval records a decision only. Official records remain unchanged.</p><div id="requests">Loading…</div></div>':'')+'<div class="panel"><h2>Private pilot account access</h2><p>Read-only grant registry. No account changes or notifications are enabled.</p><div id="account-status" role="status"></div><div id="account-list">Loading…</div></div>'+(session.communicationDraftsEnabled?'<div class="panel"><h2>Communication engagement</h2><p>Recorded authenticated openings and explicit acknowledgments; not proof of reading.</p><div id="engagement-list" role="status">Loading…</div><div id="engagement-detail" role="status"></div></div><div class="panel"><h2>Private communication drafts</h2><p>Save a private draft, then review its exact recipients before publishing in the pilot portal. No email or notifications are sent.</p><form id="spark-draft-form"><label>Type<select name="kind"><option value="announcement">Announcement</option><option value="communication">Communication</option></select></label><label>Subject<input required name="subject" maxlength="120"></label><label>Message<textarea name="body" required maxlength="1800" rows="5"></textarea></label><label>Pilot audience<select name="recipientUids" multiple required size="5"></select></label><button disabled class="primary">Save private draft</button></form><p id="draft-status" role="status"></p><div id="draft-list">Loading…</div></div>':'');
  else if(page==='admin')content='<h1>Administration</h1><div class="panel admin-box"><h2>Profile requests</h2><p>Review only. Approval records the decision without altering official club records.</p><div id="requests" role="status">Loading…</div></div><div class="panel"><h2>Communication engagement</h2><p>Authenticated message openings only; not proof of reading. Unopened recipients are not inferred.</p><div id="engagement-list" role="status">Loading…</div><div id="engagement-detail" role="status"></div></div><div class="panel"><h2>Portal account access</h2><p>Revoking access disables the portal grant, not the official membership record.</p><div id="account-status" role="status"></div><div id="account-list">Loading…</div></div><div class="panel"><h2>Communication drafts</h2><p>Drafts are private to administrators. No messages or email notifications will be sent.</p><form id="draft-form"><label>Type<select name="kind"><option value="announcement">Announcement</option><option value="communication">Communication</option></select></label><label>Subject<input name="subject" required maxlength="150"></label><label>Message<textarea name="body" required maxlength="3000" rows="6"></textarea></label><button class="primary">Save private draft</button></form><p id="draft-status" role="status"></p><div id="draft-list">Loading…</div></div>';
- root.innerHTML='<div class="app-shell"><aside class="side"><div class="brand"><img src="'+crest+'" alt="BoneShakers Social Club logo"><strong>BoneShakers<br>Social Club</strong></div><nav aria-label="Member navigation">'+sectionNav(nav,page)+'</nav></aside><div class="main"><header class="top"><button class="toggle" type="button" aria-expanded="false">Menu</button><small>MEMBERS ONLY / '+nav[page]+'</small><div class="actions"><a class="button" href="'+club+'">Public website</a><button id="logout">Sign out</button></div></header><div class="content">'+content+'</div><footer class="footer">BoneShakers Social Club · Virginia Beach, VA</footer></div></div>';
- root.querySelector('.toggle').onclick=e=>{const side=root.querySelector('.side');side.classList.toggle('open');e.target.setAttribute('aria-expanded',String(side.classList.contains('open')));};
+ root.innerHTML='<div class="app-shell"><aside id="member-side" class="side"><div class="menu-drawer-head"><div class="brand"><img src="'+crest+'" alt="BoneShakers Social Club logo"><strong>BoneShakers<br>Social Club</strong></div><button class="mobile-menu-close" type="button" aria-label="Close menu">×</button></div><nav aria-label="Member navigation">'+sectionNav(nav,page)+'</nav></aside><button class="menu-backdrop" type="button" tabindex="-1" aria-label="Close menu backdrop" hidden></button><div class="main"><header class="top"><button class="toggle" type="button" aria-expanded="false" aria-controls="member-side"><svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button><small>MEMBERS ONLY / '+nav[page]+'</small><div class="actions"><a class="button" href="'+club+'">Public website</a><button id="logout">Sign out</button></div></header><div class="content">'+content+'</div><footer class="footer">BoneShakers Social Club · Virginia Beach, VA</footer></div></div>';
+ const closeMenu=bindMemberMenu();
+ if(page==='dashboard')startMotoCounters(root.querySelector('.cockpit-v3'));
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
- root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);root.querySelector('.side').classList.remove('open');root.querySelector('.toggle').setAttribute('aria-expanded','false');});
+ root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
  if(yearPicker)yearPicker.onchange=()=>{dashboardSelection={uid:authorizedUid,year:yearPicker.value};render();root.querySelector('#dashboard-year')?.focus({preventScroll:true});};
  const cardFlip=root.querySelector('#mx-card-flip');
