@@ -13,7 +13,7 @@ const opaque = v => /^[A-Za-z0-9_-]{24,128}$/.test(v ?? '');
 
 // This is a server-only projection. Call with a fresh profile returned by the
 // existing Firebase UID/email and roster-grant authorization, never a browser payload.
-export function makePass({profile, serial, passTypeIdentifier, teamIdentifier, verificationToken}) {
+export function makePass({profile, serial, passTypeIdentifier, teamIdentifier, verificationToken, webServiceURL, authenticationToken}) {
   if (!profile || String(profile.status).trim().toLowerCase() !== 'active') throw Error('Active roster membership required');
   if (!opaque(serial)) throw Error('A stable, server-issued opaque serial is required');
   if (!/^pass\.[a-zA-Z0-9.-]+$/.test(passTypeIdentifier ?? '') || !/^[A-Z0-9]{10}$/.test(teamIdentifier ?? '')) throw Error('Apple pass identifiers required');
@@ -34,11 +34,17 @@ export function makePass({profile, serial, passTypeIdentifier, teamIdentifier, v
       backFields:[...optional('since','MEMBER SINCE',profile.memberSince),...optional('number','MEMBER NUMBER',profile.memberNumber),field('policy','MEMBERSHIP VERIFICATION','Roster status may change. Verify through an authorized club representative.'),field('website','CLUB WEBSITE','https://boneshakerssocialclub.org/')]
     }
   };
+  if(webServiceURL !== undefined || authenticationToken !== undefined) {
+    const u = new URL(webServiceURL);
+    if(u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || !opaque(authenticationToken)) throw Error('HTTPS update service and opaque authentication token required');
+    pass.webServiceURL=u.toString().replace(/\/$/,'');
+    pass.authenticationToken=authenticationToken;
+  }
   // No invented expiration (a roster year is not an expiration date).
   // QR is omitted until a server-owned token and authenticated verification route exist.
   if (verificationToken !== undefined) {
     if (!opaque(verificationToken)) throw Error('Opaque verification token required');
-    pass.barcodes=[{format:'PKBarcodeFormatQR',message:'https://boneshakerssocialclub.org/verify-member/?t='+verificationToken,messageEncoding:'iso-8859-1',altText:'BSSC membership verification'}];
+    pass.barcodes=[{format:'PKBarcodeFormatQR',message:'https://boneshakerssocialclub.org/verify-member/#t='+verificationToken,messageEncoding:'iso-8859-1',altText:'BSSC membership verification'}];
   }
   return pass;
 }
