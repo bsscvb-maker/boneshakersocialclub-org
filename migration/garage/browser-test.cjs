@@ -34,7 +34,7 @@ async function run(browser,options){
  assert.equal(await p.getByRole('button',{name:'View photo'}).count(),0);assert.equal(await ownCard.getByText('No photo',{exact:true}).count(),1);
  assert.equal(await p.locator('.garage-card').getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);
  assert.match(await otherCard.locator('.garage-antique').innerText(),/1976/);assert.equal(await otherCard.getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);
- assert.ok(await otherCard.locator('.garage-antique').evaluate(b=>{const m=b.closest('.garage-media'),r=b.getBoundingClientRect(),p=m.getBoundingClientRect();return getComputedStyle(b).position==='absolute'&&r.top>=p.top&&r.right<=p.right&&r.bottom<=p.bottom&&Math.abs(p.right-r.right-p.top+r.top)<2;}));
+ assert.ok(await otherCard.locator('.garage-antique').evaluate(b=>{const m=b.closest('.garage-media'),r=b.getBoundingClientRect(),p=m.getBoundingClientRect();return getComputedStyle(b).position==='absolute'&&r.top>=p.top&&r.right<=p.right&&r.bottom<=p.bottom&&Math.abs(p.right-r.right-r.top+p.top)<2;}));
  assert.equal(await otherCard.locator('img').evaluate(img=>getComputedStyle(img).objectFit),'contain');
  await p.getByRole('button',{name:'Manage My Garage'}).click();await p.getByRole('heading',{name:'My Garage'}).waitFor();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);
  await ownCard.getByRole('button',{name:'Upload photo'}).click();
