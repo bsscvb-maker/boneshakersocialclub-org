@@ -31,7 +31,7 @@ export async function mountAudit(mount,api,active){
  let all=data.events.map(classify),roster=data.roster;
  const categories=['Password problem','Sign-in & access','Personal changes','Motorcycles','Communications','Account settings','Administration','Security','Portal activity'];
  const options=(id,label,values,chosen)=>'<label>'+label+'<select id="'+id+'"><option value="">All</option>'+[...new Set(values)].sort().map(v=>'<option value="'+e(v)+'" '+(chosen===v?'selected':'')+'>'+e(v)+'</option>').join('')+'</select></label>';
- const matches=r=>(!category||r.category===category)&&(!module||r.area===module)&&(!action||r.action===action)&&(!outcome||r.outcome===outcome)&&(!q||[r.member,r.action,r.area,r.category,r.outcome,r.detail,r.diagnostic?.id,r.diagnostic?.code,...(r.diagnostic?.fields||[])].join(' ').toLowerCase().includes(q.toLowerCase()));
+ const matches=r=>(!category||r.category===category)&&(!module||r.area===module)&&(!action||r.action===action)&&(!outcome||r.outcome===outcome)&&(!q||[r.member,r.action,r.summary,r.area,r.category,r.outcome,r.detail,r.diagnostic?.userMessage,r.diagnostic?.id,r.diagnostic?.code,...(r.diagnostic?.fields||[])].join(' ').toLowerCase().includes(q.toLowerCase()));
  const minDay=()=>{const d=new Date(data.today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-days+1);return d.toISOString().slice(0,10);};
  const metric=(n,label)=>'<div><b>'+e(n)+'</b><small>'+e(label)+'</small></div>';
  const ranked=(rows,key)=>'<div class="audit-ranking">'+(tally(rows,key).map(([k,n])=>'<div><span>'+e(k)+'</span><strong>'+n+'</strong></div>').join('')||'<p>No recorded activity.</p>')+'</div>';
