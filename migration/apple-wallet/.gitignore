@@ -1,0 +1,9 @@
+node_modules/
+*.sqlite
+*.sqlite-*
+*.pem
+*.key
+*.p12
+*.pkpass
+private*.json
+.env*
