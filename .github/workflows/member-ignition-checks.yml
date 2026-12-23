@@ -1,7 +1,7 @@
 name: Member login ignition checks
 on:
   pull_request:
-    paths: ['docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', 'migration/check-member-cockpit.cjs', 'migration/member-history/**', '.github/workflows/member-ignition-checks.yml']
+    paths: ['docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', 'migration/check-member-cockpit.cjs', 'migration/check-profile-card.cjs', 'migration/member-history/**', '.github/workflows/member-ignition-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 -m http.server 8765 --directory docs > /tmp/bssc-member-server.log 2>&1 &
           for attempt in {1..10}; do curl -fsS http://127.0.0.1:8765/member-login/ >/dev/null && break; sleep 1; done
+          COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-profile-card.cjs
           node migration/garage/security-test.cjs
           node migration/garage/browser-test.cjs
           node migration/member-history/test.cjs

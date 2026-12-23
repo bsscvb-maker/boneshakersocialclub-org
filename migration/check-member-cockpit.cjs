@@ -83,7 +83,7 @@ async function run(browser,label,options,missing=false){
   await page.getByRole('button',{name:'Menu',exact:true}).click();
   if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-menu.png',animations:'disabled'});}
   const membershipGroup=page.locator('#member-side summary').filter({hasText:'My Membership'});if(!await membershipGroup.evaluate(el=>el.parentElement.open))await membershipGroup.click();
-  await page.locator('#member-side').getByRole('button',{name:'Profile & Membership Card',exact:true}).click();
+  await page.locator('#member-side').getByRole('button',{name:'My Profile',exact:true}).click();
   await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();
   assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
   await page.getByRole('button',{name:'Menu',exact:true}).click();
@@ -92,17 +92,32 @@ async function run(browser,label,options,missing=false){
  } else {assert.equal(await page.locator('.toggle').isVisible(),false);assert.equal(await page.locator('#member-side').isVisible(),true);}
 
  if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'.png',fullPage:true,animations:'disabled'});}
- await page.evaluate(()=>location.hash='card');
- await page.locator('.credential-card:not(.credential-back)').waitFor();
- assert.match(await page.locator('.credential-name').innerText(),/Preview Member/);
- assert.equal(await page.locator('.credential-road .road-patch').count(),missing?0:1);
- assert.match(await page.locator('.credential-top .mx-status').innerText(),missing?/INACTIVE/i:/ACTIVE/i);
- assert.ok(await page.locator('.credential-emblem img').evaluate(img=>img.complete&&img.naturalWidth>0),'Crest image decoded');
- assert.ok(await page.evaluate(()=>{const e=document.querySelector('.credential-card'),r=e.getBoundingClientRect();return r.width>0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1;}),'Credential fits viewport');
- if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-credential.png',fullPage:true,animations:'disabled'});
- await page.locator('#mx-card-flip').click();await page.locator('.credential-back').waitFor();assert.match(await page.locator('.credential-detail-grid').innerText(),/Preview Member/);
- if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-credential-back.png',fullPage:true,animations:'disabled'});
- await page.locator('#mx-card-flip').click();await page.locator('.credential-name').waitFor();
+ await page.evaluate(()=>location.hash='profile');
+ await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();
+ const preview=page.locator('.profile-card-preview'),dialog=page.locator('#mx-card-dialog');
+ const openCard=page.getByRole('button',{name:'Enlarge membership card'});
+ assert.equal(await page.locator('[data-route="card"]').count(),0);
+ assert.match(await preview.locator('.credential-name').innerText(),/Preview Member/);
+ assert.equal(await preview.locator('.credential-road .road-patch').count(),missing?0:1);
+ assert.match(await preview.locator('.credential-top .mx-status').innerText(),missing?/INACTIVE/i:/ACTIVE/i);
+ assert.ok(await preview.locator('.credential-emblem img').evaluate(img=>img.complete&&img.naturalWidth>0),'Crest image decoded');
+ assert.ok(await page.evaluate(()=>{const a=document.querySelector('.profile-member-identity').getBoundingClientRect(),b=document.querySelector('.profile-card-preview').getBoundingClientRect();return b.width>0&&b.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1&&(innerWidth>1000?b.left>=a.right-1:b.top>=a.bottom-1); }),'Profile card fits responsive banner');
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-profile-card.png',fullPage:true,animations:'disabled'});
+ await preview.locator('.credential-card').click({position:{x:25,y:25},force:true});
+ await dialog.waitFor();
+ assert.match(await dialog.locator('.credential-name').innerText(),/Preview Member/);
+ assert.equal(await dialog.locator('.credential-card').count(),1);
+ assert.ok(await dialog.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.querySelector('.credential-card').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&p.width>0&&p.right<=r.right+1&&p.left>=r.left-1;}),'Full-size credential fits viewport');
+ assert.equal(await dialog.locator('.credential-name').innerText(),await preview.locator('.credential-name').innerText());
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-credential.png',animations:'disabled'});
+ await dialog.locator('#mx-card-flip').click();await dialog.locator('.credential-back').waitFor();assert.match(await dialog.locator('.credential-detail-grid').innerText(),/Preview Member/);
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-credential-back.png',animations:'disabled'});
+ await dialog.locator('#mx-card-flip').click();await dialog.locator('.credential-name').waitFor();
+ await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});assert.equal(await openCard.evaluate(el=>el===document.activeElement),true);
+ await openCard.click();await dialog.waitFor();await page.getByRole('button',{name:'Close membership card'}).click();await dialog.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#profile-form').count(),1);
+ await page.evaluate(()=>location.hash='card');await dialog.waitFor();assert.equal(new URL(page.url()).hash,'#profile');
+ await page.getByRole('button',{name:'Close membership card'}).click();await dialog.waitFor({state:'hidden'});
  await page.evaluate(()=>location.hash='dashboard');await page.locator('.cockpit-v3').waitFor();
  await page.locator('.moto-training-button').click();
  await page.getByRole('heading',{name:'Foundations Training',exact:true}).waitFor();

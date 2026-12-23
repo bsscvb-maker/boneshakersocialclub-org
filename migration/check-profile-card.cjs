@@ -1,0 +1,63 @@
+function mockBylawsPdf(){let s='%PDF-1.4\n',off=[0];const obj=(n,v)=>{off[n]=Buffer.byteLength(s);s+=n+' 0 obj\n'+v+'\nendobj\n';};obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R >>');obj(4,'<< /Length 0 >>\nstream\nendstream');const x=Buffer.byteLength(s);s+='xref\n0 5\n0000000000 65535 f \n'+off.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF\n';return Buffer.from(s).toString('base64');}
+const {chromium,webkit,devices}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const url='http://127.0.0.1:8765/member-login/';
+const currentYear=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date()));
+const fixture={
+ sparkReadOnly:true,role:'member',
+ profile:{firstName:'Preview',lastName:'Member',roadName:'IRON RIDER',year:currentYear,status:'Active',membershipType:'Full',memberSince:'2019-01-01',completedMembershipYears:7,dues:'Paid'},
+ attendance:[{year:currentYear-1,metrics:{eligibleEvents:12,attended:6,missed:2,unrecorded:4,recordedEvents:8,recordedPercentage:75,clubAverage:55}},{year:currentYear,metrics:{eligibleEvents:54,attended:43,missed:10,unrecorded:1,recordedEvents:53,recordedPercentage:81.1,clubAverage:65}}],
+ clubEvents:{events:[{date:'2027-01-01',title:'Sample ride',location:'Sample venue'},{date:'2027-01-02',title:'Sample meeting'}]},
+ training:{status:'Completed',totalSections:7,passedSections:7,completedAt:'2026-11-23T13:29:16Z',issuedAt:'2026-11-23T14:00:00Z',certificateId:'BSSC-SYNTHETIC-CERT'},
+ announcements:[],communications:[]
+};
+async function run(browser,label,options,missing=false){
+ const ctx=await browser.newContext(options);
+ const mock=missing?{...fixture,profile:{...fixture.profile,status:'Inactive',roadName:'',completedMembershipYears:null},attendance:[],clubEvents:null,training:null}:fixture;
+ const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
+ await ctx.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':authModule}));
+ let calls=0,deny=false,hold=false,stall=false,relaySends=0,preferenceSaves=0;
+ await ctx.route('https://script.google.com/**',async r=>{const body=r.request().postDataJSON();assert.ok(['session','financialHistory','duesHistory','patchDiagram','memberDirectory','communityImpact','memberBylaws','electionInfo','memberRelayDirectory','relayPreferences','sendMemberRelay'].includes(body.operation));assert.equal(body.idToken,'synthetic-token');if(body.operation==='memberBylaws')return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,document:{mimeType:'application/pdf',base64:mockBylawsPdf()}}},headers:{'access-control-allow-origin':'*'}});if(body.operation==='electionInfo')return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,election:{latest:{term:2027,closed:'2026-12-01',directors:['Synthetic Director','Another Director'],status:'Voting closed'},next:{nomination:'2027-11-02',election:'2027-12-07',status:'Upcoming'},ballotOpen:false}}},headers:{'access-control-allow-origin':'*'}});if(body.operation==='memberRelayDirectory')return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,relay:{enabled:true,recipients:[{id:'a'.repeat(43),name:'Synthetic Recipient',roadName:'RIDER'}]}}},headers:{'access-control-allow-origin':'*'}});if(body.operation==='relayPreferences'){if(typeof body.allow==='boolean')preferenceSaves++;return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,preferences:{allow:body.allow??true}}},headers:{'access-control-allow-origin':'*'}});}if(body.operation==='sendMemberRelay'){assert.equal(body.confirmation,true);assert.equal(body.recipientId,'a'.repeat(43));assert.equal(body.subject,'Test subject');assert.equal(body.message,'Test message');relaySends++;return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,sent:true}},headers:{'access-control-allow-origin':'*'}});}if(body.operation==='patchDiagram')return r.fulfill({json:{ok:true,data:{patchDiagram:{mimeType:'application/pdf',base64:Buffer.from('%PDF-1.4\n\xFF\xD8\xFF\xD9\n%%EOF','latin1').toString('base64')}}},headers:{'access-control-allow-origin':'*'}});if(body.operation==='memberDirectory')return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,year:currentYear,members:[{firstName:'Preview',lastName:'Member',roadName:'IRON RIDER',membershipType:'General'}]}},headers:{'access-control-allow-origin':'*'}});if(body.operation==='communityImpact')return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,communityImpact:{cashOnHand:100,generalFund:50,bikesForTykes:50,lifetimeImpact:1000,year2025:500,yearRaised:500,bftRaised:123,bftCosts:12,bftNet:111,fundraisingGoal:200,asOf:'2026-12-22'}}},headers:{'access-control-allow-origin':'*'}});if(['financialHistory','duesHistory'].includes(body.operation))return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,financialHistory:{currency:'USD',payments:[],donations:[],merchandise:[]}}},headers:{'access-control-allow-origin':'*'}});calls++;if(stall)await new Promise(resolve=>setTimeout(resolve,12000));if(hold)await new Promise(resolve=>setTimeout(resolve,700));return r.fulfill({json:deny?{ok:false}:{ok:true,data:mock},headers:{'access-control-allow-origin':'*'}});});
+ await ctx.route('https://boneshakersocialclub.org/**',r=>r.abort());await ctx.route('**/forms-live/**',r=>r.fulfill({contentType:'text/html',body:'<html><body><form><label>Example field <input></label></form></body></html>'}));
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(url+'#profile');
+ await page.locator('.cockpit-v3').waitFor();
+ assert.ok(calls>0);assert.equal(new URL(page.url()).hash,'#dashboard');assert.equal(await page.getByRole('button',{name:'Announcements',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Private Gallery',exact:true}).count(),0);
+ await page.evaluate(()=>location.hash='profile');
+ await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();
+ const preview=page.locator('.profile-card-preview'),dialog=page.locator('#mx-card-dialog');
+ const openCard=page.getByRole('button',{name:'Enlarge membership card'});
+ assert.equal(await page.locator('[data-route="card"]').count(),0);
+ assert.match(await preview.locator('.credential-name').innerText(),/Preview Member/);
+ assert.equal(await preview.locator('.credential-road .road-patch').count(),missing?0:1);
+ assert.match(await preview.locator('.credential-top .mx-status').innerText(),missing?/INACTIVE/i:/ACTIVE/i);
+ assert.ok(await preview.locator('.credential-emblem img').evaluate(img=>img.complete&&img.naturalWidth>0),'Crest image decoded');
+ assert.ok(await page.evaluate(()=>{const a=document.querySelector('.profile-member-identity').getBoundingClientRect(),b=document.querySelector('.profile-card-preview').getBoundingClientRect();return b.width>0&&b.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1&&(innerWidth>1000?b.left>=a.right-1:b.top>=a.bottom-1); }),'Profile card fits responsive banner');
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-profile-card.png',fullPage:true,animations:'disabled'});
+ await preview.locator('.credential-card').click({position:{x:25,y:25},force:true});
+ await dialog.waitFor();
+ assert.match(await dialog.locator('.credential-name').innerText(),/Preview Member/);
+ assert.equal(await dialog.locator('.credential-card').count(),1);
+ assert.ok(await dialog.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.querySelector('.credential-card').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&p.width>0&&p.right<=r.right+1&&p.left>=r.left-1;}),'Full-size credential fits viewport');
+ assert.equal(await dialog.locator('.credential-name').innerText(),await preview.locator('.credential-name').innerText());
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-credential.png',animations:'disabled'});
+ await dialog.locator('#mx-card-flip').click();await dialog.locator('.credential-back').waitFor();assert.match(await dialog.locator('.credential-detail-grid').innerText(),/Preview Member/);
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-credential-back.png',animations:'disabled'});
+ await dialog.locator('#mx-card-flip').click();await dialog.locator('.credential-name').waitFor();
+ await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});assert.equal(await openCard.evaluate(el=>el===document.activeElement),true);
+ await openCard.click();await dialog.waitFor();await page.getByRole('button',{name:'Close membership card'}).click();await dialog.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#profile-form').count(),1);
+ await page.evaluate(()=>location.hash='card');await dialog.waitFor();assert.equal(new URL(page.url()).hash,'#profile');
+ await page.getByRole('button',{name:'Close membership card'}).click();await dialog.waitFor({state:'hidden'});
+ assert.deepEqual(errors,[]);await ctx.close();console.log('PASS '+label);}
+(async()=>{
+ const engine=process.env.IGNITION_ENGINE==='webkit'?webkit:chromium;
+ const browser=await engine.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});try{
+ await run(browser,'desktop',{viewport:{width:1440,height:900}});
+ await run(browser,'iphone',{...devices['iPhone 13'],defaultBrowserType:undefined});
+ await run(browser,'desktop-reduced-default-on',{viewport:{width:1440,height:900},reducedMotion:'reduce'});
+ await run(browser,'small-phone-reduced-always-on',{viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ await run(browser,'missing-records',{viewport:{width:375,height:812}},true);
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
