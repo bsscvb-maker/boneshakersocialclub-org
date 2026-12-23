@@ -9,15 +9,17 @@ function garageOperation_(operation, data, context) {
   if(props.getProperty('BSSC_GARAGE_ENABLED')!=='true')throw Error('Unavailable');
   const id=props.getProperty('BSSC_GARAGE_BOOK');
   if(!id)throw Error('Unavailable');
-  const sheet=SpreadsheetApp.openById(id).getSheetByName('Garage');
-  if(!sheet)throw Error('Unavailable');
+  // The existing read-only roster scope stays intact. The one additional
+  // drive.file scope permits writing the dedicated app-created file only.
+  const cfg=props.getProperties();
+  if(id===cfg.ROSTER_ID||id===cfg.GRANT_SHEET_ID)throw Error('Unavailable');
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try {
     return garageDispatch_(operation,data,context,{
-      rows:()=>{const n=sheet.getLastRow()-1;if(n<1)return [];if(n>1000)throw Error('Garage capacity reached');return sheet.getRange(2,1,n,2).getValues().map((r,i)=>({row:i+2,id:r[0],bike:JSON.parse(r[1])}));},
-      photo:r=>sheet.getRange(r,3,1,4).getValues()[0].join(''),
-      write:(row,bike,photo)=>{const chunks=photo.match(/.{1,40000}/g)||[];while(chunks.length<4)chunks.push('');sheet.getRange(row||sheet.getLastRow()+1,1,1,6).setValues([[bike.id,JSON.stringify(bike),...chunks]]);},
-      remove:r=>sheet.deleteRow(r),uuid:()=>Utilities.getUuid(),
+      rows:()=>{const v=Sheets.Spreadsheets.Values.get(id,'Garage!A2:B1001').values||[];return v.flatMap((r,i)=>{if(!r.length)return [];if(r.length!==2||!r[0]||!r[1])throw Error('Unavailable');const bike=JSON.parse(r[1]);if(bike.id!==r[0])throw Error('Unavailable');return [{row:i+2,id:r[0],bike}];});},
+      photo:r=>(Sheets.Spreadsheets.Values.get(id,'Garage!C'+r+':F'+r).values||[[]])[0].join(''),
+      write:(row,bike,photo)=>{const chunks=photo.match(/.{1,40000}/g)||[];while(chunks.length<4)chunks.push('');if(!row){const v=Sheets.Spreadsheets.Values.get(id,'Garage!A2:A1001').values||[];let i=v.findIndex(r=>!r.length);if(i<0)i=v.length;row=i+2;}if(row>1001)throw Error('Garage capacity reached');Sheets.Spreadsheets.Values.update({values:[[bike.id,JSON.stringify(bike),...chunks]]},id,'Garage!A'+row+':F'+row,{valueInputOption:'RAW'});},
+      remove:r=>Sheets.Spreadsheets.Values.clear({},id,'Garage!A'+r+':F'+r),uuid:()=>Utilities.getUuid(),
       decode:vin=>{const cache=CacheService.getScriptCache(),key='garage-decode-'+context.uid;if(cache.get(key))throw Error('Wait a few seconds before trying again');cache.put(key,'1',5);
         const response=UrlFetchApp.fetch('https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/'+encodeURIComponent(vin)+'?format=json',{muteHttpExceptions:true});
         if(response.getResponseCode()!==200)throw Error('VIN lookup unavailable');return JSON.parse(response.getContentText()).Results[0];},
