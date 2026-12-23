@@ -10,11 +10,11 @@ async function run(browser,options){
  await c.route('https://script.google.com/**',async r=>{let b=r.request().postDataJSON(),o=b.operation,g=b.garage||{},data={sparkReadOnly:true};assert.equal(b.idToken,'synthetic-token');
  if(o==='session')Object.assign(data,{garageEnabled:enabled,role:'member',profile:{firstName:'Pilot',lastName:'Rider',year:2026,status:'Active'},attendance:[]});
  else if(o==='garageMine')data.bikes=bikes;
- else if(o==='garageClub')data.bikes=[...bikes.filter(x=>x.shared).map(({mods,mileage,...x})=>({...x,owner:'Pilot Rider'})),{id:'other-rider-bike',year:2024,make:'Honda',model:'Rebel',owner:'Pilot Rider',hasPhoto:false}];
+ else if(o==='garageClub')data.bikes=[...bikes.filter(x=>x.shared).map(({mods,mileage,...x})=>({...x,owner:'Pilot Rider'})),{id:'other-rider-bike',year:2024,make:'Honda',model:'Rebel',owner:'Pilot Rider',hasPhoto:true}];
  else if(o==='garageDecode'){assert.equal(g.vin,'1HD1KED11PB123456');data.bike={year:2023,make:'Harley-Davidson',model:'Road Glide Limited'};}
  else if(o==='garageCatalog')data.options=['Road Glide Limited','Street Glide'];
  else if(o==='garageSave'){assert.ok(!('vin' in g.bike));const x={...g.bike,id:g.id||'bike-'+(++n),hasPhoto:!!g.photo};if(g.photo!==undefined){assert.match(g.photo,/^\/9j\//);photos[x.id]=g.photo;}else x.hasPhoto=!!photos[x.id];bikes=bikes.filter(y=>y.id!==x.id);bikes.push(x);data.bike=x;}
- else if(o==='garagePhoto')data.photo=photos[g.id];
+ else if(o==='garagePhoto')data.photo=g.id==='other-rider-bike'?Object.values(photos)[0]:photos[g.id];
  else if(o==='garageDelete'){bikes=bikes.filter(x=>x.id!==g.id);data.deleted=true;}
  else if(o==='memberDirectory')data.members=[];
  else if(o==='duesHistory'||o==='financialHistory')data.financialHistory={currency:'USD',payments:[],donations:[],merchandise:[]};
@@ -25,10 +25,12 @@ async function run(browser,options){
  await p.getByRole('button',{name:'+ Add motorcycle'}).click();await p.getByLabel('VIN (optional)').fill('1HD1KED11PB123456');await p.getByRole('button',{name:'Decode VIN'}).click();await p.waitForFunction(()=>document.querySelector('input[name=model]').value==='Road Glide Limited');assert.equal(await p.locator('input[name=vin]').inputValue(),'');
  await p.getByRole('button',{name:'Find makes / models'}).click();await p.waitForFunction(()=>document.querySelector('#garage-model-options').children.length===2);
  await p.getByLabel('Color',{exact:true}).fill('Blue');await p.locator('input[name=photo]').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=','base64')});await p.getByLabel('Share this motorcycle and photo with active club members (mileage and notes stay private)').check();assert.ok(await overflow());
- await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);await p.getByRole('button',{name:'View photo'}).click();await p.locator('.garage-photo img').waitFor();
+ await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);await p.locator('.garage-card').last().locator('.garage-photo').scrollIntoViewIfNeeded();await p.locator('.garage-photo img').waitFor();assert.equal(await p.getByRole('button',{name:'View photo'}).count(),0);
  await p.evaluate(()=>location.hash='club-garage');await p.getByRole('heading',{name:'Club Garage'}).waitFor();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);assert.ok(await overflow());
  const ownCard=p.locator('.garage-card').filter({hasText:'2023 Harley-Davidson Road Glide Limited'}).first();
  const otherCard=p.locator('.garage-card').filter({hasText:'2024 Honda Rebel'});
+ await otherCard.locator('.garage-photo').scrollIntoViewIfNeeded();await otherCard.locator('img').waitFor();assert.ok(await otherCard.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0));
+ assert.equal(await p.getByRole('button',{name:'View photo'}).count(),0);assert.equal(await ownCard.getByText('No photo',{exact:true}).count(),1);
  assert.equal(await ownCard.getByRole('button',{name:'Edit motorcycle'}).count(),1);
  assert.equal(await otherCard.getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);
  await ownCard.getByRole('button',{name:'Upload photo'}).click();
@@ -38,6 +40,8 @@ async function run(browser,options){
  await p.waitForFunction(()=>!document.querySelector('.garage-form')&&document.querySelectorAll('.garage-card').length===3);
  assert.equal(bikes.find(b=>b.id==='bike-1').mods,'Stage II');assert.equal(bikes.find(b=>b.id==='bike-1').shared,true);
  assert.equal(await p.getByRole('button',{name:'Replace photo'}).count(),2);
+ for(const card of await p.locator('.garage-card').all()){await card.locator('.garage-photo').scrollIntoViewIfNeeded();await card.locator('img').waitFor();assert.ok(await card.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0));}
+ assert.equal(await p.getByRole('button',{name:'View photo'}).count(),0);
  await p.getByRole('searchbox').fill('not found');await p.getByText('No shared motorcycles found.').waitFor();
  await p.getByRole('button',{name:'Manage My Garage'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);await p.getByRole('button',{name:'Edit motorcycle'}).last().click();await p.getByLabel('Share this motorcycle and photo with active club members (mileage and notes stay private)').uncheck();await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3&&!document.querySelector('.garage-form'));
  p.once('dialog',d=>d.accept());await p.getByRole('button',{name:'Remove',exact:true}).last().click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===2);
