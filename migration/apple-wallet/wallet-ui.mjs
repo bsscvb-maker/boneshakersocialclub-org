@@ -12,10 +12,13 @@ export function mountWalletDownload({container,config,getSession,getUser,downloa
   const doc=container.ownerDocument;
   const user=getUser(),session=getSession();
   if(!walletUIAllowed({config,session,user}))return null;
-  const group=el(doc,'div','','wallet-download');const button=el(doc,'button','Add membership card to Apple Wallet','wallet-add');
+  const refreshMode=config.mode==='download-only';
+  const group=el(doc,'div','','wallet-download');const button=el(doc,'button',refreshMode?'Add or refresh Apple Wallet card':'Add membership card to Apple Wallet','wallet-add');
   button.type='button';
   const status=el(doc,'p','','wallet-message');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-  group.append(button,status);container.append(group);
+  group.append(button,status);
+  if(refreshMode)group.append(el(doc,'p','After renewing your membership, tap above to replace your card. Officer QR verification always checks the current roster.','wallet-message'));
+  container.append(group);
   let disposed=false;
   function valid(){return !disposed&&group.isConnected&&getUser()?.uid===user.uid&&walletUIAllowed({config,session:getSession(),user:getUser()});}
   async function click(){
@@ -32,7 +35,7 @@ export function mountWalletDownload({container,config,getSession,getUser,downloa
         const anchor=el(doc,'a');anchor.href=href;anchor.download='BSSC-Membership.pkpass';anchor.hidden=true;group.append(anchor);
         anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(href),30000);
       }
-      if(valid())status.textContent='Pass prepared. Follow the Apple Wallet prompt on your iPhone.';
+      if(valid())status.textContent=refreshMode?'Updated card prepared. Follow the Apple Wallet prompt on your iPhone.':'Pass prepared. Follow the Apple Wallet prompt on your iPhone.';
     }catch{if(valid())status.textContent='The membership pass is not available. Try again later.';}
     finally{if(valid())button.disabled=false;}
   }
@@ -69,3 +72,4 @@ export function mountWalletVerifier({container,config,getUser,canScan,initialQR=
   if(initialQR){try{parseMembershipQR(initialQR);clearFragment();check(initialQR);}catch{clearFragment();output.textContent='Invalid club QR link.';}}
   return {dispose(){disposed=true;panel.remove();}};
 }
+
