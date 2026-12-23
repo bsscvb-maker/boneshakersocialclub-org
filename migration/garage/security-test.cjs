@@ -13,3 +13,14 @@ assert.equal(run('garageDecode',{vin:'1HD1KED11PB123456'}).bike.year,2023);asser
 run('garageSave',{id:one.id,bike:{...one,shared:false}});assert.equal(run('garageClub',{},b).bikes.length,0);assert.throws(()=>run('garagePhoto',{id:one.id},b));
 run('garageSave',{id:one.id,bike:{...one,shared:true}});assert.equal(run('garageClub',{}, {...b,activeMembers:{beta:'Other Rider'}}).bikes.length,0);
 run('garageDelete',{id:two.id});assert.equal(run('garageMine').bikes.length,1);console.log('PASS ownership, sharing, inactive membership, VIN, photo validation, delete, two-bike fixture');
+// Confirm a real owner name cannot be supplied by the requesting browser.
+vm.runInContext(fs.readFileSync(__dirname+'/spark-integration.gs','utf8'),box);
+box.nameKey=x=>String(x).toLowerCase();box.normalizeEmail=x=>String(x).trim().toLowerCase();box.safe_=f=>{try{return f()}catch{return null;}};
+box.resolveRoster=(rows,email)=>{const p=rows.find(x=>x.email===email&&x.status==='Active');if(!p)throw Error('No active match');return p;};
+box.rolloverGrant_=(rows,actor)=>{if(!rows.some(x=>x.uid===actor.uid&&x.email===actor.email&&x.enabled))throw Error('No grant');return {enabled:true};};box.verifyGrant=(a,g,p)=>({uid:a.uid,profile:p});
+const roster=[{email:'a@example.invalid',status:'Active',firstName:'Pilot',lastName:'A'},{email:'b@example.invalid',status:'Active',firstName:'Pilot',lastName:'B'}],grants=[{email:'a@example.invalid',uid:'alpha',enabled:true},{email:'b@example.invalid',uid:'beta',enabled:true}];
+const context=box.sparkGarageContext_({uid:'alpha',email:'a@example.invalid'},{uid:'alpha',profile:roster[0]},roster,grants,'2026');
+assert.equal(context.resolveOwner({owner:'beta',ownerIdentity:{email:'b@example.invalid',shared:false}}),'Pilot B');
+grants[1].enabled=false;assert.equal(context.resolveOwner({owner:'beta',ownerIdentity:{email:'b@example.invalid',shared:false}}),'');
+assert.throws(()=>box.sparkGarageContext_({uid:'alpha'},{uid:'beta',profile:roster[0]},roster,grants,'2026'));
+console.log('PASS current roster/grant projection, unauthorized caller rejected');
