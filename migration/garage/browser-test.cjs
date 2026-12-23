@@ -1,15 +1,16 @@
+require('../activity/security-test.cjs');
 const {chromium,webkit,devices}=require('playwright'),assert=require('node:assert/strict');
 const base='http://127.0.0.1:8765/member-login/';
 async function checkAntiqueRule(){const {antiqueAgeQualified:q}=await import('../../docs/member-login/garage.mjs');assert.equal(q(1976,2026),true);assert.equal(q('2000',2026),true);assert.equal(q(2001,2026),true);assert.equal(q(2002,2026),false);assert.equal(q(2002,2027),true);assert.equal(q(2023,2026),false);for(const invalid of ['',null,undefined,76,'unknown',2000.5,3000])assert.equal(q(invalid,2026),false);}
 async function run(browser,options){
- const c=await browser.newContext(options);let enabled=true,n=2,many=false;
+ const c=await browser.newContext(options);let enabled=true,n=2,many=false,auditMode=false,auditAccess=false,auditReads=0,auditEvents=[];
  const photos={};
  let bikes=[{id:'bike-1',year:2023,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK',engine:'114',color:'Black',cylinders:'2',nickname:'Road King',mods:'Stage II',shared:true,hasPhoto:false},{id:'bike-2',year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',shared:false,hasPhoto:false}];
  const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
  await c.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':authModule}));
  await c.route('https://boneshakerssocialclub.org/**',r=>r.abort());
  await c.route('https://script.google.com/**',async r=>{let b=r.request().postDataJSON(),o=b.operation,g=b.garage||{},data={sparkReadOnly:true};assert.equal(b.idToken,'synthetic-token');
- if(o==='session')Object.assign(data,{garageEnabled:enabled,role:'member',profile:{firstName:'Pilot',lastName:'Rider',year:2026,status:'Active'},attendance:[]});
+ if(o==='session')Object.assign(data,{garageEnabled:enabled,role:auditMode?'admin':'member',auditEnabled:auditMode,auditAccess,profile:{firstName:'Pilot',lastName:'Rider',year:2026,status:'Active'},attendance:[]});
  else if(o==='garageMine')data.bikes=bikes;
  else if(o==='garageClub')data.bikes=[...bikes.filter(x=>x.shared).map(({mods,mileage,...x})=>({...x,owner:'Pilot Rider'})),{id:'other-rider-bike',year:1976,make:'Honda',model:'CB750',owner:'Pilot Rider',hasPhoto:true},...(many?Array.from({length:24},(_,i)=>({id:'long-list-'+i,year:2020,make:'Honda',model:'CB500 '+i,owner:'Other member',hasPhoto:false})):[])];
  else if(o==='garageDecode'){assert.equal(g.vin,'1HD1KED11PB123456');data.bike={year:2023,make:'Harley-Davidson',model:'Road Glide Limited'};}
@@ -17,6 +18,10 @@ async function run(browser,options){
  else if(o==='garageSave'){assert.ok(!('vin' in g.bike));const x={...g.bike,id:g.id||'bike-'+(++n),hasPhoto:!!g.photo};if(g.photo!==undefined){assert.match(g.photo,/^\/9j\//);photos[x.id]=g.photo;}else x.hasPhoto=!!photos[x.id];bikes=bikes.filter(y=>y.id!==x.id);bikes.push(x);data.bike=x;}
  else if(o==='garagePhoto')data.photo=g.id==='other-rider-bike'?Object.values(photos)[0]:photos[g.id];
  else if(o==='garageDelete'){bikes=bikes.filter(x=>x.id!==g.id);data.deleted=true;}
+ else if(o==='auditEvent'){auditEvents.push(b.audit);data.recorded=true;}
+ else if(o==='auditReport'){assert.equal(auditAccess,true);auditReads++;data.today='2026-12-23';data.cutoff='2026-09-25';data.started='2026-12-23T00:00:00Z';data.roster=['Pilot Rider','Other member'];data.events=[{at:'2026-12-23T10:00:00Z',day:data.today,member:'Pilot Rider',kind:'Activity',area:'Club Garage',action:'Opened section'},{at:'2026-12-23T09:30:00Z',day:data.today,member:'Pilot Rider',kind:'Security',area:'Administration',action:'Denied activity journal access'}];}
+ else if(o==='adminAccounts')data.accounts=[];
+ else if(o==='adminAnalytics')data={sparkReadOnly:true};
  else if(o==='memberDirectory')data.members=[];
  else if(o==='duesHistory'||o==='financialHistory')data.financialHistory={currency:'USD',payments:[],donations:[],merchandise:[]};
  else throw Error(o);
@@ -58,6 +63,10 @@ async function run(browser,options){
  const oldBikes=bikes;bikes=[];await p.evaluate(()=>location.hash='dashboard');await p.getByRole('button',{name:'Add my motorcycle'}).waitFor();assert.ok(await overflow());await p.getByRole('button',{name:'Add my motorcycle'}).click();await p.getByText('Your garage is empty. Add your first motorcycle.').waitFor();
  bikes=oldBikes.map(b=>({...b,hasPhoto:true}));await p.evaluate(()=>location.hash='dashboard');await p.locator('#garage-reminder[data-state=complete]').waitFor({state:'attached'});assert.equal(await p.locator('#garage-reminder').isVisible(),false);
  enabled=false;await p.reload();await p.locator('.cockpit-v3').waitFor();assert.equal(await p.locator('button[data-route=garage]').count(),0);assert.equal(await p.locator('#garage-reminder').count(),0);assert.deepEqual(errors,[]);
+ auditMode=true;auditAccess=false;await p.reload();await p.getByRole('button',{name:'Administration',exact:true}).waitFor();await p.evaluate(()=>location.hash='admin');await p.getByRole('heading',{name:'Administration',exact:true}).waitFor();assert.equal(await p.locator('#audit-mount').count(),0);assert.equal(auditReads,0);
+ auditAccess=true;await p.reload();await p.getByRole('button',{name:'Administration',exact:true}).waitFor();await p.evaluate(()=>location.hash='admin');await p.getByRole('button',{name:'Activity Overview'}).waitFor();assert.ok(await overflow());
+ for(const tab of ['Daily Activity Log','Individual Member Activity','Portal Usage Analytics','Security Audit Log']){await p.getByRole('button',{name:tab,exact:true}).click();assert.ok(await overflow());}
+ await p.getByText('Denied activity journal access',{exact:true}).waitFor();await p.getByRole('button',{name:'Individual Member Activity',exact:true}).click();await p.locator('#audit-member').selectOption('Pilot Rider');await p.locator('#audit-days').selectOption('7');assert.ok(await overflow());assert.ok(auditReads>0);assert.ok(auditEvents.some(e=>e.page==='admin'));assert.deepEqual(errors,[]);
  console.log('PASS garage desktop/mobile flow',JSON.stringify(options.viewport));await c.close();
 }
 (async()=>{await checkAntiqueRule();const browser=await (process.env.IGNITION_ENGINE==='webkit'?webkit:chromium).launch();try{await run(browser,{viewport:{width:1440,height:900}});await run(browser,{...devices['iPhone 13']});}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
