@@ -35,7 +35,9 @@ function garageDispatch_(op,data,ctx,store) {
   if(!ctx||!ctx.uid||!ctx.activeMembers||!own(ctx.activeMembers,ctx.uid))throw Error('Unavailable');
   const s=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
   const year=v=>{const n=Number(v);return Number.isInteger(n)&&n>=1885&&n<=new Date().getFullYear()+2?n:null;};
-  const publicBike=b=>({id:b.id,year:b.year,make:b.make,model:b.model,code:b.code,style:b.style,engine:b.engine,cylinders:b.cylinders,color:b.color,nickname:b.nickname,primary:b.primary,hasPhoto:b.hasPhoto,owner:s(ctx.activeMembers[b.owner],100)});
+  const ownerNames=Object.create(null);
+  const ownerName=b=>{if(b.owner===ctx.uid)return s(ctx.activeMembers[ctx.uid],100);if(own(ownerNames,b.owner))return ownerNames[b.owner];return ownerNames[b.owner]=s(ctx.resolveOwner?ctx.resolveOwner(b):ctx.activeMembers[b.owner],100);};
+  const publicBike=b=>({id:b.id,year:b.year,make:b.make,model:b.model,code:b.code,style:b.style,engine:b.engine,cylinders:b.cylinders,color:b.color,nickname:b.nickname,primary:b.primary,hasPhoto:b.hasPhoto,owner:ownerName(b)});
   const mine=b=>({...publicBike(b),mileage:b.mileage,mods:b.mods,shared:b.shared});
   if(op==='garageDecode') {
     const vin=s(data.vin,30).toUpperCase();if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))throw Error('Invalid VIN');
@@ -44,9 +46,9 @@ function garageDispatch_(op,data,ctx,store) {
   }
   if(op==='garageCatalog') {const make=s(data.make,100),y=year(data.year);if(make&&!y)throw Error('Choose a year');return {options:store.catalog(y||0,make)};}
   const rows=store.rows(),mineRows=rows.filter(x=>x.bike.owner===ctx.uid);
-  const visible=x=>x.bike.owner===ctx.uid||(x.bike.shared===true&&own(ctx.activeMembers,x.bike.owner));
+  const visible=x=>x.bike.owner===ctx.uid||(x.bike.shared===true&&!!ownerName(x.bike));
   if(op==='garageMine')return {bikes:mineRows.map(x=>mine(x.bike))};
-  if(op==='garageClub')return {bikes:rows.filter(x=>x.bike.shared===true&&own(ctx.activeMembers,x.bike.owner)).map(x=>publicBike(x.bike))};
+  if(op==='garageClub')return {bikes:rows.filter(x=>x.bike.shared===true&&!!ownerName(x.bike)).map(x=>publicBike(x.bike))};
   const existing=rows.find(x=>x.id===data.id);
   if(op==='garagePhoto'){if(!existing||!visible(existing)||!existing.bike.hasPhoto)throw Error('Unavailable');return {photo:store.photo(existing.row)};}
   if(op==='garageDelete'){if(!existing||existing.bike.owner!==ctx.uid)throw Error('Unavailable');store.remove(existing.row);return {deleted:true};}
@@ -54,7 +56,7 @@ function garageDispatch_(op,data,ctx,store) {
   if(data.id&&(!existing||existing.bike.owner!==ctx.uid))throw Error('Unavailable');
   if(!existing&&mineRows.length>=20)throw Error('Garage limit reached');
   if(!existing&&rows.length>=1000)throw Error('Garage capacity reached');
-  const b=data.bike||{},record={id:existing?existing.id:store.uuid(),owner:ctx.uid,year:year(b.year),make:s(b.make,100),model:s(b.model,120),code:s(b.code,80),style:s(b.style,100),engine:s(b.engine,80),cylinders:s(b.cylinders,12),color:s(b.color,80),nickname:s(b.nickname,80),mileage:s(b.mileage,20),mods:s(b.mods,600),primary:b.primary===true,shared:b.shared===true};
+  const b=data.bike||{},record={id:existing?existing.id:store.uuid(),owner:ctx.uid,ownerIdentity:ctx.ownerIdentity||null,year:year(b.year),make:s(b.make,100),model:s(b.model,120),code:s(b.code,80),style:s(b.style,100),engine:s(b.engine,80),cylinders:s(b.cylinders,12),color:s(b.color,80),nickname:s(b.nickname,80),mileage:s(b.mileage,20),mods:s(b.mods,600),primary:b.primary===true,shared:b.shared===true};
   if(!record.year||!record.make||!record.model||record.mileage&&!/^\d{1,8}$/.test(record.mileage))throw Error('Invalid motorcycle details');
   let photo=existing&&existing.bike.hasPhoto?store.photo(existing.row):'';
   if(data.photo!==undefined) {
