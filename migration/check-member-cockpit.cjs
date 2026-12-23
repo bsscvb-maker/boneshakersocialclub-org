@@ -83,7 +83,7 @@ async function run(browser,label,options,missing=false){
   await page.getByRole('button',{name:'Menu',exact:true}).click();
   if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-menu.png',animations:'disabled'});}
   const membershipGroup=page.locator('#member-side summary').filter({hasText:'My Membership'});if(!await membershipGroup.evaluate(el=>el.parentElement.open))await membershipGroup.click();
-  await page.locator('#member-side').getByRole('button',{name:'Profile & Membership Card',exact:true}).click();
+  await page.locator('#member-side').getByRole('button',{name:'My Profile',exact:true}).click();
   await page.getByRole('heading',{name:'My Profile',exact:true}).waitFor();
   assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
   await page.getByRole('button',{name:'Menu',exact:true}).click();
