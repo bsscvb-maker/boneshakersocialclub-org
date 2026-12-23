@@ -6,7 +6,7 @@ const [html,js]=await Promise.all([readFile(new URL('./cloud-connection-check.ht
 const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'self' https://www.gstatic.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"};
 let inFlight=false,last=0;
 const s=createServer(async(req,res)=>{function send(status,type,body){res.writeHead(status,{...headers,'Content-Type':type});res.end(body);}try{
-if(req.method==='GET'&&req.url==='/')return send(200,'text/html; charset=utf-8',html);
+if(req.method==='GET'&&new URL(req.url,'http://localhost').pathname==='/')return send(200,'text/html; charset=utf-8',html);
 if(req.method==='GET'&&req.url==='/connection-check.mjs')return send(200,'text/javascript; charset=utf-8',js);
 if(req.method!=='POST'||req.url!=='/api/check')return send(404,'text/plain','Not found');
 if(req.headers.origin!==expected.origin||!/^Bearer [A-Za-z0-9._-]{20,8192}$/.test(req.headers.authorization||'')||Number(req.headers['content-length']||0)!==0||req.headers['transfer-encoding'])return send(403,'application/json','{"verified":false}');
