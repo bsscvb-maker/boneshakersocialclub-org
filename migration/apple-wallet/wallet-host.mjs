@@ -29,7 +29,7 @@ export async function createWalletHostConnections({config,firebaseAppModule,fire
  try{
  const firebaseAuth=authMod.getAuth(app);
  const google=new googleMod.GoogleAuth({scopes:[scope]});
- const roster=createOfficialRosterAdapter({spreadsheetId:c.spreadsheetId,sparkSessionURL:c.sparkSessionURL,bindings:c.bindings,getGoogleAccessToken:async()=>{const client=await google.getClient();const token=await client.getAccessToken();return token.token;},fetcher,getYear});
+ const roster=createOfficialRosterAdapter({spreadsheetId:c.spreadsheetId,sparkSessionURL:c.sparkSessionURL,bindings:c.bindings,quotaProject:projectId,getGoogleAccessToken:async()=>{const client=await google.getClient();const token=await client.getAccessToken();return token.token;},fetcher,getYear});
  const adapters=createFirebaseWalletAdapters({firebaseAuth,roster});
  return {firebaseAuth,roster,adapters,close:()=>appMod.deleteApp(app)};
  }catch(e){await appMod.deleteApp(app);throw e;}

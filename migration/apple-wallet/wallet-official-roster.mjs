@@ -24,8 +24,9 @@ export function projectOfficialRoster(valueRanges,year,email,expected){
   if(status!=='active')return unavailable();
   return {kind:'active',profile:{status:'Active',lastName:str(row[1]),firstName:str(row[2]),roadName:str(row[3]),memberSince:str(tables[1][i]?.[0]),currentOffice:str(tables[2][i]?.[0]),membershipType:str(tables[3][i]?.[0]),year}};
 }
-export function createOfficialRosterAdapter({spreadsheetId,getGoogleAccessToken,sparkSessionURL,bindings,fetcher=fetch,getYear=yearNow}){
+export function createOfficialRosterAdapter({spreadsheetId,getGoogleAccessToken,sparkSessionURL,bindings,quotaProject,fetcher=fetch,getYear=yearNow}){
   if(!/^[A-Za-z0-9_-]{20,}$/.test(spreadsheetId||'')||typeof getGoogleAccessToken!=='function'||!Array.isArray(bindings)||!bindings.length)throw Error('Private roster configuration required');
+  if(quotaProject!==undefined&&!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(quotaProject))throw Error('Invalid Sheets quota project');
   const spark=new URL(sparkSessionURL);
   if(spark.origin!=='https://script.google.com'||!/^\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(spark.pathname)||spark.search||spark.hash||spark.username||spark.password)throw Error('Existing Spark session endpoint required');
   const uids=new Map(),keys=new Map(),emails=new Set();
@@ -42,7 +43,7 @@ export function createOfficialRosterAdapter({spreadsheetId,getGoogleAccessToken,
       cols.forEach(([range])=>url.searchParams.append('ranges',"'"+year+"'!"+range));
       url.searchParams.set('majorDimension','ROWS');url.searchParams.set('valueRenderOption','FORMATTED_VALUE');
       const token=await getGoogleAccessToken();if(typeof token!=='string'||!token)return unavailable();
-      const response=await fetcher(url,{headers:{Authorization:'Bearer '+token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+      const response=await fetcher(url,{headers:{Authorization:'Bearer '+token,...(quotaProject?{'x-goog-user-project':quotaProject}:{})},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
       if(!response.ok)return unavailable();
       const result=await response.json();
       if(result.spreadsheetId!==spreadsheetId)return unavailable();
@@ -72,3 +73,4 @@ export function createOfficialRosterAdapter({spreadsheetId,getGoogleAccessToken,
   }
   return {lookup,resolveGrant};
 }
+
