@@ -24,3 +24,5 @@ assert.equal(context.resolveOwner({owner:'beta',ownerIdentity:{email:'b@example.
 grants[1].enabled=false;assert.equal(context.resolveOwner({owner:'beta',ownerIdentity:{email:'b@example.invalid',shared:false}}),'');
 assert.throws(()=>box.sparkGarageContext_({uid:'alpha'},{uid:'beta',profile:roster[0]},roster,grants,'2026'));
 console.log('PASS current roster/grant projection, unauthorized caller rejected');
+
+const expected=['id','record','/9j/abcd','','',''];let persisted=[],writes=0;const trace={steps:[]};assert.equal(box.garageVerifiedWrite_(expected,()=>{writes++;if(writes===2)persisted=expected.slice();},()=>persisted,trace),true);assert.equal(writes,2);assert.equal(trace.verified,true);assert.throws(()=>box.garageVerifiedWrite_(expected,()=>{},()=>['id','record','wrong'],{steps:[]}));const uncertain={steps:[]};assert.throws(()=>box.garageVerifiedWrite_(expected,()=>{throw Error('timeout');},()=>{throw Error('timeout');},uncertain));assert.equal(uncertain.code,'GARAGE_WRITE_UNCONFIRMED');console.log('PASS: read-back match, retry, mismatch, write failure and unknown persistence');
