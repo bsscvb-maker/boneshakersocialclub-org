@@ -1,10 +1,10 @@
-import {requestMembershipPass,verifyMembershipQR,parseMembershipQR} from './wallet-client.mjs';
+import {requestMembershipPass,requestGoogleMembershipPass,googleWalletURL,verifyMembershipQR,parseMembershipQR} from './wallet-client.mjs';
 
 const isActive=s=>String(s?.profile?.status??'').trim().toLowerCase()==='active';
 function el(doc,tag,text,cls){const n=doc.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;}
 export function walletUIAllowed({config,session,user}){
   if(config?.enabled!==true||!session||session.testAccount||!isActive(session)||!user?.uid||session.authorizedUid!==user.uid)return false;
-  try{const url=new URL(config.baseURL);return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash;}catch{return false;}
+  try{if(config.transport==='google')return Boolean(googleWalletURL(config.baseURL));const url=new URL(config.baseURL);return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash;}catch{return false;}
 }
 // Mount inside the existing Membership Card view, not a second credential.
 // Caller supplies fresh view state; the private server independently authorizes issuance.
@@ -27,7 +27,8 @@ export function mountWalletDownload({container,config,getSession,getUser,downloa
     try{
       const token=await user.getIdToken(true);
       if(!valid())return;
-      const pass=await requestMembershipPass({base:config.baseURL,identityToken:token,fetcher});
+      const request=config.transport==='google'?requestGoogleMembershipPass:requestMembershipPass;
+      const pass=await request({base:config.baseURL,identityToken:token,fetcher});
       if(!valid())return;
       if(download)await download(pass);
       else{
@@ -48,6 +49,7 @@ export function mountWalletDownload({container,config,getSession,getUser,downloa
 // while keeping the token in memory only. No login details are exposed here.
 export function mountWalletVerifier({container,config,getUser,canScan,initialQR='',clearFragment=()=>{},fetcher=fetch}){
   if(config?.enabled!==true||canScan()!==true||!getUser()?.uid)return null;
+  if(config.transport==='google'&&!config.verificationBaseURL)return null;
   const doc=container.ownerDocument,user=getUser();const panel=el(doc,'section','','wallet-verifier');
   const title=el(doc,'h2','Verify membership');const intro=el(doc,'p','Scan or paste a club Wallet QR link. Check the displayed member against the person presenting it.');
   const form=el(doc,'form');const label=el(doc,'label','Membership QR link');const input=el(doc,'input');input.type='text';input.name='qr';input.autocomplete='off';input.required=true;input.placeholder='Paste scanned club QR link';label.append(input);
@@ -61,7 +63,7 @@ export function mountWalletVerifier({container,config,getUser,canScan,initialQR=
     try{
       parseMembershipQR(value);
       const token=await user.getIdToken(true);if(!valid())return;
-      const result=await verifyMembershipQR({base:config.baseURL,identityToken:token,qr:value,fetcher});
+      const result=await verifyMembershipQR({base:config.transport==='google'?config.verificationBaseURL:config.baseURL,identityToken:token,qr:value,fetcher});
       if(!valid())return;
       output.textContent=result.valid?'ACTIVE — '+result.name+' · '+result.year:'NOT VERIFIED — '+(result.status==='inactive'?'Inactive member':'Unknown credential');
       output.dataset.result=result.valid?'active':'invalid';

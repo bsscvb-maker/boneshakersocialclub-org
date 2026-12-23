@@ -34,3 +34,28 @@ export async function verifyMembershipQR({base,identityToken,qr,fetcher=fetch}){
   return {valid:false,status:'inactive'};
 }
 
+
+// Google Apps Script text transport. The server checks the Firebase token and
+// current roster, then reads a private, pre-signed Drive file. Never accept a
+// browser-provided member identifier or expose a Drive sharing link.
+export function googleWalletURL(value){
+ const u=new URL(value);
+ if(u.origin!=='https://script.google.com'||!/^\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname)||u.search||u.hash||u.username||u.password)throw Error('Invalid Google Wallet endpoint');
+ return u.href;
+}
+export async function requestGoogleMembershipPass({base,identityToken,fetcher=fetch}){
+ const url=googleWalletURL(base);
+ if(typeof identityToken!=='string'||! /^[A-Za-z0-9_.-]{20,8192}$/.test(identityToken))throw Error('Sign in first');
+ const result=await fetcher(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({operation:'walletDownload',idToken:identityToken}),cache:'no-store',credentials:'omit',redirect:'follow'});
+ if(!result.ok||!result.headers.get('Content-Type')?.includes('application/json'))throw Error('Wallet pass unavailable');
+ const final=new URL(result.url);
+ if(final.href!==url&&(final.origin!=='https://script.googleusercontent.com'||final.username||final.password))throw Error('Unexpected Wallet response');
+ const raw=await result.text();
+ if(raw.length>710000)throw Error('Wallet pass unavailable');
+ const data=JSON.parse(raw);
+ const b=data?.data?.base64;
+ if(data?.ok!==true||data?.data?.mime!=='application/vnd.apple.pkpass'||!/^20\d{2}$/.test(data?.data?.year??'')||typeof b!=='string'||b.length>700000||!/^UEsDB[A-Za-z0-9+/=]*$/.test(b))throw Error('Wallet pass unavailable');
+ const bytes=Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+ if(bytes.length<4||bytes.length>500000||bytes[0]!==80||bytes[1]!==75||bytes[2]!==3||bytes[3]!==4)throw Error('Wallet pass unavailable');
+ return new Blob([bytes],{type:'application/vnd.apple.pkpass'});
+}
