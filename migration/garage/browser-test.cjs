@@ -32,8 +32,11 @@ async function run(browser,options){
  const otherCard=p.locator('.garage-card').filter({hasText:'1976 Honda CB750'});
  await otherCard.locator('.garage-photo').scrollIntoViewIfNeeded();await otherCard.locator('img').waitFor();assert.ok(await otherCard.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0));
  assert.equal(await p.getByRole('button',{name:'View photo'}).count(),0);assert.equal(await ownCard.getByText('No photo',{exact:true}).count(),1);
- assert.equal(await ownCard.getByRole('button',{name:'Edit motorcycle'}).count(),1);
+ assert.equal(await p.locator('.garage-card').getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);
  assert.match(await otherCard.locator('.garage-antique').innerText(),/1976/);assert.equal(await otherCard.getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);
+ assert.ok(await otherCard.locator('.garage-antique').evaluate(b=>{const m=b.closest('.garage-media'),r=b.getBoundingClientRect(),p=m.getBoundingClientRect();return getComputedStyle(b).position==='absolute'&&r.top>=p.top&&r.right<=p.right&&r.bottom<=p.bottom&&Math.abs(p.right-r.right-r.top+p.top)<2;}));
+ assert.equal(await otherCard.locator('img').evaluate(img=>getComputedStyle(img).objectFit),'contain');
+ await p.getByRole('button',{name:'Manage My Garage'}).click();await p.getByRole('heading',{name:'My Garage'}).waitFor();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);
  await ownCard.getByRole('button',{name:'Upload photo'}).click();
  assert.equal(await p.getByLabel('Modifications / notes (private)').inputValue(),'Stage II');
  await p.getByLabel('Motorcycle photo',{exact:true}).setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=','base64')});
@@ -41,6 +44,8 @@ async function run(browser,options){
  await p.waitForFunction(()=>!document.querySelector('.garage-form')&&document.querySelectorAll('.garage-card').length===3);
  assert.equal(bikes.find(b=>b.id==='bike-1').mods,'Stage II');assert.equal(bikes.find(b=>b.id==='bike-1').shared,true);
  assert.equal(await p.getByRole('button',{name:'Replace photo'}).count(),2);
+ await p.evaluate(()=>location.hash='club-garage');await p.getByRole('heading',{name:'Club Garage'}).waitFor();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);
+ assert.equal(await p.locator('.garage-card').getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);assert.ok(await overflow());
  for(const card of await p.locator('.garage-card').all()){await card.locator('.garage-photo').scrollIntoViewIfNeeded();await card.locator('img').waitFor();assert.ok(await card.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0));}
  assert.equal(await p.getByRole('button',{name:'View photo'}).count(),0);
  await p.getByRole('searchbox').fill('not found');await p.getByText('No shared motorcycles found.').waitFor();
