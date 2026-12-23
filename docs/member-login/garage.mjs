@@ -29,3 +29,19 @@ export async function mountGarage(mount,club,api,stillActive){
  async function load(){try{const [r,mine]=await Promise.all([req(club?'club':'mine'),club?req('mine').catch(()=>null):Promise.resolve(null)]);if(!live())return;bikes=Array.isArray(r.bikes)?r.bikes:[];owned=new Map((Array.isArray(mine?.bikes)?mine.bikes:[]).map(b=>[b.id,b]));showList();}catch{if(live())mount.textContent='The private garage is temporarily unavailable. Refresh to try again.';}}
  await load();
 }
+
+/** A private, non-blocking dashboard nudge; never reads Club Garage or photo contents. */
+export async function mountGarageReminder(mount,api,stillActive){
+ const live=()=>mount.isConnected&&stillActive();
+ try{
+  const r=await api('/garage/mine');
+  if(!live())return;
+  if(!Array.isArray(r?.bikes))throw Error('Garage unavailable');
+  const bikes=r.bikes,missing=bikes.filter(b=>b?.hasPhoto!==true).length;
+  if(bikes.length&&missing===0){mount.dataset.state='complete';return;}
+  const empty=bikes.length===0;
+  mount.innerHTML='<style>.garage-reminder[hidden]{display:none!important}.garage-reminder{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:16px 18px;margin:0 0 18px;border:1px solid #915862;border-left:4px solid #b51e32;border-radius:10px;background:#161012;color:#fff}.garage-reminder h2{margin:0 0 5px!important;text-transform:none!important;font-size:18px!important;letter-spacing:0!important}.garage-reminder p{margin:0;color:#e4dfe0;font-size:14px}.garage-reminder button{flex:none;min-height:44px}@media(max-width:600px){.garage-reminder{align-items:stretch;flex-direction:column;gap:12px;padding:13px}.garage-reminder button{width:100%}}</style><div><h2>'+(empty?'Let’s see what you ride!':'Complete your motorcycle photos')+'</h2><p>'+(empty?'Add your motorcycle and upload a picture in My Garage. Choose whether to share it with the club.':missing+' of your '+bikes.length+' motorcycle'+(bikes.length===1?'':'s')+(missing===1?' is':' are')+' missing a photo. Add a picture to complete your garage.')+'</p></div><button type="button" class="primary">'+(empty?'Add my motorcycle':'Upload motorcycle photos')+'</button>';
+  mount.querySelector('button').onclick=()=>{if(live()){location.hash='garage';window.scrollTo(0,0);}};
+  mount.dataset.state=empty?'empty':'missing-photo';mount.hidden=false;
+ }catch{if(live())mount.dataset.state='unavailable';}
+}
