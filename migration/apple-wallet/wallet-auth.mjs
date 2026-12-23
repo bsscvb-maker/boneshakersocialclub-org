@@ -9,7 +9,7 @@ export function createFirebaseWalletAdapters({firebaseAuth,roster}){
       if(!match)return null;
       const claims=await firebaseAuth.verifyIdToken(match[1],true);
       if(typeof claims?.uid!=='string'||!claims.uid||typeof claims.email!=='string')return null;
-      const g=await roster.resolveGrant({uid:claims.uid,email:claims.email.toLowerCase(),emailVerified:claims.email_verified===true});
+      const g=await roster.resolveGrant({uid:claims.uid,email:claims.email.toLowerCase(),emailVerified:claims.email_verified===true},match[1]);
       if(!g||g.authorized!==true||g.active!==true||g.testAccount!==false||g.uid!==claims.uid||typeof g.memberKey!=='string'||!g.memberKey||g.memberKey.length>128)return null;
       // Accounts using the existing personal-username alias flow must be
       // independently and explicitly verified by the trusted roster gateway.
@@ -38,3 +38,4 @@ export function createPrivateRosterGateway({baseURL,serviceCredential,fetcher=fe
   }
   return {resolveGrant:identity=>read('/wallet/grant',identity),lookup:memberKey=>read('/wallet/lookup',{memberKey})};
 }
+

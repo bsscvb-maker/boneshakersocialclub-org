@@ -1,0 +1,13 @@
+# Private roster and portal integration — review only
+
+The official annual Google Sheets roster was identified and the current and upcoming annual tabs inspected read-only. The authorized tester's existing record was active in both years; a minimized projection of both records passed the mapping test. No personal data, roster file ID, account binding, tokens, or keys are included here. Existing Spark session request/response contract was traced from the Members Only page.
+
+## Private host configuration
+- Supply the private spreadsheet ID and Google access-token provider with spreadsheets.readonly scope. Restrict the service account to the official roster; no sharing changes were made.
+- Set the existing club Spark session endpoint and privately approved unique UID/login email/roster email/name/memberKey bindings. Use a persistent opaque memberKey per person; do not derive it from a row number. Scanning requires an explicitly authorized binding and a current Spark admin session. Verified email sign-in only for this pilot; shared aliases are not supported by this adapter.
+- Use createOfficialRosterAdapter as the roster dependency in prepareWalletRuntime. Runtime and website flags remain disabled. No public service or worker has been started, and no live roster data is stored in Git.
+- The year changes on January 1 in America/New_York. Renewals reflect official active row and same pass serial; this is not a dues charge. Missing or duplicate rows, changed schema, unavailable API, mismatched annual session, and uncertain status fail closed. Explicit inactive status or revoked binding voids a pass. Missing or ambiguous rows deny QR verification but do not automatically void an installed pass merely because data is unavailable.
+- Portal code mounts the download and admin verification controls after existing member authorization, including card flip. QR fragment is cleared from the address bar and never put in a query or persisted. Public control is disabled by default. Both browser modules and real host authorization must be tested privately before enabling any public flag.
+
+## Verification
+30 Node tests passed, including five official roster adapter tests, plus actual read-only 2026 and 2027 tester projection and syntax check of the edited Members Only module. Tests use synthetic Firebase and Spark responses; actual live host credentials and Firebase login round trip have not been configured or exercised. Desktop/mobile visual test could not run because the local Chromium executable was missing. Apple signing certificate, actual APNs notification, private hosted integration and physical iPhone installation remain outstanding. No club distribution or deployment permitted without explicit approval.
