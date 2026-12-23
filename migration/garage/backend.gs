@@ -12,17 +12,22 @@ function garageVerifiedWrite_(expected,write,read,trace){
  }
  if(trace)trace.code='GARAGE_WRITE_UNCONFIRMED';throw Error('Garage storage write could not be verified');
 }
-function garageOperation_(operation, data, context, trace) {
+// Select storage only on the server. The verified test gateway passes the
+// explicit test mode; no request field may choose a storage book.
+function garageStorageId_(cfg,mode='member'){
+  if(!['member','test'].includes(mode))throw Error('Unavailable');
+  const test=mode==='test',id=test?cfg.BSSC_GARAGE_TEST_BOOK:cfg.BSSC_GARAGE_BOOK;
+  if((test?cfg.BSSC_GARAGE_TEST_ENABLED:cfg.BSSC_GARAGE_ENABLED)!=='true'||!id)throw Error('Unavailable');
+  if(id===cfg.ROSTER_ID||id===cfg.GRANT_SHEET_ID||id===cfg.BSSC_AUDIT_BOOK||
+     (cfg.BSSC_GARAGE_TEST_BOOK&&cfg.BSSC_GARAGE_TEST_BOOK===cfg.BSSC_GARAGE_BOOK))throw Error('Unavailable');
+  return id;
+}
+function garageTestEnabled_(){try{garageStorageId_(PropertiesService.getScriptProperties().getProperties(),'test');return true;}catch(_){return false;}}
+function garageOperation_(operation, data, context, trace, mode='member') {
   if (!context || !context.uid || !context.activeMembers ||
       !Object.prototype.hasOwnProperty.call(context.activeMembers, context.uid)) throw Error('Unavailable');
-  const props=PropertiesService.getScriptProperties();
-  if(props.getProperty('BSSC_GARAGE_ENABLED')!=='true')throw Error('Unavailable');
-  const id=props.getProperty('BSSC_GARAGE_BOOK');
-  if(!id)throw Error('Unavailable');
-  // The existing read-only roster scope stays intact. The one additional
-  // drive.file scope permits writing the dedicated app-created file only.
-  const cfg=props.getProperties();
-  if(id===cfg.ROSTER_ID||id===cfg.GRANT_SHEET_ID)throw Error('Unavailable');
+  const cfg=PropertiesService.getScriptProperties().getProperties();
+  const id=garageStorageId_(cfg,mode);
   const lock=LockService.getScriptLock();if(trace){trace.stage='Garage storage read';trace.code='GARAGE_BUSY';}lock.waitLock(10000);if(trace)trace.code='GARAGE_STORAGE_READ';
   try {
     return garageDispatch_(operation,data,context,{trace,
@@ -78,4 +83,23 @@ function garageDispatch_(op,data,ctx,store) {
     photo=data.photo;if(trace){trace.photo=photo?(existing?.bike.hasPhoto?'Replaced':'Added'):'Removed';trace.fields.push('photo');trace.steps.push('Photo payload validated');}
   }
   record.hasPhoto=!!photo;stage('Garage storage write','GARAGE_WRITE_UNCONFIRMED');store.write(existing?.row||null,record,photo);return {bike:mine(record)};
+}
+
+// Must be called only after Firebase identity verification by the private gateway.
+function austinGarageOperation_(actor,operation,data){
+  verifyAustinTest_(actor,operation);
+  if(!['garageMine','garageClub','garageSave','garageDelete','garagePhoto','garageDecode','garageCatalog'].includes(operation)||!garageTestEnabled_())throw Error('Unavailable');
+  const trace=auditTrace_(),ctx={uid:actor.uid,activeMembers:{[actor.uid]:'Austin Test'}};
+  const result=garageOperation_(operation,data||{},ctx,trace,'test');
+  if(operation==='garageSave'&&trace.verified===true)result.persistenceVerified=true;
+  return {sparkReadOnly:true,testAccount:true,...result};
+}
+// Create one permanent, club-owned private book; do not change real storage.
+function garageTestStorageSetup(){
+  const p=PropertiesService.getScriptProperties();
+  if(p.getProperty('BSSC_GARAGE_TEST_BOOK'))throw Error('Test garage already configured');
+  const book=Sheets.Spreadsheets.create({properties:{title:'BSSC Austin Test — Isolated Motorcycle Garage'},sheets:[{properties:{title:'Garage',gridProperties:{rowCount:1001,columnCount:6}}}]});
+  Sheets.Spreadsheets.Values.update({values:[['id','record','photo1','photo2','photo3','photo4']]},book.spreadsheetId,'Garage!A1:F1',{valueInputOption:'RAW'});
+  p.setProperties({BSSC_GARAGE_TEST_BOOK:book.spreadsheetId,BSSC_GARAGE_TEST_ENABLED:'false'});
+  console.log('Private test garage created. Review sharing before enabling. URL: '+book.spreadsheetUrl);
 }

@@ -26,3 +26,16 @@ assert.throws(()=>box.sparkGarageContext_({uid:'alpha'},{uid:'beta',profile:rost
 console.log('PASS current roster/grant projection, unauthorized caller rejected');
 
 const expected=['id','record','/9j/abcd','','',''];let persisted=[],writes=0;const trace={steps:[]};assert.equal(box.garageVerifiedWrite_(expected,()=>{writes++;if(writes===2)persisted=expected.slice();},()=>persisted,trace),true);assert.equal(writes,2);assert.equal(trace.verified,true);assert.throws(()=>box.garageVerifiedWrite_(expected,()=>{},()=>['id','record','wrong'],{steps:[]}));const uncertain={steps:[]};assert.throws(()=>box.garageVerifiedWrite_(expected,()=>{throw Error('timeout');},()=>{throw Error('timeout');},uncertain));assert.equal(uncertain.code,'GARAGE_WRITE_UNCONFIRMED');console.log('PASS: read-back match, retry, mismatch, write failure and unknown persistence');
+
+// Storage boundaries: modes are explicit server-only values; a misconfigured
+// test book can never fall through to production or any other protected book.
+const config={BSSC_GARAGE_ENABLED:'true',BSSC_GARAGE_BOOK:'real-only',BSSC_GARAGE_TEST_ENABLED:'true',BSSC_GARAGE_TEST_BOOK:'test-only',ROSTER_ID:'roster',GRANT_SHEET_ID:'grants',BSSC_AUDIT_BOOK:'audit'};
+assert.equal(box.garageStorageId_(config),'real-only');assert.equal(box.garageStorageId_(config,'test'),'test-only');assert.throws(()=>box.garageStorageId_(config,'other'));
+for(const id of ['real-only','roster','grants','audit',''])assert.throws(()=>box.garageStorageId_({...config,BSSC_GARAGE_TEST_BOOK:id},'test'));
+assert.throws(()=>box.garageStorageId_({...config,BSSC_GARAGE_TEST_BOOK:'real-only'},'member'));
+assert.throws(()=>box.garageStorageId_({...config,BSSC_GARAGE_TEST_ENABLED:'false'},'test'));
+assert.equal(box.garageStorageId_({...config,BSSC_GARAGE_ENABLED:'false'},'test'),'test-only');
+const actor={uid:'qa-uid',email:'test@example.invalid',email_verified:true};let selectedMode;
+box.verifyAustinTest_=(a,operation)=>{if(a.uid!==actor.uid||a.email!==actor.email||a.email_verified!==true)throw Error('Denied');};
+box.PropertiesService={getScriptProperties:()=>({getProperties:()=>config})};box.auditTrace_=()=>({steps:[]});box.garageOperation_=(op,g,ctx,trace,mode)=>{selectedMode=mode;assert.equal(ctx.uid,actor.uid);assert.deepEqual(Object.keys(ctx.activeMembers),[actor.uid]);assert.equal(ctx.activeMembers[actor.uid],'Austin Test');trace.verified=true;return {bike:{id:'fixture'}};};
+assert.throws(()=>box.austinGarageOperation_({...actor,uid:'other'},'garageMine',{}));assert.throws(()=>box.austinGarageOperation_({...actor,email_verified:false},'garageMine',{}));assert.throws(()=>box.austinGarageOperation_(actor,'adminAccounts',{}));assert.equal(box.austinGarageOperation_(actor,'garageSave',{mode:'member',book:'real-only'}).persistenceVerified,true);assert.equal(selectedMode,'test');console.log('PASS permanent QA garage storage isolation, protected book collisions, verified test identity, no cross-mode access');
