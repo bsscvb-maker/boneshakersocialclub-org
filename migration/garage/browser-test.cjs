@@ -2,6 +2,7 @@ const {chromium,webkit,devices}=require('playwright'),assert=require('node:asser
 const base='http://127.0.0.1:8765/member-login/';
 async function run(browser,options){
  const c=await browser.newContext(options);let enabled=true,n=2;
+ const photos={};
  let bikes=[{id:'bike-1',year:2023,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK',engine:'114',mods:'Stage II',shared:true,hasPhoto:false},{id:'bike-2',year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',shared:false,hasPhoto:false}];
  const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
  await c.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':authModule}));
@@ -12,17 +13,19 @@ async function run(browser,options){
  else if(o==='garageClub')data.bikes=bikes.filter(x=>x.shared).map(({mods,mileage,...x})=>({...x,owner:'Pilot Rider'}));
  else if(o==='garageDecode'){assert.equal(g.vin,'1HD1KED11PB123456');data.bike={year:2023,make:'Harley-Davidson',model:'Road Glide Limited'};}
  else if(o==='garageCatalog')data.options=['Road Glide Limited','Street Glide'];
- else if(o==='garageSave'){assert.ok(!('vin' in g.bike));const x={...g.bike,id:g.id||'bike-'+(++n),hasPhoto:!!g.photo};bikes=bikes.filter(y=>y.id!==x.id);bikes.push(x);data.bike=x;}
+ else if(o==='garageSave'){assert.ok(!('vin' in g.bike));const x={...g.bike,id:g.id||'bike-'+(++n),hasPhoto:!!g.photo};if(g.photo!==undefined){assert.match(g.photo,/^\/9j\//);photos[x.id]=g.photo;}else x.hasPhoto=!!photos[x.id];bikes=bikes.filter(y=>y.id!==x.id);bikes.push(x);data.bike=x;}
+ else if(o==='garagePhoto')data.photo=photos[g.id];
  else if(o==='garageDelete'){bikes=bikes.filter(x=>x.id!==g.id);data.deleted=true;}
+ else if(o==='memberDirectory')data.members=[];
  else if(o==='duesHistory'||o==='financialHistory')data.financialHistory={currency:'USD',payments:[],donations:[],merchandise:[]};
  else throw Error(o);
  return r.fulfill({json:{ok:true,data},headers:{'access-control-allow-origin':'*'}});});
- const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(base+'#garage');await p.getByRole('heading',{name:'My Garage'}).waitFor();await p.getByRole('heading',{name:'2023 Harley-Davidson Road Glide Limited'}).waitFor();assert.equal(await p.locator('.garage-card').count(),2);
+ const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(base);await p.locator('.cockpit-v3').waitFor();await p.evaluate(()=>location.hash='garage');await p.getByRole('heading',{name:'My Garage'}).waitFor();await p.getByRole('heading',{name:'2023 Harley-Davidson Road Glide Limited'}).waitFor();assert.equal(await p.locator('.garage-card').count(),2);
  const overflow=()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);assert.ok(await overflow());
  await p.getByRole('button',{name:'+ Add motorcycle'}).click();await p.getByLabel('VIN (optional)').fill('1HD1KED11PB123456');await p.getByRole('button',{name:'Decode VIN'}).click();await p.waitForFunction(()=>document.querySelector('input[name=model]').value==='Road Glide Limited');assert.equal(await p.locator('input[name=vin]').inputValue(),'');
  await p.getByRole('button',{name:'Find makes / models'}).click();await p.waitForFunction(()=>document.querySelector('#garage-model-options').children.length===2);
- await p.getByLabel('Color',{exact:true}).fill('Blue');await p.getByLabel('Share this motorcycle and photo with active club members (mileage and notes stay private)').check();assert.ok(await overflow());
- await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);
+ await p.getByLabel('Color',{exact:true}).fill('Blue');await p.locator('input[name=photo]').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=','base64')});await p.getByLabel('Share this motorcycle and photo with active club members (mileage and notes stay private)').check();assert.ok(await overflow());
+ await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);await p.getByRole('button',{name:'View photo'}).click();await p.locator('.garage-photo img').waitFor();
  await p.evaluate(()=>location.hash='club-garage');await p.getByRole('heading',{name:'Club Garage'}).waitFor();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===2);assert.ok(await overflow());
  await p.getByRole('searchbox').fill('not found');await p.getByText('No shared motorcycles found.').waitFor();
  await p.evaluate(()=>location.hash='garage');await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);await p.getByRole('button',{name:'Edit motorcycle'}).last().click();await p.getByLabel('Share this motorcycle and photo with active club members (mileage and notes stay private)').uncheck();await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3&&!document.querySelector('.garage-form'));
