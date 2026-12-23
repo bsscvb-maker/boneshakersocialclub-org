@@ -14,6 +14,7 @@ async function run(browser,options){
  else if(o==='garageCatalog')data.options=['Road Glide Limited','Street Glide'];
  else if(o==='garageSave'){assert.ok(!('vin' in g.bike));const x={...g.bike,id:g.id||'bike-'+(++n),hasPhoto:!!g.photo};bikes=bikes.filter(y=>y.id!==x.id);bikes.push(x);data.bike=x;}
  else if(o==='garageDelete'){bikes=bikes.filter(x=>x.id!==g.id);data.deleted=true;}
+ else if(o==='duesHistory'||o==='financialHistory')data.financialHistory={currency:'USD',payments:[],donations:[],merchandise:[]};
  else throw Error(o);
  return r.fulfill({json:{ok:true,data},headers:{'access-control-allow-origin':'*'}});});
  const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(base+'#garage');await p.getByRole('heading',{name:'My Garage'}).waitFor();await p.getByRole('heading',{name:'2023 Harley-Davidson Road Glide Limited'}).waitFor();assert.equal(await p.locator('.garage-card').count(),2);
