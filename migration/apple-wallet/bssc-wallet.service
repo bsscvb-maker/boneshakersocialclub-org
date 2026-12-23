@@ -1,0 +1,22 @@
+# Example only. Do not install or enable before host and release approval.
+[Unit]
+Description=BSSC Wallet membership service
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+User=bssc-wallet
+Group=bssc-wallet
+WorkingDirectory=/opt/bssc-wallet
+Environment=BSSC_WALLET_RELEASE_APPROVED=NO
+Environment=BSSC_WALLET_PRIVATE_CONFIG=/etc/bssc-wallet/private.json
+ExecStart=/usr/bin/node /opt/bssc-wallet/wallet-daemon.mjs
+Restart=no
+StateDirectory=bssc-wallet
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+[Install]
+WantedBy=multi-user.target
