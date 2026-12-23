@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const box={};vm.createContext(box);vm.runInContext(fs.readFileSync(__dirname+'/backend.gs','utf8'),box);
+let rows=[],n=0,decoded=0;const store={rows:()=>rows,photo:r=>rows.find(x=>x.row===r).photo,write:(row,bike,photo)=>{if(row)rows=rows.map(x=>x.row===row?{row,id:bike.id,bike,photo}:x);else rows.push({row:++n,id:bike.id,bike,photo});},remove:r=>rows=rows.filter(x=>x.row!==r),uuid:()=>('sample-'+(n+1)),decode:()=>{decoded++;return {VehicleType:'MOTORCYCLE',Make:'HARLEY-DAVIDSON',Model:'Touring',ModelYear:'2023',ErrorCode:'0',EngineCylinders:'2'};},catalog:()=>['Touring']};
+const members={alpha:'Pilot Rider',beta:'Other Rider'},a={uid:'alpha',activeMembers:members},b={uid:'beta',activeMembers:members};
+const run=(op,data={},ctx=a)=>JSON.parse(JSON.stringify(box.garageDispatch_(op,data,ctx,store)));
+const one=run('garageSave',{bike:{year:2023,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK',engine:'114',mods:'Stage II',mileage:'10000',shared:true,owner:'beta',vin:'NOT-STORED'},photo:'/9j/abcd'}).bike;
+const two=run('garageSave',{bike:{year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',primary:true,shared:false}}).bike;
+assert.equal(run('garageMine').bikes.length,2);assert.equal(run('garageMine',{},b).bikes.length,0);
+const club=run('garageClub',{},b).bikes;assert.equal(club.length,1);assert.equal(club[0].owner,'Pilot Rider');assert.ok(!('mileage' in club[0])&&!('mods' in club[0])&&!('vin' in club[0]));assert.equal(run('garagePhoto',{id:one.id},b).photo,'/9j/abcd');
+assert.throws(()=>run('garagePhoto',{id:two.id},b));assert.throws(()=>run('garageDelete',{id:one.id},b));assert.throws(()=>run('garageSave',{id:one.id,bike:{year:2023,make:'X',model:'Y'}},b));assert.throws(()=>run('garageMine',{},null));
+assert.throws(()=>run('garageSave',{bike:{year:2023,make:'X',model:'Y'},photo:'<svg>'}));assert.throws(()=>run('garageDecode',{vin:'bad'}));assert.equal(decoded,0);
+assert.equal(run('garageDecode',{vin:'1HD1KED11PB123456'}).bike.year,2023);assert.equal(decoded,1);assert.ok(!JSON.stringify(rows).includes('NOT-STORED'));assert.equal(run('garageCatalog',{year:2023,make:'Harley'}).options.length,1);
+run('garageSave',{id:one.id,bike:{...one,shared:false}});assert.equal(run('garageClub',{},b).bikes.length,0);assert.throws(()=>run('garagePhoto',{id:one.id},b));
+run('garageSave',{id:one.id,bike:{...one,shared:true}});assert.equal(run('garageClub',{}, {...b,activeMembers:{beta:'Other Rider'}}).bikes.length,0);
+run('garageDelete',{id:two.id});assert.equal(run('garageMine').bikes.length,1);console.log('PASS ownership, sharing, inactive membership, VIN, photo validation, delete, two-bike fixture');
+// Confirm a real owner name cannot be supplied by the requesting browser.
+vm.runInContext(fs.readFileSync(__dirname+'/spark-integration.gs','utf8'),box);
+box.nameKey=x=>String(x).toLowerCase();box.normalizeEmail=x=>String(x).trim().toLowerCase();box.safe_=f=>{try{return f()}catch{return null;}};
+box.resolveRoster=(rows,email)=>{const p=rows.find(x=>x.email===email&&x.status==='Active');if(!p)throw Error('No active match');return p;};
+box.rolloverGrant_=(rows,actor)=>{if(!rows.some(x=>x.uid===actor.uid&&x.email===actor.email&&x.enabled))throw Error('No grant');return {enabled:true};};box.verifyGrant=(a,g,p)=>({uid:a.uid,profile:p});
+const roster=[{email:'a@example.invalid',status:'Active',firstName:'Pilot',lastName:'A'},{email:'b@example.invalid',status:'Active',firstName:'Pilot',lastName:'B'}],grants=[{email:'a@example.invalid',uid:'alpha',enabled:true},{email:'b@example.invalid',uid:'beta',enabled:true}];
+const context=box.sparkGarageContext_({uid:'alpha',email:'a@example.invalid'},{uid:'alpha',profile:roster[0]},roster,grants,'2026');
+assert.equal(context.resolveOwner({owner:'beta',ownerIdentity:{email:'b@example.invalid',shared:false}}),'Pilot B');
+grants[1].enabled=false;assert.equal(context.resolveOwner({owner:'beta',ownerIdentity:{email:'b@example.invalid',shared:false}}),'');
+assert.throws(()=>box.sparkGarageContext_({uid:'alpha'},{uid:'beta',profile:roster[0]},roster,grants,'2026'));
+console.log('PASS current roster/grant projection, unauthorized caller rejected');

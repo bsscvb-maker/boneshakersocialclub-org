@@ -26,6 +26,8 @@ jobs:
         run: |
           python3 -m http.server 8765 --directory docs > /tmp/bssc-member-server.log 2>&1 &
           for attempt in {1..10}; do curl -fsS http://127.0.0.1:8765/member-login/ >/dev/null && break; sleep 1; done
+          node migration/garage/security-test.cjs
+          node migration/garage/browser-test.cjs
           node migration/member-history/test.cjs
           node migration/member-history/preview-test.cjs
           node migration/check-member-ignition.cjs
