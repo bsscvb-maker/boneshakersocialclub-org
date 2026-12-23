@@ -2,7 +2,17 @@
 // existing token-verifying member gateway with server-derived identity/roster.
 // Set BSSC_GARAGE_BOOK to a dedicated private spreadsheet after ACL verification.
 // Create sheet Garage, header: id, record, photo1, photo2, photo3, photo4.
-function garageOperation_(operation, data, context) {
+function garageVerifiedWrite_(expected,write,read,trace){
+ for(let attempt=0;attempt<2;attempt++){
+  if(trace){trace.stage='Garage storage write';trace.steps.push(attempt?'Storage write retried':'Storage write attempted');}
+  try{write();}catch(_){}
+  if(trace)trace.stage='Garage read-back verification';
+  try{const got=read();if(got[0]===expected[0]&&got[1]===expected[1]&&got.slice(2,6).join('')===expected.slice(2,6).join('')){if(trace){trace.verified=true;trace.steps.push('Storage read-back matched');}return true;}}catch(_){}
+  if(trace)trace.steps.push('Storage read-back did not match');
+ }
+ if(trace)trace.code='GARAGE_WRITE_UNCONFIRMED';throw Error('Garage storage write could not be verified');
+}
+function garageOperation_(operation, data, context, trace) {
   if (!context || !context.uid || !context.activeMembers ||
       !Object.prototype.hasOwnProperty.call(context.activeMembers, context.uid)) throw Error('Unavailable');
   const props=PropertiesService.getScriptProperties();
@@ -13,12 +23,12 @@ function garageOperation_(operation, data, context) {
   // drive.file scope permits writing the dedicated app-created file only.
   const cfg=props.getProperties();
   if(id===cfg.ROSTER_ID||id===cfg.GRANT_SHEET_ID)throw Error('Unavailable');
-  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  const lock=LockService.getScriptLock();if(trace){trace.stage='Garage storage read';trace.code='GARAGE_BUSY';}lock.waitLock(10000);if(trace)trace.code='GARAGE_STORAGE_READ';
   try {
-    return garageDispatch_(operation,data,context,{
+    return garageDispatch_(operation,data,context,{trace,
       rows:()=>{const v=Sheets.Spreadsheets.Values.get(id,'Garage!A2:B1001').values||[];return v.flatMap((r,i)=>{if(!r.length)return [];if(r.length!==2||!r[0]||!r[1])throw Error('Unavailable');const bike=JSON.parse(r[1]);if(bike.id!==r[0])throw Error('Unavailable');return [{row:i+2,id:r[0],bike}];});},
       photo:r=>(Sheets.Spreadsheets.Values.get(id,'Garage!C'+r+':F'+r).values||[[]])[0].join(''),
-      write:(row,bike,photo)=>{const chunks=photo.match(/.{1,40000}/g)||[];while(chunks.length<4)chunks.push('');if(!row){const v=Sheets.Spreadsheets.Values.get(id,'Garage!A2:A1001').values||[];let i=v.findIndex(r=>!r.length);if(i<0)i=v.length;row=i+2;}if(row>1001)throw Error('Garage capacity reached');Sheets.Spreadsheets.Values.update({values:[[bike.id,JSON.stringify(bike),...chunks]]},id,'Garage!A'+row+':F'+row,{valueInputOption:'RAW'});},
+      write:(row,bike,photo)=>{const chunks=photo.match(/.{1,40000}/g)||[];while(chunks.length<4)chunks.push('');if(!row){const v=Sheets.Spreadsheets.Values.get(id,'Garage!A2:A1001').values||[];let i=v.findIndex(r=>!r.length);if(i<0)i=v.length;row=i+2;}if(row>1001)throw Error('Garage capacity reached');const values=[bike.id,JSON.stringify(bike),...chunks],range='Garage!A'+row+':F'+row;return garageVerifiedWrite_(values,()=>Sheets.Spreadsheets.Values.update({values:[values]},id,range,{valueInputOption:'RAW'}),()=>((Sheets.Spreadsheets.Values.get(id,range,{valueRenderOption:'UNFORMATTED_VALUE'}).values||[[]])[0]),trace);},
       remove:r=>Sheets.Spreadsheets.Values.clear({},id,'Garage!A'+r+':F'+r),uuid:()=>Utilities.getUuid(),
       decode:vin=>{const cache=CacheService.getScriptCache(),key='garage-decode-'+context.uid;if(cache.get(key))throw Error('Wait a few seconds before trying again');cache.put(key,'1',5);
         const response=UrlFetchApp.fetch('https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/'+encodeURIComponent(vin)+'?format=json',{muteHttpExceptions:true});
@@ -32,7 +42,7 @@ function garageOperation_(operation, data, context) {
   } finally {lock.releaseLock();}
 }
 function garageDispatch_(op,data,ctx,store) {
-  data=data||{};
+  data=data||{};const trace=store.trace;const stage=(s,c)=>{if(trace){trace.stage=s;trace.code=c;}};
   const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
   if(!ctx||!ctx.uid||!ctx.activeMembers||!own(ctx.activeMembers,ctx.uid))throw Error('Unavailable');
   const s=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -42,28 +52,30 @@ function garageDispatch_(op,data,ctx,store) {
   const publicBike=b=>({id:b.id,year:b.year,make:b.make,model:b.model,code:b.code,style:b.style,engine:b.engine,cylinders:b.cylinders,color:b.color,nickname:b.nickname,primary:b.primary,hasPhoto:b.hasPhoto,owner:ownerName(b)});
   const mine=b=>({...publicBike(b),mileage:b.mileage,mods:b.mods,shared:b.shared});
   if(op==='garageDecode') {
-    const vin=s(data.vin,30).toUpperCase();if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))throw Error('Invalid VIN');
-    const r=store.decode(vin);if(!r||!/^motorcycle$/i.test(r.VehicleType||'')||!r.Make||!r.Model||!year(r.ModelYear)||String(r.ErrorCode||'').split(',').map(x=>x.trim()).some(x=>['1','2','3','4','5','6','7','8','9','10','11','12','13','14'].includes(x)))throw Error('Motorcycle could not be verified; enter details manually.');
-    return {bike:{year:year(r.ModelYear),make:s(r.Make,100),model:s(r.Model,120),code:s(r.Trim,80),style:s(r.BodyClass,100),engine:r.DisplacementCC?Math.round(Number(r.DisplacementCC))+' cc':'',cylinders:s(r.EngineCylinders,12)}};
+    stage('VIN lookup','VIN_INVALID');const vin=s(data.vin,30).toUpperCase();if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))throw Error('Invalid VIN');
+    stage('VIN lookup','VIN_LOOKUP_FAILED');const r=store.decode(vin);if(!r||!/^motorcycle$/i.test(r.VehicleType||'')||!r.Make||!r.Model||!year(r.ModelYear)||String(r.ErrorCode||'').split(',').map(x=>x.trim()).some(x=>['1','2','3','4','5','6','7','8','9','10','11','12','13','14'].includes(x)))throw Error('Motorcycle could not be verified; enter details manually.');
+    if(trace)trace.steps.push('VIN lookup completed');return {bike:{year:year(r.ModelYear),make:s(r.Make,100),model:s(r.Model,120),code:s(r.Trim,80),style:s(r.BodyClass,100),engine:r.DisplacementCC?Math.round(Number(r.DisplacementCC))+' cc':'',cylinders:s(r.EngineCylinders,12)}};
   }
   if(op==='garageCatalog') {const make=s(data.make,100),y=year(data.year);if(make&&!y)throw Error('Choose a year');return {options:store.catalog(y||0,make)};}
-  const rows=store.rows(),mineRows=rows.filter(x=>x.bike.owner===ctx.uid);
+  stage('Garage storage read','GARAGE_STORAGE_READ');const rows=store.rows(),mineRows=rows.filter(x=>x.bike.owner===ctx.uid);
   const visible=x=>x.bike.owner===ctx.uid||(x.bike.shared===true&&!!ownerName(x.bike));
   if(op==='garageMine')return {bikes:mineRows.map(x=>mine(x.bike))};
   if(op==='garageClub')return {bikes:rows.filter(x=>x.bike.shared===true&&!!ownerName(x.bike)).map(x=>publicBike(x.bike))};
   const existing=rows.find(x=>x.id===data.id);
-  if(op==='garagePhoto'){if(!existing||!visible(existing)||!existing.bike.hasPhoto)throw Error('Unavailable');return {photo:store.photo(existing.row)};}
-  if(op==='garageDelete'){if(!existing||existing.bike.owner!==ctx.uid)throw Error('Unavailable');store.remove(existing.row);return {deleted:true};}
+  if(op==='garagePhoto'){stage('Garage photo read','GARAGE_ACCESS');if(!existing||!visible(existing)||!existing.bike.hasPhoto)throw Error('Unavailable');stage('Garage photo read','GARAGE_STORAGE_READ');const photo=store.photo(existing.row);if(!/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo))throw Error('Photo unavailable');if(trace)trace.steps.push('Photo read completed');return {photo};}
+  if(op==='garageDelete'){stage('Garage validation','GARAGE_ACCESS');if(!existing||existing.bike.owner!==ctx.uid)throw Error('Unavailable');store.remove(existing.row);return {deleted:true};}
   if(op!=='garageSave')throw Error('Unavailable');
-  if(data.id&&(!existing||existing.bike.owner!==ctx.uid))throw Error('Unavailable');
+  stage('Garage validation','GARAGE_ACCESS');if(data.id&&(!existing||existing.bike.owner!==ctx.uid))throw Error('Unavailable');
   if(!existing&&mineRows.length>=20)throw Error('Garage limit reached');
   if(!existing&&rows.length>=1000)throw Error('Garage capacity reached');
-  const b=data.bike||{},record={id:existing?existing.id:store.uuid(),owner:ctx.uid,ownerIdentity:ctx.ownerIdentity||null,year:year(b.year),make:s(b.make,100),model:s(b.model,120),code:s(b.code,80),style:s(b.style,100),engine:s(b.engine,80),cylinders:s(b.cylinders,12),color:s(b.color,80),nickname:s(b.nickname,80),mileage:s(b.mileage,20),mods:s(b.mods,600),primary:b.primary===true,shared:b.shared===true};
+  stage('Garage validation','GARAGE_VALIDATION');const b=data.bike||{},record={id:existing?existing.id:store.uuid(),owner:ctx.uid,ownerIdentity:ctx.ownerIdentity||null,year:year(b.year),make:s(b.make,100),model:s(b.model,120),code:s(b.code,80),style:s(b.style,100),engine:s(b.engine,80),cylinders:s(b.cylinders,12),color:s(b.color,80),nickname:s(b.nickname,80),mileage:s(b.mileage,20),mods:s(b.mods,600),primary:b.primary===true,shared:b.shared===true};
   if(!record.year||!record.make||!record.model||record.mileage&&!/^\d{1,8}$/.test(record.mileage))throw Error('Invalid motorcycle details');
-  let photo=existing&&existing.bike.hasPhoto?store.photo(existing.row):'';
+  if(trace){trace.steps.push('Motorcycle details validated');trace.recordId=record.id;trace.fields=['year','make','model','code','style','engine','cylinders','color','nickname','mileage','mods','primary','shared'].filter(k=>!existing||existing.bike[k]!==record[k]);}
+  let photo='';if(data.photo===undefined&&existing&&existing.bike.hasPhoto){stage('Garage storage read','GARAGE_STORAGE_READ');photo=store.photo(existing.row);if(!/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo))throw Error('Existing photo unavailable');if(trace){trace.photo='Retained';trace.steps.push('Existing photo retained');}}
+  stage('Garage validation','GARAGE_VALIDATION');
   if(data.photo!==undefined) {
     if(typeof data.photo!=='string'||data.photo.length>150000||(data.photo&&!/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(data.photo)))throw Error('Invalid JPEG');
-    photo=data.photo;
+    photo=data.photo;if(trace){trace.photo=photo?(existing?.bike.hasPhoto?'Replaced':'Added'):'Removed';trace.fields.push('photo');trace.steps.push('Photo payload validated');}
   }
-  record.hasPhoto=!!photo;store.write(existing?.row||null,record,photo);return {bike:mine(record)};
+  record.hasPhoto=!!photo;stage('Garage storage write','GARAGE_WRITE_UNCONFIRMED');store.write(existing?.row||null,record,photo);return {bike:mine(record)};
 }
