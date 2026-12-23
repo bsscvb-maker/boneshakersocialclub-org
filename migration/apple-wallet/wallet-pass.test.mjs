@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {makePass,manifestFor,signPass} from './wallet-pass.mjs';
+const args={profile:{firstName:'Sample',lastName:'Rider',roadName:'Demo',status:'Active',year:2027,membershipType:'General',currentOffice:'',memberSince:'2024'},serial:'synthetic_opaque_serial_000001',passTypeIdentifier:'pass.org.example.bssc.test',teamIdentifier:'DEMO123456'};
+test('generic pass maps authorized roster fields and omits unknown fields',()=>{const p=makePass(args);assert.equal(p.generic.primaryFields[0].value,'Sample Rider');assert.equal(p.generic.auxiliaryFields[0].value,'2027');assert.equal(p.generic.auxiliaryFields[1].value,'General member');assert.equal(p.generic.secondaryFields.length,1);assert.ok(!p.barcodes);assert.ok(!p.expirationDate);assert.ok(!p.generic.backFields.some(f=>f.key==='number'));});
+test('denies inactive or missing roster',()=>{for(const status of ['Suspended','Inactive','',undefined]) assert.throws(()=>makePass({...args,profile:{...args.profile,status}}));assert.throws(()=>makePass({...args,profile:null}));});
+test('rejects client-like serial and missing identifiers',()=>{assert.throws(()=>makePass({...args,serial:'123'}));assert.throws(()=>makePass({...args,teamIdentifier:''}));});
+test('QR only uses opaque verification token',()=>{const p=makePass({...args,verificationToken:'test_opaque_verification_token_01'});assert.match(p.barcodes[0].message,/verify-member\/#t=/);assert.ok(!p.barcodes[0].message.includes('Sample'));assert.throws(()=>makePass({...args,verificationToken:'person@example.com'}));});
+test('manifest hashes exact bytes',()=>{assert.deepEqual(manifestFor({'pass.json':Buffer.from('abc')}),{'pass.json':'a9993e364706816aba3e25717850c26c9cd0d89d'});});
+test('signing is disabled by default and fails closed without credentials',async()=>{await assert.rejects(signPass({pass:makePass(args)}),/disabled/);await assert.rejects(signPass({pass:makePass(args),enabled:true}),/credentials/);});
