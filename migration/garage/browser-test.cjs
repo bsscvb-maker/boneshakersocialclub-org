@@ -4,7 +4,7 @@ async function checkAntiqueRule(){const {antiqueAgeQualified:q}=await import('..
 async function run(browser,options){
  const c=await browser.newContext(options);let enabled=true,n=2,many=false;
  const photos={};
- let bikes=[{id:'bike-1',year:2023,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK',engine:'114',mods:'Stage II',shared:true,hasPhoto:false},{id:'bike-2',year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',shared:false,hasPhoto:false}];
+ let bikes=[{id:'bike-1',year:2023,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK',engine:'114',color:'Black',cylinders:'2',nickname:'Road King',mods:'Stage II',shared:true,hasPhoto:false},{id:'bike-2',year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',shared:false,hasPhoto:false}];
  const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
  await c.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':authModule}));
  await c.route('https://boneshakerssocialclub.org/**',r=>r.abort());
@@ -36,6 +36,9 @@ async function run(browser,options){
  assert.match(await otherCard.locator('.garage-antique').innerText(),/1976/);assert.equal(await otherCard.getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);
  assert.ok(await otherCard.locator('.garage-antique').evaluate(b=>{const m=b.closest('.garage-media'),r=b.getBoundingClientRect(),p=m.getBoundingClientRect();return getComputedStyle(b).position==='absolute'&&r.top>=p.top&&r.right<=p.right&&r.bottom<=p.bottom&&Math.abs(p.right-r.right-r.top+p.top)<2;}));
  assert.equal(await otherCard.locator('img').evaluate(img=>getComputedStyle(img).objectFit),'contain');
+ await otherCard.locator('.garage-photo img').click();const details=p.locator('.garage-detail-dialog');await details.waitFor({state:'visible'});assert.match(await details.innerText(),/1976 Honda CB750/);assert.match(await details.innerText(),/1976/);await details.locator('img').waitFor();assert.equal(await details.locator('img').evaluate(img=>getComputedStyle(img).objectFit),'contain');assert.ok(await details.evaluate(d=>{const r=d.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;}));assert.equal(await details.getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);await details.getByRole('button',{name:'Close motorcycle details'}).click();await details.waitFor({state:'detached'});
+ await ownCard.getByRole('button',{name:/View details:/}).click();await details.waitFor({state:'visible'});assert.match(await details.innerText(),/Black/);assert.match(await details.innerText(),/Road King/);assert.match(await details.innerText(),/No photo/);assert.doesNotMatch(await details.innerText(),/Stage II|VIN|Mileage|Modifications/);await p.keyboard.press('Escape');await details.waitFor({state:'detached'});
+ 
  await p.getByRole('button',{name:'Manage My Garage'}).click();await p.getByRole('heading',{name:'My Garage'}).waitFor();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);
  await ownCard.getByRole('button',{name:'Upload photo'}).click();
  assert.equal(await p.getByLabel('Modifications / notes (private)').inputValue(),'Stage II');
