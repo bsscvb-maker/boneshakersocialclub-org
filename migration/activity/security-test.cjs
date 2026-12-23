@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const properties={BSSC_AUDIT_ENABLED:'true',BSSC_AUDIT_BOOK:'private-test',BSSC_AUDIT_OWNER_UID:'owner',BSSC_AUDIT_OWNER_EMAIL:'owner@example.invalid',BSSC_AUDIT_STARTED:'2026-12-23T00:00:00Z'},rows=[],cache=new Map();
+const nameKey=x=>String(x??'').trim().toLowerCase();
+const context={nameKey,normalizeEmail:nameKey,PropertiesService:{getScriptProperties:()=>({getProperty:k=>properties[k]})},CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v)})},Utilities:{formatDate:d=>d.toISOString().slice(0,10)},Sheets:{Spreadsheets:{Values:{append:({values})=>rows.push(...values),get:()=>({values:rows})}}},console:{warn:()=>{}}};
+vm.createContext(context);vm.runInContext(fs.readFileSync(__dirname+'/backend.gs','utf8'),context);
+const owner={uid:'owner',email:'owner@example.invalid'},member={uid:'member',email:'member@example.invalid'},admin={uid:'other-admin',email:'admin@example.invalid'};
+const allow=(actor,role='member')=>({uid:actor.uid,role,profile:{firstName:'Synthetic',lastName:actor.uid,status:'Active'}});
+const roster=[['Status','First Name','Last Name'],['Active','Synthetic','member'],['Suspended','Synthetic','inactive']];
+assert.equal(context.auditOwner_(owner,allow(owner,'admin')),true);
+for(const [actor,a] of [[member,allow(member)],[admin,allow(admin,'admin')],[{...owner,shared:true},allow(owner,'admin')],[{...owner,email:'wrong@example.invalid'},allow(owner,'admin')],[owner,{...allow(owner,'admin'),profile:{status:'Inactive'}}],[member,allow(owner,'admin')]]){assert.equal(context.auditOwner_(actor,a),false);assert.throws(()=>context.auditReport_(actor,a,roster));}
+context.auditEvent_({audit:{event:'page',page:'club-garage'}},member,allow(member));context.auditEvent_({audit:{event:'page',page:'club-garage'}},member,allow(member));assert.equal(rows.length,1);
+assert.throws(()=>context.auditEvent_({audit:{event:'page',page:'secret'}},member,allow(member)));assert.throws(()=>context.auditEvent_({audit:{event:'page',page:'profile',uid:'owner'}},member,allow(member)));
+context.auditSuccess_({operation:'garageSave',garage:{id:'test',photo:'private base64',bike:{mods:'secret'}}},member,allow(member),{ok:true});assert.equal(rows.length,3);assert.ok(!JSON.stringify(rows).includes('secret')&&!JSON.stringify(rows).includes('private base64'));
+context.auditSuccess_({operation:'garageDelete'},member,allow(member),{ok:false});assert.equal(rows.length,3);
+context.auditDenied_({operation:'auditReport'},member,allow(member));assert.equal(rows.length,4);
+const report=context.auditReport_(owner,allow(owner,'admin'),roster);assert.equal(report.events.length,4);assert.equal(report.roster.length,1);assert.ok(!JSON.stringify(report).includes('owner@example.invalid'));properties.BSSC_AUDIT_ENABLED='false';assert.throws(()=>context.auditReport_(owner,allow(owner,'admin'),roster));context.auditRecord_(member,allow(member),'Activity','Dashboard','Opened section');assert.equal(rows.length,4);console.log('PASS: exact owner, other admin/member/inactive/shared denied, allowlisted events, no private payload, successful transactions, denied security event, disabled feature');
