@@ -2,7 +2,7 @@ const {chromium,webkit,devices}=require('playwright'),assert=require('node:asser
 const base='http://127.0.0.1:8765/member-login/';
 async function checkAntiqueRule(){const {antiqueAgeQualified:q}=await import('../../docs/member-login/garage.mjs');assert.equal(q(1976,2026),true);assert.equal(q('2000',2026),true);assert.equal(q(2001,2026),true);assert.equal(q(2002,2026),false);assert.equal(q(2002,2027),true);assert.equal(q(2023,2026),false);for(const invalid of ['',null,undefined,76,'unknown',2000.5,3000])assert.equal(q(invalid,2026),false);}
 async function run(browser,options){
- const c=await browser.newContext(options);let enabled=true,n=2;
+ const c=await browser.newContext(options);let enabled=true,n=2,many=false;
  const photos={};
  let bikes=[{id:'bike-1',year:2023,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK',engine:'114',mods:'Stage II',shared:true,hasPhoto:false},{id:'bike-2',year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',shared:false,hasPhoto:false}];
  const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
@@ -11,7 +11,7 @@ async function run(browser,options){
  await c.route('https://script.google.com/**',async r=>{let b=r.request().postDataJSON(),o=b.operation,g=b.garage||{},data={sparkReadOnly:true};assert.equal(b.idToken,'synthetic-token');
  if(o==='session')Object.assign(data,{garageEnabled:enabled,role:'member',profile:{firstName:'Pilot',lastName:'Rider',year:2026,status:'Active'},attendance:[]});
  else if(o==='garageMine')data.bikes=bikes;
- else if(o==='garageClub')data.bikes=[...bikes.filter(x=>x.shared).map(({mods,mileage,...x})=>({...x,owner:'Pilot Rider'})),{id:'other-rider-bike',year:1976,make:'Honda',model:'CB750',owner:'Pilot Rider',hasPhoto:true}];
+ else if(o==='garageClub')data.bikes=[...bikes.filter(x=>x.shared).map(({mods,mileage,...x})=>({...x,owner:'Pilot Rider'})),{id:'other-rider-bike',year:1976,make:'Honda',model:'CB750',owner:'Pilot Rider',hasPhoto:true},...(many?Array.from({length:24},(_,i)=>({id:'long-list-'+i,year:2020,make:'Honda',model:'CB500 '+i,owner:'Other member',hasPhoto:false})):[])];
  else if(o==='garageDecode'){assert.equal(g.vin,'1HD1KED11PB123456');data.bike={year:2023,make:'Harley-Davidson',model:'Road Glide Limited'};}
  else if(o==='garageCatalog')data.options=['Road Glide Limited','Street Glide'];
  else if(o==='garageSave'){assert.ok(!('vin' in g.bike));const x={...g.bike,id:g.id||'bike-'+(++n),hasPhoto:!!g.photo};if(g.photo!==undefined){assert.match(g.photo,/^\/9j\//);photos[x.id]=g.photo;}else x.hasPhoto=!!photos[x.id];bikes=bikes.filter(y=>y.id!==x.id);bikes.push(x);data.bike=x;}
@@ -46,6 +46,7 @@ async function run(browser,options){
  await p.getByRole('searchbox').fill('not found');await p.getByText('No shared motorcycles found.').waitFor();
  await p.getByRole('button',{name:'Manage My Garage'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);await p.getByRole('button',{name:'Edit motorcycle'}).last().click();await p.getByLabel('Share this motorcycle and photo with active club members (mileage and notes stay private)').uncheck();await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3&&!document.querySelector('.garage-form'));
  p.once('dialog',d=>d.accept());await p.getByRole('button',{name:'Remove',exact:true}).last().click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===2);
+ many=true;await p.evaluate(()=>location.hash='club-garage');await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length>=24);await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight/2));await p.waitForFunction(()=>{const h=document.querySelector('.app-shell .top').getBoundingClientRect(),t=document.querySelector('.garage-toolbar').getBoundingClientRect();return window.scrollY>100&&Math.abs(h.top)<2&&Math.abs(t.top-h.bottom)<3;});assert.ok(await overflow());assert.ok(await p.getByRole('button',{name:'Manage My Garage'}).isVisible());assert.ok(await p.getByRole('searchbox').isVisible());
  enabled=false;await p.reload();await p.locator('.cockpit-v3').waitFor();assert.equal(await p.locator('button[data-route=garage]').count(),0);assert.deepEqual(errors,[]);
  console.log('PASS garage desktop/mobile flow',JSON.stringify(options.viewport));await c.close();
 }
