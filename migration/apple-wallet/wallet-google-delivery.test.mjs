@@ -49,3 +49,31 @@ test('Spark grant posts to exact endpoint then follows only trusted GET redirect
  data={...data,testAccount:true};assert.equal(c.walletGrant_('token',identity,cfg),null);
  trace.length=0;redirect='https://attacker.invalid/';assert.equal(c.walletGrant_('token',identity,cfg),null);assert.equal(trace.length,1);
 });
+
+test('officer QR gate blocks disabled, test and regular accounts before any roster lookup',()=>{
+ const q={...req,operation:'walletVerify',qr:'fictional_opaque_qr_token_123456789'};
+ let reads=0;const d={...deps,grant:()=>({...deps.grant(),scanner:true}),lookup:()=>{reads++;return {kind:'active',name:'Fictional Member'};}};
+ for(const variant of [{enabled:false},{identity:()=>null},{grant:()=>({...deps.grant(),scanner:false})},{grant:()=>({...deps.grant(),scanner:true,testAccount:true})},{grant:()=>({...deps.grant(),scanner:true,uid:'other'})}])assert.equal(c.walletVerifyCore_(q,{...d,...variant}).ok,false);
+ assert.equal(c.walletVerifyCore_({...q,uid:'other'},d).ok,false);assert.equal(reads,0);
+ assert.equal(c.walletVerifyCore_(q,d).data.name,'Fictional Member');assert.equal(reads,1);
+ for(const kind of ['inactive','unknown']){const r=c.walletVerifyCore_(q,{...d,lookup:()=>({kind,name:'Do not disclose'})});assert.equal(r.data.status,kind);assert.equal(r.data.name,undefined);}
+ assert.equal(c.walletVerifyCore_(q,{...d,lookup:()=>({kind:'unavailable'})}).ok,false);
+});
+test('QR roster projection denies duplicate, test and mismatched identity and distinguishes inactive',()=>{
+ const b={rosterEmail:'fictional@example.invalid',firstName:'Fictional',lastName:'Member'};
+ const ranges=[{values:[['Status','Last Name','First Name'],['Active','Member','Fictional']]},{values:[['Email'],['fictional@example.invalid']]},{values:[['Test Mode']]}];
+ assert.equal(c.walletProjectQrRoster_(ranges,b).kind,'active');
+ ranges[0].values[1][0]='Inactive';assert.equal(c.walletProjectQrRoster_(ranges,b).kind,'inactive');
+ ranges[0].values[1][0]='Active';ranges[2].values.push(['Yes']);assert.equal(c.walletProjectQrRoster_(ranges,b).kind,'unavailable');
+ ranges[2].values.pop();assert.equal(c.walletProjectQrRoster_(ranges,{...b,firstName:'Different'}).kind,'unavailable');
+ ranges[1].values.push(['fictional@example.invalid']);assert.equal(c.walletProjectQrRoster_(ranges,b).kind,'unavailable');
+});
+test('Google QR client sends opaque token only; error or unexpected response cannot validate',async()=>{
+ const {verifyGoogleMembershipQR}=await import('./wallet-client.mjs');
+ const qr='https://boneshakerssocialclub.org/verify-member/#t=fictional_opaque_qr_token_123456789';
+ const args={base,identityToken:req.idToken,qr};
+ const ok={ok:true,data:{valid:true,status:'active',name:'Fictional Member',year:'2027'}};
+ assert.equal((await verifyGoogleMembershipQR({...args,fetcher:async(u,o)=>{assert.equal(u,base);assert.deepEqual(JSON.parse(o.body),{operation:'walletVerify',idToken:req.idToken,qr:qr.split('#t=')[1]});return response(ok);}})).valid,true);
+ assert.deepEqual(await verifyGoogleMembershipQR({...args,fetcher:async()=>response({ok:true,data:{valid:false,status:'inactive',name:'ignored'}})}),{valid:false,status:'inactive'});
+ for(const [b,u] of [[ok,'https://example.invalid/'],[{ok:false,error:'denied'},good],[{ok:false,error:'unavailable'},good],[{ok:true,data:{valid:true,status:'active',name:'X'}},good]])await assert.rejects(verifyGoogleMembershipQR({...args,fetcher:async()=>response(b,u)}));
+});
