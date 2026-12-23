@@ -11,9 +11,15 @@ function auditRecord_(actor,allowed,kind,area,action,once){if(!auditEnabled_()||
  if(once)cache.put(key,'1',once==='session'?900:60);
  }catch(_){console.warn('Activity journal write unavailable');}}
 function auditSuccess_(req,actor,allowed,result){if(!auditEnabled_()||!result?.ok)return result;
- const op=req.operation, map={garageDelete:['My Garage','Removed motorcycle'],profileRequest:['My Profile','Submitted profile change request'],reviewProfileRequest:['Administration','Reviewed profile change request'],adminCreateCommunicationDraft:['Administration','Created communication draft'],adminPublishCommunicationDraft:['Administration','Published communication'],openMessage:['Communications','Opened message'],acknowledgeMessage:['Communications','Acknowledged message'],sendMemberRelay:['Member Directory','Sent member relay'],relayPreferences:['Account Settings','Updated relay preference']};
+ const op=req.operation, map={garageDecode:['My Garage','Completed VIN lookup'],garageCatalog:['My Garage','Searched makes and models'],garageDelete:['My Garage','Removed motorcycle'],profileRequest:['My Profile','Submitted profile change request'],reviewProfileRequest:['Administration','Reviewed profile change request'],adminCreateCommunicationDraft:['Administration','Created communication draft'],adminPublishCommunicationDraft:['Administration','Published communication'],openMessage:['Communications','Opened message'],acknowledgeMessage:['Communications','Acknowledged message'],sendMemberRelay:['Member Directory','Sent member relay'],relayPreferences:['Account Settings','Updated relay preference']};
  if(op==='session')auditRecord_(actor,allowed,'Activity','Member Portal','Authorized session','session');
  else if(op==='garageSave'){const g=req.garage||{};auditRecord_(actor,allowed,'Transaction','My Garage',g.id?'Updated motorcycle':'Added motorcycle');if(typeof g.photo==='string')auditRecord_(actor,allowed,'Transaction','My Garage',g.photo?'Uploaded motorcycle photo':'Removed motorcycle photo');}
+ else if(op==='profileRequest'){
+ const labels={firstName:'First name',lastName:'Last name',email:'Email address',dateOfBirth:'Date of birth',phone:'Phone number',address:'Street address',city:'City',state:'State',zip:'ZIP code',roadName:'Road name'};
+ const changed=Object.keys(result.data?.changes||{}).filter(k=>Object.prototype.hasOwnProperty.call(labels,k));
+ if(changed.length)for(const k of changed)auditRecord_(actor,allowed,'Transaction','My Profile','Requested change: '+labels[k]);
+ else auditRecord_(actor,allowed,'Transaction','My Profile','Submitted profile change request');
+ }else if(op==='reviewProfileRequest')auditRecord_(actor,allowed,'Security','Administration',req.decision==='approve'?'Approved profile change request (source update pending)':'Rejected profile change request');
  else if(map[op]&&(op!=='relayPreferences'||typeof req.allow==='boolean'))auditRecord_(actor,allowed,op.startsWith('admin')||op==='reviewProfileRequest'?'Security':'Transaction',...map[op]);
  return result;
 }
@@ -21,6 +27,7 @@ function auditReply_(req,actor,allowed,result){return output_(auditSuccess_(req,
 function auditEvent_(req,actor,allowed){if(!auditEnabled_())throw Error('Unavailable');const event=req.audit;
  if(!event||typeof event!=='object'||Array.isArray(event)||Object.keys(event).some(k=>!['event','page'].includes(k)))throw Error('Invalid event');
  if(event.event==='page'&&Object.prototype.hasOwnProperty.call(AUDIT_PAGES_,event.page)){auditRecord_(actor,allowed,'Activity',AUDIT_PAGES_[event.page],'Opened section','page:'+event.page);return {recorded:true};}
+ if(event.event==='passwordResetRequested'&&event.page==='settings'){auditRecord_(actor,allowed,'Security','Account Settings','Requested password reset (browser reported)','passwordResetRequested');return {recorded:true};}
  if(event.event==='motorcycleDetails'&&event.page==='club-garage'){auditRecord_(actor,allowed,'Activity','Club Garage','Viewed motorcycle details','motorcycleDetails');return {recorded:true};}
  throw Error('Invalid event');}
 function auditReport_(actor,allowed,roster){if(!auditEnabled_()||!auditOwner_(actor,allowed))throw Error('Unavailable');
@@ -33,7 +40,10 @@ function auditReport_(actor,allowed,roster){if(!auditEnabled_()||!auditOwner_(ac
  const names=roster.slice(1).filter(r=>nameKey(r[indexes[0]])==='active').map(r=>[r[indexes[1]],r[indexes[2]]].filter(Boolean).join(' ')).filter(Boolean);
  return {events,today,cutoff,roster:[...new Set(names)].sort(),truncated:recent.length>limit,started:PropertiesService.getScriptProperties().getProperty('BSSC_AUDIT_STARTED')||null};
 }
-function auditDenied_(req,actor,allowed){if(auditEnabled_()&&actor?.uid&&allowed?.uid===actor.uid&&req?.operation==='auditReport'&&!auditOwner_(actor,allowed))auditRecord_(actor,allowed,'Security','Administration','Denied activity journal access','denied-audit');}
+function auditDenied_(req,actor,allowed){if(!auditEnabled_()||!actor?.uid||allowed?.uid!==actor.uid)return;
+ if(req?.operation==='auditReport'&&!auditOwner_(actor,allowed))auditRecord_(actor,allowed,'Security','Administration','Denied activity journal access','denied-audit');
+ if(req?.operation==='garageDecode')auditRecord_(actor,allowed,'Transaction','My Garage','VIN lookup unsuccessful','vin-lookup-unsuccessful');
+}
 function auditStorageSetup_(email,first,last){const p=PropertiesService.getScriptProperties();if(p.getProperty('BSSC_AUDIT_BOOK'))throw Error('Already configured');
  const cfg=config_(),grants=grantReport(readRows_(cfg.GRANT_SHEET_ID,"'Pilot Grants'!A:E",500),{uid:''}),m=grants.filter(g=>g.email===normalizeEmail(email)&&g.role==='admin'&&g.enabled&&g.pilot);
  if(m.length!==1)throw Error('Exact active administrator grant required');
