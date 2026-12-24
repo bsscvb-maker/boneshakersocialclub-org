@@ -104,7 +104,7 @@ async function run(browser, label, options, blockVideo=false){
  await page.getByText('Passwords do not match.').waitFor();
  await page.locator('#setup-confirm').fill('test-setup-password');
  await page.getByRole('button',{name:'Create account'}).click();
- await page.getByText('Account created. Verify your roster email, then check access. 2027 member access begins January 1.').waitFor();
+ await page.getByText('Account created. Verify your roster email, then check access. 2027 active member access is now available.').waitFor();
  await page.getByText('Verification email requested successfully. Check your inbox and spam or junk folder, follow the link, then select Check access again.').waitFor();
  assert.equal(await page.evaluate(()=>window.__verificationRequests),1);
  await page.getByRole('button',{name:'Send / resend verification email'}).click();

@@ -34,10 +34,13 @@ for path in sorted(ROOT.glob("*.html")):
     page = Page(); page.feed(markup); pages[path.stem] = page
     if path.name == "members.html":
         # The public menu now opens the existing authenticated Firebase form directly.
-        assert page.hrefs == {"/member-login/"}, "Member entry must have one local login destination"
+        release = json.loads((ROOT / "member-login/portal-release.json").read_text(encoding="utf-8"))["version"]
+        assert re.fullmatch(r"\d{8}-\d{2}", release), "Invalid release version"
+        destination = "/member-login/?release=" + release
+        assert page.hrefs == {destination}, "Member entry must have one versioned local login destination"
         assert page.forms == 0 and {"noindex", "nofollow", "noarchive"} <= page.robots
-        assert 'http-equiv="refresh" content="0; url=/member-login/"' in markup
-        assert 'location.replace("/member-login/")' in markup and "no-referrer" in markup
+        assert f'http-equiv="refresh" content="0; url={destination}"' in markup
+        assert f'location.replace("{destination}")' in markup and "no-referrer" in markup
         assert (ROOT / "member-login/index.html").is_file(), "Missing private Firebase login"
         continue
     nav = re.search(r'<nav id="bssc-migration-nav"[^>]*>.*?</nav>', markup, re.S).group()
