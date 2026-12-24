@@ -510,16 +510,16 @@ function signInPage(status=''){
     finally{loginAttempt=null;release();if(button.isConnected)button.disabled=false;}
    };
   }else{
-   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Reset password</h2><form id="password-reset"><label for="reset-email">Email address<input id="reset-email" name="email" type="email" autocomplete="email" required></label><button class="primary" type="submit">Send reset link</button></form><p id="reset-status" role="status" aria-live="polite"></p>'+close;
+   recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Reset password</h2><p>Already created your Members Only account? Use the email address you registered with. Being on the club roster does not automatically create a sign-in account.</p><form id="password-reset"><label for="reset-email">Email address<input id="reset-email" name="email" type="email" autocomplete="email" required></label><button class="primary" type="submit">Send reset link</button></form><p id="reset-status" role="status" aria-live="polite"></p><p>First time signing in, or no email after checking spam and junk?</p><button id="reset-to-setup" type="button">Set up member access</button><p><a href="/contact.html">Contact club leadership for sign-in help.</a></p>'+close;
    const resetForm=recovery.querySelector('#password-reset'),resetStatus=recovery.querySelector('#reset-status');
    resetForm.elements.email.value=form.elements.email.value.trim();
    resetForm.onsubmit=async e=>{
     e.preventDefault();if(resetPending||loginAttempt||!auth)return;
     if(Date.now()-resetAt<60000){resetStatus.textContent='Please wait one minute before requesting another reset link.';return;}
     resetPending=true;resetAt=Date.now();const button=resetForm.querySelector('button');button.disabled=true;resetStatus.textContent='Processing your request…';
-    const generic='If registered, you’ll receive a reset link. Check your inbox.';const complete=()=>{if(resetStatus.isConnected){resetForm.hidden=true;resetStatus.textContent=generic;}};
+    const generic='Request processed. If an eligible account exists for this email, a reset link may arrive shortly. Check your inbox and spam or junk folder. If you have not created an account, use Set up member access.';const complete=()=>{if(resetStatus.isConnected){resetForm.hidden=true;resetStatus.textContent=generic;}};
     try{await authSDK.sendPasswordResetEmail(auth,resetForm.elements.email.value.trim());complete();}
-    catch(err){if(['auth/network-request-failed','auth/too-many-requests','auth/operation-not-allowed'].includes(err?.code)){if(resetStatus.isConnected)resetStatus.textContent='Unable to send. Try again later.';}else complete();}
+    catch(err){const code=err?.code;if(['auth/user-not-found','auth/user-disabled','auth/invalid-credential','auth/invalid-login-credentials'].includes(code)){complete();}else if(resetStatus.isConnected){resetStatus.textContent=code==='auth/too-many-requests'?'Too many requests. Please wait and try again later.':code==='auth/network-request-failed'?'Unable to connect. Check your internet connection and try again.':'Unable to process your reset request. Try again later or contact club leadership.';}}
     finally{resetPending=false;if(button.isConnected)button.disabled=false;}
    };
   }
