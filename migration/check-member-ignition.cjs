@@ -14,7 +14,8 @@ export async function signInWithEmailAndPassword(a,email,password){
  if(password!=='test-success')throw Error('Invalid');
  a.currentUser={uid:'test-user',email,emailVerified:false,getIdToken:async()=> 'synthetic-token'};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};
 }
-export async function createUserWithEmailAndPassword(a,email,password){a.currentUser={uid:'setup-test',emailVerified:false};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};}
+export async function createUserWithEmailAndPassword(a,email,password){if(email==='blocked@example.invalid')throw Object.assign(Error('Signup disabled'),{code:'auth/admin-restricted-operation'});a.currentUser={uid:'setup-'+email,email,emailVerified:false};queueMicrotask(()=>callback(a.currentUser));return {user:a.currentUser};}
+export async function sendEmailVerification(user){if(user.email==='failure@example.invalid')throw Object.assign(Error('Offline'),{code:'auth/network-request-failed'});window.__verificationRequests=(window.__verificationRequests||0)+1;}
 export async function sendPasswordResetEmail(a,email){
  if(email==='missing@example.invalid')throw Object.assign(Error('Missing'),{code:'auth/user-not-found'});
  if(email==='offline@example.invalid')throw Object.assign(Error('Network'),{code:'auth/network-request-failed'});
@@ -91,6 +92,11 @@ async function run(browser, label, options, blockVideo=false){
  await page.clock.fastForward(60*1000);
  await page.getByText('You were signed out after 15 minutes of inactivity. Please sign in again.').waitFor();
  await openOptions();await page.getByRole('button',{name:'Set up member access'}).click();
+ await page.locator('#setup-email').fill('blocked@example.invalid');
+ await page.locator('#setup-password').fill('test-setup-password');
+ await page.locator('#setup-confirm').fill('test-setup-password');
+ await page.getByRole('button',{name:'Create account'}).click();
+ await page.getByText('Account creation is currently unavailable. Contact club leadership for assistance.').waitFor();
  await page.locator('#setup-email').fill('setup@example.invalid');
  await page.locator('#setup-password').fill('test-setup-password');
  await page.locator('#setup-confirm').fill('not-matching');
@@ -99,6 +105,25 @@ async function run(browser, label, options, blockVideo=false){
  await page.locator('#setup-confirm').fill('test-setup-password');
  await page.getByRole('button',{name:'Create account'}).click();
  await page.getByText('Account created. Verify your roster email, then check access. 2027 member access begins January 1.').waitFor();
+ await page.getByText('Verification email requested successfully. Check your inbox and spam or junk folder, follow the link, then select Check access again.').waitFor();
+ assert.equal(await page.evaluate(()=>window.__verificationRequests),1);
+ await page.getByRole('button',{name:'Send / resend verification email'}).click();
+ await page.getByText('Please wait one minute before sending another verification email. Check your inbox and spam or junk folder.').waitFor();
+ assert.equal(await page.evaluate(()=>window.__verificationRequests),1);
+ await page.clock.fastForward(60001);
+ await page.getByRole('button',{name:'Send / resend verification email'}).click();
+ await page.getByText('Verification email requested successfully. Check your inbox and spam or junk folder, follow the link, then select Check access again.').waitFor();
+ assert.equal(await page.evaluate(()=>window.__verificationRequests),2);
+ await page.getByRole('button',{name:'Sign out',exact:true}).click();
+ await page.getByRole('heading',{name:'Member login'}).waitFor();
+ await openOptions();await page.getByRole('button',{name:'Set up member access'}).click();
+ await page.locator('#setup-email').fill('failure@example.invalid');
+ await page.locator('#setup-password').fill('test-setup-password');
+ await page.locator('#setup-confirm').fill('test-setup-password');
+ await page.getByRole('button',{name:'Create account'}).click();
+ await page.getByText('Unable to connect to send the verification email. Check your internet connection and try again.').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Send / resend verification email'}).isEnabled(),true);
+ assert.equal(await page.locator('.app-shell').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS '+label);
  await context.close();

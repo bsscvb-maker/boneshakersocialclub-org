@@ -505,8 +505,8 @@ function signInPage(status=''){
     e.preventDefault();if(loginAttempt||resetPending||!auth)return;
     if(setupForm.elements.password.value!==setupForm.elements.confirmPassword.value){setupStatus.textContent='Passwords do not match.';return;}
     let release;loginAttempt=new Promise(resolve=>{release=resolve;});const button=setupForm.querySelector('button');button.disabled=true;setupStatus.textContent='Creating your account…';
-    try{const result=await authSDK.createUserWithEmailAndPassword(auth,setupForm.elements.email.value.trim(),setupForm.elements.password.value);setupForm.reset();if(auth.currentUser?.uid===result.user.uid&&idleStart(result.user.uid))identityGate(result.user,'Account created. Verify your roster email, then check access. 2027 member access begins January 1.');}
-    catch{if(setupStatus.isConnected)setupStatus.textContent='Unable to create account. If you already have one, return to sign in or reset your password.';}
+    try{const result=await authSDK.createUserWithEmailAndPassword(auth,setupForm.elements.email.value.trim(),setupForm.elements.password.value);setupForm.reset();if(auth.currentUser?.uid===result.user.uid&&idleStart(result.user.uid))identityGate(result.user,'Account created. Verify your roster email, then check access. 2027 member access begins January 1.',true);}
+    catch(err){if(setupStatus.isConnected){const code=err?.code;setupStatus.textContent=['auth/admin-restricted-operation','auth/operation-not-allowed'].includes(code)?'Account creation is currently unavailable. Contact club leadership for assistance.':code==='auth/network-request-failed'?'Unable to connect. Check your internet connection and try again.':code==='auth/too-many-requests'?'Too many attempts. Wait and try again later.':code==='auth/weak-password'?'Choose a stronger password and try again.':'Unable to create account. If you already have one, return to sign in or reset your password.';}}
     finally{loginAttempt=null;release();if(button.isConnected)button.disabled=false;}
    };
   }else{
@@ -1190,13 +1190,25 @@ function activationGate(user){
  const form=root.querySelector('#shared-activation'),status=root.querySelector('#activation-status'),button=form.querySelector('button');root.querySelector('#activation-cancel').onclick=()=>authSDK.signOut(auth);
  form.onsubmit=async e=>{e.preventDefault();if(auth.currentUser?.uid!==user.uid||button.disabled)return;if(form.elements.newPassword.value!==form.elements.confirmation.value){status.textContent='Passwords do not match.';return;}button.disabled=true;try{const outcome=await api('/activate-shared',{newPassword:form.elements.newPassword.value});if(!outcome.activated)throw Error('Not activated');form.reset();await authSDK.signOut(auth);signInPage('Activation complete. Sign in using your new personal password. Member access begins January 1, 2027.');}catch{if(status.isConnected)status.textContent='Activation not confirmed. Contact leadership for help; do not share your password.';}finally{if(button.isConnected)button.disabled=false;}};
 }
-function identityGate(user, message){
+const verificationRequests=new Map();
+function identityGate(user, message, autoSend=false){
  financialCache=null;directoryCache=null;impactCache=null;session=null;authorizedUid=null;
- root.innerHTML='<section class="signin"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Firebase sign-in successful</h1><p role="status">'+esc(message)+'</p><p>Official club records are protected and will remain unavailable until your member authorization is confirmed.</p><div class="actions">'+(!user.emailVerified&&!sharedUser(user)?'<button id="verify-email" type="button">Send verification email</button>':'')+'<button id="retry-access" type="button" class="primary">Check access again</button><button id="gate-logout" type="button">Sign out</button></div><p id="gate-status" role="status" class="status"></p></section>';
+ root.innerHTML='<section class="signin"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Firebase sign-in successful</h1><p role="status">'+esc(message)+'</p><p>Official club records are protected and will remain unavailable until your member authorization is confirmed.</p><div class="actions">'+(!user.emailVerified&&!sharedUser(user)?'<button id="verify-email" type="button">Send / resend verification email</button>':'')+'<button id="retry-access" type="button" class="primary">Check access again</button><button id="gate-logout" type="button">Sign out</button></div><p id="gate-status" role="status" class="status"></p></section>';
  root.querySelector('#gate-logout').onclick=()=>authSDK.signOut(auth);
  root.querySelector('#retry-access').onclick=async()=>{try{await user.reload();await user.getIdToken(true);await refresh();}catch{const s=root.querySelector('#gate-status');if(s)s.textContent='Could not refresh your sign-in. Please try again.';}};
- const send=root.querySelector('#verify-email');
- if(send)send.onclick=async()=>{send.disabled=true;try{await authSDK.sendEmailVerification(user);root.querySelector('#gate-status').textContent='Verification email sent to your signed-in account. Follow the link, then check access again.';}catch{root.querySelector('#gate-status').textContent='Unable to send verification email. Try again later.';send.disabled=false;}};
+ const send=root.querySelector('#verify-email'),status=root.querySelector('#gate-status');
+ if(send){
+  const uid=user.uid,state=verificationRequests.get(uid)||{pending:false,last:0,message:'Check your email (including spam or junk) for a verification message. If you have not received one, use the button above.'};
+  verificationRequests.set(uid,state);
+  const update=()=>{if(auth.currentUser?.uid!==uid)return;const activeButton=root.querySelector('#verify-email'),activeStatus=root.querySelector('#gate-status');if(activeButton&&activeStatus){activeButton.disabled=state.pending;activeStatus.textContent=state.message;}};
+  const request=async()=>{if(auth.currentUser?.uid!==uid||auth.currentUser.emailVerified||sharedUser(auth.currentUser)||state.pending)return;if(state.last&&Date.now()-state.last<60000){state.message='Please wait one minute before sending another verification email. Check your inbox and spam or junk folder.';update();return;}
+   state.pending=true;state.last=Date.now();state.message='Requesting your verification email…';update();
+   try{await authSDK.sendEmailVerification(auth.currentUser);state.message='Verification email requested successfully. Check your inbox and spam or junk folder, follow the link, then select Check access again.';}
+   catch(err){const code=err?.code;state.message=code==='auth/too-many-requests'?'Too many verification requests. Wait and try again later.':code==='auth/network-request-failed'?'Unable to connect to send the verification email. Check your internet connection and try again.':'Could not request your verification email. Try again later or contact club leadership.';}
+   finally{state.pending=false;update();}
+  };
+  update();send.onclick=request;if(autoSend&&!state.last)void request();
+ }
 }
 function scheduleMemberWarmup(uid,epoch){
  const connection=navigator.connection;if(connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType))return;
