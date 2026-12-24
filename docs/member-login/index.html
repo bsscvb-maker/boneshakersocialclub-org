@@ -513,6 +513,7 @@ function signInPage(status=''){
    recovery.innerHTML='<h2 id="recovery-title" tabindex="-1">Reset password</h2><p>Already created your Members Only account? Use the email address you registered with. Being on the club roster does not automatically create a sign-in account.</p><form id="password-reset"><label for="reset-email">Email address<input id="reset-email" name="email" type="email" autocomplete="email" required></label><button class="primary" type="submit">Send reset link</button></form><p id="reset-status" role="status" aria-live="polite"></p><p>First time signing in, or no email after checking spam and junk?</p><button id="reset-to-setup" type="button">Set up member access</button><p><a href="/contact.html">Contact club leadership for sign-in help.</a></p>'+close;
    const resetForm=recovery.querySelector('#password-reset'),resetStatus=recovery.querySelector('#reset-status');
    resetForm.elements.email.value=form.elements.email.value.trim();
+   recovery.querySelector('#reset-to-setup').onclick=()=>{if(resetPending)return;form.elements.email.value=resetForm.elements.email.value.trim();setRecovery('setup');};
    resetForm.onsubmit=async e=>{
     e.preventDefault();if(resetPending||loginAttempt||!auth)return;
     if(Date.now()-resetAt<60000){resetStatus.textContent='Please wait one minute before requesting another reset link.';return;}
