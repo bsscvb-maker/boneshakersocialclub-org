@@ -4,7 +4,7 @@ const base='http://127.0.0.1:8765/member-login/';
 async function checkAntiqueRule(){const {antiqueAgeQualified:q}=await import('../../docs/member-login/garage.mjs');assert.equal(q(1976,2026),true);assert.equal(q('2000',2026),true);assert.equal(q(2001,2026),true);assert.equal(q(2002,2026),false);assert.equal(q(2002,2027),true);assert.equal(q(2023,2026),false);for(const invalid of ['',null,undefined,76,'unknown',2000.5,3000])assert.equal(q(invalid,2026),false);}
 async function run(browser,options){
  const c=await browser.newContext(options);let enabled=true,n=2,many=false,auditMode=false,auditAccess=false,testAccount=false,prospectAccess=false,auditReads=0,auditEvents=[];
- let photos={};
+ let photos={},saveRequests=0,lastSave;
  let bikes=[{id:'bike-1',year:2023,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK',engine:'114',color:'Black',cylinders:'2',nickname:'Road King',mods:'Stage II',shared:true,hasPhoto:false},{id:'bike-2',year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',shared:false,hasPhoto:false}];
  const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
  await c.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:r.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':authModule}));
@@ -15,7 +15,7 @@ async function run(browser,options){
  else if(o==='garageClub')data.bikes=testAccount?bikes.filter(x=>x.shared).map(({mods,mileage,...x})=>({...x,owner:'Austin Test'})):[...bikes.filter(x=>x.shared).map(({mods,mileage,...x})=>({...x,owner:'Pilot Rider'})),{id:'other-rider-bike',year:1976,make:'Honda',model:'CB750',owner:'Pilot Rider',hasPhoto:true},...(many?Array.from({length:24},(_,i)=>({id:'long-list-'+i,year:2020,make:'Honda',model:'CB500 '+i,owner:'Other member',hasPhoto:false})):[])];
  else if(o==='garageDecode'){assert.equal(g.vin,'1HD1KED11PB123456');data.bike={year:2023,make:'Harley-Davidson',model:'Road Glide Limited'};}
  else if(o==='garageCatalog')data.options=['Road Glide Limited','Street Glide'];
- else if(o==='garageSave'){assert.ok(!('vin' in g.bike));const x={...g.bike,id:g.id||'bike-'+(++n),hasPhoto:!!g.photo};if(g.photo!==undefined){assert.match(g.photo,/^\/9j\//);photos[x.id]=g.photo;}else x.hasPhoto=!!photos[x.id];bikes=bikes.filter(y=>y.id!==x.id);bikes.push(x);data.bike=x;data.persistenceVerified=true;}
+ else if(o==='garageSave'){saveRequests++;lastSave=g;assert.ok(!('vin' in g.bike));const x={...g.bike,id:g.id||'bike-'+(++n),hasPhoto:!!g.photo};if(g.photo!==undefined){assert.match(g.photo,/^\/9j\//);photos[x.id]=g.photo;}else x.hasPhoto=!!photos[x.id];bikes=bikes.filter(y=>y.id!==x.id);bikes.push(x);data.bike=x;data.persistenceVerified=true;}
  else if(o==='garagePhoto')data.photo=g.id==='other-rider-bike'?Object.values(photos)[0]:photos[g.id];
  else if(o==='garageDelete'){bikes=bikes.filter(x=>x.id!==g.id);data.deleted=true;}
  else if(o==='auditEvent'){auditEvents.push(b.audit);data.recorded=true;}
@@ -30,8 +30,11 @@ async function run(browser,options){
  const overflow=()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);assert.ok(await overflow());
  await p.getByRole('button',{name:'+ Add motorcycle'}).click();await p.getByLabel('VIN (optional)').fill('1HD1KED11PB123456');await p.getByRole('button',{name:'Decode VIN'}).click();await p.waitForFunction(()=>document.querySelector('input[name=model]').value==='Road Glide Limited');assert.equal(await p.locator('input[name=vin]').inputValue(),'');
  await p.getByRole('button',{name:'Find makes / models'}).click();await p.waitForFunction(()=>document.querySelector('#garage-model-options').children.length===2);
- await p.getByLabel('Color',{exact:true}).fill('Blue');await p.locator('input[name=photo]').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=','base64')});await p.getByLabel('Share this motorcycle and photo with active club members (mileage and notes stay private)').check();assert.ok(await overflow());
- await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);await p.locator('.garage-card').last().locator('.garage-photo').scrollIntoViewIfNeeded();await p.locator('.garage-photo img').waitFor();assert.equal(await p.getByRole('button',{name:'View photo'}).count(),0);
+ await p.getByLabel('Color',{exact:true}).fill('Blue');await p.locator('input[name=photo]').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=','base64')});const preview=p.locator('.garage-photo-preview'),previewImg=preview.locator('img'),save=p.getByRole('button',{name:'Save motorcycle'});
+ await previewImg.waitFor({state:'visible'});assert.match(await preview.innerText(),/not saved/);assert.ok(await previewImg.evaluate(img=>img.complete&&img.naturalWidth>0&&getComputedStyle(img).objectFit==='contain'));assert.ok(await overflow());assert.equal(saveRequests,0);assert.equal(Object.keys(photos).length,0);
+ const selected=await previewImg.getAttribute('src');assert.match(selected,/^data:image\/jpeg;base64,/);
+ await p.getByLabel('Share this motorcycle and photo with active club members (mileage and notes stay private)').check();assert.ok(await overflow());
+ await p.getByRole('button',{name:'Save motorcycle'}).click();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);assert.equal(lastSave.photo,selected.split(',')[1]);assert.equal(saveRequests,1);await p.locator('.garage-card').last().locator('.garage-photo').scrollIntoViewIfNeeded();await p.locator('.garage-photo img').waitFor();assert.equal(await p.getByRole('button',{name:'View photo'}).count(),0);
  await p.evaluate(()=>location.hash='club-garage');await p.getByRole('heading',{name:'Club Garage'}).waitFor();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);assert.ok(await overflow());
  const ownCard=p.locator('.garage-card').filter({hasText:'2023 Harley-Davidson Road Glide Limited'}).first();
  const otherCard=p.locator('.garage-card').filter({hasText:'1976 Honda CB750'});
@@ -52,6 +55,17 @@ async function run(browser,options){
  await p.waitForFunction(()=>!document.querySelector('.garage-form')&&document.querySelectorAll('.garage-card').length===3);
  assert.equal(bikes.find(b=>b.id==='bike-1').mods,'Stage II');assert.equal(bikes.find(b=>b.id==='bike-1').shared,true);
  assert.equal(await p.getByRole('button',{name:'Replace photo'}).count(),2);
+ const oldPhoto=photos['bike-1'],oldSaves=saveRequests;
+ await p.locator('.garage-card').filter({hasText:'2023 Harley-Davidson Road Glide Limited'}).filter({hasText:'Black'}).getByRole('button',{name:'Replace photo'}).click();
+ const input=p.getByLabel('Motorcycle photo',{exact:true});
+ const sample={name:'sample.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=','base64')};
+ await input.setInputFiles(sample);await previewImg.waitFor({state:'visible'});
+ await p.getByRole('button',{name:'Discard selected photo'}).click();await preview.waitFor({state:'hidden'});assert.equal(await input.inputValue(),'');assert.equal(await save.isEnabled(),true);
+ await input.setInputFiles({name:'corrupt.png',mimeType:'image/png',buffer:Buffer.from('not an image')});await preview.getByText('Could not read photo.').waitFor();assert.equal(await save.isDisabled(),true);assert.equal(await previewImg.isVisible(),false);
+ await input.setInputFiles(sample);await previewImg.waitFor({state:'visible'});assert.equal(await save.isEnabled(),true);
+ await p.getByLabel('Remove existing photo').check();await preview.waitFor({state:'hidden'});assert.equal(await input.inputValue(),'');await p.getByLabel('Remove existing photo').uncheck();
+ await input.setInputFiles(sample);await previewImg.waitFor({state:'visible'});await p.getByRole('button',{name:'Cancel',exact:true}).click();await preview.waitFor({state:'detached'});assert.equal(photos['bike-1'],oldPhoto);assert.equal(saveRequests,oldSaves);
+ console.log('PASS local photo preview, exact saved JPEG, discard, invalid image, remove and cancel',JSON.stringify(options.viewport));
  await p.evaluate(()=>location.hash='club-garage');await p.getByRole('heading',{name:'Club Garage'}).waitFor();await p.waitForFunction(()=>document.querySelectorAll('.garage-card').length===3);
  assert.equal(await p.locator('.garage-card').getByRole('button',{name:/Edit motorcycle|Upload photo|Replace photo|Remove/}).count(),0);assert.ok(await overflow());
  for(const card of await p.locator('.garage-card').all()){await card.locator('.garage-photo').scrollIntoViewIfNeeded();await card.locator('img').waitFor();assert.ok(await card.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0));}
