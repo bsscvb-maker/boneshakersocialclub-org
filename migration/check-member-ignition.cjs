@@ -18,6 +18,7 @@ export async function createUserWithEmailAndPassword(a,email,password){a.current
 export async function sendPasswordResetEmail(a,email){
  if(email==='missing@example.invalid')throw Object.assign(Error('Missing'),{code:'auth/user-not-found'});
  if(email==='offline@example.invalid')throw Object.assign(Error('Network'),{code:'auth/network-request-failed'});
+ if(email==='configuration@example.invalid')throw Object.assign(Error('Configuration'),{code:'auth/internal-error'});
 }
 export const signOut=async()=>{auth.currentUser=null;callback(null);};
 `;
@@ -45,18 +46,26 @@ async function run(browser, label, options, blockVideo=false){
  assert.equal(await page.locator('#reset-email').inputValue(),'test@example.invalid');
  await page.locator('#reset-email').fill('missing@example.invalid');
  await page.getByRole('button',{name:'Send reset link'}).click();
- await page.getByText('If registered, you’ll receive a reset link. Check your inbox.').waitFor();
+ await page.getByText('Request processed. If an eligible account exists for this email, a reset link may arrive shortly. Check your inbox and spam or junk folder. If you have not created an account, use Set up member access.').waitFor();
  assert.equal(await page.locator('#password-reset').isHidden(),true);
+ await page.getByRole('button',{name:'Set up member access'}).click();
+ assert.equal(await page.locator('#setup-email').inputValue(),'missing@example.invalid');
  await page.getByRole('button',{name:'Back to sign in'}).click();
  await openOptions();await page.getByRole('button',{name:'Forgot password?'}).click();
  await page.getByRole('button',{name:'Send reset link'}).click();
  await page.getByText('Please wait one minute before requesting another reset link.').waitFor();
  await page.getByRole('button',{name:'Back to sign in'}).click();
  await page.reload();await stage.waitFor();
+ await page.locator('#member-email').fill('configuration@example.invalid');
+ await openOptions();await page.getByRole('button',{name:'Forgot password?'}).click();
+ await page.getByRole('button',{name:'Send reset link'}).click();
+ await page.getByText('Unable to process your reset request. Try again later or contact club leadership.').waitFor();
+ assert.equal(await page.locator('#password-reset').isVisible(),true);
+ await page.reload();await stage.waitFor();
  await page.locator('#member-email').fill('test@example.invalid');
  await openOptions();await page.getByRole('button',{name:'Forgot password?'}).click();
  await page.getByRole('button',{name:'Send reset link'}).click();
- await page.getByText('If registered, you’ll receive a reset link. Check your inbox.').waitFor();
+ await page.getByText('Request processed. If an eligible account exists for this email, a reset link may arrive shortly. Check your inbox and spam or junk folder. If you have not created an account, use Set up member access.').waitFor();
  await page.getByRole('button',{name:'Back to sign in'}).click();
  await password.fill('wrong');
  await page.getByRole('button',{name:'Show password'}).click();
