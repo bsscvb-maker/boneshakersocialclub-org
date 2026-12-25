@@ -26,7 +26,7 @@ async function run(browser,label,opts,limited=false){
  else if(request.operation==='memberRelayDirectory')data={contact:{allow:false}};
  else if(request.operation==='financialHistory'||request.operation==='duesHistory')data={financialHistory:{currency:'USD',payments:[],donations:[],merchandise:[]}};
  else if(request.operation!=='session')data={};
- return r.fulfill({json:{ok:true,data},headers:{'access-control-allow-origin':'*'}});
+ return r.fulfill({json:{ok:true,data:{...data,sparkReadOnly:true}},headers:{'access-control-allow-origin':'*'}});
  });
  await ctx.route('https://boneshakersocialclub.org/**',r=>r.abort());
  await ctx.route('https://bsscvb-maker.github.io/**',r=>r.abort());
@@ -34,7 +34,7 @@ async function run(browser,label,opts,limited=false){
  await page.goto(origin+'/member-login/#dashboard');await page.locator('.cockpit-v3').waitFor();
  await page.evaluate(()=>location.hash='directory');
  await page.getByRole('heading',{name:'Member Directory',exact:true}).waitFor();
- await page.locator('.member-directory-grid').waitFor();
+ await page.locator('.member-directory-grid').first().waitFor();
  if(limited){
  assert.equal(await page.locator('.member-role-crest,.member-recognition-crest').count(),0);assert.equal(await page.locator('[data-member-card]').count(),0);await fits(page);
  }else{
@@ -60,6 +60,6 @@ async function run(browser,label,opts,limited=false){
  }
  await ctx.close();console.log('PASS',label);
 }
-(async()=>{const engine=process.env.IGNITION_ENGINE==='webkit'?webkit:chromium;const browser=await engine.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{args:['--no-sandbox']});try{
+(async()=>{const engine=process.env.IGNITION_ENGINE==='webkit'?webkit:chromium;const browser=await engine.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});try{
  await run(browser,'desktop',{viewport:{width:1440,height:900}});await run(browser,'mobile',{...devices['iPhone 13'],defaultBrowserType:undefined});await run(browser,'prospect mobile',{viewport:{width:375,height:812},isMobile:true,hasTouch:true},true);
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
