@@ -1,5 +1,5 @@
-export const LOGO='https://bsscvb-maker.github.io/bsscportal/bssc-favicon.png';
-const HOME='https://bsscvb-maker.github.io/bsscportal/training/';
+export const LOGO='https://boneshakerssocialclub.org/management/bssc-favicon.png';
+const HOME='https://boneshakerssocialclub.org/management/training/';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function formatDue(day){return new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}).format(new Date(day+'T12:00:00Z'));}
 export function trainingEmail({kind='reminder',name,email,dueDay,daysRemaining=45,passed=0,welcomeUrl,loginUrl=HOME}){

@@ -66,7 +66,7 @@ function trainingAdminDailyDigest(){
   if(!entry){properties.setProperty(checked,day);return;}
   const sections=[['Assigned · not started',groups.assigned],['In progress',groups.progress],['Attestation pending',groups.attestation]];
   const intro=total+' '+(total===1?'member still has':'members still have')+' Foundations Training to complete.';
-  const portal='https://bsscvb-maker.github.io/bsscportal/';
+  const portal='https://boneshakerssocialclub.org/management/';
   const body=[intro,...sections.filter(([,list])=>list.length).map(([title,list])=>[title+' ('+list.length+')',...list.map(row=>row.name+(row.detail?' — '+row.detail:''))].join('\n')),'Open Membership → Training: '+portal].join('\n\n');
   try{
    MailApp.sendEmail({to,cc,subject:'BSSC Training | Daily outstanding summary — '+day,body,name:'BSSC Training',replyTo:to});
