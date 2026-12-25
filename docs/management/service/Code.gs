@@ -461,7 +461,7 @@ const LMS_BANK=[
     }
   ]
 ];
-const LMS_HTML="<!doctype html><html lang=\"en\"><head><script>window.BSSC_LMS_OFFICIAL=true;</script><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"same-origin\"><title>BSSC Foundations Training \u2014 Prospect Test Drive</title><link rel=\"icon\" href=\"https://bsscvb-maker.github.io/bsscportal/bssc-favicon.png\">  <script type=\"module\" crossorigin src=\"https://bsscvb-maker.github.io/bsscportal/training/assets/index-DcJOXbJy.js\"></script>\n  <link rel=\"stylesheet\" crossorigin href=\"https://bsscvb-maker.github.io/bsscportal/training/assets/index-CTZHUv7W.css\">\n</head><body><div id=\"root\"></div></body></html>\n\n";
+const LMS_HTML="<!doctype html><html lang=\"en\"><head><script>window.BSSC_LMS_OFFICIAL=true;</script><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"same-origin\"><title>BSSC Foundations Training \u2014 Prospect Test Drive</title><link rel=\"icon\" href=\"https://boneshakerssocialclub.org/management/bssc-favicon.png\">  <script type=\"module\" crossorigin src=\"https://boneshakerssocialclub.org/management/training/assets/index-DcJOXbJy.js?v=unified-20261225\"></script>\n  <link rel=\"stylesheet\" crossorigin href=\"https://boneshakerssocialclub.org/management/training/assets/index-CTZHUv7W.css\">\n</head><body><div id=\"root\"></div></body></html>\n\n";
 class TrainingError extends Error {
   constructor(message, status=400) { super(message); this.status=status; }
 }
@@ -628,8 +628,8 @@ function rosterCandidates(members,baselineKeys,enrollments){
 }
 function countdownState(enrollment,now){const passed=enrollment.sections?.filter(s=>s.passed).length||0;return {daysRemaining:daysRemaining(enrollment,now),passed,percent:Math.round(passed/7*100),remainingWork:passed===7?'Submit your final completion attestation.':`Complete ${7-passed} remaining section${passed===6?'':'s'} and the final attestation.`};}
 
-const LOGO='https://bsscvb-maker.github.io/bsscportal/bssc-favicon.png';
-const HOME='https://bsscvb-maker.github.io/bsscportal/training/';
+const LOGO='https://boneshakerssocialclub.org/management/bssc-favicon.png';
+const HOME='https://boneshakerssocialclub.org/management/training/';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function formatDue(day){return new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}).format(new Date(day+'T12:00:00Z'));}
 function trainingEmail({kind='reminder',name,email,dueDay,daysRemaining=45,passed=0,welcomeUrl,loginUrl=HOME}){
@@ -701,7 +701,7 @@ function inPersonSign_(user,state,attendance,input,now){
  return {completion:[id,user.row[0],user.row[2],at,INPERSON_ATTESTATION,LMS_VERSION,'[]','Official','Verified',at],update:lmsUpdate_(attendance.table.sheet.getSheetId(),attendance.index,r)};
 }
 function inPersonEmail_({name,email,welcomeUrl,trainingDate,instructor}){
- const subject=name+', complete your BSSC Foundations attestation',url='https://bsscvb-maker.github.io/bsscportal/training/';
+ const subject=name+', complete your BSSC Foundations attestation',url='https://boneshakerssocialclub.org/management/training/';
  const detail=trainingDate?'Training date: '+formatDue(trainingDate):'Training date: not recorded';
  const credentials=welcomeUrl?'<p>Your seven-day welcome link lets you request a fresh secure password email when you are ready. Choose your own password, then sign in with your roster email. No temporary password is needed.</p><p>If this welcome link expires, use Set up / reset password on the training sign-in page at any time.</p>':'<p>Use your existing BSSC training password. If you have forgotten it, choose Set up / reset password on the sign-in page.</p>';
  const actionUrl=welcomeUrl||url,actionLabel=welcomeUrl?'Set Up My Training Account':'Complete My Attestation';

@@ -30,7 +30,7 @@ function inPersonSign_(user,state,attendance,input,now){
  return {completion:[id,user.row[0],user.row[2],at,INPERSON_ATTESTATION,LMS_VERSION,'[]','Official','Verified',at],update:lmsUpdate_(attendance.table.sheet.getSheetId(),attendance.index,r)};
 }
 function inPersonEmail_({name,email,welcomeUrl,trainingDate,instructor}){
- const subject=name+', complete your BSSC Foundations attestation',url='https://bsscvb-maker.github.io/bsscportal/training/';
+ const subject=name+', complete your BSSC Foundations attestation',url='https://boneshakerssocialclub.org/management/training/';
  const detail=trainingDate?'Training date: '+formatDue(trainingDate):'Training date: not recorded';
  const credentials=welcomeUrl?'<p>Your seven-day welcome link lets you request a fresh secure password email when you are ready. Choose your own password, then sign in with your roster email. No temporary password is needed.</p><p>If this welcome link expires, use Set up / reset password on the training sign-in page at any time.</p>':'<p>Use your existing BSSC training password. If you have forgotten it, choose Set up / reset password on the sign-in page.</p>';
  const actionUrl=welcomeUrl||url,actionLabel=welcomeUrl?'Set Up My Training Account':'Complete My Attestation';

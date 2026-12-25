@@ -32,6 +32,9 @@ jobs:
       - name: Run portal regression tests
         working-directory: docs/management
         run: node --test tests/*.test.cjs tests/*.test.mjs ./*.test.cjs
+      - name: Run training service regression tests
+        working-directory: docs/management/setup/foundations-training
+        run: node --test tests/*.test.cjs tests/*.test.mjs
 
   live:
     if: github.event_name != 'pull_request'

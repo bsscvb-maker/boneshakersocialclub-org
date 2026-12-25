@@ -1,9 +1,9 @@
-export const LOGO='https://bsscvb-maker.github.io/bsscportal/bssc-favicon.png';
-const HOME='https://bsscvb-maker.github.io/bsscportal/training/';
+export const LOGO='https://boneshakerssocialclub.org/management/bssc-favicon.png';
+const HOME='https://boneshakerssocialclub.org/management/training/';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function formatDue(day){return new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}).format(new Date(day+'T12:00:00Z'));}
 export function trainingEmail({kind='reminder',name,email,dueDay,daysRemaining=45,passed=0,welcomeUrl,loginUrl=HOME}){
- if(!/^https:\/\/(bsscvb-maker\.github\.io|[a-z0-9-]+\.web\.app|[a-z0-9-]+\.firebaseapp\.com)\//.test(loginUrl))throw Error('Use the approved BSSC training login address.');
+ if(loginUrl!==HOME&&!/^https:\/\/(bsscvb-maker\.github\.io|[a-z0-9-]+\.web\.app|[a-z0-9-]+\.firebaseapp\.com)\//.test(loginUrl))throw Error('Use the approved BSSC training login address.');
  if(!Number.isInteger(passed)||passed<0||passed>7)throw Error('Invalid section progress.');
  if(kind==='invitation'&&(!welcomeUrl||!/^https:\/\/script\.google\.com\/a\/macros\/boneshakerssocialclub\.com\/s\/[a-zA-Z0-9_-]+\/exec\?welcome=[a-f0-9]{64}$/i.test(welcomeUrl)))throw Error('A managed account must provide a seven-day welcome link.');
  if(kind!=='invitation'&&(!Number.isInteger(daysRemaining)||daysRemaining<1||daysRemaining>45))throw Error('Invalid countdown.');

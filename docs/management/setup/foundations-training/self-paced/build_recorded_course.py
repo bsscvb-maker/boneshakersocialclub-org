@@ -70,7 +70,7 @@ for sec in course:
     probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(target)]))
     assert {s['codec_type'] for s in probe['streams']}=={'audio','video'}
     assert abs(float(probe['format']['duration'])-length)<1
-    sec['duration']=length;sec['video']=f'https://bsscvb-maker.github.io/bsscportal/training/media/{target.name}'
+    sec['duration']=length;sec['video']=f'https://boneshakerssocialclub.org/management/training/media/{target.name}'
     report.update(duration=length,slides=len(sec['slides']),videoBytes=target.stat().st_size,video=str(target))
     reports.append(report)
     (work/f'section-{n}-course.json').write_text(json.dumps(sec,indent=2,ensure_ascii=False))

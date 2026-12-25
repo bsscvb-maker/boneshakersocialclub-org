@@ -2,7 +2,7 @@
  * Every request independently validates the caller's Google OAuth token.
  */
 const CLIENT_ID = '881518334290-kimg628u5oriddlrqoq6vb619m8gn13s.apps.googleusercontent.com';
-const ROOT = 'https://bsscvb-maker.github.io/bsscportal/assets/governance/';
+const ROOT = 'https://boneshakerssocialclub.org/management/assets/governance/';
 function setupGovernanceCertification() {
   const president = 'REPLACE_WITH_PRESIDENT_GOOGLE_EMAIL';
   const secretary = 'REPLACE_WITH_SECRETARY_GOOGLE_EMAIL';
