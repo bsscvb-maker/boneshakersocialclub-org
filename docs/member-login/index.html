@@ -398,6 +398,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .member-card-crest{width:37px;height:37px;flex:0 0 37px;object-fit:contain;mix-blend-mode:lighten;filter:drop-shadow(0 2px 4px #0008)}
 .member-directory-grid .member-contact-card h3{font-size:clamp(1rem,1.5vw,1.16rem);margin:0;color:#fff;line-height:1.23;overflow-wrap:anywhere}
 .member-directory-grid .member-contact-card .road-patch{max-width:100%}
+.member-legacy-recognition{display:block;align-self:flex-start;width:fit-content;max-width:100%;padding:5px 9px;border:1px solid #b99a5e;border-radius:5px;background:#2f2414;color:#ffe4a4;font-size:.74rem;font-weight:800;line-height:1.4;white-space:normal;letter-spacing:.025em}.member-profile-banner .member-legacy-recognition,.profile-member-identity .member-legacy-recognition{margin-top:8px;font-size:.86rem}
 .member-card-secondary{display:block;color:#d4d7de;font-size:.70rem;font-weight:550;line-height:1.3;overflow-wrap:anywhere}
 .app-shell .member-card-class{line-height:1.4}
 [data-member-board="true"] .member-card-class{color:var(--member-metal);font-size:.79rem;letter-spacing:.08em;font-weight:900}
@@ -899,7 +900,10 @@ function memberTone(p={}){
 }
 const memberToneAttr=p=>' data-member-tone="'+memberTone(p)+'"'+(memberBoardRoles(p).length?' data-member-board="true"':'');
 const memberClassMarkup=p=>memberBoardRoles(p).length?'<small class="member-card-class">Board of Directors</small>':memberCharterLabel(p)?'<small class="member-card-class">'+esc(memberCharterLabel(p))+'</small>':p.membershipType?'<small class="member-card-class">'+val(membershipLabel(p.membershipType))+'</small>':'';
-const memberSecondaryMarkup=p=>{const board=memberBoardRoles(p).length,legacy=memberCharterLabel(p),parts=[...(board&&legacy?[legacy]:[]),...((board||legacy)&&p.membershipType?[membershipLabel(p.membershipType)]:[])];return parts.length?'<small class="member-card-secondary">'+parts.map(esc).join(' · ')+'</small>':'';};
+// Honorific recognition is separate from roster membership classification and officer authority.
+const memberLegacyRecognition=p=>/^(?:steve|steven|stephen)$/i.test(String(p.firstName||'').trim())&&/^johnston$/i.test(String(p.lastName||'').trim())?'Bikes for Tykes Creator':'';
+const memberLegacyMarkup=p=>{const title=memberLegacyRecognition(p);return title?'<span class="member-legacy-recognition">'+esc(title)+'</span>':'';};
+const memberSecondaryMarkup=p=>{const board=memberBoardRoles(p).length,legacy=memberCharterLabel(p),parts=[...(board&&legacy?[legacy]:[]),...((board||legacy)&&p.membershipType?[membershipLabel(p.membershipType)]:[])];return (parts.length?'<small class="member-card-secondary">'+parts.map(esc).join(' · ')+'</small>':'')+memberLegacyMarkup(p);};
 const memberOfficeMarkup=p=>memberOfficeLabel(p)?'<span class="member-card-office">'+val(memberOfficeLabel(p))+'</span>':'';
 const mxName=p=>[p.firstName,p.lastName].filter(Boolean).join(' ');
 const mxStat=(label,value,extra='')=>'<div class="mx-surface mx-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong>'+extra+'</div>';
@@ -1160,7 +1164,7 @@ function openMemberContact(member,directory,back){
  directory.innerHTML='<section class="member-profile-card"><div class="member-profile-heading"'+memberToneAttr(member)+'><button type="button" id="member-profile-back">‹ Back to member directory</button><div class="member-profile-banner"><div>'+memberClassMarkup(member)+'<h2 id="member-contact-title" tabindex="-1">'+esc(name)+'</h2>'+(member.roadName?roadPatch(member.roadName):'')+memberOfficeMarkup(member)+memberSecondaryMarkup(member)+memberPastMarkup(member)+'</div><img src="'+crest+'" alt="BoneShakers Social Club crest"></div></div>'+(session.biographyEnabled===true&&!preview?'<section class="mx-surface" id="member-bio-view"><h3>Behind the Road Name</h3><p>Loading…</p></section>':'')+(session.garageEnabled===true?'<section class="member-profile-garage"><h3>Motorcycles</h3><div id="member-garage-mount" role="status">Loading motorcycles…</div></section>':'')+'<section><h3>Contact</h3><div id="member-contact-body" role="status">Checking contact preferences…</div></section></section>';
  const body=directory.querySelector('#member-contact-body'),active=()=>body.isConnected&&viewEpoch===epoch&&authorizedUid===uid&&auth.currentUser?.uid===uid&&route()==='directory';
  directory.querySelector('#member-profile-back').onclick=back;directory.querySelector('#member-contact-title').focus();
- const bio=directory.querySelector('#member-bio-view');if(bio)import('./biography.mjs?v=20261225-23').then(mod=>{if(active())return mod.mountBiographyViewer(bio,api,active,member);}).catch(()=>{if(active())bio.textContent='Biography temporarily unavailable.';});
+ const bio=directory.querySelector('#member-bio-view');if(bio)import('./biography.mjs?v=20261225-24').then(mod=>{if(active())return mod.mountBiographyViewer(bio,api,active,member);}).catch(()=>{if(active())bio.textContent='Biography temporarily unavailable.';});
  const garage=directory.querySelector('#member-garage-mount');if(garage)import('./garage.mjs?v=20261225-17').then(mod=>{if(active())return mod.mountGarage(garage,true,api,active,{owner:name});}).catch(()=>{if(active())garage.textContent='Motorcycles temporarily unavailable.';});
  const render=contact=>{if(!active())return;const hasEmail=typeof contact?.email==='string'&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(contact.email),phone=typeof contact?.phone==='string'?contact.phone.trim():'';
   if(!hasEmail&&!phone){body.textContent='This member has not shared their contact information.';return;}
@@ -1382,7 +1386,7 @@ function render(){
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
  if(yearPicker)yearPicker.onchange=()=>{dashboardSelection={uid:authorizedUid,year:yearPicker.value};render();root.querySelector('#dashboard-year')?.focus({preventScroll:true});};
- if(page==='profile'){bindProfileCard(p);const bio=root.querySelector('#member-bio-editor'),uid=authorizedUid,epoch=viewEpoch,active=()=>bio?.isConnected&&viewEpoch===epoch&&authorizedUid===uid&&auth.currentUser?.uid===uid&&route()==='profile';if(bio)import('./biography.mjs?v=20261225-23').then(mod=>{if(active())return mod.mountBiographyEditor(bio,api,active);}).catch(()=>{if(active())bio.textContent='Biography temporarily unavailable.';});}
+ if(page==='profile'){bindProfileCard(p);const bio=root.querySelector('#member-bio-editor'),uid=authorizedUid,epoch=viewEpoch,active=()=>bio?.isConnected&&viewEpoch===epoch&&authorizedUid===uid&&auth.currentUser?.uid===uid&&route()==='profile';if(bio)import('./biography.mjs?v=20261225-24').then(mod=>{if(active())return mod.mountBiographyEditor(bio,api,active);}).catch(()=>{if(active())bio.textContent='Biography temporarily unavailable.';});}
  const attendanceYear=root.querySelector('#mx-attendance-year');
  if(attendanceYear)attendanceYear.onchange=()=>{mxAttendancePick={uid:authorizedUid,year:attendanceYear.value};render();root.querySelector('#mx-attendance-year')?.focus({preventScroll:true});};
  const historyBox=root.querySelector('#member-financial-history');
@@ -1632,7 +1636,7 @@ window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
-void import('./portal-update.mjs?v=20261225-23').then(({startPortalUpdates})=>startPortalUpdates('20261225-23',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
+void import('./portal-update.mjs?v=20261225-24').then(({startPortalUpdates})=>startPortalUpdates('20261225-24',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{

@@ -1,6 +1,14 @@
 const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const html=fs.readFileSync(__dirname+'/../../docs/member-login/index.html','utf8');
+// Legacy recognition is display-only and applies to Steve Johnston, not other members.
+{
+ const fragment=html.slice(html.indexOf('const memberLegacyRecognition'),html.indexOf('const memberOfficeMarkup'));
+ const {memberLegacyRecognition,memberSecondaryMarkup}=new Function('esc','memberBoardRoles','memberCharterLabel','membershipLabel',fragment+';return {memberLegacyRecognition,memberSecondaryMarkup};')(String,()=>[],()=>'',String);
+ for(const firstName of ['Steve','Steven','Stephen'])assert.match(memberSecondaryMarkup({firstName,lastName:'Johnston'}),/Bikes for Tykes Creator/);
+ assert.equal(memberLegacyRecognition({firstName:'Steve',lastName:'Leone'}),'');
+ assert.equal(memberLegacyRecognition({firstName:'John',lastName:'Johnston'}),'');
+}
 // Transcript regression: actual receipt evidence, voluntary payment with exemption, and prospect installments.
 {
  const fragment=html.slice(html.indexOf('function rosterMembershipYear'),html.indexOf('function financialHistoryPanel'));
