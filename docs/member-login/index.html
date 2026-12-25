@@ -792,7 +792,7 @@ function bindProfileCard(p){
  function openWallet(){if(dialog.open||!walletPreviewEligible(p))return;opener=wallet;mount.innerHTML=mxWalletPreview(p);dialog.showModal();close.focus();}
  trigger.onclick=open;if(wallet)wallet.onclick=openWallet;
  close.onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{mount.replaceChildren();if(opener?.isConnected)opener.focus({preventScroll:true});});
+ dialog.addEventListener('close',()=>{if(dialog.open)return;mount.replaceChildren();if(opener?.isConnected)opener.focus({preventScroll:true});});
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
  if(location.hash==='#card'){history.replaceState(history.state,'','#profile');open();}
 }
@@ -805,22 +805,50 @@ function mxImage(i){
  const src=product&&(variant?product.colors[variant]:product.image);
  return src?'<img loading="lazy" src="'+esc(src)+'" alt="'+esc(product.name+(variant?' — '+variant:' — catalog reference'))+'">'+(!variant&&Object.keys(product.colors).length?'<small class="mx-photo-label">Catalog reference</small>':''):'<div class="mx-item-blank"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 13 20 5l15 8v17l-15 8-15-8zM5 13l15 8 15-8M20 21v17M12 9l15 8"/></svg>Photo unavailable</div>';
 }
+// Standard annual rates documented in the 2024-09-03 general meeting minutes.
+// The transition around 2010 is approximate. Historical amounts are reconstructed, not receipts.
+function rosterMembershipYear(value){
+ const s=String(value??'').trim(),m=s.match(/^(\d{4})(?:-\d{2}-\d{2})?$/)||s.match(/^\d{1,2}\/\d{1,2}\/(\d{4})$/);
+ const y=m?Number(m[1]):NaN;return Number.isInteger(y)&&y>=2005&&y<=2100?y:null;
+}
+function standardAnnualDues(year){
+ return year>=2025?5000:year>=2010?2500:1000;
+}
 function historicalDuesRows(history){
- if(history?.currency!=='USD'||!Array.isArray(history.historicalCoverage))return null;
  const year=v=>/^\d{4}$/.test(String(v??''));
- return history.historicalCoverage.filter(r=>r&&year(r.year)&&typeof r.item==='string'&&r.item.trim()&&typeof r.basis==='string'&&r.basis.trim()&&(r.amountCents===null||(Number.isSafeInteger(r.amountCents)&&r.amountCents>=0))).map(r=>({...r,year:String(r.year)}));
+ const source=history?.currency==='USD'&&Array.isArray(history.historicalCoverage)?history.historicalCoverage:[];
+ const rows=source.filter(r=>r&&year(r.year)&&typeof r.item==='string'&&r.item.trim()&&typeof r.basis==='string'&&r.basis.trim()&&(r.amountCents===null||(Number.isSafeInteger(r.amountCents)&&r.amountCents>=0))).map(r=>({...r,year:String(r.year)}));
+ const p=session?.profile||{},start=rosterMembershipYear(p.memberSince),end=rosterMembershipYear(p.year);
+ if(start===null||end===null||start>end||/^prospect$/i.test(String(p.membershipType||'').trim()))return rows;
+ const isAnnual=r=>r.basis==='Exempt'||/annual dues|renewal dues|membership dues|new member package|dues credit/i.test(r.item)||!(/patch|merchandise/i.test(r.item));
+ for(const r of rows){if(isAnnual(r)&&Number(r.year)>=start&&Number(r.year)<end&&r.amountCents===null&&/unknown|not recorded|unavailable|not verified/i.test(r.basis)&&!/unpaid|exempt/i.test(r.basis)){r.amountCents=standardAnnualDues(Number(r.year));r.basis='Reconstructed historical dues';r.reconstructed=true;delete r.note;}}
+ const covered=new Set(rows.filter(isAnnual).map(r=>r.year));
+ const payments=history?.currency==='USD'&&Array.isArray(history.payments)?history.payments:[];
+ for(let y=start;y<=end;y++){
+  const sy=String(y);if(covered.has(sy))continue;
+  const current=y===end,dues=String(p.dues||'').trim().toLowerCase();
+  if(current&&dues==='exempt'){rows.push({year:sy,item:'Annual dues',basis:'Exempt',amountCents:0,note:'Current official roster status.'});continue;}
+  const explicit=payments.filter(r=>r&&String(r.coverageYear)===sy&&Number.isSafeInteger(r.creditCents)&&r.creditCents>0);
+  if(explicit.length){for(const p of explicit)rows.push({year:sy,item:'Annual dues credit',basis:'Verified payment',amountCents:p.creditCents,date:p.date});continue;}
+  const rosterPaid=current&&['paid','yes'].includes(dues);
+  const reconstructed=!current||rosterPaid;
+  rows.push({year:sy,item:'Annual dues',basis:reconstructed?(rosterPaid?'Roster paid · reconstructed amount':'Reconstructed historical dues'):'Current status not confirmed paid',amountCents:reconstructed?standardAnnualDues(y):null,standardRateCents:standardAnnualDues(y),reconstructed});
+ }
+ return rows;
 }
 function historicalCoveragePanel(history,selected='all'){
  const rows=historicalDuesRows(history);
  const head='<section class="mx-surface mx-list"><h2>Membership dues history by year</h2>';
- if(rows===null)return head+'<p>Historical membership-year records are currently unavailable from the private member service. Verified payments remain separate below.</p></section>';
  const shown=rows.filter(r=>selected==='all'||r.year===selected).sort((a,b)=>b.year.localeCompare(a.year));
  if(!shown.length)return head+'<p>No historical dues coverage is recorded for this selection.</p></section>';
- return head+'<p class="muted">Membership years are shown separately from actual payment dates. Club-confirmed historical coverage is not a bank transaction or receipt, and is not included in the verified gross paid total.</p>'+shown.map(r=>{
+ const annual=shown.filter(r=>r.basis==='Exempt'||r.reconstructed===true||(!/patch|merchandise/i.test(r.item)&&Number.isSafeInteger(r.amountCents)));
+ const historicalTotal=annual.reduce((sum,r)=>sum+(Number.isSafeInteger(r.amountCents)?r.amountCents:0),0);
+ return head+'<p class="muted">Historical dues reconstructed from your membership start and the club’s annual rates ($10 from 2005, $25 from approximately 2010, $50 from 2025). These are estimated historical payments, not receipts or outstanding balances. Known exemptions and recorded amounts take precedence.</p>'+(annual.length?'<div class="mx-grid">'+mxStat('Historical dues total (includes estimates)',mxMoney(historicalTotal))+'</div>':'')+shown.map(r=>{
   const exempt=r.basis==='Exempt',verified=r.basis==='Verified payment',clubConfirmed=r.basis==='Club-confirmed historical';
   const status=exempt?'Exempt':verified?'Verified payment':clubConfirmed?'Club-confirmed historical coverage':r.basis;
   const date=verified&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||''))?' · Payment date '+esc(r.date):'';
-  return '<article class="mx-transaction"><span class="mx-symbol" aria-hidden="true">'+(exempt?'✓':'&#36;')+'</span><div style="min-width:0;overflow-wrap:anywhere"><strong>'+esc(r.year)+' · '+esc(r.item)+'</strong><small style="display:block">'+esc(status)+date+'</small>'+(r.note?'<small style="display:block;margin-top:5px">'+esc(r.note)+'</small>':'')+'</div><strong>'+(exempt?'Exempt':r.amountCents===null?'—':mxMoney(r.amountCents))+'</strong></article>';
+  const rate=Number.isSafeInteger(r.standardRateCents)&&r.amountCents===null?'<small style="display:block">Standard rate: '+mxMoney(r.standardRateCents)+'</small>':'';
+  return '<article class="mx-transaction"><span class="mx-symbol" aria-hidden="true">'+(exempt?'✓':r.reconstructed===true?'≈':r.amountCents===null?'–':'&#36;')+'</span><div style="min-width:0;overflow-wrap:anywhere"><strong>'+esc(r.year)+' · '+esc(r.item)+'</strong><small style="display:block">'+esc(status)+date+'</small>'+rate+(r.note?'<small style="display:block;margin-top:5px">'+esc(r.note)+'</small>':'')+'</div><strong>'+(exempt?'Exempt':r.amountCents===null?'—':mxMoney(r.amountCents))+'</strong></article>';
  }).join('')+'</section>';
 }
 function financialHistoryPanel(kind,history,selected='all'){
@@ -1082,9 +1110,9 @@ function render(){
  if(page==='dashboard'&&session.testAccount===true)content+=authorityPreviewMarkup(true);
  root.innerHTML='<div class="app-shell"><aside id="member-side" class="side"><div class="menu-drawer-head"><div class="brand"><img src="'+crest+'" alt="BoneShakers Social Club logo"><strong>BoneShakers<br>Social Club</strong></div><button class="mobile-menu-close" type="button" aria-label="Close menu">×</button></div><nav aria-label="Member navigation">'+sectionNav(nav,page)+'</nav></aside><button class="menu-backdrop" type="button" tabindex="-1" aria-label="Close menu backdrop" hidden></button><div class="main"><header class="top"><button class="toggle" type="button" aria-expanded="false" aria-controls="member-side"><svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button><small>MEMBERS ONLY / '+nav[page]+'</small><div class="portal-navigation" aria-label="Page navigation"><button id="portal-back" aria-label="Back">←</button><button id="portal-forward" aria-label="Forward">→</button><button id="portal-refresh" aria-label="Refresh page">↻</button></div><div class="actions"><div class="member-account-identity" aria-label="Signed-in member"><span>Signed in as</span><strong>'+esc([String(p.roadName||'').trim(),name.trim()].filter(Boolean).join(' — ')||'Name unavailable')+'</strong></div><a class="button" href="'+club+'">Public website</a><button id="logout">Sign out</button></div></header>'+sectionTabs(page)+'<div class="content">'+content+'</div><footer class="footer">BoneShakers Social Club · Virginia Beach, VA'+(session.auditEnabled===true?' · Portal activity is logged for engagement and security.':'')+'</footer></div></div>';
  const closeMenu=bindMemberMenu();bindPortalNavigation();bindAuthorityPreview();const registryLink=root.querySelector('.authority-links a[href="#admin-account-access"]');if(registryLink)registryLink.onclick=e=>{e.preventDefault();root.querySelector('#admin-account-access')?.scrollIntoView({block:'start'});};
- if(page==='garage'||page==='club-garage'){const mount=root.querySelector('#garage-mount'),uid=authorizedUid,epoch=viewEpoch;const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch;import('./garage.mjs?v=20261225-06').then(mod=>{if(active())return mod.mountGarage(mount,page==='club-garage',api,active);}).catch(()=>{if(active())mount.textContent='Garage temporarily unavailable.';});}
+ if(page==='garage'||page==='club-garage'){const mount=root.querySelector('#garage-mount'),uid=authorizedUid,epoch=viewEpoch;const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch;import('./garage.mjs?v=20261225-07').then(mod=>{if(active())return mod.mountGarage(mount,page==='club-garage',api,active);}).catch(()=>{if(active())mount.textContent='Garage temporarily unavailable.';});}
  if(page==='calendar')bindClubCalendar();if(page==='leadership')loadLeadership();if(page==='impact')loadImpact();if(page==='standards')loadPatchDiagram();if(page==='documents')bindBylaws();if(page==='forms')bindLiveForms();if(page==='training')bindCertificate();if(page==='voting')loadElection();if(page==='settings')bindSettings();if(page==='directory')bindMemberRelay();
- if(page==='dashboard'){startMotoCounters(root.querySelector('.cockpit-v3'));const mount=root.querySelector('#garage-reminder'),uid=authorizedUid,epoch=viewEpoch;if(mount){const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch&&route()==='dashboard';import('./garage.mjs?v=20261225-06').then(mod=>{if(active())return mod.mountGarageReminder(mount,api,active);}).catch(()=>{});}}
+ if(page==='dashboard'){startMotoCounters(root.querySelector('.cockpit-v3'));const mount=root.querySelector('#garage-reminder'),uid=authorizedUid,epoch=viewEpoch;if(mount){const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch&&route()==='dashboard';import('./garage.mjs?v=20261225-07').then(mod=>{if(active())return mod.mountGarageReminder(mount,api,active);}).catch(()=>{});}}
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
@@ -1311,7 +1339,7 @@ window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
-void import('./portal-update.mjs?v=20261225-06').then(({startPortalUpdates})=>startPortalUpdates('20261225-06',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
+void import('./portal-update.mjs?v=20261225-07').then(({startPortalUpdates})=>startPortalUpdates('20261225-07',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
