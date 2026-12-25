@@ -381,9 +381,8 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 [data-member-tone="lifer"]{--member-metal:#f6d58c;--member-edge:#a88344;--member-top:#42321a;--member-base:#1b150c;--member-glow:#e6b75b3d}
 [data-member-tone="past-president"]{--member-metal:#f6d39a;--member-edge:#b28b53;--member-top:#49263a;--member-base:#190e18;--member-glow:#c9976550}
 [data-member-tone="president"]{--member-metal:#ffe1a0;--member-edge:#e2b961;--member-top:#6c1725;--member-base:#24080f;--member-glow:#efb75056}
-[data-member-tone="director"]{--member-metal:#c9e2ff;--member-edge:#688bb3;--member-top:#254363;--member-base:#101b2b;--member-glow:#73a9df36}
+[data-member-tone="director"]{--member-metal:#d9e9ff;--member-edge:#6499eb;--member-top:#174a91;--member-base:#0b1d40;--member-glow:#78b0ff5c}
 [data-member-tone="officer"]{--member-metal:#ffd5d6;--member-edge:#ae5964;--member-top:#4b262f;--member-base:#1b1118;--member-glow:#d87d8838}
-[data-member-tone="spouse"]{--member-metal:#ffdedc;--member-edge:#b5838e;--member-top:#503746;--member-base:#20151e;--member-glow:#e4aab947}
 [data-member-tone="charter"]{--member-metal:#f4d2a9;--member-edge:#a77a4c;--member-top:#4a3022;--member-base:#1e140d;--member-glow:#daa36c40}
 [data-member-tone="honorary"]{--member-metal:#deebdc;--member-edge:#7e9d86;--member-top:#283c33;--member-base:#131b17;--member-glow:#9bc8a63b}
 [data-member-tone="prospect"]{--member-metal:#c2c3c8;--member-edge:#53555e;--member-top:#28282e;--member-base:#141418;--member-glow:#a7a7b51f}
@@ -401,6 +400,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .member-card-office{display:block;color:var(--member-metal);font-size:.76rem;font-weight:850;text-transform:uppercase;letter-spacing:.065em;line-height:1.3;overflow-wrap:anywhere}
 .member-directory-grid .member-contact-card .member-card-action{border-top:1px solid var(--member-edge);color:var(--member-metal);font-weight:700;padding-top:10px;margin-top:auto;gap:8px}
 .app-shell .member-directory-grid button.member-contact-card[data-member-tone="president"],.member-profile-heading[data-member-tone="president"],.credential-card[data-member-tone="president"],.wallet-sample[data-member-tone="president"]{border:2px solid var(--member-edge);box-shadow:inset 0 0 0 3px #e5b85e24,0 0 20px #e5b85e35,0 8px 24px #000a}
+.member-contact-card[data-member-tone="director"] .member-card-office,.member-profile-heading[data-member-tone="director"] .member-card-office{font-size:.86rem;letter-spacing:.09em;color:var(--member-metal);text-shadow:0 1px 5px #0008}
 .member-contact-card[data-member-tone="president"] .member-card-office,.member-profile-heading[data-member-tone="president"] .member-card-office{font-size:1rem;letter-spacing:.105em;text-shadow:0 2px 8px #000}
 .member-profile-card .member-profile-heading{padding:clamp(18px,3vw,34px);border-radius:16px}
 .member-profile-heading .member-profile-banner{display:grid;grid-template-columns:minmax(0,1fr) clamp(64px,12vw,112px);gap:18px;align-items:center;margin-top:20px}
@@ -833,11 +833,10 @@ function memberTone(p={}){
  const norm=v=>String(v||'').trim().toLowerCase().replace(/[._–—-]+/g,' ').replace(/\s+/g,' ');
  const office=norm(p.currentOffice),type=norm(p.membershipType);
  if(/^(?:current |club )?president$/.test(office))return 'president';
- if(/^past president$/.test(office)||/^(?:eligible )?past president$/.test(type))return 'past-president';
  if(/\bdirector\b/.test(office))return 'director';
+ if(/^past president$/.test(office)||/^(?:eligible )?past president$/.test(type))return 'past-president';
  if(office&&!/^(?:none|n\/a|na|no position(?: recorded)?|member|general member|not applicable|no office|-)$/i.test(office))return 'officer';
  if(/^(?:lifer|d lifer|life member|lifetime member|life membership)$/.test(type))return 'lifer';
- if(/^(?:wife|spouse|spouse member|spousal member|member spouse)$/.test(type))return 'spouse';
  if(/^(?:charter|charter member)$/.test(type))return 'charter';
  if(/^(?:honorary|honorary member)$/.test(type))return 'honorary';
  if(type==='prospect')return 'prospect';
@@ -1571,7 +1570,7 @@ window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
-void import('./portal-update.mjs?v=20261225-18').then(({startPortalUpdates})=>startPortalUpdates('20261225-18',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
+void import('./portal-update.mjs?v=20261225-19').then(({startPortalUpdates})=>startPortalUpdates('20261225-19',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
