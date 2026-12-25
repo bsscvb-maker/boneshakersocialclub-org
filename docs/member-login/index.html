@@ -792,7 +792,7 @@ function bindProfileCard(p){
  function openWallet(){if(dialog.open||!walletPreviewEligible(p))return;opener=wallet;mount.innerHTML=mxWalletPreview(p);dialog.showModal();close.focus();}
  trigger.onclick=open;if(wallet)wallet.onclick=openWallet;
  close.onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{mount.replaceChildren();if(opener?.isConnected)opener.focus({preventScroll:true});});
+ dialog.addEventListener('close',()=>{if(dialog.open)return;mount.replaceChildren();if(opener?.isConnected)opener.focus({preventScroll:true});});
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
  if(location.hash==='#card'){history.replaceState(history.state,'','#profile');open();}
 }

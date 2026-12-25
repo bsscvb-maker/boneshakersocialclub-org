@@ -131,7 +131,7 @@ const eventually = async (fn, message) => {
     await visit('join.html');
     assert.equal(await page.locator('.preview-service a').getAttribute('href'),'contact.html');
     await visit('members.html');
-    await page.waitForURL(base+'/member-login/');
+    await page.waitForURL(base+'/member-login/?release='+JSON.parse(fs.readFileSync('docs/member-login/portal-release.json','utf8')).version);
     await page.getByRole('heading',{name:'Member login'}).waitFor();
     assert(await page.getByRole('button',{name:'Sign in'}).isEnabled());
     await page.getByText('Login options & help',{exact:true}).click();
