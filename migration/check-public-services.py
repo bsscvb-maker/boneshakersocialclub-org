@@ -6,6 +6,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin, unquote
 ROOT = Path(__file__).resolve().parents[1] / "docs"
+
+# The imported private management application gets its own regression and path checks.
+# Keep the public-site assertions intact for every existing public-site document.
+def public_documents():
+    return (p for p in ROOT.rglob("*.html") if p.relative_to(ROOT).parts[0] != "management")
 PORTAL = "https://bsscvb-maker.github.io/bsscportal/?reauth=1"
 MEMBER_TRAINING = "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz5mh45avqAvKNf7b-0OFvU46_MllMjwXyfGOJwtW0qUwpAA5rQZyKAImq5NAGDSniu/exec"
 DONATE = "https://www.paypal.com/donate/?hosted_button_id=M8DNYNXEF5CSW"
@@ -75,7 +80,7 @@ assert "members.html" in pages["admin"].hrefs, "Missing member entry point"
 for name in ("admin",):
     assert (ROOT / "assets/css/account.css").is_file(), "Missing shared account styling"
     assert "assets/css/account.css" in (ROOT / (name + ".html")).read_text(encoding="utf-8"), "Missing account stylesheet"
-for path in ROOT.rglob("*.html"):
+for path in public_documents():
     markup = path.read_text(encoding="utf-8")
     assert not re.search(r"https?://(?:www\.)?boneshakerssocialclub\.com(?:[/:?#\"']|$)", markup, re.I), f"Old website reference on {path.name}"
 assert "contact.html" in pages["join"].hrefs
@@ -141,7 +146,7 @@ class LocalRefs(HTMLParser):
         for url in re.findall(r"url\(\s*['\"]?([^'\")\s]+)", a.get("style", "")):
             self.refs.append((tag, "style", url))
 local_pages = {}
-for path in sorted(ROOT.rglob("*.html")):
+for path in sorted(public_documents()):
     markup = path.read_text(encoding="utf-8")
     parsed = LocalRefs(); parsed.feed(markup)
     for css in re.findall(r"<style\b[^>]*>(.*?)</style>", markup, flags=re.S | re.I):
@@ -177,7 +182,7 @@ assert set(link for link in pilot.hrefs if urlsplit(link).scheme) == {"https://s
 assert {"/", "/members.html", "/contact.html"} <= pilot.hrefs
 assert not re.search(r"<(?:script|iframe|input)\b", standalone, re.I)
 assert "no-referrer" in standalone and "/assets/css/account.css" in standalone
-for path in ROOT.rglob("*.html"):
+for path in public_documents():
     if path != standalone_path:
         assert "member-standalone-pilot" not in path.read_text(encoding="utf-8"), f"Pilot route linked publicly: {path.name}"
 assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in (ROOT / "member-pilot/index.html").read_text(encoding="utf-8"), "Existing v27 pilot changed"
@@ -186,12 +191,12 @@ assert "Administrator preview" not in member_source and "Continue to secure memb
 assert "Administration" not in member_source, "No administrator selection in the member login route"
 firebase_source = (ROOT / "member-login/index.html").read_text(encoding="utf-8")
 assert "signInWithEmailAndPassword" in firebase_source and "getIdToken()" in firebase_source, "Private login must remain authenticated"
-for path in ROOT.rglob("*.html"):
+for path in public_documents():
     if path not in (standalone_path, ROOT / "members.html"):
         assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz1N4aL4HjXW44MRc1jcMPosL5dM8UriiRe-Py66Cgtrd5F3ZDhZVTEMc8vrPiCkbes/exec" not in path.read_text(encoding="utf-8"), f"Restricted deployment linked from {path.name}"
 print("PASS: member entrance routes to the restricted pilot; existing training entry preserved.")
 
 assert "authuser=" not in member_source, "Member login must not select a Google account"
-for path in ROOT.rglob("*.html"):
+for path in public_documents():
     if path != ROOT / "members.html":
         assert "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycby9aaFSajMtRy2En7lRCLTtYJExdA-vZa_WacZr8GIbqbF9038X6tcMSamzuJIgvrrZ/exec" not in path.read_text(encoding="utf-8"), f"Password-only pilot linked from {path.name}"

@@ -1,0 +1,46 @@
+/* Responsive refinements, desktop unchanged. */
+@media screen and (max-width:1024px){
+body.portal-authenticated :is(.main,.content,.detail-shell,.detail-body,.membership-workspace,.finance-workspace){box-sizing:border-box;min-width:0;max-width:100%}
+body.portal-authenticated :is(.table-wrap,.table-container,.tracking-table-wrap,.membership-table-wrap,.minutes-table-wrap){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+body.portal-authenticated iframe{max-width:100%}}
+@media screen and (max-width:760px){
+body.portal-authenticated{--mobile-nav-h:76px;padding-bottom:calc(var(--mobile-nav-h) + env(safe-area-inset-bottom,0px) + 12px)!important}
+body.portal-authenticated .topbar{height:auto!important;min-height:0!important;flex-wrap:wrap!important;gap:7px!important;padding:10px 12px!important}
+body.portal-authenticated .topbar>div:has(>.page-title){flex:1 1 100%!important;min-width:0;max-width:100%}
+body.portal-authenticated .topbar .page-title{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.18}
+body.portal-authenticated .topbar .user{min-width:0;max-width:100%;flex-wrap:wrap!important;gap:6px!important}
+body.portal-authenticated .topbar .portal-browser-controls{flex:0 0 auto!important;gap:6px!important}
+body.portal-authenticated .portal-browser-button{min-width:44px;min-height:44px}
+body.portal-authenticated .portal-build-row{min-width:0;max-width:100%;flex-basis:100%}
+body.portal-authenticated .portal-build-stamp{white-space:normal!important;overflow-wrap:anywhere;line-height:1.25}
+body.portal-authenticated .mobile-app-nav{box-sizing:border-box;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:max(5px,env(safe-area-inset-bottom,0px))}
+body.portal-authenticated .mobile-app-nav button{min-height:44px;font-size:11px;touch-action:manipulation}
+body.portal-authenticated .mobile-more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.portal-authenticated .mobile-more-grid button{min-width:0;padding:8px;white-space:normal;overflow-wrap:anywhere}
+body.portal-authenticated .detail-head{flex-wrap:wrap;min-width:0;max-width:100%}
+body.portal-authenticated .detail-body :is(.card,.panel,.finance-panel,.form-grid,.editor-grid){min-width:0;max-width:100%;box-sizing:border-box}
+body.portal-authenticated .detail-body :is(.form-grid,.field-grid,.editor-grid){grid-template-columns:minmax(0,1fr)}
+body.portal-authenticated :is(.membership-tabs,.finance-tabs,.sponsor-tabs,.bike-tabs,.bft-tabs,.market-tabs){max-width:100%;overscroll-behavior-x:contain;scrollbar-width:thin}
+body.portal-authenticated :is(.membership-tabs,.finance-tabs,.sponsor-tabs,.bike-tabs,.bft-tabs,.market-tabs) button{min-height:44px}
+body.portal-authenticated dialog[open]{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+html[data-bssc-standalone] :is(main,.wrap,.shell,.container){box-sizing:border-box;min-width:0;max-width:100%}
+html[data-bssc-standalone] :is(.table-wrap,.table-scroll,.table-container,.scroll){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+html[data-bssc-standalone] :is(input:not([type=checkbox]):not([type=radio]),select,textarea){box-sizing:border-box;max-width:100%;font-size:16px}
+html[data-bssc-standalone] :is(img,video,iframe){max-width:100%}
+html[data-bssc-standalone] dialog[open]{box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+html[data-bssc-standalone] :is(.toolbar,.actions,.form-actions){flex-wrap:wrap;min-width:0;max-width:100%}}
+@media screen and (max-width:350px){body.portal-authenticated .mobile-app-nav button{font-size:10px}body.portal-authenticated :is(.storage-card-grid,.inventory-grid){grid-template-columns:minmax(0,1fr)!important}}
+@media screen and (max-width:760px){body.portal-authenticated .operations-overview-meta{min-width:0;max-width:100%}body.portal-authenticated .operations-overview-meta .home-portal-health{box-sizing:border-box;max-width:100%!important;width:min(290px,100%)!important;min-width:0}body.portal-authenticated .portal-health-copy{min-width:0;overflow-wrap:anywhere}body.portal-authenticated .portal-browser-controls .portal-browser-button,body.portal-authenticated #back.portal-browser-button{width:44px!important;height:44px!important}}
+
+@media screen and (min-width:761px) and (max-width:1024px){.topbar{height:auto!important;min-width:0;flex-wrap:wrap!important}.topbar>.user{flex:1 1 100%!important;min-width:0!important;max-width:100%!important;flex-wrap:wrap!important;justify-content:flex-start!important}.topbar .portal-account-email{max-width:100%;overflow-wrap:anywhere}.topbar .portal-build-row{flex:1 1 100%;min-width:0;max-width:100%;justify-content:flex-start!important}.topbar .portal-build-stamp{max-width:100%;white-space:normal!important;overflow-wrap:anywhere}.topbar .portal-search{min-width:0;max-width:100%}.topbar .portal-browser-controls{flex:0 0 auto}}
+
+/* Allow the desktop header to wrap before account controls overflow the viewport. */
+@media screen and (min-width:1025px) and (max-width:1600px){
+  .topbar{height:auto!important;min-height:76px;flex-wrap:wrap!important;padding-block:10px}
+  .topbar>div:has(>.page-title){min-width:0;max-width:100%}
+  .topbar>.user{flex:0 1 auto!important;min-width:0!important;max-width:100%!important;flex-wrap:wrap!important}
+  .topbar .portal-account-email{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .topbar .portal-build-row{min-width:0;max-width:100%}
+  .topbar .portal-build-stamp{max-width:100%;white-space:normal!important;overflow-wrap:anywhere}
+  .topbar .portal-search{min-width:180px;max-width:100%;margin-inline:0}
+}

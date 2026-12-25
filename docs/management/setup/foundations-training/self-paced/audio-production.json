@@ -1,0 +1,86 @@
+[
+  {
+    "section": 1,
+    "title": "Our roots and purpose",
+    "voice": "Arlo",
+    "model": "gemini-3.8-flash-tts",
+    "scriptSha256": "014eaa80dea7e05a39b171083d85e357f10af61d563db75477038805fc9067ed",
+    "displayedDuration": "9:19",
+    "state": "Verified, aligned, encoded and published to website and existing Drive video attachment",
+    "finalDurationSeconds": 560.0,
+    "finalAudioSha256": "b5a18dc6949f3cfb13e30d7901b58f2af673ff944cd360916d01af483b88eb34",
+    "videoGitBlobSha": "8114e0cf5e02bdc4cee47942c6e992989d23802b"
+  },
+  {
+    "section": 2,
+    "title": "Colors, conduct and reputation",
+    "voice": "Arlo",
+    "model": "gemini-3.8-flash-tts",
+    "scriptSha256": "59f1fcc646e0cf9a76e652d55a1558ddeeae9cd07df2d137c2b5dba61660ac2e",
+    "displayedDuration": "7:19",
+    "state": "Verified, aligned, encoded and published to website and existing Drive video attachment",
+    "finalDurationSeconds": 439.48,
+    "finalAudioSha256": "dc542e77d66ee61e1f8f22c7517067651eeecf7e39a1a2f67514290c87fbdb45",
+    "videoGitBlobSha": "8203db36c27f21291a19884cc2174a53edaaccbb"
+  },
+  {
+    "section": 3,
+    "title": "Board and leadership",
+    "voice": "Arlo",
+    "model": "gemini-3.8-flash-tts",
+    "scriptSha256": "e9c8782081fb5a5e58178f9ca1b1617b259d01a5d3623896a09b06e624b3c379",
+    "displayedDuration": "10:20",
+    "state": "Verified, aligned, encoded and published to website and existing Drive video attachment",
+    "finalDurationSeconds": 620.0,
+    "finalAudioSha256": "b6676c858503b052d84c4afc1dc556ece8fb8edc22a67f4bc698dfe6b8c9f54d",
+    "videoGitBlobSha": "b8c64ee6044a1bf6e762ae932f6f509c46c300e5"
+  },
+  {
+    "section": 4,
+    "title": "Shared standards and reporting",
+    "voice": "Arlo",
+    "model": "gemini-3.8-flash-tts",
+    "scriptSha256": "e671fb4533f806b5faebacb61fa17b4bf9d1a2d1c8c6332fb0d5f7911f873935",
+    "displayedDuration": "11:28",
+    "state": "Verified, aligned, encoded and published to website and existing Drive video attachment",
+    "finalDurationSeconds": 688.68,
+    "finalAudioSha256": "680d024f8c81a04e8d7feeb041b7df135c7c8a39ede7cf7d31b230d07b0eac2d",
+    "videoGitBlobSha": "6bc6b53e109d71ecf9516bcd73c3a26bcc6b3281"
+  },
+  {
+    "section": 5,
+    "title": "Membership and participation",
+    "voice": "Arlo",
+    "model": "gemini-3.8-flash-tts",
+    "scriptSha256": "37918d25c50e209fdcf432a2f13784178e08454b292fe7be4fa0a48c20096615",
+    "displayedDuration": "3:26",
+    "state": "Verified, aligned, encoded and published to website and existing Drive video attachment",
+    "finalDurationSeconds": 210.38,
+    "finalAudioSha256": "da592cf90d9562edd0cfa1246040ad2e09670828adf218fbfb46d4a761b3d3bb",
+    "videoGitBlobSha": "1528118ac19a23ec47e1b630f99e80908874371a"
+  },
+  {
+    "section": 6,
+    "title": "Rides and event responsibilities",
+    "voice": "Arlo",
+    "model": "gemini-3.8-flash-tts",
+    "scriptSha256": "48075e974b0b498a08fcbb57a5142cb491fb909e7267505300c91b472694e54e",
+    "displayedDuration": "6:50",
+    "state": "Verified, aligned, encoded and published to website and existing Drive video attachment",
+    "finalDurationSeconds": 410.32,
+    "finalAudioSha256": "ea214abee12afeb90a01aeab639d9030147136ea329911fa5e20c11fcdcfd01e",
+    "videoGitBlobSha": "f517320f8b8d0bed62c948e9b31f00ff2dc692b7"
+  },
+  {
+    "section": 7,
+    "title": "Fundraising and club resources",
+    "voice": "Arlo",
+    "model": "gemini-3.8-flash-tts",
+    "scriptSha256": "befa20c744f38ee111bd675f9dba2512bda6e86567f2fd56154553cdf91157e3",
+    "displayedDuration": "10:15",
+    "state": "Verified, aligned, encoded and published to website and existing Drive video attachment",
+    "finalDurationSeconds": 615.0,
+    "finalAudioSha256": "88ff44217aef7302f6e3f440792daafc5e858add3af735de4e39f4f728748517",
+    "videoGitBlobSha": "0c0a8bec811cd14d767b82232b35a37737184c27"
+  }
+]
