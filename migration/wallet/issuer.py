@@ -14,6 +14,12 @@ class Unavailable(Exception): pass
 def clean(value, limit=100):
     return ' '.join(str(value or '').split())[:limit]
 
+def dues_label(value):
+    v=clean(value)
+    if v.lower() in ('yes','paid','current'): return 'Paid'
+    if v.lower() in ('no','unpaid','not marked paid','overdue','past due'): return 'Unpaid'
+    return v or 'Not recorded'
+
 def member_fields(session, now=None):
     now = now or dt.datetime.now(EASTERN)
     p = session.get('profile')
@@ -33,7 +39,7 @@ def member_fields(session, now=None):
     expiry = dt.datetime(int(year)+1,1,1,tzinfo=EASTERN)
     return dict(name=name, road=clean(p.get('roadName')), membership='General member' if kind=='General' else kind,
                 since=clean(p.get('memberSince')), year=year, office=clean(p.get('currentOffice')),
-                expiry=expiry.isoformat())
+                expiry=expiry.isoformat(), status=clean(p.get('status')), dues=dues_label(p.get('dues')))
 
 def pass_data(session, uid, team, secret, now=None):
     f = member_fields(session, now)
@@ -54,8 +60,12 @@ def pass_data(session, uid, team, secret, now=None):
             'generic':{'headerFields':[field('year','ROSTER YEAR',f['year'])],
                        'primaryFields':[field('member','ROAD NAME' if f['road'] else 'MEMBER',f['road'] or f['name'])],
                        'secondaryFields':secondary,'auxiliaryFields':aux,
-                       'backFields':[field('status','Status at issue','Active'),field('site','Members Only',CLUB+'/member-login/'),
-                                     field('validity','Membership verification','This pass reflects the roster at issue. Verify current membership through the club.')]}}
+                       'backFields':[field('full-name','Full name',f['name']),field('road-name','Road name',f['road'] or 'Not recorded'),
+                                     field('membership-details','Membership',f['membership']),field('since-details','Member since',f['since'] or 'Not recorded'),
+                                     field('office-details','Officer position',f['office'] or 'Not recorded'),field('roster-year','Roster year',f['year']),
+                                     field('status','Membership status',f['status']),field('dues-status','Dues status',f['dues']),
+                                     field('site','Members Only',CLUB+'/member-login/'),
+                                     field('validity','Membership verification','Verify current membership through the club.')]}}
 def compact(obj): return json.dumps(obj,ensure_ascii=False,separators=(',',':')).encode('utf-8')
 
 def package(data, cert, key, wwdr):
@@ -110,17 +120,24 @@ def issue(id_token, env=os.environ):
     required=('BSSC_ROSTER_URL','APPLE_TEAM_ID','BSSC_SERIAL_SECRET','APPLE_PASS_CERT','APPLE_PASS_KEY','APPLE_WWDR_CERT')
     if any(not env.get(k) for k in required): raise Unavailable('Issuer configuration incomplete')
     session,uid=verified_session(id_token,env['BSSC_ROSTER_URL'])
+    validate_certificate(env)
+    from updates import store_issued_pass
+    data=store_issued_pass(session,uid,env)
+    return package(data,env['APPLE_PASS_CERT'],env['APPLE_PASS_KEY'],env['APPLE_WWDR_CERT'])
+
+def validate_certificate(env):
     try:
         subject=subprocess.check_output(['openssl','x509','-in',env['APPLE_PASS_CERT'],'-noout','-subject','-nameopt','RFC2253','-checkend','0'],timeout=5,stderr=subprocess.DEVNULL).decode()
         if not re.search(r'(?:^subject=|,)UID='+re.escape(PASS_ID)+r'(?:,|$)',subject.strip()) or not re.search(r'(?:^subject=|,)OU='+re.escape(env['APPLE_TEAM_ID'])+r'(?:,|$)',subject.strip()):
             raise ValueError('Certificate does not match configured identity')
     except (OSError,ValueError,subprocess.SubprocessError) as e:
         raise Unavailable('Certificate identity or validity unavailable') from e
-    return package(pass_data(session,uid,env['APPLE_TEAM_ID'],env['BSSC_SERIAL_SECRET'].encode()),
-                   env['APPLE_PASS_CERT'],env['APPLE_PASS_KEY'],env['APPLE_WWDR_CERT'])
 
 def application(environ,start_response):
     # WSGI, deploy only behind a TLS reverse proxy with request size/rate limits.
+    if environ.get('PATH_INFO','').startswith('/v1/'):
+        from updates import wallet_api
+        return wallet_api(environ,start_response)
     origin=environ.get('HTTP_ORIGIN','')
     headers=[('Cache-Control','private, no-store'),('X-Content-Type-Options','nosniff'),('Vary','Origin')]
     if origin==CLUB: headers += [('Access-Control-Allow-Origin',CLUB)]

@@ -10,7 +10,7 @@ class WalletTests(unittest.TestCase):
  def test_fields(self):
   p=self.data(); self.assertEqual(p['expirationDate'],'2028-01-01T00:00:00-05:00')
   self.assertEqual(p['generic']['primaryFields'][0]['value'],'Rider')
-  self.assertNotIn('private@example',json.dumps(p)); self.assertNotIn('Paid',json.dumps(p))
+  self.assertNotIn('private@example',json.dumps(p)); self.assertEqual(next(f['value'] for f in p['generic']['backFields'] if f['key']=='dues-status'),'Paid')
   self.assertEqual(p['serialNumber'],self.data()['serialNumber'])
   self.assertNotEqual(p['serialNumber'],self.data(uid='uid-b')['serialNumber'])
  def test_denials(self):
