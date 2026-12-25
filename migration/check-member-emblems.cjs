@@ -15,7 +15,17 @@ const roster=[
 const profile={...roster[0],year,status:'Active',roadName:'IRON RIDER',memberSince:'2005-01-01',completedMembershipYears:21,dues:'Paid'};
 const fixture={sparkReadOnly:true,role:'member',profile,attendance:[],clubEvents:{events:[]},training:null,announcements:[],communications:[]};
 const authModule=`const user={uid:'synthetic',emailVerified:true,getIdToken:async()=> 'synthetic-token'};const auth={currentUser:user};export const getAuth=()=>auth;export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(a,cb)=>queueMicrotask(()=>cb(user));`;
-async function decoded(locator){assert.ok(await locator.count());await locator.evaluateAll(async images=>{await Promise.all(images.map(i=>i.decode()));});assert.ok(await locator.evaluateAll(images=>images.every(i=>i.naturalWidth>0)));}
+async function decoded(locator){
+ const count=await locator.count();assert.ok(count,'Expected at least one emblem');
+ for(let n=0;n<count;n++){
+  const img=locator.nth(n);await img.waitFor({state:'visible'});await img.scrollIntoViewIfNeeded();
+  await img.evaluate(async i=>{
+   if(!i.complete){await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Image load timed out: '+i.src)),10000);i.addEventListener('load',()=>{clearTimeout(timer);resolve()},{once:true});i.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('Image failed: '+i.src))},{once:true});});}
+   if(!i.naturalWidth)throw new Error('Image not decoded: '+i.src);
+   await i.decode();
+  });
+ }
+}
 async function fits(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Page horizontally overflows');}
 async function run(browser,label,opts,limited=false){
  const ctx=await browser.newContext(opts);
