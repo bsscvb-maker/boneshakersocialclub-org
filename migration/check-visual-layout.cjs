@@ -1,5 +1,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const release=JSON.parse(require('node:fs').readFileSync('docs/member-login/portal-release.json','utf8')).version;
+const memberUrl='http://127.0.0.1:8765/member-login/?release='+release;
 require('node:fs').mkdirSync('visual-results',{recursive:true});
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -24,7 +26,7 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  for(const route of ['admin.html','members.html']){
    await page.locator('.mn-account summary').click();
    const [portalTab]=await Promise.all([ctx.waitForEvent('page'),page.locator('.mn-account a[href="'+route+'"]').click()]);
-   await portalTab.waitForURL('http://127.0.0.1:8765/'+(route==='members.html'?'member-login/':route));
+   await portalTab.waitForURL(route==='members.html'?memberUrl:'http://127.0.0.1:8765/'+route);
    assert.equal(page.url(),'http://127.0.0.1:8765/index.html');
    assert.equal(await portalTab.evaluate(()=>window.opener===null),true);
    if(route==='admin.html')assert.notEqual(await portalTab.locator('.account-action').getAttribute('target'),'_blank');
@@ -35,7 +37,7 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  for(const width of [1920,390,320]){
    await page.setViewportSize({width,height:900});
    await page.goto('http://127.0.0.1:8765/members.html');
-   await page.waitForURL('http://127.0.0.1:8765/member-login/');
+   await page.waitForURL(memberUrl);
    await page.getByRole('heading',{name:'Member login'}).waitFor();
    assert(await page.getByRole('button',{name:'Sign in'}).isEnabled());
    assert.equal(await page.locator('.login-options').evaluate(el=>el.open),false);
