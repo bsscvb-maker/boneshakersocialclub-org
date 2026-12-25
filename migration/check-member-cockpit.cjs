@@ -142,7 +142,7 @@ async function run(browser,label,options,missing=false){
   await page.waitForTimeout(850);assert.ok(calls>before);
   if(label==='desktop'){stall=true;hold=false;}else{deny=true;hold=false;}
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-  await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor({timeout:15000});
+  await page.getByRole('heading',{name:'Membership check'}).waitFor({timeout:15000});
   assert.equal(await page.locator('.app-shell').count(),0);
  }
  assert.deepEqual(errors,[]);
