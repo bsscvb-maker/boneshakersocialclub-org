@@ -947,8 +947,8 @@ function memberPrimaryBadge(p={}){
  return memberOfficeBadge(p)||memberRecognitionBadges(p)[0]||'';
 }
 const memberBadgeLabel=badge=>badge==='Sergeant-at-Arms'?'Sgt-at-Arms':badge.replace(/-/g,' ');
-function memberBadgeImage(badge,classes='member-card-crest member-role-crest'){
- return '<img class="'+classes+'" src="/assets/leadership-badges/BSSC-'+badge+'.webp" alt="'+memberBadgeLabel(badge)+' emblem" width="384" height="384" loading="lazy" decoding="async">';
+function memberBadgeImage(badge,classes='member-card-crest member-role-crest',loading='lazy'){
+ return '<img class="'+classes+'" src="/assets/leadership-badges/BSSC-'+badge+'.webp" alt="'+memberBadgeLabel(badge)+' emblem" width="384" height="384" loading="'+loading+'" decoding="async">';
 }
 function memberRoleCrest(p={}){
  const badge=memberPrimaryBadge(p);
@@ -960,7 +960,7 @@ function memberExtraRecognition(p={}){
 }
 function memberCredentialCrest(p,classes=''){
  const badge=prospectMode()?'':memberPrimaryBadge(p);
- return badge?memberBadgeImage(badge,classes+' member-credential-role-crest'):'<img class="'+classes+'" src="'+crest+'" alt="BoneShakers Social Club crest">';
+ return badge?memberBadgeImage(badge,classes+' member-credential-role-crest','eager'):'<img class="'+classes+'" src="'+crest+'" alt="BoneShakers Social Club crest">';
 }
 function memberRecognitionSection(p){
  const badges=[memberOfficeBadge(p),...memberRecognitionBadges(p)].filter(Boolean);
