@@ -1,0 +1,354 @@
+<!doctype html>
+<html data-bssc-standalone lang="en"><head>
+<script>
+(() => {
+  if (window.parent === window) return;
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = async (input, options) => {
+    if (typeof window.parent.bsscEmbeddedPortalAccess === 'function') {
+      const method = String(options?.method || input?.method || 'GET').toUpperCase();
+      await window.parent.bsscEmbeddedPortalAccess('shipments', !['GET','HEAD','OPTIONS'].includes(method));
+    }
+    return originalFetch(input, options);
+  };
+})();
+</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Shipments</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#0c0c0c;color:#f5f5f4;--accent:#ff6268;--muted:#d0d0d0;--line:#393939}*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:clamp(20px,5vw,64px)}a{color:var(--accent)}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:clamp(2.7rem,8vw,5rem);letter-spacing:-.07em;margin:.2em 0 .12em}h2,h3,p{margin:0}p,small{color:var(--muted)}.brand{font-weight:750;letter-spacing:.14em;font-size:.75rem}.hero{margin:26px 0 18px;padding:clamp(22px,5vw,54px);border:1px solid var(--line);border-radius:24px;background:radial-gradient(ellipse at 100% 0%,#591218 0%,transparent 65%),#181818}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.stats div,article,form{background:#181818;border:1px solid var(--line);border-radius:16px;padding:16px}.stats strong{display:block;font-size:1.85rem}.stats div:nth-child(2) strong{color:#ff6268}.stats div:nth-child(3) strong{color:#fff}form{display:grid;grid-template-columns:2fr 1.4fr 1fr auto;gap:10px;align-items:end}label{display:grid;gap:6px;font-size:.85rem}input,select,button{font:inherit;border-radius:9px;border:1px solid #595959;min-height:44px;padding:8px 12px;background:#0c0c0c;color:#fff;width:100%}button{cursor:pointer;width:auto}button.primary{background:#bf202d;color:#fff;font-weight:750;border-color:transparent}section{margin-top:25px}.list{display:grid;gap:10px;margin-top:10px}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pill{border-radius:20px;background:#303030;padding:5px 10px;font-size:.8rem}.delay{color:#ffd5d7;background:#651820}.ok{color:#a1edcf;background:#204439}.meta{margin-top:7px;overflow-wrap:anywhere}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}details{margin-top:20px}summary{cursor:pointer;color:var(--accent)}ol{padding-left:22px;color:var(--muted)}li{padding:6px 0}#message{min-height:1.4em;margin-top:8px}.notice{font-size:.88rem;margin-top:10px}html.personal{--accent:#a7c7ff;background:#0b111a}html.personal .hero{background:radial-gradient(ellipse at 100% 0%,#243f69,transparent 65%),#151d2b}@media(max-width:680px){form{grid-template-columns:1fr 1fr}form label:first-child{grid-column:1/-1}.stats div{padding:10px;font-size:.8rem}}
+.shipment-status{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}.shipment-status progress{display:block;width:100%;margin:12px 0 6px;accent-color:var(--accent)}.milestones{display:flex;justify-content:space-between;gap:8px;font-size:clamp(.65rem,2vw,.85rem);color:var(--muted)}dialog{background:#181818;color:white;border:1px solid var(--line);border-radius:12px;width:min(90vw,420px);padding:20px}dialog::backdrop{background:#000b}dialog form{display:grid;grid-template-columns:1fr;border:0;padding:12px 0 0}html.embedded main{max-width:none;margin-inline:auto;padding:clamp(16px,2.5vw,36px)}html.embedded body{background:transparent}html.embedded header,html.embedded .hero{display:none}html.embedded #add{margin-top:4px}.shipment-toolbar{margin:4px 0 12px}.shipment-toolbar .actions{margin-left:auto}#last-checked{color:#a2e6b8;background:#153323;border:1px solid #326346;border-radius:20px;padding:6px 10px}.manual-entry form{margin-top:10px}.shipment-tabs{margin:12px 0}.shipment-tabs [aria-selected="true"]{border-color:var(--accent);font-weight:700}#current-view[hidden],#history-view[hidden]{display:none}.tracking-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:7px}.tracking-actions .meta{margin:0;cursor:copy}.tracking-actions button,.tracking-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:4px 8px;font-size:.8rem}.tracking-actions a{border:1px solid var(--line);border-radius:9px;text-decoration:none}.tracking-actions{gap:3px}.tracking-actions .copy-tracking{min-width:24px;min-height:28px;padding:0;border:0;background:transparent;color:var(--accent);vertical-align:middle}.tracking-actions .copy-tracking:hover{background:#ffffff12}.copy-icon{position:relative;display:block;width:13px;height:13px}.copy-icon::before,.copy-icon::after{content:'';position:absolute;width:8px;height:9px;border:1px solid currentColor;border-radius:1px}.copy-icon::before{top:0;right:0}.copy-icon::after{bottom:0;left:0;background:#181818}</style><link rel="stylesheet" href="bssc-responsive-refinement.css?v=20261216-1">
+</head><body><main>
+<header><span class="brand" id="brand">BONESHAKERS SOCIAL CLUB</span><a href="./">Portal home</a></header>
+<div class="hero"><p>UPS · FedEx · USPS · Amazon</p><h1>Shipments</h1><p>See the latest reported location and delivery date for your club packages.</p></div>
+
+
+<div class="row shipment-toolbar"><span id="message" role="status"></span><div class="actions"><small id="last-checked" hidden></small><button type="button" id="refresh">Refresh</button></div></div>
+<div class="actions shipment-tabs" role="tablist" aria-label="Shipment views">
+  <button type="button" role="tab" id="current-tab" aria-controls="current-view" aria-selected="true">Current</button>
+  <button type="button" role="tab" id="history-tab" aria-controls="history-view" aria-selected="false" tabindex="-1">History</button>
+</div>
+<div id="current-view" role="tabpanel" aria-labelledby="current-tab">
+<section><div class="row"><h2>Packages with tracking</h2></div><div class="list" id="list"></div></section>
+
+<details class="manual-entry"><summary>Add a package manually</summary><form id="add"><label>Tracking number or carrier link<input id="tracking" required maxlength="512" placeholder="Paste a tracking number or link"></label><label>Package name<input id="name" maxlength="80" placeholder="Optional"></label><label>Carrier<select id="carrier"><option value="">Auto-detect</option><option>UPS</option><option>FedEx</option><option>USPS</option><option>Amazon</option></select></label><button class="primary">Save package</button></form></details>
+
+</div>
+<div id="history-view" role="tabpanel" aria-labelledby="history-tab" hidden><div class="list" id="history-list"></div></div>
+<dialog id="rename" aria-labelledby="rename-title"><h2 id="rename-title">Edit shipment</h2><form id="rename-form"><label>Package name<input id="new-name" maxlength="80" required></label><label>Carrier<select id="edit-carrier"></select></label><label>Actual delivery date<input type="date" id="edit-delivery"></label><div class="actions"><button class="primary">Save changes</button><button type="button" id="cancel-rename">Cancel</button><a id="edit-track" target="_blank" rel="noopener noreferrer" hidden>Open carrier tracking ↗</a><button type="button" id="edit-remove">Remove shipment</button></div></form></dialog></main><script>
+if (new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window) {
+  document.documentElement.classList.add('embedded');
+}
+const personal = /\/tiszod\//i.test(location.pathname);
+if (personal) {
+  document.documentElement.classList.add('personal');
+  document.querySelector('#brand').textContent = 'TISZOD';
+}
+const form = document.querySelector('#add');
+const tracking = document.querySelector('#tracking');
+const carrierSelect = document.querySelector('#carrier');
+const packageName = document.querySelector('#name');
+const message = document.querySelector('#message');
+const list = document.querySelector('#list');
+const historyList = document.querySelector('#history-list');
+const shipmentTabs = [...document.querySelectorAll('.shipment-tabs [role="tab"]')];
+function showShipmentView(tab) {
+  for (const button of shipmentTabs) {
+    const selected = button === tab;
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+  }
+}
+for (const [index,tab] of shipmentTabs.entries()) {
+  tab.onclick = () => showShipmentView(tab);
+  tab.onkeydown = event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = shipmentTabs[event.key === 'Home' ? 0 : event.key === 'End' ? shipmentTabs.length-1 : 1-index];
+    showShipmentView(next);
+    next.focus();
+  };
+}
+const refresh = document.querySelector('#refresh');
+const lastChecked = document.querySelector('#last-checked');
+const rename = document.querySelector('#rename');
+const newName = document.querySelector('#new-name');
+const editCarrier = document.querySelector('#edit-carrier');
+const editDelivery = document.querySelector('#edit-delivery');
+const editTrack = document.querySelector('#edit-track');
+let selectedPackage;
+document.querySelector('#edit-remove').onclick = () => {
+  if (!window.confirm('Remove this shipment from the portal?')) return;
+  rename.close();
+  void save(selectedPackage,'remove','Package removed from the portal.');
+};
+document.querySelector('#cancel-rename').onclick = () => rename.close();
+document.querySelector('#rename-form').onsubmit = async event => {
+  event.preventDefault();
+  const name = newName.value.trim();
+  if (!name) { newName.focus(); return; }
+  rename.close();
+  await save({...selectedPackage,name, carrier:editCarrier.value, deliveryDate:editDelivery.value === (selectedPackage.deliveryDate || '').slice(0,10) ? selectedPackage.deliveryDate : editDelivery.value}, 'edit', 'Shipment updated.');
+};
+const carriers = {
+  UPS: 'https://www.ups.com/track?tracknum=',
+  FedEx: 'https://www.fedex.com/fedextrack/?trknbr=',
+  USPS: 'https://tools.usps.com/go/TrackConfirmAction?tLabels=',
+  Amazon: 'https://track.amazon.com/',
+  OnTrac: 'https://www.ontrac.com/tracking/?number='
+};
+const sheetUrl = 'https://sheets.googleapis.com/v4/spreadsheets/1a6DfwnnNmy0ykQi7S8DKAt1RhauTh7ISwxSXm59b5NU/values/';
+let packages = [];
+let ready = false;
+let busy = false;
+function sessionToken() {
+  try {
+    const session = JSON.parse(localStorage.getItem('bssc-google-session-edit-v2') || 'null');
+    if (session?.expiresAt > Date.now() && Date.now() - session.lastActivity < 3600000) return session.accessToken;
+  } catch {}
+}
+async function sheetRequest(path, body) {
+  const token = sessionToken();
+  if (!token) throw Error('Sign in to the portal to load shipments.');
+  const response = await fetch(sheetUrl + path, {
+    method: body ? 'POST' : 'GET',
+    headers: {Authorization: 'Bearer ' + token, ...(body && {'Content-Type':'application/json'})},
+    body: body && JSON.stringify(body),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(20000)
+  });
+  if (response.status === 401) throw Error('Your Google session expired. Sign in from Portal home.');
+  if (response.status === 403) throw Error('This Google account needs access to the BSSC workbook.');
+  if (!response.ok) throw Error('The club workbook could not be reached. Try Refresh.');
+  return response.json();
+}
+function reportWorkbookStatus(status) {
+  if (window.parent !== window) {
+    window.parent.postMessage({type:'bssc-shipments-workbook',status},location.origin);
+  }
+}
+async function loadPackages() {
+  reportWorkbookStatus('loading');
+  const result = await sheetRequest(encodeURIComponent('Shipments!A2:J'));
+  const byNumber = new Map();
+  for (const [number, carrier, name, action, , status, location, eta, scanTime, scanDetail] of result.values || []) {
+    if (!/^[A-Z0-9]{8,40}$/.test(number || '')) continue;
+    if (action === 'remove') byNumber.delete(number);
+    else if (action === 'edit' && byNumber.has(number)) {
+      Object.assign(byNumber.get(number), {name, carrier, deliveryDate:eta || ''});
+    } else if (action === 'rename' && byNumber.has(number)) {
+      byNumber.get(number).name = name;
+    } else if (action === 'scan' && byNumber.has(number)) {
+      Object.assign(byNumber.get(number), {status, location, eta, scanTime, scanDetail});
+    } else if (action === 'carrier' && byNumber.has(number)) {
+      byNumber.get(number).carrier = carrier || '';
+    } else if (action === 'historical') {
+      byNumber.set(number, {number, carrier, name, historical:true, shipmentDate:scanTime, scanDetail});
+    } else if (action === 'save' && !byNumber.has(number)) {
+      byNumber.set(number, {number, carrier: Object.hasOwn(carriers,carrier) ? carrier : '', name: name || ''});
+    }
+  }
+  packages = [...byNumber.values()].reverse();
+  ready = true;
+  reportWorkbookStatus('ready');
+  lastChecked.textContent = 'Last checked '+new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/New_York'}).format(new Date())+' ET';
+  lastChecked.hidden = false;
+}
+function setControls() {
+  for (const control of form.elements) control.disabled = busy || !ready;
+  refresh.disabled = busy;
+}
+async function run(work, feedback) {
+  if (busy) return false;
+  busy = true;
+  message.textContent = 'Connecting to the club workbook…';
+  setControls();
+  render();
+  try {
+    await work();
+    message.textContent = feedback;
+    return true;
+  } catch (error) {
+    if (error instanceof DuplicatePackageError) return false;
+    ready = false;
+    reportWorkbookStatus('error');
+    lastChecked.hidden = true;
+    packages = [];
+    message.textContent = error.message;
+    return false;
+  } finally {
+    busy = false;
+    setControls();
+    render();
+  }
+}
+async function save(item, action, feedback) {
+  return run(async () => {
+    await loadPackages();
+    if (action === 'add' && packages.some(entry => entry.number === item.number)) {
+      message.textContent = 'That tracking number is already saved.';
+      throw new DuplicatePackageError();
+    }
+    if (action !== 'add' && !packages.some(entry => entry.number === item.number)) throw Error('This package was removed. Refresh the list.');
+    const updatedAt = new Date().toISOString();
+    const rows = [[item.number,item.carrier,item.name, action === 'add' ? 'save' : action,updatedAt,'','',item.deliveryDate || '']];
+    const previous = packages.find(entry => entry.number === item.number);
+    if (action === 'edit' && previous && previous.carrier !== item.carrier) {
+      rows.push([item.number,item.carrier,'','carrier',updatedAt]);
+    }
+    await sheetRequest('Shipments!A:J:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', {values:rows});
+    await loadPackages();
+  }, feedback);
+}
+class DuplicatePackageError extends Error {}
+function parseTracking(value) {
+  let number = value.trim();
+  let carrier = '';
+  if (/^https?:\/\//i.test(number)) {
+    const url = new URL(number);
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'ups.com') {carrier = 'UPS'; number = url.searchParams.get('tracknum');}
+    if (host === 'fedex.com') {carrier = 'FedEx'; number = url.searchParams.get('trknbr') || url.searchParams.get('tracknumbers');}
+    if (host === 'usps.com' || host === 'tools.usps.com') {carrier = 'USPS'; number = url.searchParams.get('tLabels');}
+    if (!carrier || !number) throw Error('Paste a supported carrier tracking link or the tracking number.');
+  }
+  number = number.replace(/[\s-]/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{8,40}$/.test(number)) throw Error('Enter one tracking number at a time.');
+  if (!carrier && /^(1Z[A-Z0-9]{16}|T\d{10})$/.test(number)) carrier = 'UPS';
+  if (!carrier && /^TBA\d{8,20}$/.test(number)) carrier = 'Amazon';
+  if (!carrier && /^[A-Z]{2}\d{9}US$/.test(number)) carrier = 'USPS';
+  return {number, carrier};
+}
+function node(tag, content, className) {
+  const element = document.createElement(tag);
+  element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+function formatShipmentDate(value) {
+  if (!value) return 'Not recorded';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(value+'T12:00:00Z');
+    if (!Number.isNaN(date.getTime())) return new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'}).format(date);
+  }
+  if (/^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    const wallTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value);
+    const date = new Date(wallTime ? value+'Z' : value);
+    if (!Number.isNaN(date.getTime())) {
+      return new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:wallTime ? 'UTC' : 'America/New_York'}).format(date)+(wallTime ? '' : ' ET');
+    }
+  }
+  return value;
+}
+function carrierTrackingUrl(item) {
+  if (!Object.hasOwn(carriers, item.carrier)) return '';
+  return carriers[item.carrier] + (item.carrier === 'Amazon' ? '' : encodeURIComponent(item.number));
+}
+async function copyTrackingNumber(number) {
+  try {
+    await navigator.clipboard.writeText(number);
+    message.textContent = 'Tracking number copied.';
+  } catch {
+    message.textContent = 'Clipboard unavailable. Select the tracking number and copy it.';
+  }
+}
+function render() {
+  list.replaceChildren();
+  historyList.replaceChildren();
+  const historyCount = packages.filter(item => item.historical || item.deliveryDate || item.status === 'delivered').length;
+
+  if (!historyCount && ready) historyList.append(node('p','No historical shipments yet.'));
+  list.parentElement.hidden = packages.length === historyCount;
+  for (const item of packages) {
+    const card = node('article','');
+    const row = node('div','','row');
+    const title = node('div','');
+    const trackingActions = node('div','','tracking-actions');
+    const trackingNumber = node('span',item.number,'meta');
+    trackingNumber.title = 'Double-click to copy';
+    trackingNumber.ondblclick = () => void copyTrackingNumber(item.number);
+    const copy = node('button','','copy-tracking');
+    copy.append(node('span','','copy-icon'));
+    copy.firstChild.setAttribute('aria-hidden','true');
+    copy.title = 'Copy tracking number';
+    copy.type = 'button';
+    copy.setAttribute('aria-label','Copy tracking number '+item.number);
+    copy.onclick = () => void copyTrackingNumber(item.number);
+    trackingActions.append(trackingNumber,copy);
+    const carrierUrl = carrierTrackingUrl(item);
+    if (carrierUrl) {
+      const web = node('a','🌐');
+      web.href = carrierUrl;
+      web.target = '_blank';
+      web.rel = 'noopener noreferrer';
+      web.title = 'Open '+item.carrier+' tracking';
+      web.setAttribute('aria-label',web.title+' for '+item.number);
+      trackingActions.append(web);
+    }
+    title.append(node('h3',item.name || (item.carrier ? item.carrier + ' package' : 'Package')),trackingActions);
+    const actions = node('div','','actions');
+    const edit = node('button','Edit');
+    edit.type = 'button';
+    edit.disabled = busy;
+    edit.setAttribute('aria-label','Edit '+(item.name || item.number));
+    edit.onclick = () => {
+      selectedPackage = item;
+      newName.value = item.name;
+      const options = ['',...Object.keys(carriers)];
+      if (item.carrier && !options.includes(item.carrier)) options.push(item.carrier);
+      editCarrier.replaceChildren(...options.map(value => new Option(value || 'Unspecified',value)));
+      editCarrier.value = item.carrier || '';
+      editDelivery.value = (item.deliveryDate || '').slice(0,10);
+      editTrack.hidden = !Object.hasOwn(carriers,item.carrier);
+      if (!editTrack.hidden) editTrack.href = carrierUrl;
+      else editTrack.removeAttribute('href');
+      rename.showModal();
+      newName.focus();
+    };
+    actions.append(edit);
+    row.append(title,actions);
+    if (item.historical) {
+      card.append(row,node('p','Delivered · '+formatShipmentDate(item.deliveryDate),'meta'));
+      if (item.shipmentDate) card.append(node('p','Shipped · '+item.shipmentDate,'meta'));
+      if (item.scanDetail) card.append(node('p',item.scanDetail,'meta'));
+      historyList.append(card);
+      continue;
+    }
+    const statusPanel = node('div','','shipment-status');
+    const milestones = ['Label created','In transit','Out for delivery','Delivered'];
+    const stages = {pre_transit:1,in_transit:2,out_for_delivery:3,delivered:4};
+    const stage = Object.hasOwn(stages,item.status) ? stages[item.status] : 0;
+    const statusText = stage ? milestones[stage - 1] : (item.status ? item.status.replaceAll('_',' ') : 'No verified tracking update yet');
+    statusPanel.append(node('strong', statusText));
+    const progress = node('progress','');
+    progress.max = milestones.length;
+    progress.value = stage;
+    progress.setAttribute('aria-label','Shipment progress: '+statusText);
+    const labels = node('div','','milestones');
+    for (const label of milestones) labels.append(node('span',label));
+    if (stage) statusPanel.append(progress, labels);
+    if (!item.status && !item.location && !item.eta) statusPanel.append(node('p','No shipping email has supplied a scan for this package. The live carrier connection is pending.','meta'));
+    statusPanel.append(node('p','Last scan location · '+(item.location || 'Unavailable'),'meta'));
+    if (item.deliveryDate || item.status === 'delivered') {
+      statusPanel.append(node('p','Delivered · '+formatShipmentDate(item.deliveryDate || item.scanTime),'meta'));
+    } else {
+      statusPanel.append(node('p','Estimated delivery · '+formatShipmentDate(item.eta),'meta'));
+    }
+    if (item.scanTime || item.scanDetail) statusPanel.append(node('p',[item.scanTime,item.scanDetail].filter(Boolean).join(' · '),'meta'));
+    card.append(row,statusPanel);
+    (item.deliveryDate || item.status === 'delivered' ? historyList : list).append(card);
+  }
+}
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  try {
+    const item = parseTracking(tracking.value);
+    item.carrier = carrierSelect.value || item.carrier;
+    item.name = packageName.value.trim();
+    if (packages.some(entry => entry.number === item.number)) throw Error('That tracking number is already saved.');
+    if (await save(item,'add','Package saved to the portal.')) {form.reset(); tracking.focus();}
+  } catch (error) {message.textContent = error.message;}
+});
+refresh.addEventListener('click', () => run(loadPackages, ''));
+void run(loadPackages, '');
+</script><script src="portal-tab-help.js?v=1"></script>
+</body></html>
