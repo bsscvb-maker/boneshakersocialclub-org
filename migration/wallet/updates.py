@@ -42,9 +42,12 @@ def db(env):
 def auth_token(serial,env):
     return hmac.new(env['BSSC_SERIAL_SECRET'].encode(),('bssc-wallet-auth-v1:'+serial).encode(),hashlib.sha256).hexdigest()
 
-def first_tuesday_october(year):
-    first=dt.date(year,10,1)
+def first_tuesday(year,month):
+    first=dt.date(year,month,1)
     return first+dt.timedelta(days=(1-first.weekday())%7)
+
+def first_tuesday_october(year):
+    return first_tuesday(year,10)
 
 def renewal_field(session,now=None,previous=None):
     """One stable alert per renewal season, with affirmative next-year eligibility."""
@@ -70,11 +73,36 @@ def renewal_field(session,now=None,previous=None):
         return previous
     return field
 
+def voting_deadline_field(session,now=None,previous=None):
+    """Send the separate voting deadline alert on November's first Tuesday."""
+    now=(now or dt.datetime.now(EASTERN)).astimezone(EASTERN)
+    target=now.year+1
+    deadline=first_tuesday(now.year,11)
+    begins=dt.datetime.combine(deadline,dt.time(9),tzinfo=EASTERN)
+    field={'key':'voting-deadline-reminder','label':'Voting eligibility renewal deadline','value':'No voting deadline reminder'}
+    if now<begins or str((session.get('profile') or {}).get('year'))==str(target):return field
+    renewal=session.get('renewal')
+    if not isinstance(renewal,dict) or str(renewal.get('targetYear'))!=str(target):renewal={}
+    state=renewal.get('state','unknown')
+    applies=renewal.get('votingDeadlineApplies')
+    if state in ('renewed','exempt','not_due') or applies is False:return field
+    message=f'BSSC renewal deadline for {target} voting eligibility: November {deadline.day}, {now.year}. Renew by this date to meet the voting deadline.'
+    if now.date()==deadline and state=='due' and applies is True:
+        field.update(value=message,changeMessage='%@')
+        return field
+    # Keep a previously sent, date-specific notice during the same season.
+    # Do not generate a last-day alert after the deadline or on unknown status.
+    if previous and previous.get('key')==field['key'] and previous.get('value')==message:
+        return previous
+    return field
+
 def build(session,uid,env,now=None,previous=None):
     url=config(env)
     data=pass_data(session,uid,env['APPLE_TEAM_ID'],env['BSSC_SERIAL_SECRET'].encode(),now)
     data.update(webServiceURL=url,authenticationToken=auth_token(data['serialNumber'],env))
-    data['generic']['backFields'].append(renewal_field(session,now,previous))
+    previous=previous or {}
+    data['generic']['backFields'].append(renewal_field(session,now,previous.get('renewal-reminder')))
+    data['generic']['backFields'].append(voting_deadline_field(session,now,previous.get('voting-deadline-reminder')))
     return data
 
 def put(conn,uid,data):
@@ -90,7 +118,7 @@ def put(conn,uid,data):
 def store_issued_pass(session,uid,env,now=None):
     with db(env) as conn:
         row=conn.execute('SELECT data FROM passes WHERE uid=?',(uid,)).fetchone()
-        previous=next((f for f in json.loads(row['data'])['generic']['backFields'] if f['key']=='renewal-reminder'),None) if row else None
+        previous={f['key']:f for f in json.loads(row['data'])['generic']['backFields']} if row else {}
         data=build(session,uid,env,now,previous)
         put(conn,uid,data)
     return data
@@ -106,7 +134,7 @@ def reconcile_member(uid,snapshot,env,now=None):
         if state=='active':
             if not isinstance(snapshot.get('session'),dict):raise Unavailable('Incomplete source response')
             # Explicit active but invalid data is an error, not an implicit revocation.
-            previous=next((f for f in old['generic']['backFields'] if f['key']=='renewal-reminder'),None)
+            previous={f['key']:f for f in old['generic']['backFields']}
             data=build(snapshot['session'],uid,env,now,previous)
         elif state=='revoked':
             if old.get('voided') is True:return False
@@ -116,7 +144,7 @@ def reconcile_member(uid,snapshot,env,now=None):
             for field in data['generic']['backFields']:
                 if field['key']=='status':field['value']='Membership not current'
                 if field['key']=='dues-status':field['value']='Not current'
-                if field['key']=='renewal-reminder':field['value']='Membership not current';field.pop('changeMessage',None)
+                if field['key'] in ('renewal-reminder','voting-deadline-reminder'):field['value']='Membership not current';field.pop('changeMessage',None)
         else:raise Unavailable('Unknown roster state')
         return put(conn,uid,data)
 
