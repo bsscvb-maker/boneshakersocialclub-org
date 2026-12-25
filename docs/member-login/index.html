@@ -332,7 +332,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 #mx-card-dialog .credential-shell{width:100%;max-width:850px}
 @media(max-width:1000px){.mx-identity.profile-identity{grid-template-columns:minmax(0,1fr)}.profile-card-preview{justify-self:center;width:min(100%,470px)}}
 @media(max-width:600px){.profile-member-identity{grid-template-columns:65px minmax(0,1fr)}#mx-card-dialog .credential-card{padding:17px 12px;gap:16px}#mx-card-dialog .credential-name{font-size:clamp(1.1rem,5.9vw,2.2rem)}}
-</style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
+</style><link rel="stylesheet" href="./wallet.css?v=20261225"></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
   authDomain: "bssc-members-portal.firebaseapp.com",
@@ -758,7 +758,7 @@ function bindProfileCard(p){
  const trigger=root.querySelector('#mx-card-open'),dialog=root.querySelector('#mx-card-dialog');
  if(!trigger||!dialog)return;
  const mount=dialog.querySelector('.profile-card-dialog-content'),close=dialog.querySelector('#mx-card-close');
- function paint(back=false){mount.innerHTML=mxCard(p,back);const flip=mount.querySelector('#mx-card-flip');flip.onclick=()=>{paint(!back);mount.querySelector('#mx-card-flip').focus();};}
+ function paint(back=false){mount.innerHTML=mxCard(p,back);const flip=mount.querySelector('#mx-card-flip');flip.onclick=()=>{paint(!back);mount.querySelector('#mx-card-flip').focus();};if(!back){const walletMount=document.createElement('div'),currentSession=session,uid=authorizedUid;mount.append(walletMount);const current=()=>walletMount.isConnected&&dialog.open&&session===currentSession&&auth.currentUser?.uid===uid;import('./wallet.mjs?v=20261225').then(m=>{if(current())m.mountWalletPanel(walletMount,currentSession,crest,()=>auth.currentUser.getIdToken(true),current);}).catch(()=>{});}}
  function open(){if(dialog.open)return;paint();dialog.showModal();close.focus();}
  trigger.onclick=open;
  close.onclick=()=>dialog.close();
