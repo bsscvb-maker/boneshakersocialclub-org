@@ -850,22 +850,22 @@ function membershipTranscript(history,payments){
  else if(start!==null&&!prospect)records.push({year:String(start),item:'Membership enrollment',basis:'Enrollment',amountCents:null,receipts:[],enrollment:true,enrolled:transcriptDate(p.memberSince),isAnnual:false,transactionOnly:false});
  const valid=(payments||[]).filter(r=>r&&Number.isSafeInteger(r.amountCents)&&r.amountCents>0&&transcriptDate(r.date)&&typeof r.description==='string');
  for(const receipt of valid){
-  const date=transcriptDate(receipt.date),coverage=/^\d{4}$/.test(String(receipt.coverageYear??''))?String(receipt.coverageYear):'',credit=receipt.creditCents,desc=receipt.description;
+  const date=transcriptDate(receipt.date),desc=receipt.description,yearInDescription=desc.match(/^Renewal dues\s*\((\d{4})\)$/i)||desc.match(/^(\d{4})\s+Membership Renewal Dues$/i),coverage=/^\d{4}$/.test(String(receipt.coverageYear??''))?String(receipt.coverageYear):yearInDescription?yearInDescription[1]:'',credit=receipt.creditCents;
   const phase=/patch|installment|partial|prospect|initial|new member|enrollment/i.test(desc);
   const available=records.filter(r=>!r.transactionOnly&&r.basis!=='Exempt');
   const explicit=available.filter(r=>r.basis==='Verified payment'&&transcriptDate(r.date)===date&&(r.amountCents===credit||r.amountCents===receipt.amountCents)&&(!coverage||r.year===coverage)&&r.receipts.length===0);
   // Historical coverage notes sometimes include the actual receipt as evidence; link it only on an exact date and amount match.
   const evidence=available.filter(r=>{const note=String(r.note||'');const matches=[...note.matchAll(/\$([\d,]+(?:\.\d{2})?)\s+on\s+(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})/gi)];return matches.some(m=>Math.round(Number(m[1].replace(/,/g,''))*100)===receipt.amountCents&&transcriptDate(m[2])===date)&&(!coverage||r.year===coverage);});
   const enrollmentPayment=/initial|new member|enrollment/i.test(desc);
-  const sameYear=coverage&&Number.isSafeInteger(credit)&&credit>0?available.filter(r=>r.year===coverage&&(phase?(enrollmentPayment?(r.enrollment||/new member package/i.test(r.item)):!r.isAnnual):r.isAnnual)):[];
+  const sameYear=coverage&&(Number.isSafeInteger(credit)&&credit>0||yearInDescription&&!phase)?available.filter(r=>r.year===coverage&&(phase?(enrollmentPayment?(r.enrollment||/new member package/i.test(r.item)):!r.isAnnual):r.isAnnual)):[];
   const exactAmount=sameYear.filter(r=>r.amountCents===credit);
   const target=explicit.length===1?explicit[0]:evidence.length===1?evidence[0]:exactAmount.length===1?exactAmount[0]:sameYear.length===1&&!phase?sameYear[0]:null;
   if(target){target.receipts.push({...receipt,date});continue;}
   const exempt=coverage&&records.some(r=>r.year===coverage&&r.basis==='Exempt');
-  const voluntary=/voluntary/i.test(desc)||(exempt&&credit===0);
+  const voluntary=/voluntary/i.test(desc)||(exempt&&credit===0),whileExempt=Boolean(exempt&&!voluntary);
   const y=coverage||date.slice(0,4);
   if(coverage&&!voluntary&&!phase&&!exempt&&Number.isSafeInteger(credit)&&credit>0){records.push({year:y,item:'Membership',basis:'Verified payment',amountCents:credit,receipts:[{...receipt,date}],transactionOnly:false,isAnnual:true,enrollment:false});continue;}
-  records.push({year:y,item:voluntary?'Voluntary membership payment':phase?desc:'Membership payment',basis:'Verified payment',amountCents:receipt.amountCents,receipts:[{...receipt,date}],transactionOnly:true,isAnnual:false,enrollment:false,coverageUnspecified:!coverage,voluntary});
+  records.push({year:y,item:voluntary?'Voluntary membership payment':whileExempt?'Membership payment while exempt':phase?desc:'Membership payment',basis:'Verified payment',amountCents:receipt.amountCents,receipts:[{...receipt,date}],transactionOnly:true,isAnnual:false,enrollment:false,coverageUnspecified:!coverage,voluntary});
  }
  return records.sort((a,b)=>b.year.localeCompare(a.year)||Number(b.enrollment)-Number(a.enrollment)||String(a.receipts[0]?.date||'').localeCompare(String(b.receipts[0]?.date||'')));
 }
@@ -879,11 +879,14 @@ function membershipTranscriptPanel(history,payments,selected='all'){
  const entries=shown.map(r=>{
   const exempt=r.basis==='Exempt',estimated=r.reconstructed===true,hasReceipt=r.receipts.length>0;
   const label=r.enrollment?'Membership enrollment':r.transactionOnly?r.item:/new member package/i.test(r.item)?'Membership enrollment package':r.isAnnual?'Membership':r.item;
-  const status=exempt?'Exempt':r.basis==='Enrollment'?'Enrollment recorded':estimated&&!hasReceipt?'Historical estimate':hasReceipt?'Payment recorded':r.basis==='Club-confirmed historical'?'Historical record':r.basis==='Verified payment'?'Verified payment':r.basis;
+  const evidenceText=String(r.note||'').split(/Recorded evidence \(not additional\):/i)[1]||'';
+  const evidenceDates=[...evidenceText.matchAll(/\$([\d,]+(?:\.\d{2})?)\s+on\s+(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})/gi)].map(m=>({amount:Math.round(Number(m[1].replace(/,/g,''))*100),date:transcriptDate(m[2])})).filter(m=>m.date&&Number.isSafeInteger(m.amount)&&m.amount>0&&!r.receipts.some(t=>t.date===m.date&&t.amountCents===m.amount));
+  const status=exempt?'Exempt':r.basis==='Enrollment'?'Enrollment recorded':estimated&&!hasReceipt?'Historical estimate':hasReceipt||evidenceDates.length?'Payment recorded':r.basis==='Club-confirmed historical'?'Historical record':r.basis==='Verified payment'?'Verified payment':r.basis;
   const enrollment=r.enrolled?'<small style="display:block">Enrolled '+esc(r.enrolled)+'</small>':'';
   const details=(r.basis==='Verified payment'&&!hasReceipt&&transcriptDate(r.date)?'<small style="display:block">Paid '+esc(transcriptDate(r.date))+'</small>':'')+r.receipts.map(t=>'<small style="display:block">'+esc(t.description)+' · Paid '+esc(t.date)+(r.transactionOnly&&r.receipts.length===1?'':' · '+mxMoney(t.amountCents))+'</small>').join('');
+  const evidenceMarkup=evidenceDates.map(e=>'<small style="display:block">Recorded payment · Paid '+esc(e.date)+' · '+mxMoney(e.amount)+'</small>').join('');
   const coverage=r.coverageUnspecified?'<small style="display:block">Membership year not specified in receipt</small>':'';
-  return '<article class="mx-transaction"><span class="mx-symbol" aria-hidden="true">'+(exempt?'✓':estimated&&!hasReceipt?'≈':r.amountCents===null?'–':'&#36;')+'</span><div style="min-width:0;overflow-wrap:anywhere"><strong>'+esc(r.year)+' · '+esc(label)+'</strong><small style="display:block">'+esc(status)+'</small>'+enrollment+details+coverage+'</div><strong>'+(exempt?'Exempt':r.amountCents===null?'—':mxMoney(r.amountCents))+'</strong></article>';
+  return '<article class="mx-transaction"><span class="mx-symbol" aria-hidden="true">'+(exempt?'✓':estimated&&!hasReceipt?'≈':r.amountCents===null?'–':'&#36;')+'</span><div style="min-width:0;overflow-wrap:anywhere"><strong>'+esc(r.year)+' · '+esc(label)+'</strong><small style="display:block">'+esc(status)+'</small>'+enrollment+details+evidenceMarkup+coverage+'</div><strong>'+(exempt?'Exempt':r.amountCents===null?'—':mxMoney(r.amountCents))+'</strong></article>';
  }).join('');
  return '<div class="mx">'+head+dues+summary+'<section class="mx-surface mx-list"><h2>Membership transcript</h2><p class="muted">Historical amounts are reconstructed from the annual rates where receipts are unavailable. Actual payment dates appear only when recorded; enrollment dates are shown separately. Estimates are not receipts or balances, and payments are not counted twice.</p>'+(entries||'<p>No membership history recorded for this selection.</p>')+'</section></div>';
 }
