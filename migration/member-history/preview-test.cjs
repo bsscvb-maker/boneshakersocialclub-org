@@ -58,6 +58,7 @@ const history={currency:'USD',historicalCoverage:[{date:'2025-11-05',year:'2026'
   await page.getByRole('button',{name:'Back',exact:true}).click();await page.getByRole('heading',{name:'Club Leadership',exact:true}).waitFor();await page.getByRole('button',{name:'Forward',exact:true}).click();await page.getByRole('heading',{name:'Community Impact',exact:true}).waitFor();await page.getByRole('button',{name:'Refresh page'}).click();await page.locator('.goal-achieved').waitFor();
   await go('Kutt & Patch Standards','Cut & Patch Standards');await page.getByText('No additional BSSC items',{exact:false}).waitFor();assert.equal(await page.getByText('Download PDF',{exact:true}).count(),0);
   await go('Club Documents');assert.equal(await page.getByRole('button',{name:'Open training record'}).count(),0);
+  await go('Member Forms');assert.equal(await page.locator('.member-form-grid article').count(),5);assert.equal(await page.getByRole('heading',{name:'Membership application',exact:true}).count(),0);await page.getByRole('button',{name:'Request a change',exact:true}).waitFor();
   assert.deepEqual(errors,[]);console.log('PASS '+label+' membership card, profile, attendance, tax-record print, catalog image, dues and no page overflow');await ctx.close();
  }
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
