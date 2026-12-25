@@ -146,6 +146,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .mx-surface{position:relative;min-width:0;padding:clamp(16px,3vw,30px);border:1px solid var(--mx-line);border-radius:16px;background:radial-gradient(ellipse at 100% 0,#27242c88,transparent 65%),linear-gradient(135deg,#14171d,#080a0d 68%);box-shadow:inset 0 1px 0 #ffffff0b,0 14px 36px #0005;overflow-wrap:anywhere}
 .mx-surface::before{content:"";position:absolute;top:-1px;left:22px;width:72px;height:2px;background:var(--mx-red);box-shadow:0 0 12px #ff4256a0}
 .mx-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+.mx-dues-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;align-items:center;padding:16px 18px}.mx-dues-cell{min-width:0;display:grid;gap:5px;padding:0 14px}.mx-dues-cell:first-child{padding-left:0}.mx-dues-cell:last-child{padding-right:0}.mx-dues-cell+.mx-dues-cell{border-left:1px solid var(--mx-border,#343434)}.mx-dues-cell small{font-size:11px;text-transform:uppercase;letter-spacing:.035em;overflow-wrap:anywhere}.mx-dues-cell strong{font-size:clamp(17px,3vw,30px);font-weight:850;font-variant-numeric:tabular-nums;line-height:1.15;overflow-wrap:anywhere}@media(max-width:520px){.mx-dues-summary{padding:12px 10px}.mx-dues-cell{padding:0 8px}.mx-dues-cell small{font-size:10px;line-height:1.2}.mx-dues-cell strong{font-size:clamp(15px,4vw,21px)}}
 .mx-stat{min-height:110px;display:grid;align-content:center;gap:5px}.mx-stat strong{font-size:clamp(25px,4vw,40px);font-weight:850;font-variant-numeric:tabular-nums;line-height:1.1}.mx-stat small{font-size:12px;letter-spacing:.055em;text-transform:uppercase}
 .mx-status{display:inline-flex;align-items:center;gap:8px;font-weight:900;color:#ff7785;text-transform:uppercase;letter-spacing:.1em;font-size:14px}.mx-status::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 14px currentColor}.mx-status.active{color:var(--mx-green)}
 .mx-identity{isolation:isolate;display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:20px;background:radial-gradient(ellipse at 20% 10%,#6d1027aa,transparent 70%),repeating-linear-gradient(135deg,#ffffff04 0 1px,transparent 1px 11px),linear-gradient(135deg,#14171e,#08090e)}
@@ -874,21 +875,24 @@ function membershipTranscriptPanel(history,payments,selected='all'){
  const total=shown.filter(r=>!r.transactionOnly&&r.isAnnual&&Number.isSafeInteger(r.amountCents)).reduce((n,r)=>n+r.amountCents,0);
  const received=shown.flatMap(r=>r.receipts),gross=received.reduce((n,r)=>n+r.amountCents,0);
  const head='<div class="mx-head"><h1>Dues & Payments</h1>'+mxYearPicker('mx-history-year',years,selected,true)+'</div>';
- const dues='<div class="mx-surface mx-receipt"><div><small>Current roster dues status</small><h2>'+val(session.profile.dues)+'</h2></div><strong>'+val(session.profile.year)+'</strong></div>';
- const summary='<div class="mx-grid">'+mxStat('Historical membership total (includes estimates)',mxMoney(total))+mxStat('Verified payments',Array.isArray(payments)?mxMoney(gross):'Unavailable')+'</div>';
+ const stat=(name,value)=>'<div class="mx-dues-cell"><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></div>';
+ const summary='<div class="mx-surface mx-dues-summary" aria-label="Membership payment summary">'+stat(String(session.profile.year||'')+' dues status',String(session.profile.dues||'Unknown'))+stat('Verified payments',Array.isArray(payments)?mxMoney(gross):'Unavailable')+stat('Total',mxMoney(total))+'</div>';
+ let hasUnverified=false;
  const entries=shown.map(r=>{
   const exempt=r.basis==='Exempt',estimated=r.reconstructed===true,hasReceipt=r.receipts.length>0;
-  const label=r.enrollment?'Membership enrollment':r.transactionOnly?r.item:/new member package/i.test(r.item)?'Membership enrollment package':r.isAnnual?'Membership':r.item;
+  const label=r.enrollment?'Membership Enrollment':r.transactionOnly?r.item:r.isAnnual?'Membership Renewal':r.item;
   const evidenceText=String(r.note||'').split(/Recorded evidence \(not additional\):/i)[1]||'';
   const evidenceDates=[...evidenceText.matchAll(/\$([\d,]+(?:\.\d{2})?)\s+on\s+(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})/gi)].map(m=>({amount:Math.round(Number(m[1].replace(/,/g,''))*100),date:transcriptDate(m[2])})).filter(m=>m.date&&Number.isSafeInteger(m.amount)&&m.amount>0&&!r.receipts.some(t=>t.date===m.date&&t.amountCents===m.amount));
-  const status=exempt?'Exempt':r.basis==='Enrollment'?'Enrollment recorded':estimated&&!hasReceipt?'Historical estimate':hasReceipt||evidenceDates.length?'Payment recorded':r.basis==='Club-confirmed historical'?'Historical record':r.basis==='Verified payment'?'Verified payment':r.basis;
+  const status=!exempt&&r.amountCents===null&&!r.enrollment?'Payment not confirmed':'';
+  const unverifiedAmount=estimated||r.basis==='Club-confirmed historical'&&!hasReceipt&&!evidenceDates.length;
+  if(unverifiedAmount&&!exempt)hasUnverified=true;
   const enrollment=r.enrolled?'<small style="display:block">Enrolled '+esc(r.enrolled)+'</small>':'';
   const details=(r.basis==='Verified payment'&&!hasReceipt&&transcriptDate(r.date)?'<small style="display:block">Paid '+esc(transcriptDate(r.date))+'</small>':'')+r.receipts.map(t=>'<small style="display:block">'+esc(t.description)+' · Paid '+esc(t.date)+(r.transactionOnly&&r.receipts.length===1?'':' · '+mxMoney(t.amountCents))+'</small>').join('');
   const evidenceMarkup=evidenceDates.map(e=>'<small style="display:block">Recorded payment · Paid '+esc(e.date)+' · '+mxMoney(e.amount)+'</small>').join('');
   const coverage=r.coverageUnspecified?'<small style="display:block">Membership year not specified in receipt</small>':'';
-  return '<article class="mx-transaction"><span class="mx-symbol" aria-hidden="true">'+(exempt?'✓':estimated&&!hasReceipt?'≈':r.amountCents===null?'–':'&#36;')+'</span><div style="min-width:0;overflow-wrap:anywhere"><strong>'+esc(r.year)+' · '+esc(label)+'</strong><small style="display:block">'+esc(status)+'</small>'+enrollment+details+evidenceMarkup+coverage+'</div><strong>'+(exempt?'Exempt':r.amountCents===null?'—':mxMoney(r.amountCents))+'</strong></article>';
+  return '<article class="mx-transaction"><span class="mx-symbol" aria-hidden="true">'+(exempt?'✓':unverifiedAmount?'≈':r.amountCents===null?'–':'&#36;')+'</span><div style="min-width:0;overflow-wrap:anywhere"><strong>'+esc(r.year)+' · '+esc(label)+'</strong>'+(status?'<small style="display:block">'+esc(status)+'</small>':'')+enrollment+details+evidenceMarkup+coverage+'</div><strong>'+(exempt?'Exempt':r.amountCents===null?'—':mxMoney(r.amountCents))+'</strong></article>';
  }).join('');
- return '<div class="mx">'+head+dues+summary+'<section class="mx-surface mx-list"><h2>Membership transcript</h2><p class="muted">Historical amounts are reconstructed from the annual rates where receipts are unavailable. Actual payment dates appear only when recorded; enrollment dates are shown separately. Estimates are not receipts or balances, and payments are not counted twice.</p>'+(entries||'<p>No membership history recorded for this selection.</p>')+'</section></div>';
+ return '<div class="mx">'+head+summary+'<section class="mx-surface mx-list"><h2>Membership transcript</h2>'+(hasUnverified?'<p class="muted">≈ Amount not verified by a receipt.</p>':'')+(entries||'<p>No membership history recorded for this selection.</p>')+'</section></div>';
 }
 function financialHistoryPanel(kind,history,selected='all'){
  const donation=kind==='donations',pay=kind==='dues',title=donation?'Donation History':pay?'Dues & Payments':'Merchandise History';
@@ -1393,7 +1397,7 @@ window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
-void import('./portal-update.mjs?v=20261225-10').then(({startPortalUpdates})=>startPortalUpdates('20261225-10',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
+void import('./portal-update.mjs?v=20261225-11').then(({startPortalUpdates})=>startPortalUpdates('20261225-11',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
