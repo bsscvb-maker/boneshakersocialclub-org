@@ -138,7 +138,7 @@ const eventually = async (fn, message) => {
     assert(await page.getByRole('button',{name:'Forgot password?'}).isVisible());
     assert(await page.getByRole('button',{name:'Forgot username?'}).isVisible());
     await visit('admin.html');
-    assert.equal(await page.locator('.account-action').getAttribute('href'),'https://bsscvb-maker.github.io/bsscportal/?reauth=1');
+    assert.equal(await page.locator('.account-action').getAttribute('href'),'/management/?reauth=1');
     console.log('PASS desktop and mobile navigation; rides toggle; history filter and modal; volunteer handoff; impact download; checkout and account link destinations');
 
     // Native contact and volunteer forms: browser validation and single fixture

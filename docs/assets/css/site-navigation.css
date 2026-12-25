@@ -124,7 +124,7 @@
 /* Existing marketplace's campaign presentation; transactions stay on the official shop. */
 .bssc-market-preview{box-sizing:border-box;max-width:1164px;margin:36px auto 48px;padding:0 0 20px;color:#fff;font:400 16px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
 .bssc-market-preview *{box-sizing:border-box}
-.bssc-market-preview .market-shop-intro{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:390px;padding:clamp(28px,5vw,64px);margin:0 0 22px;border:1px solid #383434;border-radius:16px;text-align:left;background-color:#000;background-image:linear-gradient(90deg,#0b0a0af5,#0b0a0a9c 44%,#0b0a0a12 76%),url("https://bsscvb-maker.github.io/bsscportal/marketplace/campaign-hero.webp");background-position:center,center top;background-size:cover}
+.bssc-market-preview .market-shop-intro{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:390px;padding:clamp(28px,5vw,64px);margin:0 0 22px;border:1px solid #383434;border-radius:16px;text-align:left;background-color:#000;background-image:linear-gradient(90deg,#0b0a0af5,#0b0a0a9c 44%,#0b0a0a12 76%),url("/management/marketplace/campaign-hero.webp");background-position:center,center top;background-size:cover}
 .bssc-market-preview .market-shop-intro h1{font-size:clamp(2.35rem,6vw,4.7rem);font-weight:900;letter-spacing:-.035em;line-height:1.05;margin:0;color:#fff}
 .bssc-market-preview .market-shop-intro p{max-width:38ch;color:#fff;margin:10px 0 0}
 .bssc-market-preview .market-shop-action{display:inline-flex;align-items:center;min-height:42px;padding:8px 24px;margin-top:14px;background:#a92824;border:1px solid #e06a60;border-radius:999px;color:#fff;text-decoration:none;font-size:.88rem;font-weight:700}
@@ -143,7 +143,7 @@
 .bssc-market-preview .market-ordering .notice{border-left:3px solid #c1352e;padding:12px 16px;background:#000}
 .bssc-market-preview a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media(max-width:1200px){.bssc-market-preview{margin:26px 20px 40px}}
-@media(max-width:620px){.bssc-market-preview{margin:20px 16px 36px}.bssc-market-preview .market-shop-intro{justify-content:flex-end;min-height:0;padding-top:52%;background-image:linear-gradient(0deg,#0b0a0a 36%,#0b0a0ac0 51%,transparent 78%),url("https://bsscvb-maker.github.io/bsscportal/marketplace/campaign-hero.webp");background-position:center,center top;background-size:cover,100% auto;background-repeat:no-repeat}.bssc-market-preview .market-category-grid{gap:10px}.bssc-market-preview .market-category-caption{padding:12px}.bssc-market-preview .market-category-sub{font-size:.78rem}}
+@media(max-width:620px){.bssc-market-preview{margin:20px 16px 36px}.bssc-market-preview .market-shop-intro{justify-content:flex-end;min-height:0;padding-top:52%;background-image:linear-gradient(0deg,#0b0a0a 36%,#0b0a0ac0 51%,transparent 78%),url("/management/marketplace/campaign-hero.webp");background-position:center,center top;background-size:cover,100% auto;background-repeat:no-repeat}.bssc-market-preview .market-category-grid{gap:10px}.bssc-market-preview .market-category-caption{padding:12px}.bssc-market-preview .market-category-sub{font-size:.78rem}}
 @media(max-width:520px){.bssc-market-preview .market-category-grid{grid-template-columns:1fr}}
 
 @media(max-width:400px){.bssc-market-preview .market-shop-intro h1{font-size:clamp(1.65rem,8.2vw,2.1rem)}.bssc-market-preview .market-ordering{padding:16px}.bssc-about-donation .mission-donate{padding:16px 20px}}

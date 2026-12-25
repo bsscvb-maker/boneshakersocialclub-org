@@ -3,7 +3,7 @@
 const root='https://boneshakerssocialclub.org';
 const crest=root+'/apple-touch-icon.png';
 const hero=root+'/assets/public-media/44df7a9e27d71359778c66db.jpg';
-const training='https://bsscvb-maker.github.io/bsscportal/training/';
+const training='/management/training/';
 const groups=[
  ['Overview', [['Dashboard','▦'],['Announcements','◉']]],
  ['My membership',[['My Profile','♙'],['Membership Card','▣'],['Dues & Payments','$'],['My Attendance','✓']]],

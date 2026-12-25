@@ -20,7 +20,7 @@ document.querySelectorAll("[data-bssc-metric]").forEach(function(el){var v=d[el.
 (function(){
 var money=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
 function refreshGiving(){
-fetch("https://bsscvb-maker.github.io/bsscportal/public-giving-totals.json",{cache:"no-store",credentials:"omit"}).then(function(response){if(!response.ok)throw Error("Giving data unavailable");return response.json();}).then(function(data){
+fetch("/management/public-giving-totals.json",{cache:"no-store",credentials:"omit"}).then(function(response){if(!response.ok)throw Error("Giving data unavailable");return response.json();}).then(function(data){
 if(!Number.isFinite(data.lifetime)||!Number.isFinite(data.ytd)||data.lifetime<0||data.ytd<0||data.ytd>data.lifetime)return;
 ["lifetime","ytd"].forEach(function(key){
 var value=money.format(data[key]);d[key]=value;
@@ -39,15 +39,15 @@ el.innerHTML=list.map(function(e){var dt=new Date(e.date+"T12:00:00");return '<a
 });
 
 var style=document.createElement("style");
-style.textContent='.bssc-partners{padding:32px 0;max-width:1180px;margin:0 auto;text-align:center;font-family:Verdana,sans-serif}.bssc-partner-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px}.bssc-partner-card{display:flex;flex-direction:column;align-items:center;gap:12px;border:1px solid #444;border-radius:16px;padding:16px;text-decoration:none;color:#fff;background:#111;font-size:15px;font-weight:bold}.bssc-partner-card img{width:160px;height:130px;object-fit:contain}.bssc-partner-crop{width:160px;height:130px;display:block;background-repeat:no-repeat}.bssc-partner-card:focus-visible{outline:3px solid #ffaaa4;outline-offset:3px}.bssc-ymca-mark{display:block;flex:none;width:min(100%,112px);height:130px;background:url(https://bsscvb-maker.github.io/bsscportal/assets/sponsor-logos/ymca.webp) left center/243px 85px no-repeat}.bssc-partner-card img[alt="Beach Towing"]{transform:scale(1.1)}';
+style.textContent='.bssc-partners{padding:32px 0;max-width:1180px;margin:0 auto;text-align:center;font-family:Verdana,sans-serif}.bssc-partner-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px}.bssc-partner-card{display:flex;flex-direction:column;align-items:center;gap:12px;border:1px solid #444;border-radius:16px;padding:16px;text-decoration:none;color:#fff;background:#111;font-size:15px;font-weight:bold}.bssc-partner-card img{width:160px;height:130px;object-fit:contain}.bssc-partner-crop{width:160px;height:130px;display:block;background-repeat:no-repeat}.bssc-partner-card:focus-visible{outline:3px solid #ffaaa4;outline-offset:3px}.bssc-ymca-mark{display:block;flex:none;width:min(100%,112px);height:130px;background:url(/management/assets/sponsor-logos/ymca.webp) left center/243px 85px no-repeat}.bssc-partner-card img[alt="Beach Towing"]{transform:scale(1.1)}';
 document.head.appendChild(style);
 var poster="https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/Boneshakers%20Motorcycle%20Riders%20Poster.png";
 var partners=[
 {name:"Brothers Flooring",href:"https://flooringcontractorportsmouthva.com/",crop:"background-size:617% 1181%;background-position:23.3% 95.3%"},
 {name:"Boujiee Dogs",href:"https://www.facebook.com/profile.php?id=100089664885554",img:"https://img1.wsimg.com/isteam/ip/6b7b89b2-dd4f-422d-8d29-7971f64bd923/boujiee-dogs-cocktails-sponsor-logo-transparen.png"},
 {name:"Elevation 27",href:"https://www.elevation27.com/",img:"https://img1.wsimg.com/isteam/ip/a61a7501-5b4e-4a14-8b09-6b6b40dc23cf/Elevation27.png"},
-{name:"Princess Anne Courthouse Volunteer Rescue Squad",href:"https://pachvrs.org/",img:"https://bsscvb-maker.github.io/bsscportal/assets/pachvrs-logo.webp"},
-{name:"Beach Towing",href:"https://www.beachtowing757.com/",img:"https://bsscvb-maker.github.io/bsscportal/assets/beach-towing-transparent.webp"},
+{name:"Princess Anne Courthouse Volunteer Rescue Squad",href:"https://pachvrs.org/",img:"/management/assets/pachvrs-logo.webp"},
+{name:"Beach Towing",href:"https://www.beachtowing757.com/",img:"/management/assets/beach-towing-transparent.webp"},
 {name:"YMCA",href:"https://www.ymcashr.org/",ymcaMark:true}
 ];
 document.querySelectorAll("[data-bssc-partners]").forEach(function(el){
@@ -204,7 +204,7 @@ d.head.appendChild(s);
 /* Ride Partners: use club-owned originals for the three legacy external logo URLs.
    Keep the GoDaddy card links, fallback text, and existing object-fit styles intact. */
 (function(){
-  var base="https://bsscvb-maker.github.io/bsscportal/assets/sponsor-logos/";
+  var base="/management/assets/sponsor-logos/";
   var logos={
     "Fusion Cycles":{old:"https://www.fusioncyclesinc.com/portals/fusioncyclesinc/Fusion%20Cycles%20new%20logo1.png?ver=rrmPfP1BisOqPDaliMRHuA%3d%3d",file:"fusion-cycles.png"},
     "Sunrise Cycles":{old:"https://www.sunrisecycle.com/portals/sunrisecycle/Skins/sunrisecycle-EightyFour//images/logo.png",file:"sunrise-cycles.png"},
