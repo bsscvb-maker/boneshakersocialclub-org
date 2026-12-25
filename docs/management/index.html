@@ -4390,6 +4390,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         const ai=order.indexOf(a.header),bi=order.indexOf(b.header);
         return (ai<0?999:ai)-(bi<0?999:bi);
       });
+      const receiptManagedColumns = new Set([12,13,14,15]);
+      let receiptActionBusy = false;
       const panel = document.createElement('section');
       panel.className = 'transaction-entry transaction-edit-entry';
       panel.innerHTML = `<div class="transaction-entry-head"><div><h3>Edit ${esc(id || 'Donation')} · ${esc(String(rowValues[1] || 'Unknown donor'))}</h3><small>Sheet row ${rowNumber}. Only the fields you change will be saved.</small></div><button class="transaction-entry-close" type="button" aria-label="Close donation editor">✕ Close</button></div>
@@ -4401,7 +4403,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
             const value = isDate ? transactionDateForInput(original) : isMoney ? original.replace(/[$,]/g,'').replace(/^\((.*)\)$/,'-$1') : original;
             const selectOptions = /^(Receipt Requested \(Yes\/No\)|Send Receipt \(YES\))$/.test(field.header) ? ['','Yes','No'] : field.header === 'Donation Type' ? ['','In-Kind','Cash','PayPal','Check'] : [];
             if (original && selectOptions.length && !selectOptions.includes(original)) selectOptions.push(original);
-            const control = selectOptions.length ? `<select id="editBftField${field.column}" name="column${field.column}" data-original="${esc(value)}">${selectOptions.map(option=>`<option value="${esc(option)}" ${option===value?'selected':''}>${esc(option || '—')}</option>`).join('')}</select>` : `<input id="editBftField${field.column}" name="column${field.column}" type="${isDate?'date':'text'}" value="${esc(value)}" data-original="${esc(value)}" autocomplete="off">`;
+            const readOnly = receiptManagedColumns.has(field.column);
+            const control = readOnly ? `<input id="editBftField${field.column}" name="column${field.column}" value="${esc(value)}" data-original="${esc(value)}" readonly aria-readonly="true" title="Updated by the receipt workflow">` : selectOptions.length ? `<select id="editBftField${field.column}" name="column${field.column}" data-original="${esc(value)}">${selectOptions.map(option=>`<option value="${esc(option)}" ${option===value?'selected':''}>${esc(option || '—')}</option>`).join('')}</select>` : `<input id="editBftField${field.column}" name="column${field.column}" type="${isDate?'date':'text'}" value="${esc(value)}" data-original="${esc(value)}" autocomplete="off">`;
             const displayLabel=field.header === 'Coordinators Name' ? 'Received by (club member)' : field.header === 'Message' ? 'Donor message' : field.header;
             return `<div class="transaction-field"><label for="editBftField${field.column}">${esc(displayLabel)}</label>${control}</div>`;
           }).join('')}
@@ -4413,36 +4416,52 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       panel.querySelector('.transaction-entry-close').addEventListener('click',close);
       panel.querySelector('.transaction-cancel').addEventListener('click',close);
       const changedFields = () => fields.some(field => {
+        if (receiptManagedColumns.has(field.column)) return false;
         const input=panel.querySelector(`[name="column${field.column}"]`);
         return input && input.value.trim() !== input.dataset.original;
       });
       panel.querySelector('[data-prepare-bft-receipt]')?.addEventListener('click',async () => {
+        if (receiptActionBusy) return;
         if (changedFields()) { alert('Save the donation changes first, then reopen this row to prepare the receipt.'); return; }
         const goods=panel.querySelector('#bftGoodsProvided').value;
         const description=panel.querySelector('#bftGoodsDescription').value.trim();
         const goodsValue=panel.querySelector('#bftGoodsValue').value.trim();
         if (!goods) { alert('Choose whether the donor received goods or services in return.'); return; }
-        if (goods === 'yes' && (!description || goodsValue === '' || !Number.isFinite(Number(goodsValue)))) { alert('Enter a description and estimated value of the goods or services received.'); return; }
+        if (goods === 'yes' && (!description || goodsValue === '' || !Number.isFinite(Number(goodsValue)) || Number(goodsValue)<0)) { alert('Enter a description and estimated value of the goods or services received.'); return; }
         const amount=Number(String(rowValues[5] || '').replace(/[$,]/g,''));
         const isCash=Number.isFinite(amount) && amount > 0 && String(rowValues[19] || '').trim() !== 'In-Kind';
         const donatedItem=String(rowValues[4] || '').trim();
         if (!isCash && !donatedItem) { alert('Enter a description of the donated item before preparing the receipt.'); return; }
-        const receiptNumber=String(rowValues[14] || id).trim();
+        let receiptNumber=String(rowValues[14] || id).trim();
         const donor=String(rowValues[1] || '').trim();
         const date=String(rowValues[8] || '').trim();
         if (!donor || !date) { alert('The donor name and date received are required.'); return; }
         const popup=window.open('','_blank');
         if (!popup) { alert('Allow pop-ups for this page to open the printable receipt.'); return; }
         const button=panel.querySelector('[data-prepare-bft-receipt]');
-        button.disabled=true;button.textContent='Preparing…';
+        receiptActionBusy=true;button.disabled=true;button.textContent='Preparing…';
         try {
-          const identity=await getSheetValues(`'Tracking Tab'!A${rowNumber}:A${rowNumber}`,BFT_SPREADSHEET_ID);
-          if (String(identity[0]?.[0] || '').trim() !== id) throw new Error('This row changed. Refresh and try again.');
-          await updateSheetRanges(BFT_SPREADSHEET_ID,[
-            {range:`'Tracking Tab'!M${rowNumber}`,value:'Yes'},
-            {range:`'Tracking Tab'!N${rowNumber}`,value:'Prepared'},
-            {range:`'Tracking Tab'!O${rowNumber}`,value:receiptNumber}
-          ]);
+          const current=await getSheetValues(`'Tracking Tab'!A${rowNumber}:V${rowNumber}`,BFT_SPREADSHEET_ID);
+          const fresh=current[0]||[];
+          if (String(fresh[0] || '').trim() !== id || [1,4,5,8,19].some(c=>String(fresh[c]??'').trim()!==String(rowValues[c]??'').trim())) throw new Error('This donation changed. Refresh and try again.');
+          if (String(fresh[11] || '').trim().toLowerCase() !== 'yes') throw new Error('The current donation no longer requests a receipt. Refresh first.');
+          const oldStatus=String(fresh[13] || '').trim().toLowerCase();
+          receiptNumber=String(fresh[14] || id).trim();
+          if (!['','pending','prepared','sent'].includes(oldStatus)) throw new Error('The current receipt has an unfamiliar status. Refresh and verify it first.');
+          let finalStatus=oldStatus==='sent'?'Sent':'Prepared';
+          if (oldStatus==='prepared'||oldStatus==='sent') {
+            // Reprint without altering the prepared/sent history.
+            if (!String(fresh[14] || '').trim()) throw new Error('The existing receipt number is missing. Review the original record first.');
+          } else {
+            await updateSheetRanges(BFT_SPREADSHEET_ID,[
+              {range:`'Tracking Tab'!M${rowNumber}`,value:'Yes'},
+              {range:`'Tracking Tab'!N${rowNumber}`,value:'Prepared'},
+              {range:`'Tracking Tab'!O${rowNumber}`,value:receiptNumber}
+            ]);
+            const confirmed=(await getSheetValues(`'Tracking Tab'!A${rowNumber}:P${rowNumber}`,BFT_SPREADSHEET_ID))[0]||[];
+            if (String(confirmed[0]||'').trim()!==id || !['prepared','sent'].includes(String(confirmed[13]||'').trim().toLowerCase()) || String(confirmed[14]||'').trim()!==receiptNumber) throw new Error('Receipt preparation could not be verified. Refresh before retrying.');
+            if (String(confirmed[13]||'').trim().toLowerCase()==='sent') finalStatus='Sent';
+          }
           const goodsStatement=goods === 'no' ? 'No goods or services were provided in exchange for this contribution.' : `Goods or services provided in exchange: ${esc(description)}. Good faith estimated value: ${money(Number(goodsValue))}.`;
           const contribution=isCash ? `Cash contribution: <strong>${money(amount)}</strong>` : `Noncash contribution: <strong>${esc(donatedItem)}</strong>. No value is assigned to this item in this acknowledgment.`;
           popup.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ${esc(receiptNumber)}</title><style>body{font:16px/1.55 Arial,sans-serif;max-width:720px;margin:50px auto;color:#171717;padding:0 24px}header{border-bottom:4px solid #c8102e;padding-bottom:14px}h1{font-size:26px;margin:0}h2{font-size:20px;margin:28px 0 12px}dl{display:grid;grid-template-columns:160px 1fr;gap:8px 14px}dt{font-weight:bold}dd{margin:0}.print{margin:25px 0;padding:10px 16px;background:#c8102e;color:#fff;border:0;border-radius:6px;font-weight:bold;cursor:pointer}@media print{.print{display:none}body{margin:20px auto}}</style></head><body><header><h1>BoneShakers Social Club</h1><div>Bikes for Tykes Charity Concert</div></header><h2>Contribution acknowledgment</h2><dl><dt>Receipt number</dt><dd>${esc(receiptNumber)}</dd><dt>Donor</dt><dd>${esc(donor)}</dd><dt>Date received</dt><dd>${esc(date)}</dd><dt>Date prepared</dt><dd>${esc(new Date().toLocaleDateString('en-US'))}</dd></dl><p>${contribution}</p><p>${goodsStatement}</p><p>Thank you for supporting Bikes for Tykes.</p><button class="print" onclick="window.print()">Print or save as PDF</button>
@@ -4450,7 +4469,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
 
 </body></html>`);
           popup.document.close();
-          panel.querySelector('[name="column13"]').value='Prepared';
+          panel.querySelector('[name="column13"]').value=finalStatus;
           panel.querySelector('[name="column14"]').value=receiptNumber;
           panel.querySelector('[name="column12"]').value='Yes';
           panel.querySelectorAll('[name="column12"],[name="column13"],[name="column14"]').forEach(input=>input.dataset.original=input.value);
@@ -4460,36 +4479,44 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
           popup.close();
           button.textContent='Prepare / Print Receipt';button.disabled=false;
           alert(`Receipt could not be prepared. ${error.message || 'Please try again.'}`);
-        }
+        } finally {receiptActionBusy=false;}
       });
       panel.querySelector('[data-mark-bft-receipt-sent]')?.addEventListener('click',async () => {
+        if (receiptActionBusy) return;
         if (changedFields()) { alert('Save the donation changes first, then reopen this row.'); return; }
-        if (!String(rowValues[14] || panel.querySelector('[name="column14"]')?.value || '').trim()) { alert('Prepare the receipt before marking it sent.'); return; }
+        const displayedNumber=String(panel.querySelector('[name="column14"]')?.value || '').trim();
+        const displayedStatus=String(panel.querySelector('[name="column13"]')?.value || '').trim().toLowerCase();
+        if (!displayedNumber || displayedStatus !== 'prepared') { alert('Prepare the receipt before marking it sent.'); return; }
         if (!window.confirm('Mark this receipt sent only after you have delivered it to the donor. Continue?')) return;
         const button=panel.querySelector('[data-mark-bft-receipt-sent]');
-        button.disabled=true;
+        receiptActionBusy=true;button.disabled=true;
         try {
-          const identity=await getSheetValues(`'Tracking Tab'!A${rowNumber}:A${rowNumber}`,BFT_SPREADSHEET_ID);
-          if (String(identity[0]?.[0] || '').trim() !== id) throw new Error('This row changed. Refresh and try again.');
+          const current=await getSheetValues(`'Tracking Tab'!A${rowNumber}:P${rowNumber}`,BFT_SPREADSHEET_ID);
+          if (String(current[0]?.[0] || '').trim() !== id) throw new Error('This row changed. Refresh and try again.');
+          if (String(current[0]?.[11] || '').trim().toLowerCase() !== 'yes' || String(current[0]?.[13] || '').trim().toLowerCase() !== 'prepared' || String(current[0]?.[14] || '').trim() !== displayedNumber) throw new Error('The receipt changed or is not prepared. Refresh and try again.');
           const timestamp=new Date().toLocaleString('en-US',{timeZone:'America/New_York'});
           await updateSheetRanges(BFT_SPREADSHEET_ID,[
             {range:`'Tracking Tab'!N${rowNumber}`,value:'Sent'},
             {range:`'Tracking Tab'!P${rowNumber}`,value:timestamp}
           ]);
+          const confirmed=(await getSheetValues(`'Tracking Tab'!A${rowNumber}:P${rowNumber}`,BFT_SPREADSHEET_ID))[0]||[];
+          if (String(confirmed[0]||'').trim()!==id || String(confirmed[13]||'').trim().toLowerCase()!=='sent' || String(confirmed[14]||'').trim()!==displayedNumber || !String(confirmed[15]||'').trim()) throw new Error('Delivery status could not be verified. Refresh before retrying.');
           tableEditModes[targetId]=false;
           await loadBftData();
           document.getElementById('bftDonationsStatus').textContent=`${id} receipt marked sent.`;
-        } catch(error) {button.disabled=false;alert(`Could not mark the receipt sent. ${error.message || 'Please try again.'}`);}
+        } catch(error) {button.disabled=false;alert(`Could not mark the receipt sent. ${error.message || 'Please try again.'}`);} finally {receiptActionBusy=false;}
       });
       panel.querySelector('form').addEventListener('submit',async event => {
         event.preventDefault();
-        const updates = fields.map(field => {
+        if (receiptActionBusy) return;
+        const updates = fields.filter(field=>!receiptManagedColumns.has(field.column)).map(field => {
           const input=panel.querySelector(`[name="column${field.column}"]`);
           const value=input.value.trim();
           if (value === input.dataset.original) return null;
           return {range:`'Tracking Tab'!${columnNumberToLetters(field.column+1)}${rowNumber}`,value,column:field.column};
         }).filter(Boolean);
         const requested=panel.querySelector('[name="column11"]')?.value.trim().toLowerCase() === 'yes';
+        if (!requested && updates.some(update=>update.column===11) && ['prepared','sent'].includes(String(rowValues[13]||'').trim().toLowerCase())) { alert('A prepared or sent receipt must retain its request history.'); return; }
         if (requested && !String(rowValues[13] || '').trim()) {
           if (!updates.some(update=>update.column===12)) updates.push({range:`'Tracking Tab'!M${rowNumber}`,value:'Yes',column:12});
           if (!updates.some(update=>update.column===13)) updates.push({range:`'Tracking Tab'!N${rowNumber}`,value:'Pending',column:13});
@@ -4497,10 +4524,11 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         }
         if (!updates.length) { close(); return; }
         const save=panel.querySelector('.transaction-save');
-        save.disabled=true;save.textContent='Saving…';
+        receiptActionBusy=true;save.disabled=true;save.textContent='Saving…';
         try {
-          const identity=await getSheetValues(`'Tracking Tab'!A${rowNumber}:A${rowNumber}`,BFT_SPREADSHEET_ID);
+          const identity=await getSheetValues(`'Tracking Tab'!A${rowNumber}:P${rowNumber}`,BFT_SPREADSHEET_ID);
           if (String(identity[0]?.[0] || '').trim() !== id) throw new Error('This row moved or changed. Refresh the Tracking Tab and select it again.');
+          if (updates.some(update=>update.column>=11&&update.column<=15) && [11,12,13,14,15].some(c=>String(identity[0]?.[c]??'').trim()!==String(rowValues[c]??'').trim())) throw new Error('The receipt state changed. Refresh before saving these fields.');
           await updateSheetRanges(BFT_SPREADSHEET_ID,updates);
           const first=Math.min(...updates.map(update => update.column));
           const last=Math.max(...updates.map(update => update.column));
@@ -4518,7 +4546,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         } catch(error) {
           save.disabled=false;save.textContent='Save Changes';
           alert(`Changes could not be confirmed. Your entries are still in the form. ${error.message || 'Please try again.'}`);
-        }
+        } finally {receiptActionBusy=false;}
       });
       panel.scrollIntoView({behavior:'smooth',block:'start'});
     }
@@ -4527,6 +4555,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       const target = document.getElementById(targetId);
       const existing = target.querySelector('.transaction-entry');
       if (existing) { existing.remove(); return; }
+      let submissionStarted = false;
+      let submissionId = '';
       const panel = document.createElement('section');
       panel.className = 'transaction-entry';
       const today = new Date();
@@ -4597,13 +4627,16 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       updateType();
       panel.querySelector('form').addEventListener('submit',async event => {
         event.preventDefault();
+        if (submissionStarted) return;
         const amount = control('Amount ($)').value.trim();
         const estimate = control('Estimated Value ($)').value.trim();
         if (type.value === 'In-Kind' && amount) { alert('An in-kind prize is not cash. Leave Amount blank and use Estimated Value.'); control('Amount ($)').focus(); return; }
         if (type.value === 'In-Kind' && !estimate) { alert('Enter the estimated value, or enter 0 and explain in Notes.'); control('Estimated Value ($)').focus(); return; }
         if (type.value !== 'In-Kind' && !amount) { alert('Enter the amount received.'); control('Amount ($)').focus(); return; }
-        const ids = rows.slice(3).map(row => Number(String(row[0] || '').match(/^BFTM-(\d+)$/)?.[1] || 0));
-        const nextId = 'BFTM-' + String(Math.max(0,...ids) + 1).padStart(4,'0');
+        // An ID allocated from the current sheet maximum races other open forms.
+        // A cryptographically random ID is independent of that stale snapshot.
+        if (!globalThis.crypto || typeof globalThis.crypto.randomUUID!=='function') { alert('Secure donation IDs require the HTTPS portal. Refresh and try again.'); return; }
+        const nextId = submissionId || (submissionId='BFTM-'+globalThis.crypto.randomUUID().replace(/-/g,'').toUpperCase());
         const values = Array.from({length:22},() => '');
         values[0] = nextId;
         const columnByHeader = Object.fromEntries(headers.map((header,index) => [String(header || '').trim(),index]));
@@ -4612,8 +4645,14 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         if (values[7] === 'Gift Card' && /^gift card$/i.test(values[4]) && type.value === 'In-Kind') values[4] = `Gift card — ${money(Number(estimate))}`;
         if (values[11] === 'Yes') { values[12]='Yes'; values[13]='Pending'; values[14]=nextId; }
         const save = panel.querySelector('.transaction-save');
+        submissionStarted = true;
         save.disabled = true;
         save.textContent = 'Saving…';
+        const countSaved=async()=>{
+          const ids=await getSheetValues("'Tracking Tab'!A4:A",BFT_SPREADSHEET_ID,'UNFORMATTED_VALUE',false);
+          return ids.filter(row=>String(row[0]??'').trim()===nextId).length;
+        };
+        let savedCount=null;
         try {
           const range = "'Tracking Tab'!A:V";
           const url = `https://sheets.googleapis.com/v4/spreadsheets/${BFT_SPREADSHEET_ID}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
@@ -4621,14 +4660,20 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
             method:'POST',headers:{Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'},
             body:JSON.stringify({range,majorDimension:'ROWS',values:[values]})
           },'Added a Bikes for Tykes donation','Tracking Tab',1);
-          close();
-          await loadBftData();
-          document.getElementById('bftDonationsStatus').textContent = `${nextId} added successfully.`;
+          savedCount=await countSaved();
         } catch(error) {
-          save.disabled = false;
-          save.textContent = 'Add Donation';
-          alert(`The donation could not be saved. Your entries are still here. ${error.message || 'Please try again.'}`);
+          // An append can succeed even if the response was lost. Never resend
+          // an uncertain append; first reconcile its original ID.
+          try {savedCount=await countSaved();} catch(readError) {savedCount=null;}
         }
+        if (savedCount!==1) {
+          save.textContent='Save unconfirmed — check Tracking Tab';
+          alert(`Donation ${nextId} could not be uniquely confirmed. Your entries remain here. Refresh Tracking Tab and search for this ID before creating any replacement; do not resubmit this form.`);
+          return;
+        }
+        close();
+        try {await loadBftData();} catch(refreshError) { /* confirmed save remains confirmed */ }
+        document.getElementById('bftDonationsStatus').textContent = `${nextId} added successfully.`;
       });
       panel.scrollIntoView({behavior:'smooth',block:'start'});
     }
