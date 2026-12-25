@@ -842,6 +842,34 @@ function transcriptDate(value){
  if(!parts){m=raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)parts=[+m[3],+m[1],+m[2]];}
  if(!parts)return '';const d=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));return d.getUTCFullYear()===parts[0]&&d.getUTCMonth()===parts[1]-1&&d.getUTCDate()===parts[2]?d.toISOString().slice(0,10):'';
 }
+function duesExemptionReason(row,profile={}){
+ if(row.basis!=='Exempt')return '';
+ const normalize=v=>String(v??'').trim().toLowerCase().replace(/[-_]+/g,' ').replace(/\s+/g,' ');
+ const classify=v=>{
+  const n=normalize(v).replace(/^(?:dues )?exemption(?: reason)?\s*:\s*/,'').replace(/\s+(?:dues )?exempt(?:ion)?\.?$/,'');
+  if(/^(?:eligible )?past president$/.test(n))return 'Past President';
+  if(/^(?:charter|charter member)$/.test(n))return 'Charter Member';
+  if(/^(?:lifer|life member|lifetime member|d lifer)$/.test(n))return 'Lifer';
+  if(/^(?:honorary|honorary member)$/.test(n))return 'Honorary Member';
+  if(/^(?:bod|board(?: of directors)?)\s+(?:waiv(?:ed|er)|approved (?:dues )?waiver)(?:\b|$)/.test(n))return 'BOD Waived';
+  return '';
+ };
+ const current=String(row.year)===String(profile.year);
+ const note=String(row.note||'').trim();
+ const explicit=row.exemptionReason||row.duesExemptionReason||(current?profile.duesExemptionReason:'');
+ const simpleNote=note.split(/[;\n]/)[0].trim().replace(/\.$/,'');
+ let reason=classify(explicit)||classify(simpleNote);
+ if(!reason&&current){
+  const type=classify(profile.membershipType),classification=classify(profile.memberClassification);
+  reason=type==='Past President'?type:(profile.isCharterMember===true||type==='Charter Member'||classification==='Charter Member')?'Charter Member':type||classification;
+ }
+ if(reason==='BOD Waived'){
+  const embedded=String(explicit||simpleNote).match(/(?:approved|waived|waiver)\s*(?:on|:|·|-)?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/i);
+  const date=transcriptDate(row.waiverApprovedDate||row.duesWaiverApprovedDate||(current?profile.duesWaiverApprovedDate:'')||embedded?.[1]);
+  return reason+(date?' · '+date:'');
+ }
+ return reason||'Exemption reason not recorded';
+}
 function membershipTranscript(history,payments){
  const p=session?.profile||{},start=rosterMembershipYear(p.memberSince),prospect=/^prospect$/i.test(String(p.membershipType||'').trim());
  const annual=r=>!/patch|merchandise|installment|prospect/i.test(r.item)||/annual dues|renewal dues|membership dues|dues credit/i.test(r.item);
@@ -883,7 +911,7 @@ function membershipTranscriptPanel(history,payments,selected='all'){
   const label=r.enrollment?'Membership Enrollment':r.transactionOnly?r.item:r.isAnnual?'Membership Renewal':r.item;
   const evidenceText=String(r.note||'').split(/Recorded evidence \(not additional\):/i)[1]||'';
   const evidenceDates=[...evidenceText.matchAll(/\$([\d,]+(?:\.\d{2})?)\s+on\s+(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})/gi)].map(m=>({amount:Math.round(Number(m[1].replace(/,/g,''))*100),date:transcriptDate(m[2])})).filter(m=>m.date&&Number.isSafeInteger(m.amount)&&m.amount>0&&!r.receipts.some(t=>t.date===m.date&&t.amountCents===m.amount));
-  const status=!exempt&&r.amountCents===null&&!r.enrollment?'Payment not confirmed':'';
+  const status=exempt?duesExemptionReason(r,session.profile):r.amountCents===null&&!r.enrollment?'Payment not confirmed':'';
   const unverifiedAmount=estimated||r.basis==='Club-confirmed historical'&&!hasReceipt&&!evidenceDates.length;
   if(unverifiedAmount&&!exempt)hasUnverified=true;
   const enrollment=r.enrolled?'<small style="display:block">Enrolled '+esc(r.enrolled)+'</small>':'';
@@ -1397,7 +1425,7 @@ window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
-void import('./portal-update.mjs?v=20261225-12').then(({startPortalUpdates})=>startPortalUpdates('20261225-12',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
+void import('./portal-update.mjs?v=20261225-13').then(({startPortalUpdates})=>startPortalUpdates('20261225-13',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
