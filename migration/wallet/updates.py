@@ -49,6 +49,14 @@ def first_tuesday(year,month):
 def first_tuesday_october(year):
     return first_tuesday(year,10)
 
+def registration_status(session,target):
+    # A dues exemption, a paid balance, and a pre-created next-year roster row
+    # do not establish that annual registration was completed.
+    renewal=session.get('renewal')
+    if isinstance(renewal,dict) and str(renewal.get('targetYear'))==str(target) and type(renewal.get('registrationComplete')) is bool:
+        return renewal['registrationComplete']
+    return None
+
 def renewal_field(session,now=None,previous=None):
     """One stable alert per renewal season, with affirmative next-year eligibility."""
     now=(now or dt.datetime.now(EASTERN)).astimezone(EASTERN)
@@ -57,15 +65,10 @@ def renewal_field(session,now=None,previous=None):
     begins=dt.datetime.combine(first,dt.time(9),tzinfo=EASTERN)
     field={'key':'renewal-reminder','label':'Membership renewal','value':'No renewal reminder'}
     if now<begins:return field
-    p=session.get('profile') or {}
-    if str(p.get('year'))==str(target):return field
-    renewal=session.get('renewal')
-    if not isinstance(renewal,dict) or str(renewal.get('targetYear'))!=str(target):
-        renewal={}
-    state=renewal.get('state','unknown')
-    if state in ('renewed','exempt','not_due'):return field
-    if state=='due':
-        field.update(value=f'BSSC membership renewal for {target} is due by December 31, {now.year}.',changeMessage='%@')
+    registration=registration_status(session,target)
+    if registration is True:return field
+    if registration is False:
+        field.update(value=f'BSSC membership registration renewal for {target} is due by December 31, {now.year}.',changeMessage='%@')
         return field
     # Unavailable or unconfirmed next-year status must not create a notice or
     # erase a notice already sent in the current renewal season.
@@ -80,14 +83,11 @@ def voting_deadline_field(session,now=None,previous=None):
     deadline=first_tuesday(now.year,11)
     begins=dt.datetime.combine(deadline,dt.time(9),tzinfo=EASTERN)
     field={'key':'voting-deadline-reminder','label':'Voting eligibility renewal deadline','value':'No voting deadline reminder'}
-    if now<begins or str((session.get('profile') or {}).get('year'))==str(target):return field
-    renewal=session.get('renewal')
-    if not isinstance(renewal,dict) or str(renewal.get('targetYear'))!=str(target):renewal={}
-    state=renewal.get('state','unknown')
-    applies=renewal.get('votingDeadlineApplies')
-    if state in ('renewed','exempt','not_due') or applies is False:return field
-    message=f'BSSC renewal deadline for {target} voting eligibility: November {deadline.day}, {now.year}. Renew by this date to meet the voting deadline.'
-    if now.date()==deadline and state=='due' and applies is True:
+    if now<begins:return field
+    registration=registration_status(session,target)
+    if registration is True:return field
+    message=f'BSSC renewal deadline for {target} voting eligibility: November {deadline.day}, {now.year}. Complete your annual registration by this date to meet the voting deadline, where applicable.'
+    if now.date()==deadline and registration is False:
         field.update(value=message,changeMessage='%@')
         return field
     # Keep a previously sent, date-specific notice during the same season.

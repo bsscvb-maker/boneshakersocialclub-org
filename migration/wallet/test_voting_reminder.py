@@ -3,7 +3,7 @@ from issuer import EASTERN
 from updates import first_tuesday,voting_deadline_field,renewal_field
 class VotingReminderTests(unittest.TestCase):
  def setUp(self):
-  self.session={'profile':{'year':2027},'renewal':{'targetYear':2028,'state':'due','votingDeadlineApplies':True}}
+  self.session={'profile':{'year':2027},'renewal':{'targetYear':2028,'registrationComplete':False}}
   self.date=dt.datetime(2027,11,2,9,0,tzinfo=EASTERN)
  def test_first_tuesday(self):
   for year in range(2026,2040):
@@ -17,10 +17,11 @@ class VotingReminderTests(unittest.TestCase):
   self.assertEqual(f,voting_deadline_field(self.session,self.date+dt.timedelta(hours=1)))
   self.assertEqual(f,voting_deadline_field(self.session,self.date+dt.timedelta(days=1),previous=f))
   self.assertNotIn('changeMessage',voting_deadline_field(self.session,self.date+dt.timedelta(days=1)))
- def test_skip(self):
-  for state in ('renewed','exempt','not_due','unknown'):
-   self.assertNotIn('changeMessage',voting_deadline_field({**self.session,'renewal':{**self.session['renewal'],'state':state}},self.date))
-  for applies in (False,None):
-   self.assertNotIn('changeMessage',voting_deadline_field({**self.session,'renewal':{**self.session['renewal'],'votingDeadlineApplies':applies}},self.date))
-  self.assertNotIn('changeMessage',voting_deadline_field({**self.session,'profile':{'year':2028}},self.date))
+ def test_registration_not_dues_or_roster(self):
+  for dues in ('Paid','Exempt','Unpaid'):
+   for year in (2027,2028):
+    s={**self.session,'profile':{'year':year,'dues':dues}}
+    self.assertIn('changeMessage',voting_deadline_field(s,self.date))
+    self.assertNotIn('changeMessage',voting_deadline_field({**s,'renewal':{'targetYear':2028,'registrationComplete':True}},self.date))
+    self.assertNotIn('changeMessage',voting_deadline_field({**s,'renewal':{}},self.date))
 if __name__=='__main__':unittest.main()
