@@ -448,7 +448,7 @@ function idleStart(uid){
 function memberActivity(e){if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
 for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
 function policyRefresh(force=false){
- if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt)return;
+ if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt||backgroundRefresh)return;
  const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());
  const changed=lastCalendarYear!==null&&lastCalendarYear!==year;lastCalendarYear=year;
  if(force||changed||Date.now()-lastPolicyCheck>=60000){lastPolicyCheck=Date.now();refresh(null,!changed);}
@@ -544,7 +544,7 @@ function signInPage(status=''){
   finally{loginAttempt=null;release();}
  };
 }
-async function api(path,body){
+async function api(path,body,{signal}={}){
  const user=auth.currentUser;if(!user)throw Error('Please sign in.');
  if(backendMode==='spark'){
   if(!sparkApiUrl)throw Error('Private Spark API is not connected.');
@@ -576,17 +576,17 @@ async function api(path,body){
   const endpoint=new URL(sparkApiUrl);
   if(endpoint.origin!=='https://script.google.com'||!/^\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint.pathname)||endpoint.search||endpoint.hash)
    throw Error('Private API configuration is invalid.');
-  const response=await fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({operation,idToken:await user.getIdToken(),...payload}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+  const response=await fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({operation,idToken:await user.getIdToken(),...payload}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
   const data=await response.json();
   if(!response.ok||data.ok!==true||(data.data?.sparkReadOnly!==true&&operation!=='patchDiagram')){
     // Firebase identity remains signed in; backend authorization still fails closed.
     if(operation==='garageSave'&&data?.diagnostic&&/^[a-f0-9-]{36}$/i.test(data.diagnostic.reference||'')&&typeof data.diagnostic.message==='string'&&data.diagnostic.message.length<=250)throw Error(data.diagnostic.message+' Reference: '+data.diagnostic.reference);
-    throw Error('Private member service denied access.');
+    const error=Error('Private member service could not confirm access.');error.accessDenied=[401,403].includes(response.status);throw error;
   }
   return data.data;
  }
- const response=await fetch('/api'+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
- const data=await response.json();if(!response.ok){if([401,403].includes(response.status)&&auth.currentUser?.uid===user.uid){await authSDK.signOut(auth);}throw Error(data.error||'Request failed.');}return data;
+ const response=await fetch('/api'+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal});
+ const data=await response.json();if(!response.ok){if([401,403].includes(response.status)&&auth.currentUser?.uid===user.uid){await authSDK.signOut(auth);}const error=Error(data.error||'Request failed.');error.accessDenied=[401,403].includes(response.status);throw error;}return data;
 }
 let duesViewCache=null;
 function cachedDuesRead(){const uid=authorizedUid,epoch=viewEpoch;if(duesViewCache?.uid===uid&&duesViewCache.epoch===epoch&&Date.now()-duesViewCache.time<90000)return duesViewCache.promise;const entry={uid,epoch,time:Date.now()};entry.promise=api('/dues-history').catch(e=>{if(duesViewCache===entry)duesViewCache=null;throw e;});duesViewCache=entry;return entry.promise;}
@@ -1034,9 +1034,9 @@ function render(){
  if(page==='dashboard'&&session.testAccount===true)content+=authorityPreviewMarkup(true);
  root.innerHTML='<div class="app-shell"><aside id="member-side" class="side"><div class="menu-drawer-head"><div class="brand"><img src="'+crest+'" alt="BoneShakers Social Club logo"><strong>BoneShakers<br>Social Club</strong></div><button class="mobile-menu-close" type="button" aria-label="Close menu">×</button></div><nav aria-label="Member navigation">'+sectionNav(nav,page)+'</nav></aside><button class="menu-backdrop" type="button" tabindex="-1" aria-label="Close menu backdrop" hidden></button><div class="main"><header class="top"><button class="toggle" type="button" aria-expanded="false" aria-controls="member-side"><svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button><small>MEMBERS ONLY / '+nav[page]+'</small><div class="portal-navigation" aria-label="Page navigation"><button id="portal-back" aria-label="Back">←</button><button id="portal-forward" aria-label="Forward">→</button><button id="portal-refresh" aria-label="Refresh page">↻</button></div><div class="actions"><a class="button" href="'+club+'">Public website</a><button id="logout">Sign out</button></div></header>'+sectionTabs(page)+'<div class="content">'+content+'</div><footer class="footer">BoneShakers Social Club · Virginia Beach, VA'+(session.auditEnabled===true?' · Portal activity is logged for engagement and security.':'')+'</footer></div></div>';
  const closeMenu=bindMemberMenu();bindPortalNavigation();bindAuthorityPreview();const registryLink=root.querySelector('.authority-links a[href="#admin-account-access"]');if(registryLink)registryLink.onclick=e=>{e.preventDefault();root.querySelector('#admin-account-access')?.scrollIntoView({block:'start'});};
- if(page==='garage'||page==='club-garage'){const mount=root.querySelector('#garage-mount'),uid=authorizedUid,epoch=viewEpoch;const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch;import('./garage.mjs?v=20261225-01').then(mod=>{if(active())return mod.mountGarage(mount,page==='club-garage',api,active);}).catch(()=>{if(active())mount.textContent='Garage temporarily unavailable.';});}
+ if(page==='garage'||page==='club-garage'){const mount=root.querySelector('#garage-mount'),uid=authorizedUid,epoch=viewEpoch;const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch;import('./garage.mjs?v=20261225-02').then(mod=>{if(active())return mod.mountGarage(mount,page==='club-garage',api,active);}).catch(()=>{if(active())mount.textContent='Garage temporarily unavailable.';});}
  if(page==='calendar')bindClubCalendar();if(page==='leadership')loadLeadership();if(page==='impact')loadImpact();if(page==='standards')loadPatchDiagram();if(page==='documents')bindBylaws();if(page==='forms')bindLiveForms();if(page==='training')bindCertificate();if(page==='voting')loadElection();if(page==='settings')bindSettings();if(page==='directory')bindMemberRelay();
- if(page==='dashboard'){startMotoCounters(root.querySelector('.cockpit-v3'));const mount=root.querySelector('#garage-reminder'),uid=authorizedUid,epoch=viewEpoch;if(mount){const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch&&route()==='dashboard';import('./garage.mjs?v=20261225-01').then(mod=>{if(active())return mod.mountGarageReminder(mount,api,active);}).catch(()=>{});}}
+ if(page==='dashboard'){startMotoCounters(root.querySelector('.cockpit-v3'));const mount=root.querySelector('#garage-reminder'),uid=authorizedUid,epoch=viewEpoch;if(mount){const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch&&route()==='dashboard';import('./garage.mjs?v=20261225-02').then(mod=>{if(active())return mod.mountGarageReminder(mount,api,active);}).catch(()=>{});}}
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
@@ -1193,9 +1193,9 @@ function activationGate(user){
 const verificationRequests=new Map();
 function identityGate(user, message, autoSend=false){
  financialCache=null;directoryCache=null;impactCache=null;session=null;authorizedUid=null;
- root.innerHTML='<section class="signin"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Firebase sign-in successful</h1><p role="status">'+esc(message)+'</p><p>Official club records are protected and will remain unavailable until your member authorization is confirmed.</p><div class="actions">'+(!user.emailVerified&&!sharedUser(user)?'<button id="verify-email" type="button">Send / resend verification email</button>':'')+'<button id="retry-access" type="button" class="primary">Check access again</button><button id="gate-logout" type="button">Sign out</button></div><p id="gate-status" role="status" class="status"></p></section>';
+ root.innerHTML='<section class="signin"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>'+(!user.emailVerified&&!sharedUser(user)?'Verify your email':'Membership check')+'</h1><p role="status">'+esc(message)+'</p><p>Official club records are protected and will remain unavailable until your member authorization is confirmed.</p><div class="actions">'+(!user.emailVerified&&!sharedUser(user)?'<button id="verify-email" type="button">Send / resend verification email</button>':'')+'<button id="retry-access" type="button" class="primary">Check access again</button><button id="gate-logout" type="button">Sign out</button></div><p id="gate-status" role="status" class="status"></p></section>';
  root.querySelector('#gate-logout').onclick=()=>authSDK.signOut(auth);
- root.querySelector('#retry-access').onclick=async()=>{try{await user.reload();await user.getIdToken(true);await refresh();}catch{const s=root.querySelector('#gate-status');if(s)s.textContent='Could not refresh your sign-in. Please try again.';}};
+ root.querySelector('#retry-access').onclick=async()=>{const button=root.querySelector('#retry-access');if(backgroundRefresh||button.disabled)return;button.disabled=true;try{if(!user.emailVerified&&!sharedUser(user)){await user.reload();await user.getIdToken(true);}await refresh(null,true);}catch{const s=root.querySelector('#gate-status');if(s)s.textContent='Could not refresh your sign-in. Please try again.';}finally{if(button.isConnected)button.disabled=false;}};
  const send=root.querySelector('#verify-email'),status=root.querySelector('#gate-status');
  if(send){
   const uid=user.uid,state=verificationRequests.get(uid)||{pending:false,last:0,message:'Check your email (including spam or junk) for a verification message. If you have not received one, use the button above.'};
@@ -1215,34 +1215,62 @@ function scheduleMemberWarmup(uid,epoch){
  const active=()=>authorizedUid===uid&&viewEpoch===epoch&&auth.currentUser?.uid===uid&&!!session&&!document.hidden;
  setTimeout(async()=>{if(!active())return;for(const read of [cachedDuesRead,()=>cachedMemberRead('directory'),()=>cachedMemberRead('finance')]){if(!active())break;await read().catch(()=>{});await delay(500);}},750);
 }
+// Retry only read-only membership checks. Never authorize from cached data.
+async function checkMemberAuthorization(request,current,onRetry,{timeouts=[20000,25000,25000],backoffs=[1200,3500],wait=delay}={}){
+ for(let attempt=0;attempt<timeouts.length;attempt++){
+  if(!current())throw Error('Membership check cancelled');
+  const controller=new AbortController();let timer,failure;
+  try{
+   const value=await Promise.race([Promise.resolve().then(()=>request(controller.signal)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Membership check timed out')),timeouts[attempt]);})]);
+   if(!current())throw Error('Membership check cancelled');
+   if(!value||typeof value!=='object'||(!value.activationRequired&&(!value.profile||!value.role)))throw Error('Incomplete membership response');
+   return value;
+  }catch(error){failure=error;}finally{clearTimeout(timer);controller.abort();}
+  if(!current()||failure?.accessDenied===true||attempt===timeouts.length-1)throw failure;
+  onRetry(attempt+1);await wait(backoffs[attempt]||0);
+ }
+ throw Error('Membership check unavailable');
+}
 async function refresh(ignition=null,quiet=false){
  const uid=auth?.currentUser?.uid;
- if(!uid||idleCheck()||(loginAttempt&&!ignition))return;
- const retain=quiet&&session&&authorizedUid===uid&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser));
- if(retain&&backgroundRefresh)return;
- const epoch=viewEpoch,request=++refreshSequence;
- if(!retain){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;history.replaceState(null,'',location.pathname+location.search+'#dashboard');dashboardSelection={uid:null,year:null};}if(!retain&&!ignition&&!root.querySelector('.ignition-stage[data-state="on"]'))root.textContent='Checking authorization…';
- const current=()=>epoch===viewEpoch&&request===refreshSequence&&auth.currentUser?.uid===uid;
+ if(!uid||idleCheck()||(loginAttempt&&!ignition)||backgroundRefresh?.uid===uid&&backgroundRefresh.epoch===viewEpoch)return;
+ const retain=!!(quiet&&session&&authorizedUid===uid&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser)));
+ const epoch=viewEpoch,request=++refreshSequence,state={uid,epoch,email:auth.currentUser.email,verified:auth.currentUser.emailVerified};
+ backgroundRefresh=state;
+ const current=()=>epoch===viewEpoch&&request===refreshSequence&&backgroundRefresh===state&&auth.currentUser?.uid===uid&&!idleCheck();
+ const clearPrivate=()=>{session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;};
+ const checking=(message)=>{clearPrivate();if(ignition){const announcement=root.querySelector('.ignition-announcement');if(announcement)announcement.textContent=message;}else root.textContent=message;};
+ if(!retain){if(ignition){history.replaceState(null,'',location.pathname+location.search+'#dashboard');dashboardSelection={uid:null,year:null};}checking('Checking membership access…');}
  try{
- const user=auth.currentUser;
- if(!user.emailVerified&&!sharedUser(user)){if(ignition)await ignition;if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
- let timer;const check=Promise.race([api('/session'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Authorization timeout')),10000);})]).finally(()=>clearTimeout(timer));
- if(retain)backgroundRefresh=check;
- let value;try{value=await check;}finally{if(backgroundRefresh===check)backgroundRefresh=null;}
- if(ignition)await ignition;if(current()&&value.activationRequired===true&&sharedUser(user)){activationGate(user);return;}if(current()){const unchanged=retain&&JSON.stringify(session)===JSON.stringify(value);if(retain&&!unchanged){financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;}session=value;authorizedUid=uid;if(!unchanged)render();if(!retain)scheduleMemberWarmup(uid,epoch);}
- }catch(err){if(ignition)await ignition;if(current()){session=null;identityGate(auth.currentUser,sharedUser(auth.currentUser)?'Personal login accepted, but access is not currently authorized. Contact leadership to resolve account access.':'Your email is verified, but member access is not yet authorized or the service is unavailable.');}}
+  const user=auth.currentUser;
+  if(!user.emailVerified&&!sharedUser(user)){if(ignition)await ignition;if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
+  const value=await checkMemberAuthorization(signal=>api('/session',undefined,{signal}),current,()=>{if(current())checking('Reconnecting to the club portal… Checking membership automatically.');});
+  if(ignition)await ignition;
+  if(!current())return;
+  if(!auth.currentUser.emailVerified&&!sharedUser(auth.currentUser)){identityGate(auth.currentUser,'Verify your email address before requesting member access.');return;}
+  if(value.activationRequired===true){if(!sharedUser(user))throw Error('Unexpected activation response');activationGate(user);return;}
+  const unchanged=retain&&session&&JSON.stringify(session)===JSON.stringify(value);
+  if(!unchanged){financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;}
+  session=value;authorizedUid=uid;lastPolicyCheck=Date.now();
+  if(!unchanged)render();
+  if(!retain)scheduleMemberWarmup(uid,epoch);
+ }catch(err){
+  if(ignition)await ignition;
+  if(current()){clearPrivate();identityGate(auth.currentUser,err?.accessDenied===true?'Membership access could not be authorized. Contact club leadership if this continues.':'Your sign-in is valid, but the club membership service could not be reached or access could not be confirmed. Please try again in a moment. You do not need to reset your password.');}
+ }finally{if(backgroundRefresh===state)backgroundRefresh=null;}
 }
 window.addEventListener('hashchange',()=>{if(session)render()});
-window.addEventListener('pageshow',e=>{if(e.persisted&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;backgroundRefresh=null;root.textContent='Checking authorization…';refresh();}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
+window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
-void import('./portal-update.mjs?v=20261225-01').then(({startPortalUpdates})=>startPortalUpdates('20261225-01',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
+void import('./portal-update.mjs?v=20261225-02').then(({startPortalUpdates})=>startPortalUpdates('20261225-02',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
  authSDK=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
  auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
- authSDK.onIdTokenChanged(auth,async user=>{if(user&&!idleStart(user.uid))return;if(user&&authorizedUid===user.uid&&session&&(user.emailVerified||sharedUser(user))&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;financialCache=null;directoryCache=null;impactCache=null;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){idleClear();idleExpiredUid=null;dashboardSelection={uid:null,year:null};location.hash='';signInPage(idleNotice);idleNotice='';return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
+ authSDK.onIdTokenChanged(auth,async user=>{if(user&&!idleStart(user.uid))return;if(user&&backgroundRefresh?.uid===user.uid&&backgroundRefresh.epoch===viewEpoch&&backgroundRefresh.email===user.email&&backgroundRefresh.verified===user.emailVerified)return;if(user&&authorizedUid===user.uid&&session&&(user.emailVerified||sharedUser(user))&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;financialCache=null;directoryCache=null;impactCache=null;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){idleClear();idleExpiredUid=null;dashboardSelection={uid:null,year:null};location.hash='';signInPage(idleNotice);idleNotice='';return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
 
