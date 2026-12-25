@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1] / "docs"
 # Keep the public-site assertions intact for every existing public-site document.
 def public_documents():
     return (p for p in ROOT.rglob("*.html") if p.relative_to(ROOT).parts[0] != "management")
-PORTAL = "https://bsscvb-maker.github.io/bsscportal/?reauth=1"
+PORTAL = "/management/?reauth=1"
 MEMBER_TRAINING = "https://script.google.com/a/macros/boneshakerssocialclub.com/s/AKfycbz5mh45avqAvKNf7b-0OFvU46_MllMjwXyfGOJwtW0qUwpAA5rQZyKAImq5NAGDSniu/exec"
 DONATE = "https://www.paypal.com/donate/?hosted_button_id=M8DNYNXEF5CSW"
 PAYPAL = {DONATE, *("https://www.paypal.com/ncp/payment/" + k for k in ("UH8MQU6BXM4RJ", "KLTUG42YR8PML", "CNCP4YM3U7GCU", "CVVPZ9AEARFGS"))}
@@ -75,7 +75,9 @@ for path in sorted(ROOT.glob("*.html")):
         if link.split("#")[0] in ("forms.html", "marketplace.html", "guest-waiver.html", "request-funding.html", "request-event-support.html"):
             assert (ROOT / link.split("#")[0]).is_file(), f"Missing local route {link}"
 assert MEMBER_TRAINING not in pages["members"].hrefs, "Training entry must not appear on member login"
-assert PORTAL in pages["admin"].hrefs, "Missing existing administration sign-in"
+assert PORTAL in pages["admin"].hrefs, "Missing unified administration sign-in"
+assert (ROOT / "management/index.html").is_file(), "Missing deployed management portal"
+assert 'href="/management/"' in (ROOT / "member-login/index.html").read_text(encoding="utf-8"), "Missing unified authority-center management handoff"
 assert "members.html" in pages["admin"].hrefs, "Missing member entry point"
 for name in ("admin",):
     assert (ROOT / "assets/css/account.css").is_file(), "Missing shared account styling"
