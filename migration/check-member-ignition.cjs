@@ -82,13 +82,13 @@ async function run(browser, label, options, blockVideo=false){
  await page.locator('.signin.igniting').waitFor();assert.equal(await page.locator('.login-fields').isHidden(),true);assert.equal(await page.locator('#member-motion').count(),0);assert.ok(await stage.evaluate(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right<=innerWidth&&r.bottom<=innerHeight+1;}));
  if(blockVideo){await page.locator('.ignition-stage[data-state="turn"]').waitFor();await page.locator('.ignition-stage[data-state="on"]').waitFor();}
  else await page.waitForFunction(()=>document.querySelector('.ignition-stage')?.dataset.state==='on',{},{timeout:12000});
- await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor({timeout:15000});
+ await page.getByRole('heading',{name:'Verify your email'}).waitFor({timeout:15000});assert.equal(await page.locator('.app-shell').count(),0);
  await page.clock.install();
  await page.clock.fastForward(14*60*1000);
- await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor();
+ await page.getByRole('heading',{name:'Verify your email'}).waitFor();
  await page.keyboard.press('Shift');
  await page.clock.fastForward(14*60*1000);
- await page.getByRole('heading',{name:'Firebase sign-in successful'}).waitFor();
+ await page.getByRole('heading',{name:'Verify your email'}).waitFor();
  await page.clock.fastForward(60*1000);
  await page.getByText('You were signed out after 15 minutes of inactivity. Please sign in again.').waitFor();
  await openOptions();await page.getByRole('button',{name:'Set up member access'}).click();

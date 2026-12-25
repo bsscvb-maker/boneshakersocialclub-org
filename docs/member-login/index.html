@@ -806,7 +806,7 @@ function mxImage(i){
  return src?'<img loading="lazy" src="'+esc(src)+'" alt="'+esc(product.name+(variant?' — '+variant:' — catalog reference'))+'">'+(!variant&&Object.keys(product.colors).length?'<small class="mx-photo-label">Catalog reference</small>':''):'<div class="mx-item-blank"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 13 20 5l15 8v17l-15 8-15-8zM5 13l15 8 15-8M20 21v17M12 9l15 8"/></svg>Photo unavailable</div>';
 }
 // Standard annual rates documented in the 2024-09-03 general meeting minutes.
-// The transition around 2010 is approximate; rates are not individual payments.
+// The transition around 2010 is approximate. Historical amounts are reconstructed, not receipts.
 function rosterMembershipYear(value){
  const s=String(value??'').trim(),m=s.match(/^(\d{4})(?:-\d{2}-\d{2})?$/)||s.match(/^\d{1,2}\/\d{1,2}\/(\d{4})$/);
  const y=m?Number(m[1]):NaN;return Number.isInteger(y)&&y>=2005&&y<=2100?y:null;
@@ -820,16 +820,19 @@ function historicalDuesRows(history){
  const rows=source.filter(r=>r&&year(r.year)&&typeof r.item==='string'&&r.item.trim()&&typeof r.basis==='string'&&r.basis.trim()&&(r.amountCents===null||(Number.isSafeInteger(r.amountCents)&&r.amountCents>=0))).map(r=>({...r,year:String(r.year)}));
  const p=session?.profile||{},start=rosterMembershipYear(p.memberSince),end=rosterMembershipYear(p.year);
  if(start===null||end===null||start>end||/^prospect$/i.test(String(p.membershipType||'').trim()))return rows;
- const covered=new Set(rows.map(r=>r.year));
+ const isAnnual=r=>r.basis==='Exempt'||/annual dues|renewal dues|membership dues|new member package|dues credit/i.test(r.item)||!(/patch|merchandise/i.test(r.item));
+ for(const r of rows){if(isAnnual(r)&&Number(r.year)>=start&&Number(r.year)<end&&r.amountCents===null&&/unknown|not recorded|unavailable|not verified/i.test(r.basis)&&!/unpaid|exempt/i.test(r.basis)){r.amountCents=standardAnnualDues(Number(r.year));r.basis='Reconstructed historical dues';r.reconstructed=true;delete r.note;}}
+ const covered=new Set(rows.filter(isAnnual).map(r=>r.year));
  const payments=history?.currency==='USD'&&Array.isArray(history.payments)?history.payments:[];
  for(let y=start;y<=end;y++){
   const sy=String(y);if(covered.has(sy))continue;
-  const explicit=payments.filter(r=>r&&String(r.coverageYear)===sy&&Number.isSafeInteger(r.creditCents)&&r.creditCents>0);
-  if(explicit.length){for(const p of explicit)rows.push({year:sy,item:'Annual dues credit',basis:'Verified payment',amountCents:p.creditCents,date:p.date});continue;}
   const current=y===end,dues=String(p.dues||'').trim().toLowerCase();
   if(current&&dues==='exempt'){rows.push({year:sy,item:'Annual dues',basis:'Exempt',amountCents:0,note:'Current official roster status.'});continue;}
+  const explicit=payments.filter(r=>r&&String(r.coverageYear)===sy&&Number.isSafeInteger(r.creditCents)&&r.creditCents>0);
+  if(explicit.length){for(const p of explicit)rows.push({year:sy,item:'Annual dues credit',basis:'Verified payment',amountCents:p.creditCents,date:p.date});continue;}
   const rosterPaid=current&&['paid','yes'].includes(dues);
-  rows.push({year:sy,item:'Annual dues',basis:rosterPaid?'Roster reports paid; payment amount not verified':'Payment status not recorded',amountCents:null,standardRateCents:standardAnnualDues(y),rateApproximate:y<=2010,note:'Standard annual rate only; no payment or balance is inferred. Individual exemptions, initial membership packages, or prorated dues may differ.'});
+  const reconstructed=!current||rosterPaid;
+  rows.push({year:sy,item:'Annual dues',basis:reconstructed?(rosterPaid?'Roster paid · reconstructed amount':'Reconstructed historical dues'):'Current status not confirmed paid',amountCents:reconstructed?standardAnnualDues(y):null,standardRateCents:standardAnnualDues(y),reconstructed});
  }
  return rows;
 }
@@ -838,12 +841,14 @@ function historicalCoveragePanel(history,selected='all'){
  const head='<section class="mx-surface mx-list"><h2>Membership dues history by year</h2>';
  const shown=rows.filter(r=>selected==='all'||r.year===selected).sort((a,b)=>b.year.localeCompare(a.year));
  if(!shown.length)return head+'<p>No historical dues coverage is recorded for this selection.</p></section>';
- return head+'<p class="muted">From your recorded membership start year. Standard annual rates are not payment receipts or balances; the transition to $25 was around 2010. Verified gross payments are shown separately below.</p>'+shown.map(r=>{
+ const annual=shown.filter(r=>r.basis==='Exempt'||r.reconstructed===true||(!/patch|merchandise/i.test(r.item)&&Number.isSafeInteger(r.amountCents)));
+ const historicalTotal=annual.reduce((sum,r)=>sum+(Number.isSafeInteger(r.amountCents)?r.amountCents:0),0);
+ return head+'<p class="muted">Historical dues reconstructed from your membership start and the club’s annual rates ($10 from 2005, $25 from approximately 2010, $50 from 2025). These are estimated historical payments, not receipts or outstanding balances. Known exemptions and recorded amounts take precedence.</p>'+(annual.length?'<div class="mx-grid">'+mxStat('Historical dues total (includes estimates)',mxMoney(historicalTotal))+'</div>':'')+shown.map(r=>{
   const exempt=r.basis==='Exempt',verified=r.basis==='Verified payment',clubConfirmed=r.basis==='Club-confirmed historical';
   const status=exempt?'Exempt':verified?'Verified payment':clubConfirmed?'Club-confirmed historical coverage':r.basis;
   const date=verified&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||''))?' · Payment date '+esc(r.date):'';
-  const rate=Number.isSafeInteger(r.standardRateCents)?'<small style="display:block">Standard rate: '+(r.rateApproximate?'approx. ':'')+mxMoney(r.standardRateCents)+'</small>':'';
-  return '<article class="mx-transaction"><span class="mx-symbol" aria-hidden="true">'+(exempt?'✓':Number.isSafeInteger(r.standardRateCents)?'–':'&#36;')+'</span><div style="min-width:0;overflow-wrap:anywhere"><strong>'+esc(r.year)+' · '+esc(r.item)+'</strong><small style="display:block">'+esc(status)+date+'</small>'+rate+(r.note?'<small style="display:block;margin-top:5px">'+esc(r.note)+'</small>':'')+'</div><strong>'+(exempt?'Exempt':r.amountCents===null?'—':mxMoney(r.amountCents))+'</strong></article>';
+  const rate=Number.isSafeInteger(r.standardRateCents)&&r.amountCents===null?'<small style="display:block">Standard rate: '+mxMoney(r.standardRateCents)+'</small>':'';
+  return '<article class="mx-transaction"><span class="mx-symbol" aria-hidden="true">'+(exempt?'✓':r.reconstructed===true?'≈':r.amountCents===null?'–':'&#36;')+'</span><div style="min-width:0;overflow-wrap:anywhere"><strong>'+esc(r.year)+' · '+esc(r.item)+'</strong><small style="display:block">'+esc(status)+date+'</small>'+rate+(r.note?'<small style="display:block;margin-top:5px">'+esc(r.note)+'</small>':'')+'</div><strong>'+(exempt?'Exempt':r.amountCents===null?'—':mxMoney(r.amountCents))+'</strong></article>';
  }).join('')+'</section>';
 }
 function financialHistoryPanel(kind,history,selected='all'){
