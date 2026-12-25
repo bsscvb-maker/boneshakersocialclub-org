@@ -464,6 +464,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .app-shell .member-directory-grid .member-directory-limited-card{min-height:0;padding:12px;gap:7px}
 .app-shell .member-directory-grid .member-card-body{grid-template-columns:minmax(0,1fr) clamp(52px,29cqw,88px);align-items:start;gap:8px}
 .app-shell .member-directory-grid .member-card-identity{gap:5px}
+.app-shell .member-directory-grid .member-card-tenure{display:block;font-size:.76rem;color:#c5cbd3;line-height:1.25;overflow-wrap:anywhere}
 .app-shell .member-directory-grid .member-card-logos{display:grid;justify-items:end;align-content:start;align-items:start;justify-content:stretch;gap:4px;min-width:0;padding:0}
 .app-shell .member-directory-grid .member-card-logos .member-card-crest,
 .app-shell .member-directory-grid .member-card-logos .member-role-crest{display:block;width:100%;max-width:88px;height:auto;aspect-ratio:1;object-fit:contain;justify-self:end}
@@ -912,6 +913,39 @@ function memberBoardRoles(p={}){
 function memberBoardRank(p){const role=memberBoardRoles(p)[0];return role?memberBoardOrder.indexOf(role):memberBoardOrder.length;}
 const memberPastOffices=p=>Array.isArray(p.pastService)?p.pastService.filter(x=>['President','Vice President','Secretary','Treasurer'].includes(x.role)&&!memberOfficeRoles(p).includes(x.role)):[];
 const memberPastMarkup=p=>memberPastOffices(p).length?'<small class="member-past-service">'+memberPastOffices(p).map(x=>'Past '+esc(x.role)).join(' · ')+'</small>':'';
+
+function directoryYear(v){const n=String(v??'').trim();let m=n.match(/^(\d{4})(?:-\d{2}-\d{2}(?:T.*)?)?$/)||n.match(/^\d{1,2}\/\d{1,2}\/(\d{4})$/);const y=m?Number(m[1]):0;return y>=2005&&y<=Number(mxYearNow())+1?String(y):'';}
+const directoryNameKey=v=>String(v??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+let publishedPresidentTermsPromise=null;
+function publishedPresidentTerms(){
+ if(!publishedPresidentTermsPromise)publishedPresidentTermsPromise=fetch('/history.html').then(r=>{if(!r.ok)throw Error('History unavailable');return r.text();}).then(html=>{
+  const terms=new Map(),doc=new DOMParser().parseFromString(html,'text/html');
+  doc.querySelectorAll('.bssc-card[data-year-start][data-year-end]').forEach(card=>{
+   const name=directoryNameKey(card.querySelector('.bssc-card__name')?.textContent),start=directoryYear(card.dataset.yearStart),end=card.dataset.yearEnd==='9999'?'Present':directoryYear(card.dataset.yearEnd);
+   if(!name||!start||!end||(end!=='Present'&&Number(end)<Number(start)))return;
+   const value=start===end?start:start+'–'+end,items=terms.get(name)||[];if(!items.includes(value))items.push(value);terms.set(name,items);
+  });return terms;
+ }).catch(()=>new Map());
+ return publishedPresidentTermsPromise;
+}
+function directoryPresidentTerm(p,terms,current){
+ const key=directoryNameKey([p.firstName,p.lastName].filter(Boolean).join(' ')),published=(terms?.get(key)||[]).filter(t=>current?t.endsWith('Present'):!t.endsWith('Present'));
+ if(published.length)return published.join(', ');
+ if(current)return '';
+ const years=memberPastOffices(p).filter(x=>x.role==='President').flatMap(x=>{
+  const start=directoryYear(x.startYear),end=directoryYear(x.endYear),single=directoryYear(x.year);
+  return start&&end&&Number(end)>=Number(start)?[start===end?start:start+'–'+end]:single?[single]:Array.isArray(x.years)?x.years.map(directoryYear).filter(Boolean):[];
+ });return [...new Set(years)].join(', ');
+}
+function directoryHistoryMarkup(p,terms){
+ const since=directoryYear(p.memberSince),current=memberOfficeRoles(p).includes('President'),past=memberPastOffices(p),isPast=past.some(x=>x.role==='President')||/past president/i.test(String(p.membershipType||''));
+ const year=directoryPresidentTerm(p,terms,current);
+ const history=since?'<small class="member-card-tenure">Member since '+esc(since)+'</small>':'';
+ const offices=past.map(x=>'Past '+x.role+(x.role==='President'&&year?' · '+year:''));
+ if(isPast&&!offices.some(x=>x.startsWith('Past President')))offices.unshift('Past President'+(year?' · '+year:''));
+ const currentLine=current&&year?'<small class="member-past-service">President · '+esc(year)+'</small>':'';
+ return history+currentLine+(offices.length?'<small class="member-past-service">'+offices.map(esc).join(' · ')+'</small>':'');
+}
 const memberCharterLabel=p=>['Charter Member','Founding Charter Member'].includes(p.charterRecognition)?p.charterRecognition:'';
 function memberGroup(p){const type=String(p.membershipType||'').toLowerCase().trim();if(memberBoardRoles(p).length)return 'Board of Directors';if(memberCharterLabel(p)||/^(?:founding )?charter(?: member)?$/.test(type))return 'Charter Members';if(/past president/.test(type)||memberPastOffices(p).some(x=>x.role==='President'))return 'Past Presidents';if(/^(?:lifer|d lifer|life member|lifetime member|life membership)$/.test(type))return 'Lifers';if(type==='prospect')return 'Prospects';return 'Members';}
 const memberGroups=['Board of Directors','Charter Members','Past Presidents','Lifers','Members','Prospects'];
@@ -1484,14 +1518,14 @@ function render(){
  const directory=root.querySelector('#directory-results');
  if(page==='directory'&&directory){
   const currentSession=session;
-  cachedMemberRead('directory').then(data=>{
+  Promise.all([cachedMemberRead('directory'),prospectMode()?Promise.resolve(new Map()):publishedPresidentTerms()]).then(([data,terms])=>{
    if(session!==currentSession||route()!=='directory'||!directory.isConnected)return;
    if(!Array.isArray(data.members))throw Error('Directory unavailable.');
    const rows=prospectMode()?data.members:[...data.members].sort(memberDirectoryOrder);
    const drawDirectory=()=>{if(!directory.isConnected||session!==currentSession)return;directory.innerHTML='<h2>'+esc(data.year)+(prospectMode()?' limited member directory · ':' active roster · ')+rows.length+' members</h2>'+(data.omitted?'<p>'+esc(data.omitted)+' incomplete or duplicate-name roster entries require review.</p>':'')+'<label>Search members<input id="directory-search" type="search" placeholder="Name, road name, membership type"></label><div id="directory-table"></div>';
    const table=directory.querySelector('#directory-table'),search=directory.querySelector('#directory-search');
    const update=()=>{const q=search.value.toLowerCase().trim(),limited=prospectMode(),filtered=rows.filter(r=>[r.firstName,r.lastName,r.roadName,...(limited?[]:[r.membershipType,memberOfficeLabel(r),memberBoardRoles(r).length?'Board of Directors':'',memberGroup(r),memberCharterLabel(r),...memberPastOffices(r).map(x=>'Past '+x.role)])].some(v=>String(v||'').toLowerCase().includes(q))||[r.firstName,r.lastName].join(' ').toLowerCase().includes(q));
-    const renderCard=(r,i)=>{const name=[r.firstName,r.lastName].join(' '),identity='<h3>'+val(name)+'</h3>'+(r.roadName?roadPatch(r.roadName):'');if(limited)return '<article class="mx-surface member-directory-limited-card"><div class="member-card-body"><div class="member-card-identity">'+identity+'</div><div class="member-card-logos">'+memberClubCrest()+'</div></div></article>';const board=memberBoardRoles(r).length,card='<div class="member-card-body"><div class="member-card-identity">'+memberClassMarkup(r)+(board?memberOfficeMarkup(r)+identity+memberSecondaryMarkup(r):identity+memberOfficeMarkup(r)+memberSecondaryMarkup(r))+memberPastMarkup(r)+'</div><div class="member-card-logos">'+memberRoleCrest(r)+memberExtraRecognition(r)+'</div></div>';return '<button type="button" class="mx-surface member-contact-card"'+memberToneAttr(r)+' data-member-card="'+i+'" aria-label="View '+esc(name)+' profile">'+card+'<span class="member-card-action">View profile <span aria-hidden="true">›</span></span></button>';};
+    const renderCard=(r,i)=>{const name=[r.firstName,r.lastName].join(' '),identity='<h3>'+val(name)+'</h3>'+(r.roadName?roadPatch(r.roadName):'');if(limited)return '<article class="mx-surface member-directory-limited-card"><div class="member-card-body"><div class="member-card-identity">'+identity+'</div><div class="member-card-logos">'+memberClubCrest()+'</div></div></article>';const board=memberBoardRoles(r).length,card='<div class="member-card-body"><div class="member-card-identity">'+memberClassMarkup(r)+(board?memberOfficeMarkup(r)+identity+memberSecondaryMarkup(r):identity+memberOfficeMarkup(r)+memberSecondaryMarkup(r))+directoryHistoryMarkup(r,terms)+'</div><div class="member-card-logos">'+memberRoleCrest(r)+memberExtraRecognition(r)+'</div></div>';return '<button type="button" class="mx-surface member-contact-card"'+memberToneAttr(r)+' data-member-card="'+i+'" aria-label="View '+esc(name)+' profile">'+card+'<span class="member-card-action">View profile <span aria-hidden="true">›</span></span></button>';};
     const grid=items=>'<div class="member-directory-grid">'+items.map(r=>renderCard(r,filtered.indexOf(r))).join('')+'</div>';
     const sections=limited?grid(filtered):memberGroups.map(g=>{const items=filtered.filter(r=>memberGroup(r)===g);return items.length?'<section class="member-directory-section"><h2>'+esc(g)+'</h2>'+grid(items)+'</section>':'';}).join('');
     table.innerHTML='<p>'+filtered.length+' of '+rows.length+' members</p>'+(filtered.length?sections:'<p>No matching members.</p>');table.querySelectorAll('[data-member-card]').forEach(b=>b.onclick=()=>openMemberContact(filtered[Number(b.dataset.memberCard)],directory,drawDirectory));};

@@ -4,11 +4,11 @@ const fs=require('node:fs');
 const origin=process.env.BSSC_TEST_ORIGIN||'http://127.0.0.1:8765';
 const year=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date()));
 const roster=[
- {firstName:'Officer',lastName:'Charter',currentOffice:'President',charterRecognition:'Charter Member',membershipType:'Full'},
+ {firstName:'Officer',lastName:'Charter',currentOffice:'President',charterRecognition:'Charter Member',membershipType:'Full',memberSince:'2005-01-01'},
  {firstName:'Lifetime',lastName:'Rider',membershipType:'Lifer'},
  {firstName:'Founding',lastName:'Rider',membershipType:'Charter Member'},
  {firstName:'Ordinary',lastName:'Rider',membershipType:'General'},
- {firstName:'Past',lastName:'Officer',pastService:[{role:'President'}],membershipType:'General'},
+ {firstName:'Past',lastName:'Officer',pastService:[{role:'President',year:2017}],membershipType:'General',memberSince:'2010-04-02'},
  {firstName:'Road',lastName:'Leader',currentOffice:'Director; Road Captain',membershipType:'Lifer'},
  {firstName:'Sergeant',lastName:'Rider',currentOffice:'Sgt-at-Arms',membershipType:'Full'}
 ];
@@ -61,9 +61,13 @@ async function run(browser,label,opts,limited=false){
  }
 
  if(limited){
- assert.equal(await page.locator('.member-role-crest,.member-recognition-crest').count(),0);assert.equal(await page.locator('[data-member-card]').count(),0);await fits(page);
+ assert.equal(await page.locator('.member-role-crest,.member-recognition-crest,.member-card-tenure,.member-past-service').count(),0);assert.equal(await page.locator('[data-member-card]').count(),0);await fits(page);
  }else{
  const card=n=>page.getByRole('button',{name:'View '+n+' profile'});
+ assert.equal(await card('Officer Charter').locator('.member-card-tenure').innerText(),'Member since 2005');
+ assert.match(await card('Past Officer').locator('.member-past-service').innerText(),/Past President · 2017/);
+ assert.equal(await card('Ordinary Rider').locator('.member-card-tenure').count(),0);
+
  for(const [name,badge] of [['Officer Charter','President'],['Lifetime Rider','Lifer'],['Founding Rider','Charter-Member'],['Road Leader','Road-Captain'],['Sergeant Rider','Sergeant-at-Arms']]){
  assert.match(await card(name).locator('.member-role-crest').getAttribute('src'),new RegExp('BSSC-'+badge+'\\.webp'));
  }
