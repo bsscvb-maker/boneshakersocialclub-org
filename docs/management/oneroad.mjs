@@ -721,16 +721,24 @@ export function render(host,options={}) {
   const monitorConfig=DIRECT_MONITORING_ENABLED?options.monitoring:null;
   let monitorSession=null,monitorCurrent=null,monitorHistory=null,monitorTimer=null,monitorController=null,historyController=null,monitorGeneration=0;
   let monitorNote=null,monitorButton=null;
-  let relaySnapshot=null,relayTimer=null,relayBusy=false,relayError='';
+  let relaySnapshot=null,relayBusy=false,relayError='',relayLastAttempt=0,relayClosed=false,relayGeneration=0;
   const relayConfig=options.usageRelay;
-  const relayAuthorized=()=>root.isConnected&&relayConfig?.authorized?.()===true;
-  function stopRelay(){clearInterval(relayTimer);relayTimer=null;relaySnapshot=null;}
+  const relayAuthorized=()=>!relayClosed&&root.isConnected&&relayConfig?.authorized?.()===true;
+  function stopRelay(){relayClosed=true;relayGeneration++;relaySnapshot=null;}
   async function refreshRelay(){
     if(!relayAuthorized()||relayBusy)return;
-    relayBusy=true;
-    try{const data=await relayConfig.read();if(!relayAuthorized())return;relaySnapshot=parseUsageRelay(data);relayError='';}
-    catch{if(relayAuthorized())relayError='Private relay could not be refreshed.';}
-    finally{relayBusy=false;if(relayAuthorized())redraw();}
+    relayBusy=true;relayLastAttempt=Date.now();const generation=relayGeneration;
+    relayNote.textContent='Reading private Monitoring snapshot…';
+    try{
+      const data=await relayConfig.read();if(!relayAuthorized()||generation!==relayGeneration)return;
+      try{relaySnapshot=parseUsageRelay(data);relayError='';}catch{relayError='Private relay snapshot is invalid; verify the journal.';}
+    }
+    catch{if(relayAuthorized()&&generation===relayGeneration)relayError='Private relay request failed; retrying while authorized.';}
+    finally{relayBusy=false;if(relayAuthorized()&&generation===relayGeneration)redraw();}
+  }
+  function pollRelay(){
+    if(!relayAuthorized()){relaySnapshot=null;relayLastAttempt=0;return;}
+    if(!relayLastAttempt||Date.now()-relayLastAttempt>=(relayError?60000:RELAY_REFRESH))void refreshRelay();
   }
   const authorized=()=>root.isConnected&&monitorConfig?.authorized?.()===true;
   function stopMonitor(){
@@ -931,7 +939,7 @@ export function render(host,options={}) {
   }
   function redraw(){
     refreshModuleBudget();
-    relayNote.textContent=relaySnapshot?'Private Monitoring relay · last checked '+new Date(relaySnapshot.at).toLocaleString()+' · provider through '+new Date(relaySnapshot.through).toLocaleTimeString()+(relayError?' · '+relayError:'')+(Date.now()-relaySnapshot.through>MAX_AGE_MS?' · STALE — restart the interactive relay if needed.':' · refresh target: five minutes during an active session'):(relayError||'No private Monitoring snapshot yet.')+' Direct billing-required API route remains disabled.';
+    relayNote.textContent=relaySnapshot?'Private Monitoring relay · last checked '+new Date(relaySnapshot.at).toLocaleString()+' · provider through '+new Date(relaySnapshot.through).toLocaleTimeString()+(relayError?' · '+relayError:'')+(Date.now()-relaySnapshot.through>MAX_AGE_MS?' · STALE — restart the interactive relay if needed.':' · refresh target: five minutes during an active session'):(relayBusy?'Reading private Monitoring snapshot…':!relayAuthorized()?'Waiting for authorized OneRoad session.':relayError||'No private Monitoring snapshot yet.')+' Direct billing-required API route remains disabled.';
     relayNote.hidden=displayMode==='rehearsal';
     form.hidden=displayMode!=='actual';testBudget.hidden=displayMode!=='rehearsal';refreshBudget.hidden=false;
     const connected=ledgerState!==null,results=connected?budgetForDay(ledgerState.events,budgetDay(),displayMode==='rehearsal'?'rehearsal':'migration'):null;
@@ -985,7 +993,7 @@ export function render(host,options={}) {
   }
   recordButton.onclick=()=>{displayMode='actual';modeSelect.value=displayMode;gaugeTools.open=true;selectedHistoryDay='';redraw();renderHistory();form.scrollIntoView({block:'nearest'});inputs.reads.focus();};
   modeSelect.onchange=()=>{displayMode=modeSelect.value;selectedHistoryDay='';redraw();renderHistory();void refreshLedger();};
-  refreshBudget.onclick=()=>void refreshLedger();
+  refreshBudget.onclick=()=>{void refreshLedger();void refreshRelay();};
   testBudget.onclick=async()=>{
     if(displayMode!=='rehearsal'||!ledgerConfig?.authorized?.()||!navigator.locks||!crypto.randomUUID){ledgerNote.textContent='Rehearsal requires the signed-in administrator and browser lock support.';return;}
     testBudget.disabled=true;
@@ -993,9 +1001,9 @@ export function render(host,options={}) {
     catch(e){await refreshLedger();if(root.isConnected)ledgerNote.textContent=e?.message?.startsWith('HOLD:')?'Rehearsal hold: allowance would reach 80%. No test was recorded.':'Rehearsal could not be verified; no Firebase operation ran.';}
     finally{testBudget.disabled=false;}
   };
-  redraw();void refreshRelay();if(relayAuthorized())relayTimer=setInterval(()=>{if(!relayAuthorized()){stopRelay();return;}void refreshRelay();},RELAY_REFRESH);void refreshLedger();ledgerTimer=setInterval(()=>{if(!root.isConnected||!ledgerConfig?.authorized?.()){clearInterval(ledgerTimer);ledgerTimer=null;ledgerState=null;if(root.isConnected){redraw();renderHistory();}return;}void refreshLedger();},60000);
+  redraw();pollRelay();void refreshLedger();ledgerTimer=setInterval(()=>{if(!root.isConnected||!ledgerConfig?.authorized?.()){clearInterval(ledgerTimer);ledgerTimer=null;ledgerState=null;if(root.isConnected){redraw();renderHistory();}return;}void refreshLedger();},60000);
   // Refresh freshness while the page remains visible; never poll a paid service.
-  const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);stopMonitor();stopRelay();return;}if(monitorSession&&!authorized()){stopMonitor();if(monitorButton){monitorButton.textContent='Connect Firebase monitoring';monitorNote.textContent='Monitoring disconnected.';}renderHistory();}redraw();},30000);
+  const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);stopMonitor();stopRelay();return;}pollRelay();if(monitorSession&&!authorized()){stopMonitor();if(monitorButton){monitorButton.textContent='Connect Firebase monitoring';monitorNote.textContent='Monitoring disconnected.';}renderHistory();}redraw();},30000);
   if(options.bikePreview?.authorized?.()){const preview=add(gaugeTools,'section','or-section or-panel');preview.id='oneroad-bike-preview';closeBikePreview=mountBikePreview(preview,options.bikePreview,()=>void refreshLedger());}
   if(options.eventPreview?.authorized?.()){const preview=add(gaugeTools,'section','or-section or-panel');preview.id='oneroad-events-preview';closeEventsPreview=mountEventsPreview(preview,options.eventPreview,()=>void refreshLedger());}
   if(!options.tracker?.authorized?.()){const notice=add(root,'section','or-section');add(notice,'p','or-notice red','Private migration tracker unavailable. Sign in as the club administrator to view current status.');}
