@@ -22,6 +22,11 @@ function walletSyncResponse_(body, resolveByUid) {
     if(result?.state!=='active'||s?.sparkReadOnly!==true||s?.testAccount!==false||s?.prospectAccess===true||
        s?.activationRequired===true||!p||String(p.status).trim().toLowerCase()!=='active')return {ok:false};
     const profile={};for(const k of ['firstName','lastName','roadName','membershipType','memberSince','currentOffice','year','status','dues'])profile[k]=p[k]??'';
-    return {ok:true,data:{uid:body.uid,state:'active',session:{sparkReadOnly:true,testAccount:false,prospectAccess:false,activationRequired:false,profile}}};
+    // Resolve next-year renewal separately from current-year dues. Never infer
+    // it from the current year's dues; pass 'unknown' until confirmed.
+    const renewal=result.renewal;
+    const verifiedRenewal=renewal&&/^\d{4}$/.test(String(renewal.targetYear))&&['due','renewed','exempt','not_due','unknown'].includes(renewal.state)
+      ?{targetYear:String(renewal.targetYear),state:renewal.state}:undefined;
+    return {ok:true,data:{uid:body.uid,state:'active',session:{sparkReadOnly:true,testAccount:false,prospectAccess:false,activationRequired:false,profile,renewal:verifiedRenewal}}};
   }catch{return {ok:false};}
 }
