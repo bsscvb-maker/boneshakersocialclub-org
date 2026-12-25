@@ -63,4 +63,5 @@ async function run(browser,label,options,missing=false){
  await run(browser,'small-phone-reduced-always-on',{viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  await run(browser,'missing-records',{viewport:{width:375,height:812}},true);
  }finally{await browser.close();}
+ const result=require('node:child_process').spawnSync(process.execPath,[require('node:path').join(__dirname,'check-member-emblems.cjs')],{stdio:'inherit',env:process.env});if(result.status!==0)throw Error('Member emblem checks failed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
