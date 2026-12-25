@@ -901,7 +901,8 @@
     const migrationModuleKeys=Object.freeze({'Bike Nights':'bikenights','Events & Volunteers':'volunteers','Bikes for Tykes':'bft','Club Records':'records','Finance':'finance','Marketplace':'marketplace','Merchandise Catalog':'merchandiseCatalog','Shipments':'shipments','Membership / Members Only':'membership','Membership':'membership','Sponsorships':'sponsorsnew','Storage Inventory':'storage','Task Tracker':'tracker'});
     const canOpenMigrationModule=module=>Object.hasOwn(migrationModuleKeys,module)&&authorized()&&allowed(user,migrationModuleKeys[module]);
     const tracker={authorized,canOpenModule:canOpenMigrationModule,openModule:module=>{if(canOpenMigrationModule(module))void showModule(migrationModuleKeys[module]);},read:async()=>{const url=journalBase.slice(0,journalBase.lastIndexOf('/values/')+8)+encodeURIComponent("'Migration Tracker'!A4:G101")+'?valueRenderOption=UNFORMATTED_VALUE';return (await journalRequest(url)).values;},link:'https://docs.google.com/spreadsheets/d/'+journalBase.split('/spreadsheets/')[1].split('/')[0]+'/edit#gid=1825230626'};
-    return {bikePreview,eventPreview,tracker,monitoring:{clientId:GOOGLE_CLIENT_ID,email:administrator,authorized},ledger:{
+    const usageRelay={authorized,read:async()=>{const url=journalBase.slice(0,journalBase.lastIndexOf('/values/')+8)+encodeURIComponent("'Firebase Usage Relay'!A1:O2")+'?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS';return (await journalRequest(url)).values;}};
+    return {bikePreview,eventPreview,tracker,usageRelay,monitoring:{clientId:GOOGLE_CLIENT_ID,email:administrator,authorized},ledger:{
       authorized,
       read:readJournal,
       appendTest:async(row)=>{
@@ -930,7 +931,7 @@
         openModule(key);
         document.getElementById('addPortalFollowUp').hidden=true;
         try{
-          const tracker=await import('./oneroad.mjs?v=20261225-status1');
+          const tracker=await import('./oneroad.mjs?v=20261225-relay1');
           if(token!==accessToken||!window.BSSCOneRoadAllowed||moduleLoadingKey!==key)return;
           window.BSSCOneRoad=tracker;
           tracker.render(document.getElementById('detailTasks'),oneRoadOptions(user,token));
