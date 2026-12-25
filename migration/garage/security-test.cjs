@@ -4,13 +4,15 @@ let rows=[],n=0,decoded=0;const store={rows:()=>rows,photo:r=>rows.find(x=>x.row
 const members={alpha:'Pilot Rider',beta:'Other Rider'},a={uid:'alpha',activeMembers:members},b={uid:'beta',activeMembers:members};
 const run=(op,data={},ctx=a)=>JSON.parse(JSON.stringify(box.garageDispatch_(op,data,ctx,store)));
 const one=run('garageSave',{bike:{year:2023,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK',engine:'114',mods:'Stage II',mileage:'10000',shared:true,owner:'beta',vin:'NOT-STORED'},photo:'/9j/abcd'}).bike;
-const two=run('garageSave',{bike:{year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',primary:true,shared:false}}).bike;
+const two=run('garageSave',{bike:{year:2000,make:'Harley-Davidson',model:'Model to confirm',code:'FLHDCUI',primary:true,shared:true}}).bike;
+// Simulate a pre-release opt-out record, not a newly accepted private save.
+rows.find(x=>x.id===two.id).bike.shared=false;
 assert.equal(run('garageMine').bikes.length,2);assert.equal(run('garageMine',{},b).bikes.length,0);
 const club=run('garageClub',{},b).bikes;assert.equal(club.length,1);assert.equal(club[0].owner,'Pilot Rider');assert.ok(!('mileage' in club[0])&&!('mods' in club[0])&&!('vin' in club[0]));assert.equal(run('garagePhoto',{id:one.id},b).photo,'/9j/abcd');
 assert.throws(()=>run('garagePhoto',{id:two.id},b));assert.throws(()=>run('garageDelete',{id:one.id},b));assert.throws(()=>run('garageSave',{id:one.id,bike:{year:2023,make:'X',model:'Y'}},b));assert.throws(()=>run('garageMine',{},null));
-assert.throws(()=>run('garageSave',{bike:{year:2023,make:'X',model:'Y'},photo:'<svg>'}));assert.throws(()=>run('garageDecode',{vin:'bad'}));assert.equal(decoded,0);
+assert.throws(()=>run('garageSave',{bike:{year:2023,make:'X',model:'Y',shared:true},photo:'<svg>'}));assert.throws(()=>run('garageDecode',{vin:'bad'}));assert.equal(decoded,0);
 assert.equal(run('garageDecode',{vin:'1HD1KED11PB123456'}).bike.year,2023);assert.equal(decoded,1);assert.ok(!JSON.stringify(rows).includes('NOT-STORED'));assert.equal(run('garageCatalog',{year:2023,make:'Harley'}).options.length,1);
-run('garageSave',{id:one.id,bike:{...one,shared:false}});assert.equal(run('garageClub',{},b).bikes.length,0);assert.throws(()=>run('garagePhoto',{id:one.id},b));
+assert.throws(()=>run('garageSave',{id:one.id,bike:{...one,shared:false}}));assert.equal(run('garageClub',{},b).bikes.length,1);assert.equal(run('garagePhoto',{id:one.id},b).photo,'/9j/abcd');assert.throws(()=>run('garageSave',{bike:{year:2026,make:'Test',model:'Private',shared:false}}));run('garageSave',{id:two.id,bike:{...two,shared:true}});assert.equal(run('garageClub',{},b).bikes.length,2);
 run('garageSave',{id:one.id,bike:{...one,shared:true}});assert.equal(run('garageClub',{}, {...b,activeMembers:{beta:'Other Rider'}}).bikes.length,0);
 run('garageDelete',{id:two.id});assert.equal(run('garageMine').bikes.length,1);console.log('PASS ownership, sharing, inactive membership, VIN, photo validation, delete, two-bike fixture');
 // Confirm a real owner name cannot be supplied by the requesting browser.
