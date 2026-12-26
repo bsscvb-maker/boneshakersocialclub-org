@@ -2,6 +2,32 @@
   'use strict';
   const PROPERTY='571654744', BASE='https://analyticsdata.googleapis.com/v1beta/properties/'+PROPERTY;
   const GA='https://analytics.google.com/analytics/web/?authuser=1&hl=en#/p571654744/realtime/overview';
+  // Consent is local to this browser. Only a genuine, generic management visit is measured.
+  const MEASUREMENT='G-NP7PPVEYVQ', CONSENT_KEY='bssc-management-analytics-consent-v1';
+  const SAFE_URL='https://boneshakerssocialclub.org/management/', SAFE_TITLE='Management Portal';
+  let tagState='off', tagInitialized=false, visitRecorded=false;
+  const denyAds={ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'};
+  const savedConsent=()=>{try{return localStorage.getItem(CONSENT_KEY)==='yes'}catch{return false}};
+  const setConsent=v=>{try{localStorage.setItem(CONSENT_KEY,v?'yes':'no')}catch{}};
+  const tag=()=>{window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};return window.gtag;};
+  function stopCollection(){window['ga-disable-'+MEASUREMENT]=true;if(tagInitialized)tag()('consent','update',{...denyAds,analytics_storage:'denied'});}
+  function startCollection(authorized,report){
+    if(!authorized()||location.origin!=='https://boneshakerssocialclub.org'||location.pathname!=='/management/')return;
+    if(tagState==='blocked'){report('Google tag blocked or unavailable in this browser. Your choice is respected; no fallback tracking is used.');return;}
+    window['ga-disable-'+MEASUREMENT]=false;const g=tag();
+    if(!tagInitialized){
+      g('consent','default',{...denyAds,analytics_storage:'denied'});
+      g('set',{allow_google_signals:false,allow_ad_personalization_signals:false,page_location:SAFE_URL,page_referrer:'',page_title:SAFE_TITLE});
+      g('js',new Date());g('consent','update',{...denyAds,analytics_storage:'granted'});
+      g('config',MEASUREMENT,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:SAFE_URL,page_referrer:'',page_title:SAFE_TITLE});
+      const script=document.createElement('script');script.async=true;script.referrerPolicy='no-referrer';script.src='https://www.googletagmanager.com/gtag/js?id='+MEASUREMENT;
+      script.onload=()=>{tagState='loaded';if(authorized()&&savedConsent())report('Google tag loaded; a genuine management portal visit was submitted. Wait for Google to report it.');else stopCollection();};
+      script.onerror=()=>{tagState='blocked';stopCollection();report('Google tag blocked or unavailable in this browser. Your choice is respected; no fallback tracking is used.');};
+      tagInitialized=true;tagState='loading';document.head.append(script);
+    }else g('consent','update',{...denyAds,analytics_storage:'granted'});
+    if(!visitRecorded){visitRecorded=true;g('event','page_view',{send_to:MEASUREMENT,page_location:SAFE_URL,page_referrer:'',page_title:SAFE_TITLE});}
+    report(tagState==='loaded'?'Google tag loaded; one genuine management portal visit submitted for this page load.':'Google tag loading; awaiting provider confirmation.');
+  }
   const fmt=new Intl.NumberFormat('en-US'), pct=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1});
   const dims=names=>names.map(name=>({name}));
   const metrics=names=>names.map(name=>({name}));
@@ -35,7 +61,8 @@
       .fa-dashboard [data-error]{color:#8a102b}.fa-dashboard .fa-section{border-top:1px solid #dce0e4;padding-top:18px;margin-top:18px}
       </style>
       ${insideAdmin?'<h2>Firebase Analytics</h2>':''}<div class="fa-toolbar"><a href="${GA}" target="_blank" rel="noopener">Open Google Analytics ↗</a><button type="button" data-refresh>Refresh all</button><span class="fa-muted">Firebase project: BSSC Members Portal · Google Analytics property 571654744</span></div>
-      <h2>Live activity</h2><p class="fa-muted">Last 30 minutes unless specified. Refreshes every minute while this page is open. Only aggregate Google Analytics measurements are displayed.</p>
+      <div class="fa-panel" style="margin-bottom:16px"><h3>Optional portal usage analytics</h3><p class="fa-muted">With your permission, Google receives a generic management portal visit, not your identity, private club data, or login details. Member and management visits appear separately in Pages &amp; screens. No advertising. Change your choice at any time.</p><div class="fa-toolbar"><button type="button" data-collection-yes disabled>Allow usage analytics</button><button type="button" data-collection-no disabled>Keep analytics off</button></div><p data-collection-status role="status">Usage collection is off until you allow it.</p></div>
+      <h2>Live activity</h2><p class="fa-muted">Last 30 minutes unless specified. Refreshes every minute while this page is open. Only aggregate Google Analytics measurements are displayed. Zero counts mean Google returned an empty successful count report; dashes indicate unavailable metrics.</p>
       <div class="fa-status" data-live-status role="status">Connecting to Google Analytics…</div>
       <div class="fa-cards" data-live-totals></div>
       <div class="fa-grid" data-live-tables></div>
@@ -47,8 +74,18 @@
     const group=(which,suffix)=>section.querySelector('[data-'+which+'-'+suffix+']');
     let token, timer, liveBusy=false, historyBusy=false, liveController, historyController;
     const still=()=>section.isConnected&&(moduleLoadingKey==='firebaseAnalytics'||insideAdmin&&moduleLoadingKey==='admin')&&accessToken===token&&Boolean(token);
-    const stop=()=>{clearInterval(timer);liveController?.abort();historyController?.abort();};
+    const stop=()=>{clearInterval(timer);liveController?.abort();historyController?.abort();stopCollection();window.removeEventListener('storage',onConsentStorage);};
     const observer=new MutationObserver(()=>{if(!still()){stop();observer.disconnect();section.replaceChildren();}});
+    const collectionStatus=message=>{const el=section.querySelector('[data-collection-status]');if(el)el.textContent=message;};
+    const onConsentStorage=e=>{if(e.key!==CONSENT_KEY||!still())return;if(savedConsent())startCollection(still,collectionStatus);else{stopCollection();collectionStatus('Usage collection is off.');}};
+    function authorizeCollection(){
+      const yes=section.querySelector('[data-collection-yes]'),no=section.querySelector('[data-collection-no]');
+      yes.disabled=false;no.disabled=false;
+      yes.onclick=()=>{if(!still())return;setConsent(true);startCollection(still,collectionStatus);};
+      no.onclick=()=>{setConsent(false);stopCollection();collectionStatus('Usage collection is off.');};
+      window.addEventListener('storage',onConsentStorage);
+      if(savedConsent())startCollection(still,collectionStatus);
+    }
     function addCards(which,items){const g=group(which,'totals');g.replaceChildren();for(const [name,value,format=count] of items){const card=cell(g,'div','','fa-card');cell(card,'span',name);cell(card,'strong',format(value));}}
     function addTable(which,title,headers,result){
       const panel=cell(group(which,'tables'),'section','','fa-panel');cell(panel,'h3',title);
@@ -77,7 +114,7 @@
         addCards('live',[['Active users · 5 min',get(results[1],0)],['Active users · 30 min',get(results[0],0)],['Page views',get(results[0],1)],['Events',get(results[0],2)],['Key events',get(results[0],3)]]);
         group('live','tables').replaceChildren();
         [['Pages & screens',['Page / screen','Views']],['Events',['Event','Count']],['Devices',['Device','Active users']],['Countries',['Country','Active users']]].forEach(([t,h],i)=>addTable('live',t,h,results[i+2]));
-        const failed=results.filter(x=>x.status==='rejected');status('live',failed.length?(failed.length+' live report(s) unavailable · '+failed[0].reason.message+' · '+new Date().toLocaleTimeString()):'Updated '+new Date().toLocaleTimeString()+' · Google Analytics Realtime · — means Google returned no metric value.');
+        const failed=results.filter(x=>x.status==='rejected');status('live',failed.length?(failed.length+' live report(s) unavailable · '+failed[0].reason.message+' · '+new Date().toLocaleTimeString()):'Updated '+new Date().toLocaleTimeString()+' · Google Analytics Realtime · 0 = successful empty count report; — = unavailable.');
       }finally{clearTimeout(timeout);liveBusy=false;}
     }
     async function history(){
@@ -101,7 +138,7 @@
       async function batch(items){try{const result=await request(token,'batchRunReports',{requests:items.map(make)},signal);if(!Array.isArray(result.reports)||result.reports.length!==items.length)throw Error('Unexpected batch result');return result.reports.map(value=>({status:'fulfilled',value}));}catch(e){if(signal.aborted||/access denied|quota reached/.test(e.message))return items.map(()=>({status:'rejected',reason:e}));const output=[];for(const item of items){try{output.push({status:'fulfilled',value:await request(token,'runReport',make(item),signal)});}catch(reason){output.push({status:'rejected',reason});}}return output;}}
       try{
         const results=(await Promise.all([batch(reports.slice(0,5)),batch(reports.slice(5))])).flat();if(!still())return;
-        const values=results[0].status==='fulfilled'?Array.from({length:9},(_,i)=>{try{return total(results[0].value,i);}catch{return null;}}):[];
+        const values=results[0].status==='fulfilled'?Array.from({length:9},(_,i)=>{try{const report=results[0].value;const v=total(report,i);return v??(i<7&&responseRows(report).length===0&&Number(report.rowCount||0)===0?'0':null);}catch{return null;}}):[];
         addCards('history',[['Active users',values[0]],['Total users',values[1]],['New users',values[2]],['Sessions',values[3]],['Page views',values[4]],['Events',values[5]],['Key events',values[6]],['Engagement rate',values[7],percentage],['Avg. session duration',values[8],seconds]]);
         reports.slice(1).forEach(([t,h],i)=>addTable('history',t,h,results[i+1]));
         const failed=results.filter(x=>x.status==='rejected');status('history',failed.length?(failed.length+' report(s) unavailable · '+failed[0].reason.message):'Updated '+new Date().toLocaleTimeString()+' · Google Analytics processed reports'+(values[0]==null?' · No totals reported.':''));
@@ -111,7 +148,7 @@
     section.querySelector('[data-history-refresh]').onclick=()=>void history();
     section.querySelector('[data-range]').onchange=()=>{if(!historyBusy)void history();else status('history','Current report is loading; click Refresh history after it finishes.');};
     const loading=document.getElementById('moduleLoading');if(loading)loading.hidden=true;
-    (async()=>{try{await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);token=accessToken;if(!still())throw Error('Authorized administrator session required.');observer.observe(document.getElementById('authGate'),{attributes:true,attributeFilter:['class']});observer.observe(target,{childList:true});void live();void history();timer=setInterval(()=>{if(!still()){stop();observer.disconnect();return;}if(!document.hidden)void live();},60000);}catch(e){status('live','Firebase Analytics is restricted to the authorized administrator.');status('history','No report requested.');}})();
+    (async()=>{try{await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);token=accessToken;if(!still())throw Error('Authorized administrator session required.');observer.observe(document.getElementById('authGate'),{attributes:true,attributeFilter:['class']});observer.observe(target,{childList:true});authorizeCollection();void live();void history();timer=setInterval(()=>{if(!still()){stop();observer.disconnect();return;}if(!document.hidden)void live();},60000);}catch(e){status('live','Firebase Analytics is restricted to the authorized administrator.');status('history','No report requested.');}})();
   }
   window.BSSCFirebaseAnalytics={render};
   // Administration's dedicated sidebar is built dynamically. Add only one
