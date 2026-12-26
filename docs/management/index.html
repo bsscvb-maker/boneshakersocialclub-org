@@ -2435,6 +2435,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
               <section class="admin-card"><h2>Members Only Audit &amp; Diagnostics</h2><div class="admin-card-body"><p>Review member activity, portal usage, security and error logs.</p><a class="admin-link" href="members-audit.html">Open Audit &amp; Diagnostics</a></div></section>
               <section class="admin-card"><h2>Profile Change Requests</h2><div class="admin-card-body"><p>Review member corrections, approve or deny, and view the audit history.</p><a class="admin-link" href="profile-requests.html">Review requests</a></div></section>
               <section class="admin-card"><h2>Website Analytics</h2><div class="admin-card-body"><button type="button" class="admin-link" data-open="websiteAnalytics">Open Website Analytics</button></div></section>
+              <section class="admin-card"><h2>Firebase Analytics</h2><div class="admin-card-body"><p>Live engagement, users, views, events and historical activity from Firebase-linked Google Analytics.</p><button type="button" class="admin-link" data-open="firebaseAnalytics">Open Firebase Analytics</button></div></section>
               <section class="admin-card"><h2>System &amp; Spreadsheet Status</h2><div class="admin-card-body" id="adminSystemStatus">
                 <div class="admin-row"><div><strong>Membership</strong><small>Checking Google Sheets connection…</small></div><span class="admin-badge">Checking</span></div>
                 <div class="admin-row"><div><strong>Finance</strong><small>Checking Google Sheets connection…</small></div><span class="admin-badge">Checking</span></div>
@@ -10467,6 +10468,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
     const modules = {
       merchandiseCatalog:{title:'Merchandise Catalog',description:'Browse adult club merchandise options and build a shortlist.',tasks:[]},
       websiteAnalytics:{title:"Website Analytics",description:"Compare activity on the two public BoneShakers websites.",tasks:[]},
+      firebaseAnalytics:{title:"Firebase Analytics",description:"Live and historical activity from the Firebase-linked Google Analytics property.",tasks:[]},
       shipments:{title:"Shipments",description:"Track club packages and see their latest delivery updates.",tasks:[]},
       tracker:{title:"Task Tracker",description:"Manage club priorities and progress.",tasks:[]},
       storage:{title:"Storage Inventory",description:"Find supplies and check quantities, colors, and locations.",tasks:[]},
@@ -10592,6 +10594,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
           renderModuleLoading();
         }
       } else if (key === 'websiteAnalytics') { window.BSSCWebsiteAnalytics.render(taskGrid); }
+      else if (key === 'firebaseAnalytics') { window.BSSCFirebaseAnalytics.render(taskGrid); }
       else if (key === 'tracker') { taskGrid.innerHTML='';document.getElementById('trackerWorkspace').classList.add('active');const frame=document.getElementById('taskTrackerFrame');if(!frame.getAttribute('src'))frame.src='task-tracker-command.html?v=20261219-chase-alerts&load='+Date.now();
       } else if (key === 'shipments') {
         taskGrid.replaceChildren();
@@ -10929,7 +10932,8 @@ document.addEventListener('click',function(event){
 
 
 <script src="website-analytics.js?v=20261225-02"></script>
-<script src="portal-navigation.js?v=20261225-labels1"></script>
+<script src="firebase-analytics.js?v=20261225-fa1"></script>
+<script src="portal-navigation.js?v=20261225-fa1"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
