@@ -2782,7 +2782,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       const provider=window.BSSCOperationalSources?.[moduleLoadingKey];
       const operational=['bikenights','volunteers'].includes(moduleLoadingKey);
       const source=provider==='firestore'?'Cloud Firestore':provider==='sheets'?'Google Sheets':provider==='unavailable'?'Source unavailable':operational?'Checking source…':'Google Sheets';
-      p.querySelector('small').textContent=moduleLoadingKey==='merchandiseCatalog'?'Catalog · 161 review styles':(modules[moduleLoadingKey]?.title||'Module')+' · '+source;
+      p.querySelector('small').textContent=moduleLoadingKey==='merchandiseCatalog'?'Catalog · Live review':(modules[moduleLoadingKey]?.title||'Module')+' · '+source;
     }
     window.addEventListener('message', event => {
       const frame = document.getElementById('shipmentsFrame');
