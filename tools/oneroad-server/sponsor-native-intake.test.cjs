@@ -7,3 +7,11 @@ test('Native intake creates next document with nonexistence precondition and ori
 test('Reject invalid input, pre-paid state and inconsistent invoice before provider write',()=>{for(const [i,v] of [[2,'bad'],[10,'Paid'],[14,true],[11,'']]){const b=fresh.slice();b[i]=v;assert.throws(()=>invoke('orSpNativeInput_',b,'UTC'))}});
 test('Existing payment changed is reconciled atomically with new sponsor request and updateTime',()=>{const paid=old.slice();paid[10]='Paid';paid[13]=46002;paid[14]=true;const p=invoke('orSpNativePlan_',[h,paid],[h,paid],[doc],fresh,'book','UTC');assert.equal(p.plan.writes.length,2);assert.equal(p.plan.writes[0].currentDocument.updateTime,doc.updateTime);assert.equal(p.create.currentDocument.exists,false)});
 test('Readback rejects changed data, wrong row or source identity',()=>{assert.doesNotThrow(()=>invoke('orSpNativeAssertDoc_',doc,2,old));assert.throws(()=>invoke('orSpNativeAssertDoc_',doc,3,old));const b=old.slice();b[8]='changed';assert.throws(()=>invoke('orSpNativeAssertDoc_',doc,2,b))});
+
+test('Apps Script form serializes date objects at the caller boundary before passing the library',()=>{
+ const dateParts='2026-12-26-18-51-00-123'.split('-').map(Number);
+ const serial=Date.UTC(dateParts[0],dateParts[1]-1,dateParts[2],dateParts[3],dateParts[4],dateParts[5],dateParts[6])/86400000+25569;
+ const row=fresh.slice();row[0]=serial;row[11]=serial;row[12]=serial+30;
+ const out=invoke('orSpNativeInput_',row,'America/New_York');
+ assert.equal(out[0],serial);assert.equal(out[11],serial);assert.equal(out[12],serial+30);
+});
