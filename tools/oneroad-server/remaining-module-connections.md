@@ -1,0 +1,26 @@
+# Remaining modules — guarded Firestore connection candidates (2026-12-26)
+
+This adds individual source selectors, a read coordinator and a bounded Firestore REST batch-get transport for the six remaining modules, in the approved order. The adapter is not installed in the existing Apps Script broker. No production Firebase requests, writes, rules, account changes, billing changes, source changes, or live submissions were performed. All tests use synthetic data and a mocked transport. 28 new tests passed; 114 locally available OneRoad tests passed in total.
+
+## Verified source evidence and remaining workflow dependencies
+
+The existing private migration journal was inspected read-only; the restricted source backup metadata was also inspected. The following counts are previously reconciled copies recorded in that journal, not new Firestore readbacks. No private IDs, credentials or records are published here.
+
+| Order | Module | Previously reconciled | Connection candidates | Still required |
+|---|---|---:|---|---|
+| 1 | Sponsorships | 129 | Contributions, current, prospective, requests, reviewed | 8 source tabs in restricted backup; read-only scoped identity previously verified. Existing public intake, invoice/document/email/payment processing not migrated. Verify all fields and real source drift with private mappings, keep BFT dependency separate, preserve permissions and existing intake. |
+| 2 | Task Tracker | 274 | Existing getAll records response | 121 saved tasks, 153 separate intake; 2 saved rows share an ID. Retain both, reconcile immutable IDs and intake; keep email previews private. Replace whole-list writes only after scoped concurrency/rollback acceptance. |
+| 3 | Storage Inventory | 90 | Existing inventory rows | 12 rows with conflicting underlying IDs; preserve all 74 unnamed metadata rows and photo references. Sections and authorized adjustments still require independent mappings and acceptance. |
+| 4 | Marketplace | 113 | Orders, merchandise activity | 36 orders, 76 activity entries, 1 vendor payment. 11-tab backup; order financials, vendor payments, fulfillment, history, pricing, reservations and calculated views require separate reconciliation. No payment/checkout action is exposed. |
+| 5 | Membership | 1,381 | Dues, member-list and roster selectors | 78-tab backup and 4 private history collections; copied history does not prove current roster views exist in Firebase. Two active rows share an email and earlier identity inventory was denied. Keep authentication/grants, renewals, election/LMS/waiver and historical dependencies unchanged. |
+| 6 | Finance | 1,073 | Formatted 2025/26 ledgers and 2026 formula view | 930 2026 and 143 2025 transactions; 20-tab backup. Reconcile formulas, derived balances, reports, tally/import/PayPal workflows, bank controls, budgets, edit permissions and rollback. No finance mutation is exposed. |
+
+## Strict quota verification
+
+A current read of the private usage relay showed an empty outbound-transfer byte field. The manual verified storage/egress snapshot rows have no measurements. There is no new verified support response in the connected email search. The journal includes earlier historical text describing retirement of the custom quota cap; that is not authority to weaken the current owner-approved 90% limit. Do not treat absent byte data as zero, apply the historical exception, or independently change the private tracker. Current code requires genuine all-five evidence without exceptions, a fresh checked timestamp, persisted reservation at exactly 90%, and Spark verification. A reservation bound is not actual usage.
+
+## Integration boundary
+
+The candidate uses logical module/view keys only, source-specific render modes, a private manifest tied to the actual source range and exact row shapes, and a scoped token pinned by trusted server bindings. The broker must own exclusive lock, permission recheck, billing verification, actual usage, reservation persistence and identity pinning. The existing source remains authoritative. Actual private document mapping, per-view parity, credential/rules tests, source protection, mutations and exact rollback remain required; the code does not guess any collection or install new identities. It rejects duplicate task IDs, unexpected provider responses, role denial, mismatched row widths and any quota exception. The transport is deliberately not registered with any live endpoint. A single-view manifest is capped at 500 documents; larger views need verified partition planning and complete reconciliation before switching, not truncation. No automatic fallback after cutover.
+
+Last verified milestone counts remain 36/44 (81.8%), with 6/15 operational (40%). Staged read code does not count as operational module acceptance. Continue with Sponsorships when all gates are met, then the other five in order. Current signed-in operational acceptance has not been performed in this stage.
