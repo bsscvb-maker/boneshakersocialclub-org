@@ -23,7 +23,7 @@
     }
     return res.json();
   }
-  function render(target){
+  function render(target,insideAdmin=false){
     target.innerHTML=`<section class="fa-dashboard" aria-label="Firebase Analytics">
       <style>
       .fa-dashboard{grid-column:1/-1;min-width:0;background:#fff;color:#171a20;padding:clamp(12px,2vw,24px);border:1px solid #cad0d7;border-radius:12px}
@@ -34,7 +34,7 @@
       .fa-dashboard .fa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:10px 0 24px}.fa-dashboard .fa-panel{border:1px solid #dde1e6;border-radius:8px;padding:12px;min-width:0;overflow:auto}.fa-dashboard table{border-collapse:collapse;width:100%;font-size:.88rem}.fa-dashboard td,.fa-dashboard th{padding:7px 6px;border-bottom:1px solid #e4e7ea;text-align:left;overflow-wrap:anywhere}.fa-dashboard td:not(:first-child),.fa-dashboard th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.fa-dashboard thead{background:#f4f5f7}
       .fa-dashboard [data-error]{color:#8a102b}.fa-dashboard .fa-section{border-top:1px solid #dce0e4;padding-top:18px;margin-top:18px}
       </style>
-      <div class="fa-toolbar"><a href="${GA}" target="_blank" rel="noopener">Open Google Analytics ↗</a><button type="button" data-refresh>Refresh all</button><span class="fa-muted">Firebase project: BSSC Members Portal · Google Analytics property 571654744</span></div>
+      ${insideAdmin?'<h2>Firebase Analytics</h2>':''}<div class="fa-toolbar"><a href="${GA}" target="_blank" rel="noopener">Open Google Analytics ↗</a><button type="button" data-refresh>Refresh all</button><span class="fa-muted">Firebase project: BSSC Members Portal · Google Analytics property 571654744</span></div>
       <h2>Live activity</h2><p class="fa-muted">Last 30 minutes unless specified. Refreshes every minute while this page is open. Only aggregate Google Analytics measurements are displayed.</p>
       <div class="fa-status" data-live-status role="status">Connecting to Google Analytics…</div>
       <div class="fa-cards" data-live-totals></div>
@@ -46,7 +46,7 @@
     const status=(which,msg)=>{section.querySelector('[data-'+which+'-status]').textContent=msg;};
     const group=(which,suffix)=>section.querySelector('[data-'+which+'-'+suffix+']');
     let token, timer, liveBusy=false, historyBusy=false, liveController, historyController;
-    const still=()=>section.isConnected&&moduleLoadingKey==='firebaseAnalytics'&&accessToken===token&&Boolean(token);
+    const still=()=>section.isConnected&&(moduleLoadingKey==='firebaseAnalytics'||insideAdmin&&moduleLoadingKey==='admin')&&accessToken===token&&Boolean(token);
     const stop=()=>{clearInterval(timer);liveController?.abort();historyController?.abort();};
     const observer=new MutationObserver(()=>{if(!still()){stop();observer.disconnect();section.replaceChildren();}});
     function addCards(which,items){const g=group(which,'totals');g.replaceChildren();for(const [name,value,format=count] of items){const card=cell(g,'div','','fa-card');cell(card,'span',name);cell(card,'strong',format(value));}}
@@ -114,4 +114,32 @@
     (async()=>{try{await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);token=accessToken;if(!still())throw Error('Authorized administrator session required.');observer.observe(document.getElementById('authGate'),{attributes:true,attributeFilter:['class']});observer.observe(target,{childList:true});void live();void history();timer=setInterval(()=>{if(!still()){stop();observer.disconnect();return;}if(!document.hidden)void live();},60000);}catch(e){status('live','Firebase Analytics is restricted to the authorized administrator.');status('history','No report requested.');}})();
   }
   window.BSSCFirebaseAnalytics={render};
+  // Administration's dedicated sidebar is built dynamically. Add only one
+  // owner-gated section; retain its existing navigation and all other panels.
+  function attachAdminMenu(){
+    const nav=document.querySelector('nav[aria-label="Administration sections"]');
+    if(!nav||nav.querySelector('[data-firebase-analytics-section]'))return;
+    const button=document.createElement('button');
+    button.type='button';button.dataset.firebaseAnalyticsSection='true';
+    button.setAttribute('aria-current','false');
+    const icon=cell(button,'span','▥','nav-icon');icon.setAttribute('aria-hidden','true');
+    button.append(document.createTextNode('Firebase Analytics'));
+    button.onclick=async event=>{
+      event.preventDefault();event.stopPropagation();
+      try{
+        await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);
+        if(!button.isConnected||moduleLoadingKey!=='admin'||!accessToken)return;
+        const body=document.getElementById('adminCenterBody');if(!body)return;
+        nav.querySelectorAll('button[aria-current]').forEach(b=>b.setAttribute('aria-current',b===button?'page':'false'));
+        button.classList.add('active');
+        render(body,true);
+      }catch{ /* Restricted sections never request data. */ }
+    };
+    nav.addEventListener('click',event=>{
+      if(!button.contains(event.target)){button.setAttribute('aria-current','false');button.classList.remove('active');}
+    },true);
+    nav.append(button);
+  }
+  new MutationObserver(attachAdminMenu).observe(document.body,{childList:true,subtree:true});
+  attachAdminMenu();
 })();
