@@ -1,0 +1,26 @@
+name: Incident Report isolated browser checks
+on:
+  pull_request:
+    paths: ['docs/member-login/incident-form.mjs', 'migration/check-incident-form.cjs', '.github/workflows/incident-form-checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-form:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Test confidential form in a network-isolated mock
+        env:
+          INCIDENT_ENGINE: ${{ matrix.engine }}
+        run: node migration/check-incident-form.cjs
