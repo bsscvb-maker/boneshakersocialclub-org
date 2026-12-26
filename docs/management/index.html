@@ -9596,7 +9596,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
           const state = portalConnectionStates[index];
           const connectedState = state === 'connected';
           const failedState = state === 'error';
-          const key=index===moduleConnectionIndexes.bikenights?'bikenights':index===moduleConnectionIndexes.volunteers?'volunteers':null;
+          const key=index===moduleConnectionIndexes.bikenights?'bikenights':index===moduleConnectionIndexes.volunteers?'volunteers':index===moduleConnectionIndexes.bft?'bft':index===moduleConnectionIndexes.records?'records':null;
           const verifiedSource=key&&window.BSSCOperationalSources?.[key]==='firestore'?'Cloud Firestore broker authority verified':'Google Sheets connection verified';
           const message = connectedState ? verifiedSource : (failedState ? `${portalConnectionErrors[index] || 'Connection unavailable'} · retrying automatically` : 'Connecting…');
           const badgeClass = connectedState ? 'live' : (failedState ? 'error' : '');
@@ -9622,9 +9622,9 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         await Promise.all(indexes.map(async index => {
           const [, ,spreadsheetId,range] = connections[index];
           try {
-            if (index===moduleConnectionIndexes.bikenights||index===moduleConnectionIndexes.volunteers) {
+            if (index===moduleConnectionIndexes.bikenights||index===moduleConnectionIndexes.volunteers||index===moduleConnectionIndexes.bft||index===moduleConnectionIndexes.records) {
               if(typeof window.BSSCOperationalSourceHealth!=='function')throw Error('Operational source check unavailable');
-              await window.BSSCOperationalSourceHealth(index===moduleConnectionIndexes.bikenights?'bikenights':'volunteers');
+              await window.BSSCOperationalSourceHealth(index===moduleConnectionIndexes.bikenights?'bikenights':index===moduleConnectionIndexes.volunteers?'volunteers':index===moduleConnectionIndexes.bft?'bft':'records');
             } else if (Array.isArray(range)) {
               await Promise.all(range.map(async tab => {
                 const rows = await getSheetValues("'"+tab+"'!A1:"+columnNumberToLetters(clubSchemas[tab].length)+"1",spreadsheetId,'FORMATTED_VALUE',false);
@@ -10942,7 +10942,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261226-dark-gauges2"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261226-bft-operations-v1"></script>
+<script src="portal-navigation.js?v=20261226-bft-records-v1"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
