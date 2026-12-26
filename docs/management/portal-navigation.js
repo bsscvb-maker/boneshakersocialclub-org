@@ -567,6 +567,17 @@
   const openModule = showModule;
   const startSession = startPortalSession;
   let identityToken, identityPromise;
+  // Install the owner-only Administration workspace only after the existing access broker verifies identity.
+  let adminWorkspaceToken=null,adminWorkspaceLoad=null;
+  function syncAdminWorkspace(user){
+    const checkedToken=accessToken;
+    adminWorkspaceToken=checkedToken&&user?.isAdmin===true&&user.email===administrator?checkedToken:null;
+    if(!adminWorkspaceToken){window.BSSCAdminWorkspace?.sync();return Promise.resolve();}
+    if(!adminWorkspaceLoad)adminWorkspaceLoad=import('./admin-workspace.mjs?v=20261226-executive1').then(({installAdminWorkspace})=>{
+      installAdminWorkspace({isOwner:()=>Boolean(adminWorkspaceToken&&adminWorkspaceToken===accessToken&&gate.classList.contains('hidden')),getToken:()=>accessToken,openModule:key=>showModule(key),getCurrentModule:()=>moduleLoadingKey});
+    }).catch(error=>{adminWorkspaceLoad=null;console.error('Administration workspace unavailable',error.message);});
+    return adminWorkspaceLoad;
+  }
   async function request(action, data = {}) {
     const token = accessToken;
     if (!token) throw Error('Sign in to the BSSC portal.');
@@ -1169,7 +1180,7 @@
       }
       openModule(key);
       restrictTabs(user,key);
-      if (key === 'admin') await showAccessControls();
+      if (key === 'admin') { await syncAdminWorkspace(user); await showAccessControls(); window.BSSCAdminWorkspace?.sync(); }
     } catch (error) {
       if (key !== 'admin' && key !== 'websiteAnalytics' && key !== 'firebaseAnalytics' && key !== 'oneroad' && key !== catalog) {
         const email = await getPortalAuditActor();
@@ -1194,8 +1205,9 @@
       if (checkedToken !== accessToken || !gate.classList.contains('hidden')) return;
       window.bsscSyncOneRoadNavigation?.(allowed(user,'oneroad'));
       syncFirebaseAnalyticsMobile(user);
+      void syncAdminWorkspace(user);
     } catch {
-      if (checkedToken === accessToken) {window.bsscSyncOneRoadNavigation?.(false);syncFirebaseAnalyticsMobile(null);}
+      if (checkedToken === accessToken) {window.bsscSyncOneRoadNavigation?.(false);syncFirebaseAnalyticsMobile(null);void syncAdminWorkspace(null);}
     }
   }
   new MutationObserver(()=>void syncRestoredOneRoad()).observe(gate,{attributes:true,attributeFilter:['class']});
