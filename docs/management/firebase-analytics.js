@@ -77,7 +77,7 @@
         addCards('live',[['Active users · 5 min',get(results[1],0)],['Active users · 30 min',get(results[0],0)],['Page views',get(results[0],1)],['Events',get(results[0],2)],['Key events',get(results[0],3)]]);
         group('live','tables').replaceChildren();
         [['Pages & screens',['Page / screen','Views']],['Events',['Event','Count']],['Devices',['Device','Active users']],['Countries',['Country','Active users']]].forEach(([t,h],i)=>addTable('live',t,h,results[i+2]));
-        const failed=results.filter(x=>x.status==='rejected');status('live',failed.length?(failed.length+' live report(s) unavailable · '+failed[0].reason.message+' · '+new Date().toLocaleTimeString()):'Updated '+new Date().toLocaleTimeString()+' · Google Analytics Realtime · 0 means no reported activity.');
+        const failed=results.filter(x=>x.status==='rejected');status('live',failed.length?(failed.length+' live report(s) unavailable · '+failed[0].reason.message+' · '+new Date().toLocaleTimeString()):'Updated '+new Date().toLocaleTimeString()+' · Google Analytics Realtime · — means Google returned no metric value.');
       }finally{clearTimeout(timeout);liveBusy=false;}
     }
     async function history(){
@@ -130,16 +130,19 @@
         await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);
         if(!button.isConnected||moduleLoadingKey!=='admin'||!accessToken)return;
         const body=document.getElementById('adminCenterBody');if(!body)return;
+        let host=document.getElementById('firebaseAnalyticsAdminHost');
+        if(!host){host=document.createElement('div');host.id='firebaseAnalyticsAdminHost';body.after(host);}
+        body.hidden=true;host.hidden=false;
         nav.querySelectorAll('button[aria-current]').forEach(b=>b.setAttribute('aria-current',b===button?'page':'false'));
         button.classList.add('active');
-        render(body,true);
+        render(host,true);
       }catch{ /* Restricted sections never request data. */ }
     };
     nav.addEventListener('click',event=>{
-      if(!button.contains(event.target)){button.setAttribute('aria-current','false');button.classList.remove('active');}
+      if(!button.contains(event.target)){button.setAttribute('aria-current','false');button.classList.remove('active');const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;document.getElementById('firebaseAnalyticsAdminHost')?.remove();}
     },true);
     nav.append(button);
   }
-  new MutationObserver(attachAdminMenu).observe(document.body,{childList:true,subtree:true});
+  new MutationObserver(()=>{attachAdminMenu();const host=document.getElementById('firebaseAnalyticsAdminHost');if(host&&moduleLoadingKey!=='admin'){const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;host.remove();}}).observe(document.body,{childList:true,subtree:true});
   attachAdminMenu();
 })();
