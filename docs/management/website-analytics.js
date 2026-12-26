@@ -107,8 +107,9 @@
         <div class="wa-cards" data-live-totals></div>
       </section>
       <h2>Historical activity</h2>
-      <form><label>Date range<select><option value="7">Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option><option value="today" selected>Today so far</option></select></label>
+      <form><label>Date range<select><option value="7" selected>Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option><option value="today">Today so far</option></select></label>
       <button type="submit">Refresh report</button><a href="${analyticsUrl}" target="_blank" rel="noopener">Open Google Analytics (full property)</a></form>
+      <p>Public .org analytics began December 25, 2026. Completed-day reports include recorded history; today's activity may still be processing.</p>
       <p role="status" data-history-status>Loading official website activity…</p>
       <div data-report hidden>
         <div class="wa-cards" data-totals></div>
@@ -133,7 +134,7 @@
     const liveButton=section.querySelector('[data-refresh-live]');
     const liveCards=section.querySelector('[data-live-totals]');
     const output = section.querySelector('[data-report]');
-    const selected='org'; let request=0, liveRequest=0, liveHasData=false;
+    const selected='org'; let request=0, liveRequest=0, liveHasData=false, displayedRange=null, displayedSession=null, historyHasTotals=false;
     const visible=()=>document.visibilityState==='visible'&&section.getClientRects().length>0;
     const loadLive=async()=>{
       const session=accessToken,id=++liveRequest;
@@ -154,27 +155,40 @@
       const site=selected,hostFilter=filterFor(site),active=++request;
       const session = accessToken;
       if (!session) { status.textContent = 'Sign in to the portal to load Analytics.'; return; }
+      const requestedRange=range.value||'7';
+      const keepPrevious=historyHasTotals&&displayedRange===requestedRange&&displayedSession===session&&!output.hidden;
       button.disabled = true;
-      output.hidden = true;
-      status.textContent = 'Loading '+sites[site].label+' activity…';
+      output.hidden = !keepPrevious;
+      status.textContent = keepPrevious?'Refreshing historical activity… Last successful figures shown below.':'Loading '+sites[site].label+' activity…';
       try {
         const token = session;
-        const days = Number(range.value);
+        const days = Number(requestedRange);
         const current = {name:'current',startDate:days ? days+'daysAgo' : 'today',endDate:days ? 'yesterday' : 'today'};
         const previous = {name:'previous',startDate:days ? 2*days+'daysAgo' : 'yesterday',endDate:days ? (days+1)+'daysAgo' : 'yesterday'};
         const actionFilter = {andGroup:{expressions:[hostFilter,{filter:{fieldName:'eventName',inListFilter:{values:['click',...Object.keys(actionLabels)]}}}]}};
-        const [totals,pages,actions,sources] = await Promise.all([
+        const results = await Promise.allSettled([
           fetchReport(token, report([current,previous],[],totalMetrics,hostFilter)),
           fetchReport(token, report([current,previous],['pagePath'],['screenPageViews','totalUsers'],hostFilter)),
           fetchReport(token, report([current],['pagePath','eventName','linkDomain'],['eventCount'],actionFilter)),
           fetchReport(token, report([current],['sessionSourceMedium'],['sessions'],hostFilter))
         ]);
         if (!section.isConnected || accessToken !== session || active!==request) return;
-        fillReport(section, {totals,pages,actions,sources}, Boolean(days),site);
+        const keys=['totals','pages','actions','sources'];
+        const unavailable=keys.filter((_,i)=>results[i].status==='rejected');
+        if(unavailable.includes('totals')&&keepPrevious){
+          status.textContent='Historical totals could not refresh: '+results[0].reason.message+' Last successful figures remain displayed. Auto-refresh 5 min while visible.';
+          return;
+        }
+        const reports=Object.fromEntries(keys.map((key,i)=>[key,results[i].status==='fulfilled'?results[i].value:{rows:[]}]));
+        fillReport(section, reports, Boolean(days),site,unavailable);
+        displayedRange=requestedRange;displayedSession=session;historyHasTotals=!unavailable.includes('totals');
         for(const b of breakdowns) section.querySelector('[data-'+b.id+']').replaceChildren();
         for(const b of breakdowns) cell(cell(section.querySelector('[data-'+b.id+']'),'tr',''),'td','Loading…').colSpan=2;
         output.hidden = false;
-        status.textContent = 'Updated '+refreshedAt()+' · '+sites[site].label+': '+(pages.rows?.length ? 'Activity loaded. Google Analytics processing can lag.' : 'No processed page views for this period. Visitors may decline analytics, and newly collected activity may take time to appear.')+' Auto-refresh 5 min while visible.' +
+        const currentViews=readTotals(reports.totals).get('current')?.[0];
+        const historyMessage=unavailable.includes('totals')?'Historical totals unavailable from Google Analytics: '+results[0].reason.message:currentViews>0?'Processed activity loaded. Google Analytics processing can lag.':'No processed page views for this selected period yet. Visitors may decline analytics or Google may still be processing data.';
+        status.textContent = 'Updated '+refreshedAt()+' · '+sites[site].label+': '+historyMessage+
+          (unavailable.length?' Unavailable sections: '+unavailable.join(', ')+'.':'')+' Auto-refresh 5 min while visible.'+
           (days ? '' : ' Today’s in-progress totals are compared with all of yesterday.');
         for(let i=0;i<breakdowns.length;i+=3){
           if(!section.isConnected||accessToken!==session||active!==request)return;
@@ -184,7 +198,7 @@
           results.forEach((result,j)=>fillBreakdown(section,batch[j],result));
         }
       } catch (error) {
-        if (section.isConnected && accessToken === session && active===request) status.textContent = error.message;
+        if (section.isConnected && accessToken === session && active===request) status.textContent = error.message+(keepPrevious?' Last successful figures remain displayed.':'');
       } finally { if(active===request)button.disabled = false; }
     };
     form.onsubmit=event=>{event.preventDefault();load();}; range.onchange=()=>load();
@@ -203,13 +217,23 @@
     if(!rows.length)cell(cell(table,'tr',''),'td','No data reported for this period.').colSpan=2;
   }
 
-  function fillReport(section, {totals,pages,actions,sources}, compareFullPeriod,site) {
+  // GA4 supplies a dateRange dimension for multiple date ranges; use the
+  // response headers, not assumptions about the position of that dimension.
+  function getDimension(report,row,name,fallback){
+    const index=report.dimensionHeaders?.findIndex(header=>header.name===name);
+    return row.dimensionValues?.[index>=0?index:fallback]?.value;
+  }
+  function periodName(value){return value==='date_range_0'?'current':value==='date_range_1'?'previous':value;}
+  function readTotals(report){
+    return new Map((report.rows||[]).map(row=>[periodName(getDimension(report,row,'dateRange',0)),row.metricValues.map(x=>x.value==null||x.value===''?null:Number(x.value))]));
+  }
+  function fillReport(section, {totals,pages,actions,sources}, compareFullPeriod,site,unavailable=[]) {
     const get = attribute => {
       const element = section.querySelector('[data-'+attribute+']');
       element.replaceChildren();
       return element;
     };
-    const totalRows = new Map((totals.rows || []).map(row=>[row.dimensionValues[0]?.value,row.metricValues.map(x=>Number(x.value))]));
+    const totalRows = readTotals(totals);
     const formatMetric=(value,i)=>{if(i===7)return Number.isFinite(value)?(value*100).toFixed(1)+'%':'—';if(i===8)return Number.isFinite(value)?Math.round(value)+' s':'—';return Number.isFinite(value)?number.format(value):'—';};
     const cards = get('totals');
     ['Page views','Visitors','Sessions','Active users','New users','Events','Key events','Engagement rate','Average session duration'].forEach((label,i)=>{
@@ -220,8 +244,8 @@
     });
     const pageRows = new Map();
     for (const row of pages.rows || []) {
-      const [path,period] = row.dimensionValues.map(x=>x.value);
-      if (!path.startsWith('/') || path.startsWith('/m/')) continue;
+      const path=getDimension(pages,row,'pagePath',0),period=periodName(getDimension(pages,row,'dateRange',1));
+      if (!path?.startsWith('/') || path.startsWith('/m/') || (period!=='current'&&period!=='previous')) continue;
       const key = pagePath(path);
       const rowData = pageRows.get(key) || {views:0,previous:0,users:0};
       const [views,users] = row.metricValues.map(x=>Number(x.value));
@@ -258,15 +282,15 @@
       cell(row,'td',clickTotals.has(path)&&data.views?(100*clickTotals.get(path)/data.views).toFixed(1):'—');
     }
     const sourceTable = get('sources');
-    if(!pageRows.size)cell(cell(pageTable,'tr',''),'td','No pages reported for this period.').colSpan=6;
-    if(!actionRows.size)cell(cell(actionTable,'tr',''),'td','No measured actions reported for this period.').colSpan=3;
+    if(!pageRows.size)cell(cell(pageTable,'tr',''),'td',unavailable.includes('pages')?'Page report unavailable from Google Analytics.':'No pages reported for this period.').colSpan=6;
+    if(!actionRows.size)cell(cell(actionTable,'tr',''),'td',unavailable.includes('actions')?'Action report unavailable from Google Analytics.':'No measured actions reported for this period.').colSpan=3;
     const sourceRows = [...(sources.rows || [])].sort((a,b)=>Number(b.metricValues[0].value)-Number(a.metricValues[0].value));
     for (const source of sourceRows) {
       const row = cell(sourceTable,'tr','');
       cell(row,'td',source.dimensionValues[0].value);
       cell(row,'td',number.format(Number(source.metricValues[0].value)));
     }
-    if (!sourceRows.length) cell(cell(sourceTable,'tr',''),'td','No traffic sources reported.').colSpan=2;
+    if (!sourceRows.length) cell(cell(sourceTable,'tr',''),'td',unavailable.includes('sources')?'Traffic source report unavailable from Google Analytics.':'No traffic sources reported.').colSpan=2;
   }
 
   window.BSSCWebsiteAnalytics = {render};
