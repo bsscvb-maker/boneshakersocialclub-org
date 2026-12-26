@@ -25,4 +25,4 @@ jobs:
         with:
           node-version: '22'
       - name: Test staged routes and guards without Firebase credentials
-        run: node --test tools/oneroad-server/RemainingModuleConnections.test.cjs tools/oneroad-server/VerifiedSnapshotAdapter.test.cjs tools/oneroad-server/offline-cutover-review.test.cjs tools/oneroad-server/PrivateSourceReconcile.test.cjs tools/oneroad-server/RemainingSyncPlan.test.cjs tools/oneroad-server/RemainingSourceMatch.test.cjs docs/management/tests/oneroad-*.test.*
+        run: node --test tools/oneroad-server/preflight.test.cjs tools/oneroad-server/sponsor-native-request-read.test.cjs tools/oneroad-server/RemainingModuleConnections.test.cjs tools/oneroad-server/VerifiedSnapshotAdapter.test.cjs tools/oneroad-server/offline-cutover-review.test.cjs tools/oneroad-server/PrivateSourceReconcile.test.cjs tools/oneroad-server/RemainingSyncPlan.test.cjs tools/oneroad-server/RemainingSourceMatch.test.cjs docs/management/tests/oneroad-*.test.*
