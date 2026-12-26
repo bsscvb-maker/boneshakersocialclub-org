@@ -360,4 +360,4 @@
 })();
 
 // Independent, owner-only GroupMe dashboard; failure never interrupts Firebase Analytics.
-void import(new URL('groupme-analytics.js?v=20261226-1',document.currentScript?.src||location.href).href).catch(()=>console.warn('GroupMe Analytics module unavailable.'));
+void import(new URL('groupme-analytics.js?v=20261226-2',document.currentScript?.src||location.href).href).catch(()=>console.warn('GroupMe Analytics module unavailable.'));
