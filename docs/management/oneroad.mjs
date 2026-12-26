@@ -51,8 +51,31 @@ export function parseUsageRelay(rows,now=Date.now()){
   }
   return {at,through,day:a[3],values,observedAt,source:'cloud-monitoring'};
 }
+export const MANUAL_HEADERS=Object.freeze(['metric','bytes','observed_at_utc','recorded_at_utc','source','evidence_reference']);
+export const MANUAL_MAX_AGE=Object.freeze({storage:24*60*60000,egress:60*60000});
+const manualSources=['Firebase console','Google Cloud console'];
+const validIso=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v));
+export function parseManualSnapshots(rows,now=Date.now()){
+  if(!Array.isArray(rows)||rows.length!==3||JSON.stringify(rows[0])!==JSON.stringify(MANUAL_HEADERS)||rows[1]?.[0]!=='storage'||rows[2]?.[0]!=='egress')throw Error('Invalid manual snapshot schema');
+  const result={};
+  for(const row of rows.slice(1)){
+    const [id,bytes,observed,recorded,source,evidence]=row;
+    if(row.slice(1).every(v=>v==null||v===''))continue;
+    if(!Number.isSafeInteger(bytes)||bytes<0||!validIso(observed)||!validIso(recorded)||Date.parse(observed)>Date.parse(recorded)||Date.parse(recorded)>now||!manualSources.includes(source)||typeof evidence!=='string'||!evidence.trim()||evidence.length>500)throw Error('Invalid verified manual snapshot');
+    result[id]={value:bytes/GIB,at:Date.parse(observed),recordedAt:Date.parse(recorded),source:'Admin-verified '+source+' snapshot',evidence};
+  }
+  return result;
+}
+export function manualReadingFresh(reading,id,now=Date.now()){
+  return !!reading&&Object.hasOwn(MANUAL_MAX_AGE,id)&&Number.isFinite(reading.at)&&now>=reading.at&&now-reading.at<=MANUAL_MAX_AGE[id]&&(id!=='egress'||periodKey(new Date(reading.at),'monthly')===periodKey(new Date(now),'monthly'));
+}
+export function selectVerifiedReading(provider,manual,id,now=Date.now()){
+  const observed=manual?{...manual,stale:!manualReadingFresh(manual,id,now)}:null;
+  if(provider&&!provider.stale&&(!observed||observed.stale||provider.at>=observed.at))return provider;
+  return [observed,provider].filter(Boolean).sort((a,b)=>Number(a.stale)-Number(b.stale)||b.at-a.at)[0]??{value:null,at:null,source:'',stale:false};
+}
 export function relayMetricFresh(sample,m,now=Date.now()){
-  return !!sample&&sample.source==='cloud-monitoring'&&sample.through<=now&&now-sample.through<=MAX_AGE_MS&&metricFresh(sample,m,now)&&now>=sample.at&&(m.id!=='storage'||now-sample.observedAt.storage<=MAX_AGE_MS);
+  return !!sample&&sample.source==='cloud-monitoring'&&sample.through<=now&&now-sample.through<=MAX_AGE_MS&&metricFresh(sample,m,now)&&now>=sample.at&&(m.id!=='storage'||(Number.isFinite(sample.observedAt.storage)&&now-sample.observedAt.storage<=MANUAL_MAX_AGE.storage));
 }
 export function metricFresh(snapshot,m,now=Date.now()) {
   return Boolean(snapshot && m && Number.isFinite(snapshot.at) && now>=snapshot.at && now-snapshot.at<=MAX_AGE_MS &&
@@ -705,7 +728,7 @@ export function render(host,options={}) {
   const nativeLink=add(nativeActions,'a','or-native-link','Google usage gauges');
   nativeLink.href=NATIVE_MONITOR_URL;nativeLink.target='_blank';nativeLink.rel='noopener noreferrer';
   const usageLink=add(nativeActions,'a','or-native-link','Firebase usage & billing');usageLink.href=FIREBASE_USAGE_URL;usageLink.target='_blank';usageLink.rel='noopener noreferrer';
-  add(gaugeTools,'p','or-muted or-description','The private Monitoring relay refreshes every five minutes during an active authorized Cloud Shell session. Direct browser Monitoring is disabled because Google requires billing for its quota project. Record verified console readings as a fallback. Missing and stale values never authorize migration; daily operations reset around midnight Pacific.');
+  add(gaugeTools,'p','or-muted or-description','The private Monitoring relay is refreshed by the Windows collector; this portal polls it every five minutes while authorized. Direct browser Monitoring is disabled because Google requires billing for its quota project. Record verified console readings as a fallback. Missing and stale values never authorize migration; daily operations reset around midnight Pacific.');
   let displayMode='migration',ledgerState=null,ledgerLoading=false,ledgerTimer=null,ledgerError='';
   const ledgerConfig=options.ledger;
   const modeRow=add(gaugeTools,'div','or-actions');
@@ -721,10 +744,10 @@ export function render(host,options={}) {
   const monitorConfig=DIRECT_MONITORING_ENABLED?options.monitoring:null;
   let monitorSession=null,monitorCurrent=null,monitorHistory=null,monitorTimer=null,monitorController=null,historyController=null,monitorGeneration=0;
   let monitorNote=null,monitorButton=null;
-  let relaySnapshot=null,relayBusy=false,relayError='',relayLastAttempt=0,relayClosed=false,relayGeneration=0;
+  let relaySnapshot=null,manualSnapshots={},relayBusy=false,relayError='',manualError='',relayLastAttempt=0,relayClosed=false,relayGeneration=0;
   const relayConfig=options.usageRelay;
   const relayAuthorized=()=>!relayClosed&&root.isConnected&&relayConfig?.authorized?.()===true;
-  function stopRelay(){relayClosed=true;relayGeneration++;relaySnapshot=null;}
+  function stopRelay(){relayClosed=true;relayGeneration++;relaySnapshot=null;manualSnapshots={};}
   async function refreshRelay(){
     if(!relayAuthorized()||relayBusy)return;
     relayBusy=true;relayLastAttempt=Date.now();const generation=relayGeneration;
@@ -734,10 +757,10 @@ export function render(host,options={}) {
       try{relaySnapshot=parseUsageRelay(data);relayError='';}catch{relayError='Private relay snapshot is invalid; verify the journal.';}
     }
     catch{if(relayAuthorized()&&generation===relayGeneration)relayError='Private relay request failed; retrying while authorized.';}
-    finally{relayBusy=false;if(relayAuthorized()&&generation===relayGeneration)redraw();}
+    finally{if(relayAuthorized()&&generation===relayGeneration){try{manualSnapshots=parseManualSnapshots(await options.manualUsage.read());manualError='';}catch{manualSnapshots={};manualError='Manual snapshot journal unavailable or invalid.';}}relayBusy=false;if(relayAuthorized()&&generation===relayGeneration)redraw();}
   }
   function pollRelay(){
-    if(!relayAuthorized()){relaySnapshot=null;relayLastAttempt=0;return;}
+    if(!relayAuthorized()){relaySnapshot=null;manualSnapshots={};relayLastAttempt=0;return;}
     if(!relayLastAttempt||Date.now()-relayLastAttempt>=(relayError?60000:RELAY_REFRESH))void refreshRelay();
   }
   const authorized=()=>root.isConnected&&monitorConfig?.authorized?.()===true;
@@ -869,19 +892,46 @@ export function render(host,options={}) {
     for(const m of METRICS){const line=add(readout,'div','or-history-metric');add(line,'span','',metricDisplayName(m)+(m.period==='daily'?'':m.period==='monthly'?' (month to date)':' (at reading)'));const v=parseMetric(e?.values?.[m.id],m);add(line,'strong','',(v===null?'—':fmt(v,m))+' / '+fmt(m.limit,m));}
   }
   renderHistory();
+  const manualPanel=add(gaugeTools,'section','or-panel or-section');
+  add(manualPanel,'h3','','Verified storage and transfer snapshots');
+  add(manualPanel,'p','or-muted or-description','Only enter exact provider-reported bytes with an actual measurement timestamp and a private evidence reference. Storage expires after 24 hours; outbound transfer expires after one hour or a Pacific month reset. Never enter estimates, limits, or reserved amounts.');
+  const manualNote=add(manualPanel,'p','or-muted','');manualNote.setAttribute('role','status');
+  const manualLink=add(manualPanel,'a','','Open private snapshot journal');manualLink.href=options.manualUsage?.link||FIREBASE_USAGE_URL;manualLink.target='_blank';manualLink.rel='noopener noreferrer';
+  for(const m of METRICS.filter(m=>!m.integer)){
+    const entry=add(manualPanel,'form','or-section');add(entry,'h4','',m.label);
+    const grid=add(entry,'div','or-grid');
+    const field=(label,type)=>{const l=add(grid,'label','',label),i=add(l,'input');i.type=type;i.required=true;return i;};
+    const bytes=field('Exact bytes','number');bytes.min='0';bytes.step='1';
+    const observed=field('Measurement date and time (your local timezone)','datetime-local');
+    const label=add(grid,'label','','Source');const source=add(label,'select');
+    for(const name of manualSources){const opt=add(source,'option','',name);opt.value=name;}
+    const evidence=field('Evidence reference (private screenshot/file name or link)','text');evidence.maxLength=500;
+    const checkLabel=add(entry,'label','');const confirm=add(checkLabel,'input');confirm.type='checkbox';confirm.required=true;checkLabel.append(document.createTextNode(' I checked the actual provider reading, correct project and timestamp; this is not an estimate or limit.'));
+    const save=add(entry,'button','','Save verified snapshot');save.type='submit';
+    entry.onsubmit=async e=>{
+      e.preventDefault();if(!relayAuthorized()||!options.manualUsage?.authorized?.()||!confirm.checked)return;
+      const n=bytes.value.trim()===''?NaN:Number(bytes.value),at=new Date(observed.value).getTime(),now=Date.now();
+      if(!Number.isSafeInteger(n)||n<0||!Number.isFinite(at)||at>now||!evidence.value.trim()){manualNote.textContent='Enter exact bytes, a non-future measurement time and evidence.';return;}
+      if(!manualReadingFresh({at},m.id,now)){manualNote.textContent='That measurement is stale or from a prior month; obtain a fresh verified reading.';return;}
+      save.disabled=true;
+      try{await options.manualUsage.write([m.id,n,new Date(at).toISOString(),new Date(now).toISOString(),source.value,evidence.value.trim()]);if(!relayAuthorized())return;manualSnapshots=parseManualSnapshots(await options.manualUsage.read());manualError='';manualNote.textContent='Verified snapshot saved in the shared private journal.';entry.reset();redraw();}
+      catch{if(relayAuthorized()){manualNote.textContent='Save could not be confirmed; check the private journal before retrying.';}}
+      finally{save.disabled=false;}
+    };
+  }
   const form=add(gaugeTools,'form','or-panel or-section');
   add(form,'h3','','Manual usage and batch estimate');
-  add(form,'p','or-muted or-description','Open Firebase usage, expand each quota row, and enter the reported totals (not rounded estimates). Storage and transfer may be left blank if unavailable. Readings become stale after 15 minutes and are stored only on this browser.');
+  add(form,'p','or-muted or-description','Open Firebase usage, expand each quota row, and enter the reported totals (not rounded estimates). Record storage and transfer separately in the verified snapshot panel. Daily readings become stale after 15 minutes and are stored only on this browser.');
   const obs=add(form,'fieldset'),obsLegend=add(obs,'legend','','Observed usage (actual console values)');const obsGrid=add(obs,'div','or-grid');const inputs={};
   const planned=add(form,'fieldset');add(planned,'legend','','Estimated additional use (next batch)');const plannedGrid=add(planned,'div','or-grid');const plannedInputs={};
   function input(grid,m,value,prefix){const label=add(grid,'label','',prefix+m.label+m.unit);const i=add(label,'input');i.type='number';i.min='0';i.step=m.integer?'1':'any';i.inputMode=m.integer?'numeric':'decimal';i.placeholder='Not entered';i.value=value??'';return i;}
-  for(const m of METRICS){inputs[m.id]=input(obsGrid,m,snapshot?.values?.[m.id],'');plannedInputs[m.id]=input(plannedGrid,m,plan[m.id],'');}
+  for(const m of METRICS){if(m.integer)inputs[m.id]=input(obsGrid,m,snapshot?.values?.[m.id],'');plannedInputs[m.id]=input(plannedGrid,m,plan[m.id],'');}
   const historyActions=add(obs,'div','or-actions');
   const saveDay=add(historyActions,'button','','Save Firebase usage');saveDay.type='button';
-  const saveDayNote=add(obs,'p','or-muted or-description','Save verified reads, writes and deletes. Enter storage and monthly transfer only when actually reported. The current dials update; missing values remain unknown.');
+  const saveDayNote=add(obs,'p','or-muted or-description','Save verified reads, writes and deletes. Use the verified snapshot panel for storage and monthly transfer. The current dials update; missing values remain unknown.');
   saveDayNote.setAttribute('role','status');
   saveDay.onclick=()=>{
-    const values=Object.fromEntries(METRICS.map(m=>[m.id,parseMetric(inputs[m.id].value,m)]));
+    const values=Object.fromEntries(METRICS.map(m=>[m.id,parseMetric(inputs[m.id]?.value,m)]));
     if(DAILY_METRICS.some(m=>values[m.id]===null)){saveDayNote.textContent='Enter actual measured reads, writes and deletes. Unknown is not zero.';return;}
     const sample={at:Date.now(),values};snapshot=sample;const persisted=saveDailyHistory(sample);
     selectedHistoryDay=periodKey(new Date(sample.at),'daily');renderHistory();redraw();
@@ -901,6 +951,11 @@ export function render(host,options={}) {
   function displayReading(m){
     const monitored=monitorSession?monitoredValue(monitorCurrent,m.id):null;
     if(monitored!==null)return {value:monitored,at:monitorCurrent.observedAt[m.id],source:'Google Monitoring',stale:false};
+    if(!m.integer){
+      const value=parseMetric(relayAuthorized()?relaySnapshot?.values?.[m.id]:null,m);
+      const provider=value===null?null:{value,at:relaySnapshot.observedAt[m.id],source:'Cloud Monitoring',stale:!relayMetricFresh(relaySnapshot,m)};
+      return selectVerifiedReading(provider,relayAuthorized()?manualSnapshots[m.id]:null,m.id);
+    }
     const observed=recordedReading(m),recorded=observed?{value:parseMetric(observed.values[m.id],m),at:observed.at,source:'Firebase console',stale:!metricFresh(observed,m)}:null;
     const value=parseMetric(relayAuthorized()?relaySnapshot?.values?.[m.id]:null,m),relayed=value===null?null:{value,at:relaySnapshot.at,source:'Cloud Monitoring · through '+new Date(relaySnapshot.through).toLocaleTimeString(),stale:!relayMetricFresh(relaySnapshot,m)};
     const candidates=[relayed,recorded].filter(Boolean).sort((a,b)=>Number(a.stale)-Number(b.stale)||b.at-a.at);
@@ -923,7 +978,7 @@ export function render(host,options={}) {
       }else{
         gauge(card,name+' reported Firebase usage',reading,metric.limit,reading===null?'Unknown':fmt(reading,metric),shown.stale?'LAST READING':'ACTUAL USED',true,shown.stale);
         add(card,'div','or-value',reading===null?'Actual: unavailable':(shown.stale?'Last reported: ':'Actual: ')+fmt(reading,metric));
-        add(card,'p','or-muted',reading===null?'No verified reading':shown.source+' · '+new Date(shown.at).toLocaleString()+(shown.stale?' · stale':''));
+        add(card,'p','or-muted',reading===null?'No verified reading':shown.source+' · measured '+new Date(shown.at).toLocaleString()+(shown.stale?' · stale':'')+(shown.evidence?' · evidence: '+shown.evidence:''));
         add(card,'div','or-muted','Free limit: '+fmt(metric.limit,metric)+' / '+(m.period==='persistent'?'stored':m.period==='monthly'?'month':'day'));
         add(card,'div','or-muted','50% safety cap: '+fmt(metric.limit*ACTUAL_HOLD,metric));
         const projected=outcome?.rows.find(r=>r.metric.id===m.id)?.projected;
@@ -941,6 +996,7 @@ export function render(host,options={}) {
     refreshModuleBudget();
     relayNote.textContent=relaySnapshot?'Private Monitoring relay · last checked '+new Date(relaySnapshot.at).toLocaleString()+' · provider through '+new Date(relaySnapshot.through).toLocaleTimeString()+(relayError?' · '+relayError:'')+(Date.now()-relaySnapshot.through>MAX_AGE_MS?' · STALE — restart the interactive relay if needed.':' · refresh target: five minutes during an active session'):(relayBusy?'Reading private Monitoring snapshot…':!relayAuthorized()?'Waiting for authorized OneRoad session.':relayError||'No private Monitoring snapshot yet.')+' Direct billing-required API route remains disabled.';
     relayNote.hidden=displayMode==='rehearsal';
+    manualPanel.hidden=displayMode==='rehearsal'||!relayAuthorized();if(manualError)manualNote.textContent=manualError;
     form.hidden=displayMode!=='actual';testBudget.hidden=displayMode!=='rehearsal';refreshBudget.hidden=false;
     const connected=ledgerState!==null,results=connected?budgetForDay(ledgerState.events,budgetDay(),displayMode==='rehearsal'?'rehearsal':'migration'):null;
     const peak=results?Math.max(...BUDGET_METRICS.map(m=>results.values[m.id]/m.limit)):null;
@@ -955,12 +1011,13 @@ export function render(host,options={}) {
       else if(displayMode==='migration'&&measuredLevels.includes('yellow')&&connected&&peak<.8){status.className='or-notice';status.textContent='CAUTION — actual Firebase usage reached 40% of free quota. Verify and reduce the batch.';}
       if(displayMode==='migration'&&measured.some(v=>v===null)&&!status.className.includes(' red')){status.className='or-notice red';status.textContent='HOLD — current Firebase readings incomplete. Check Firebase before migrating.';}
       status.hidden=displayMode==='migration'&&connected&&!status.textContent;
-      stamp.textContent=displayMode==='rehearsal'?'Rehearsal only; no Firebase operations.':measured.every(v=>v!==null)?'Reported usage recorded; verify quota before each batch.':'Some actual readings are unavailable or stale. Verify all quota readings before each batch; the interactive no-cost Monitoring relay cannot supply monthly transfer.';
+      stamp.textContent=displayMode==='rehearsal'?'Rehearsal only; no Firebase operations.':measured.every(v=>v!==null)?'Reported usage recorded; verify quota before each batch.':'Some actual readings are unavailable or stale. Verify all quota readings before each batch; monthly transfer requires a verified source.';
       renderGaugeCards(results);
       return;
     }
-    const outcome=assess(snapshot,plan);
-    const fresh=snapshotFresh(snapshot);
+    const effective={at:Date.now(),values:Object.fromEntries(METRICS.map(m=>[m.id,actualReading(m)]))};
+    const outcome=assess(effective,plan);
+    const fresh=snapshotFresh(effective);
     status.className='or-notice '+(outcome.status==='low'?'green':outcome.status==='caution'?'':'red');
     status.textContent=outcome.reason;
     if(!monitorSession&&snapshot){const known=METRICS.filter(m=>metricFresh(snapshot,m)).map(m=>actualLevel(parseMetric(snapshot.values[m.id],m),m.limit));
@@ -973,15 +1030,15 @@ export function render(host,options={}) {
       else if(monitored.some((v,i)=>v!==null&&actualLevel(v,METRICS[i].limit)==='yellow')&&outcome.status!=='hold'){status.className='or-notice red';status.textContent='CAUTION — monitored usage reached 40% of free quota. Verify exact quotas and reduce the batch.';}
       else if(monitored.some(v=>v===null)&&outcome.status!=='hold'){status.className='or-notice red';status.textContent='Monitoring has missing or delayed readings. Do not start a transfer.';}
     }
-    stamp.textContent=monitorSession?'Actual readings: Google Cloud Monitoring estimates. Batch assessment uses separately verified manual readings.':snapshot?'Actual snapshot '+new Date(snapshot.at).toLocaleString()+(fresh?' · not live.':' · stale; refresh before assessing.'):'Actual usage not verified. Enter console readings below.';
+    stamp.textContent=monitorSession?'Actual readings: Google Cloud Monitoring estimates. Batch assessment uses separately verified manual readings.':fresh?'Reported provider and verified manual readings; verify live quotas before migrating.':'Some readings missing or stale. Check the verified snapshot panel before assessing.';
     if(!connected){status.className='or-notice red';status.textContent='HOLD — migration journal unavailable.';}
     else if(peak>=.8){status.className='or-notice red';status.textContent='HOLD — migration budget at 80%.';}
     else if(peak>=.6&&outcome.status==='low'){status.className='or-notice';status.textContent='CAUTION — migration budget reached 60%. Split the next batch.';}
     renderGaugeCards(results,outcome);
   }
-  form.onsubmit=e=>{e.preventDefault();const values={};for(const m of METRICS){values[m.id]=parseMetric(inputs[m.id].value,m);plan[m.id]=plannedInputs[m.id].value;}
-    if(METRICS.some(m=>values[m.id]===null)){snapshot={at:Date.now(),values};redraw();if(!METRICS.some(m=>metricFresh(snapshot,m)&&actualLevel(values[m.id],m.limit)!=='green'))status.textContent='HOLD — some observed readings are missing. Do not substitute zero for unavailable usage.';return;}
-    snapshot={at:Date.now(),values};const persisted=saveDailyHistory(snapshot);selectedHistoryDay=periodKey(new Date(snapshot.at),'daily');renderHistory();if(!persisted)historyHint.textContent='Browser storage unavailable. Recorded history is temporary until automatic monitoring is connected.';redraw();
+  form.onsubmit=e=>{e.preventDefault();for(const m of METRICS)plan[m.id]=plannedInputs[m.id].value;const values=Object.fromEntries(DAILY_METRICS.map(m=>[m.id,parseMetric(inputs[m.id].value,m)]));
+    if(DAILY_METRICS.every(m=>values[m.id]!==null)){snapshot={at:Date.now(),values};saveDailyHistory(snapshot);selectedHistoryDay=periodKey(new Date(snapshot.at),'daily');renderHistory();}
+    redraw();
   };
   clear.onclick=()=>{clearSession();render(host,options);};
   async function refreshLedger(){
