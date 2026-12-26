@@ -2436,7 +2436,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
               <section class="admin-card"><h2>Profile Change Requests</h2><div class="admin-card-body"><p>Review member corrections, approve or deny, and view the audit history.</p><a class="admin-link" href="profile-requests.html">Review requests</a></div></section>
               <section class="admin-card"><h2>Website Analytics</h2><div class="admin-card-body"><button type="button" class="admin-link" data-open="websiteAnalytics">Open Website Analytics</button></div></section>
               <section class="admin-card"><h2>Firebase Analytics</h2><div class="admin-card-body"><p>Live engagement, users, views, events and historical activity from Firebase-linked Google Analytics.</p><button type="button" class="admin-link" data-open="firebaseAnalytics">Open Firebase Analytics</button></div></section>
-              <section class="admin-card"><h2>System &amp; Spreadsheet Status</h2><div class="admin-card-body" id="adminSystemStatus">
+              <section class="admin-card"><h2>System &amp; Data Source Status</h2><div class="admin-card-body" id="adminSystemStatus">
                 <div class="admin-row"><div><strong>Membership</strong><small>Checking Google Sheets connection…</small></div><span class="admin-badge">Checking</span></div>
                 <div class="admin-row"><div><strong>Finance</strong><small>Checking Google Sheets connection…</small></div><span class="admin-badge">Checking</span></div>
                 <div class="admin-row"><div><strong>Bikes for Tykes</strong><small>Checking Google Sheets connection…</small></div><span class="admin-badge">Checking</span></div>
@@ -2460,8 +2460,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
               </div></section>
               <section class="admin-card"><h2>Portal Information</h2><div class="admin-card-body">
                 <div class="admin-row"><div><strong>Hosting</strong><small>GitHub Pages</small></div><span class="admin-badge live">Live</span></div>
-                <div class="admin-row"><div><strong>Original Data</strong><small>Google Sheets remain the system of record and backup</small></div><span class="admin-badge live">Protected</span></div>
-                <div class="admin-row"><div><strong>Editing</strong><small>Portal edits save directly to connected Google Sheets</small></div><span class="admin-badge live">Enabled</span></div>
+                <div class="admin-row"><div><strong>Original Data</strong><small>Active module sources are verified individually; migration backups are protected</small></div><span class="admin-badge live">Protected</span></div>
+                <div class="admin-row"><div><strong>Editing</strong><small>Portal edits save to each module’s authorized active source</small></div><span class="admin-badge live">Enabled</span></div>
                 <div class="admin-row"><div><strong>Search</strong><small>Available above portal data tables</small></div><span class="admin-badge live">Enabled</span></div>
               </div></section>
               <section class="admin-card"><h2>Portal Updates &amp; Website Monitoring</h2><div class="admin-card-body" id="adminPortalMonitoring">
@@ -2779,7 +2779,10 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       p.classList.toggle('is-working',s.pending>0);p.classList.toggle('has-error',!s.pending&&(s.error||!s.loaded));
       p.setAttribute('aria-busy',String(s.pending>0));
       p.querySelector('strong').textContent=s.pending?'Loading…':s.error?'Load error':s.loaded?'Ready':'Not synced';
-      p.querySelector('small').textContent=moduleLoadingKey==='merchandiseCatalog'?'Catalog · 161 review styles':(modules[moduleLoadingKey]?.title||'Module')+' · Google Sheets';
+      const provider=window.BSSCOperationalSources?.[moduleLoadingKey];
+      const operational=['bikenights','volunteers'].includes(moduleLoadingKey);
+      const source=provider==='firestore'?'Cloud Firestore':provider==='sheets'?'Google Sheets':provider==='unavailable'?'Source unavailable':operational?'Checking source…':'Google Sheets';
+      p.querySelector('small').textContent=moduleLoadingKey==='merchandiseCatalog'?'Catalog · 161 review styles':(modules[moduleLoadingKey]?.title||'Module')+' · '+source;
     }
     window.addEventListener('message', event => {
       const frame = document.getElementById('shipmentsFrame');
@@ -4023,10 +4026,11 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
           );
         }
       }
+      const provider=['bikeRawTable','bikeScorecardTable'].includes(targetId)&&window.BSSCOperationalSources?.bikenights==='firestore'?'Cloud Firestore':'Google Sheets';
       tableRenderCache[targetId] = {targetId, statusId, rows, headerRowIndex, maxColumns, editOptions};
       if (!rows.length || !rows[headerRowIndex]) {
         target.innerHTML = '<div class="empty-state">No records found.</div>';
-        status.textContent = 'Connected to Google Sheets.';
+        status.textContent = 'Connected to '+provider+'.';
         return;
       }
       const isTicketLedger = targetId === 'bftTicketsTable';
@@ -4143,7 +4147,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         }).join('')}</tr>`;
       }).join('')}</tbody></table></div>`;
       if (targetId === 'membershipContent') setupRosterFloatingHeader(target);
-      status.textContent = `${indexedData.length} row${indexedData.length === 1 ? '' : 's'} loaded from Google Sheets${editOptions ? (editMode ? ' — edit mode is on.' : ' — view mode.') : '.'}`;
+      status.textContent = `${indexedData.length} row${indexedData.length === 1 ? '' : 's'} loaded from ${provider}${editOptions ? (editMode ? ' — edit mode is on.' : ' — view mode.') : '.'}`;
       if (isTransaction2026 && editOptions?.loadedAt) {
         const loadedAt = editOptions.loadedAt.toLocaleString('en-US', {
           timeZone:'America/New_York', month:'short', day:'numeric',
@@ -5562,7 +5566,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         root.querySelectorAll('[data-plan-row]').forEach(button=>button.addEventListener('click',async()=>{
           const event=events.find(item=>item.sourceRow===Number(button.dataset.planRow));if(!event)return;
           const next=!event.planned;button.disabled=true;button.textContent='Saving…';status.textContent='Saving your Bike Night plan…';
-          try{await updateSheetCell(BIKE_NIGHTS_SPREADSHEET_ID,'Raw Data - Bike Nights',event.sourceRow,7,next);event.planned=next;event.row[7]=next?'TRUE':'';status.textContent='Your plan was saved to Google Sheets.';renderLists();}
+          try{await updateSheetCell(BIKE_NIGHTS_SPREADSHEET_ID,'Raw Data - Bike Nights',event.sourceRow,7,next);event.planned=next;event.row[7]=next?'TRUE':'';status.textContent='Your plan was saved to '+(window.BSSCOperationalSources?.bikenights==='firestore'?'Cloud Firestore':'Google Sheets')+'.';renderLists();}
           catch(error){status.textContent='Could not save that plan choice. Try again or use Edit Data in the raw workbook tab.';button.disabled=false;button.textContent=next?'＋ Plan to Attend':'✓ On Plan';}
         }));
       }
@@ -9485,7 +9489,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
           button.disabled = false;
           button.setAttribute('aria-disabled','false');
           button.textContent = key === 'admin' ? 'Open administration' : 'Open module';
-          button.title = ready ? 'Workbook connection verified' : (unavailable ? 'This module is unavailable until its workbook connection returns.' : 'Connection check in progress; you can still open the module.');
+          button.title = ready ? 'Active source connection verified' : (unavailable ? 'This module is unavailable until its active source connection returns.' : 'Connection check in progress; you can still open the module.');
         }
         const nav = document.querySelector(`[data-module="${key}"]`);
         if (nav) {
@@ -9592,7 +9596,9 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
           const state = portalConnectionStates[index];
           const connectedState = state === 'connected';
           const failedState = state === 'error';
-          const message = connectedState ? 'Google Sheets connection verified' : (failedState ? `${portalConnectionErrors[index] || 'Connection unavailable'} · retrying automatically` : 'Connecting…');
+          const key=index===moduleConnectionIndexes.bikenights?'bikenights':index===moduleConnectionIndexes.volunteers?'volunteers':null;
+          const verifiedSource=key&&window.BSSCOperationalSources?.[key]==='firestore'?'Cloud Firestore broker authority verified':'Google Sheets connection verified';
+          const message = connectedState ? verifiedSource : (failedState ? `${portalConnectionErrors[index] || 'Connection unavailable'} · retrying automatically` : 'Connecting…');
           const badgeClass = connectedState ? 'live' : (failedState ? 'error' : '');
           const badge = connectedState ? 'Connected' : (failedState ? 'Unavailable' : 'Checking');
           return `<div class="admin-row"><div><strong>${esc(name)}</strong><small>${esc(detail)} · ${message}</small></div><span class="admin-badge ${badgeClass}">${badge}</span></div>`;
@@ -9616,7 +9622,10 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         await Promise.all(indexes.map(async index => {
           const [, ,spreadsheetId,range] = connections[index];
           try {
-            if (Array.isArray(range)) {
+            if (index===moduleConnectionIndexes.bikenights||index===moduleConnectionIndexes.volunteers) {
+              if(typeof window.BSSCOperationalSourceHealth!=='function')throw Error('Operational source check unavailable');
+              await window.BSSCOperationalSourceHealth(index===moduleConnectionIndexes.bikenights?'bikenights':'volunteers');
+            } else if (Array.isArray(range)) {
               await Promise.all(range.map(async tab => {
                 const rows = await getSheetValues("'"+tab+"'!A1:"+columnNumberToLetters(clubSchemas[tab].length)+"1",spreadsheetId,'FORMATTED_VALUE',false);
                 if (JSON.stringify(rows[0]) !== JSON.stringify(clubSchemas[tab])) throw new Error('Unexpected column layout in '+tab);
@@ -10933,7 +10942,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261225-org2"></script>
 <script src="firebase-analytics.js?v=20261225-fa4"></script>
-<script src="portal-navigation.js?v=20261226-spark-only"></script>
+<script src="portal-navigation.js?v=20261226-operational-health"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
