@@ -15,7 +15,7 @@ test('rejects future, negative, wrong resource, wrong day and unsupported egress
  }
  const stale=snapshot();assert.equal(relayMetricFresh(stale,METRICS[0],now+10*60000),false);
 });
-test('actual thresholds preserve ten percent of every Spark quota',()=>{
- assert.equal(actualLevel(39999,50000),'green');assert.equal(actualLevel(40000,50000),'yellow');assert.equal(actualLevel(45000,50000),'red');
- assert.equal(actualLevel(18000,20000),'red');
+test('actual thresholds warn at 80 percent, reach limit at 100 percent',()=>{
+ assert.equal(actualLevel(39999,50000),'green');assert.equal(actualLevel(40000,50000),'yellow');assert.equal(actualLevel(45000,50000),'yellow');
+ assert.equal(actualLevel(20000,20000),'red');
 });
