@@ -90,10 +90,75 @@ test('actual task tracker posts only once and verifies a changed known field',as
  const next=[{...fixture[0],text:'Updated'}];const m=mockTracker([fixture,next]);
  assert.equal(await m.state.persist(next),true);assert.equal(m.posted.length,1);
 });
-test('cutover readiness audit detects fields omitted by current tracker signature',()=>{
+test('tracker readback now detects changes in additional fields',()=>{
  const m=mockTracker([]),changed=[{...fixture[0],owner:'different'}];
- // Current deployed signature intentionally covers only five fields. This is a
- // regression-risk discovery, not acceptance of the real backend or a cutover.
- assert.equal(m.state.taskSignature(fixture),m.state.taskSignature(changed));
+ assert.notEqual(m.state.taskSignature(fixture),m.state.taskSignature(changed));
  assert.equal(reconcile(fixture.map(({id,...fields})=>({id,fields})),changed.map(({id,...fields})=>({id,fields}))).exact,false);
+});
+
+
+test('sponsorship form refuses a truthy string and malformed success payload',async()=>{
+ for(const payload of [{ok:'false'},{ok:'true'},null,{}]){
+  const m=mockSponsor(()=>Promise.resolve({ok:true,json:async()=>payload}));m.send();await flush();
+  assert.equal(m.form.resetCount,0);assert.equal(m.alerts.length,1);
+ }
+});
+test('sponsorship review disables partial exports and supports real refresh',()=>{
+ const src=fs.readFileSync(path.join(root,'docs/management/sponsorships-new.js'),'utf8');
+ const fn=src.split('\n').find(l=>l.startsWith('function exportDonors()'));
+ for(const status of [{loading:true,loaded:true,reviewedReady:true,failed:[]},{loading:false,loaded:true,reviewedReady:true,failed:['missing source']},{loading:false,loaded:true,reviewedReady:false,failed:[]}]){
+  const context={...status,downloadCsv(){throw Error('Partial export attempted')},filteredDonors:()=>[]};
+  vm.runInNewContext(fn+';exportDonors()',context);
+ }
+ let exports=0;
+ const context={loading:false,loaded:true,reviewedReady:true,failed:[],downloadCsv(){exports++},filteredDonors:()=>[]};
+ vm.runInNewContext(fn+';exportDonors()',context);
+ assert.equal(exports,1);assert.match(src,/refresh:\(\)=>load\(true\)/);
+});
+test('all three task tracker variants check additional fields and ignore object property ordering',()=>{
+ for(const file of ['task-tracker-command.html','task-tracker-visible-edit.html','task-tracker.html']){
+  const src=fs.readFileSync(path.join(root,'docs/management',file),'utf8');
+  const fn=src.split('\n').find(l=>l.startsWith('function taskSignature('));
+  const ctx={};vm.runInNewContext(fn,ctx);
+  assert.equal(ctx.taskSignature(fixture),ctx.taskSignature([{owner:'original',notes:'',status:'ready',tier:'A',text:'Test',id:'synthetic'}]));
+  assert.notEqual(ctx.taskSignature(fixture),ctx.taskSignature([{...fixture[0],owner:'different'}]));
+  assert.notEqual(ctx.taskSignature(fixture),ctx.taskSignature([fixture[0],fixture[0]]));
+ }
+});
+test('task tracker mismatching additional field is not reported saved',async()=>{
+ const next=[{...fixture[0],text:'Updated',owner:'expected'}],m=mockTracker([fixture,[{...next[0],owner:'unexpected'}]]);
+ assert.equal(await m.state.persist(next),false);assert.equal(m.posted.length,1);
+});
+const management=fs.readFileSync(path.join(root,'docs/management/index.html'),'utf8');
+function extract(start,end){
+ const a=management.indexOf(start),b=management.indexOf(end,a+start.length);
+ assert.ok(a>=0&&b>a);return management.slice(a,b).trim();
+}
+test('storage load is read-only on missing, empty, mismatched and valid inventory sources',async()=>{
+ const code=extract('async function loadStorage(){','function buildStorageCatalog(');
+ const header=['Item ID','Item','Category','Quantity','Color','Location','Status','Notes','Last Checked','Updated At','Photo'];
+ for(const [exists,rows,ok] of [[false,[],false],[true,[],false],[true,[header.slice(0,10)],false],[true,[header,['id','Item']],true]]){
+  const writes=[],message={};
+  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageHeaders:header,renderStorage(){},accessToken:'synthetic',MEMBERSHIP_SPREADSHEET_ID:'synthetic',fetch:async()=>({ok:true,json:async()=>({sheets:exists?[{properties:{title:'Storage Inventory'}}]:[]})}),getSheetValues:async()=>rows,writePortalSheetRequest:async(...args)=>writes.push(args),document:{getElementById:()=>message},AbortSignal};
+  vm.createContext(ctx);vm.runInContext(code,ctx);await ctx.loadStorage();
+  assert.equal(writes.length,0);assert.equal(ctx.storageShared,ok);assert.equal(ctx.storageLoading,false);
+ }
+});
+test('Sheets validation distinguishes confirmed empty range from malformed or incomplete data',async()=>{
+ const code=extract('function verifiedSheetRows(entry)','let portalSearchCache');
+ const ctx={URLSearchParams,fetchSheetRead:async()=>ctx.payload};vm.createContext(ctx);vm.runInContext(code,ctx);
+ assert.equal(ctx.verifiedSheetRows({range:'A1:A2'}).length,0);
+ assert.throws(()=>ctx.verifiedSheetRows({}));assert.throws(()=>ctx.verifiedSheetRows({range:'A1',values:'bad'}));assert.throws(()=>ctx.verifiedSheetRows({range:'A1',values:[null]}));
+ ctx.payload={valueRanges:[{range:'A1',values:[['yes']]}]};await assert.rejects(ctx.getSheetRanges(['A1','B1'],'synthetic'));
+ ctx.payload={valueRanges:[{range:'A1',values:[['yes']]},{range:'B1'}]};const rows=await ctx.getSheetRanges(['A1','B1'],'synthetic');assert.equal(rows[0][0][0],'yes');assert.equal(rows[1].length,0);
+});
+test('finance PayPal restoration does not confuse blank or malformed amounts with zero',async()=>{
+ const code=extract('async function restorePayPalTransferRows(rows)','function buildFinanceTransactionOptions');
+ const updates=[];
+ const ctx={financePayPalRestorePromise:null,columnNumberToLetters:()=> 'X',FINANCE_SPREADSHEET_ID:'synthetic',updateSheetRanges:async(...args)=>updates.push(args)};
+ vm.createContext(ctx);vm.runInContext(code,ctx);
+ const head=['Description','Payee/Payer','Amount','Type','Note'];
+ const row=amount=>['PayPal to bank transfer','PayPal',amount,'Transfer In','PayPal bank transfer: $42.00'];
+ for(const a of ['', ' ', '()','not recorded'])assert.equal(await ctx.restorePayPalTransferRows([head,row(a)]),0);
+ assert.equal(updates.length,0);assert.equal(await ctx.restorePayPalTransferRows([head,row('$0.00')]),1);assert.equal(updates.length,1);
 });

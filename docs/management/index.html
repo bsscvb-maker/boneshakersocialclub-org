@@ -2891,7 +2891,14 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
 
     async function getSheetValues(range, spreadsheetId = SPREADSHEET_ID, valueRenderOption = 'FORMATTED_VALUE', trackActivity = true) {
       const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=${encodeURIComponent(valueRenderOption)}`;
-      return (await fetchSheetRead(url,trackActivity)).values || [];
+      return verifiedSheetRows(await fetchSheetRead(url,trackActivity));
+    }
+
+    function verifiedSheetRows(entry) {
+      if(!entry||typeof entry!=='object'||Array.isArray(entry)||typeof entry.range!=='string'||!entry.range.trim())throw new Error('Unverified Google Sheets range response.');
+      if(!Object.prototype.hasOwnProperty.call(entry,'values'))return [];
+      if(!Array.isArray(entry.values)||!entry.values.every(Array.isArray))throw new Error('Malformed Google Sheets row data.');
+      return entry.values;
     }
 
     async function getSheetRanges(ranges, spreadsheetId) {
@@ -2899,7 +2906,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       ranges.forEach(range => params.append('ranges', range));
       const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchGet?${params}`;
       const data = await fetchSheetRead(url);
-      return (data.valueRanges || []).map(entry => entry.values || []);
+      if(!Array.isArray(data?.valueRanges)||data.valueRanges.length!==ranges.length)throw new Error('Incomplete Google Sheets batch response.');
+      return data.valueRanges.map(verifiedSheetRows);
     }
 
     let portalSearchCache = null;
@@ -6509,6 +6517,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
           const payee = String(row[payeeColumn] || '').trim();
           const type = String(row[typeColumn] || '').trim();
           const rawAmount = String(row[amountColumn] || '').trim();
+          if(!rawAmount||!/^\(?-?\$?[\d,]+(?:\.\d+)?\)?$/.test(rawAmount))return; // Never treat a blank amount as a confirmed zero.
           const amount = Number(rawAmount.replace(/[$,()]/g,'')) * (rawAmount.includes('(') ? -1 : 1);
           const existingNote = noteColumn >= 0 ? String(row[noteColumn] || '').trim() : '';
           const savedAmount = existingNote.match(/PayPal bank transfer:\s*\$?([\d,]+(?:\.\d{1,2})?)/i);
@@ -10267,26 +10276,12 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         if(!metaResponse.ok)throw new Error('Unable to check shared inventory ('+metaResponse.status+').');
         const meta=await metaResponse.json();
         if(meta.sheets.some(sheet=>sheet.properties.title==='Storage Sections')){const sections=await getSheetValues("'Storage Sections'!A1:A1000",MEMBERSHIP_SPREADSHEET_ID);storageSections=[...new Set(['Office Supplies',...sections.map(row=>String(row[0]||'').trim()).filter(Boolean)])];}
-        if(!meta.sheets.some(x=>x.properties.title==='Storage Inventory')){
-          try{await writePortalSheetRequest(base+':batchUpdate',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({requests:[{addSheet:{properties:{title:'Storage Inventory',gridProperties:{frozenRowCount:1}}}}]}),signal:AbortSignal.timeout(15000)},'Created storage inventory','Storage Inventory',1);}catch(error){const check=await fetch(base+'?fields=sheets.properties.title',{headers:{Authorization:'Bearer '+accessToken}});if(!check.ok||!(await check.json()).sheets.some(x=>x.properties.title==='Storage Inventory'))throw error;}
-        }
-        let rows=await getSheetValues("'Storage Inventory'!A1:K10000",MEMBERSHIP_SPREADSHEET_ID);
-        if(!rows.length){await writePortalSheetRequest(base+'/values/'+encodeURIComponent("'Storage Inventory'!A1:K"+(storageSeed.length+1))+'?valueInputOption=RAW',{method:'PUT',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({values:[storageHeaders,...storageSeed]}),signal:AbortSignal.timeout(15000)},'Imported reviewed inventory','Storage Inventory',storageSeed.length);rows=await getSheetValues("'Storage Inventory'!A1:K10000",MEMBERSHIP_SPREADSHEET_ID);}
-        if(JSON.stringify(rows[0])===JSON.stringify(storageHeaders.slice(0,10))){
-          await writePortalSheetRequest(base+'/values/'+encodeURIComponent("'Storage Inventory'!K1")+'?valueInputOption=RAW',{method:'PUT',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({values:[['Photo']]})},'Added inventory photo field','Storage Inventory',1);
-          rows[0]=storageHeaders.slice();
-        }
+        if(!meta.sheets.some(x=>x.properties.title==='Storage Inventory'))throw new Error('Storage Inventory source is missing. No records were created or imported.');
+        const rows=await getSheetValues("'Storage Inventory'!A1:K10000",MEMBERSHIP_SPREADSHEET_ID);
+        if(!rows.length)throw new Error('Storage Inventory returned no header. Existing data was preserved.');
         if(JSON.stringify(rows[0])!==JSON.stringify(storageHeaders))throw new Error('Storage Inventory columns do not match. Existing data was preserved.');
-        const cleanup=rows.slice(1).map((row,i)=>({row,i})).filter(({row})=>storageCleanNotes(row[7])!==String(row[7]||''));
-        if(cleanup.length){
-          await writePortalSheetRequest(base+'/values:batchUpdate',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data:cleanup.map(({row,i})=>({range:"'Storage Inventory'!H"+(i+2),values:[[storageCleanNotes(row[7])]]}))})},'Removed default inventory source notes','Storage Inventory',cleanup.length);
-          cleanup.forEach(({row})=>row[7]=storageCleanNotes(row[7]));
-        }
-        const locationDefaults=rows.slice(1).map((row,i)=>({row,i})).filter(({row})=>row[0]&&storageLocation(row[5])!==String(row[5]||''));
-        if(locationDefaults.length){
-          await writePortalSheetRequest(base+'/values:batchUpdate',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data:locationDefaults.map(({row,i})=>({range:"'Storage Inventory'!F"+(i+2),values:[[storageLocation(row[5])]]}))})},'Set default inventory location','Storage Inventory',locationDefaults.length);
-          locationDefaults.forEach(({row})=>row[5]=storageLocation(row[5]));
-        }
+        // Loading is read-only. Display normalization happens in the existing
+        // render helpers; inventory changes require an explicit edit.
         storageRows=rows.slice(1).map(row=>row.slice());storageShared=true;storageLoading=false;renderStorage();
       }catch(error){storageLoading=false;renderStorage();document.getElementById('storageMessage').textContent=error.message+' Showing '+(storageRows===storageSeed?'':'the last available ')+'inventory; editing is disabled until shared records load.';}
     }
@@ -10607,7 +10602,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         }
       } else if (key === 'websiteAnalytics') { window.BSSCWebsiteAnalytics.render(taskGrid); }
       else if (key === 'firebaseAnalytics') { window.BSSCFirebaseAnalytics.render(taskGrid); }
-      else if (key === 'tracker') { taskGrid.innerHTML='';document.getElementById('trackerWorkspace').classList.add('active');const frame=document.getElementById('taskTrackerFrame');if(!frame.getAttribute('src'))frame.src='task-tracker-command.html?v=20261219-chase-alerts&load='+Date.now();
+      else if (key === 'tracker') { taskGrid.innerHTML='';document.getElementById('trackerWorkspace').classList.add('active');const frame=document.getElementById('taskTrackerFrame');if(!frame.getAttribute('src'))frame.src='task-tracker-command.html?v=20261226-verified-readback&load='+Date.now();
       } else if (key === 'shipments') {
         taskGrid.replaceChildren();
         document.getElementById('shipmentsWorkspace').classList.add('active');
@@ -10883,7 +10878,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
 <script src="event-center.js?v=nav-20261011-1"></script>
 <script src="club-receipts.js?v=20261220-modal-safety"></script>
 <script src="home-refresh.js?v=20261214-catalog-photo"></script>
-<script src="sponsorships-new.js?v=nav-20261019-name"></script>
+<script src="sponsorships-new.js?v=20261226-source-safety"></script>
 <script src="bft-results.js?v=20261226-bft-authority"></script>
 <link rel="stylesheet" href="forms-tools-working.css?v=20261019-5">
 <script src="forms-tools-data.js?v=20261019-3"></script>

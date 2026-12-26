@@ -249,7 +249,7 @@ function downloadCsv(headers,rows,label){
  const url=URL.createObjectURL(new Blob(['\uFEFF'+[headers,...rows].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));
  const a=document.createElement('a');a.href=url;a.download='BSSC-'+label+'-'+new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'})+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function exportDonors(){downloadCsv(['Donor / business','Person/Business','Contact people','Email','Phone','Cash given (before fees)','Noncash estimated value','Support given','Gift count','Latest known gift month','Ask again (month end)','Follow-up status'],filteredDonors().map(d=>[d.name,d.personType,[...new Set(d.contacts.map(c=>c.name).filter(Boolean))].join('; '),[...new Set(d.contacts.map(c=>c.email).filter(Boolean))].join('; '),[...new Set(d.contacts.map(c=>c.phone).filter(Boolean))].join('; '),d.cashKnown?money(d.cash):'',d.noncashKnown?money(d.noncash):'',[...d.categories].join('; '),d.gifts.length,receivedMonth(d.lastDate),formatAsk(d.next),d.follow]),'Donor-follow-up')}
+function exportDonors(){if(loading||!loaded||!reviewedReady||failed.length)return;downloadCsv(['Donor / business','Person/Business','Contact people','Email','Phone','Cash given (before fees)','Noncash estimated value','Support given','Gift count','Latest known gift month','Ask again (month end)','Follow-up status'],filteredDonors().map(d=>[d.name,d.personType,[...new Set(d.contacts.map(c=>c.name).filter(Boolean))].join('; '),[...new Set(d.contacts.map(c=>c.email).filter(Boolean))].join('; '),[...new Set(d.contacts.map(c=>c.phone).filter(Boolean))].join('; '),d.cashKnown?money(d.cash):'',d.noncashKnown?money(d.noncash):'',[...d.categories].join('; '),d.gifts.length,receivedMonth(d.lastDate),formatAsk(d.next),d.follow]),'Donor-follow-up')}
 function contactLinks(c){return (c.email&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email)?'<a href="mailto:'+esc(c.email)+'">Email</a>':'')+(c.phone?'<a href="tel:'+esc(c.phone.replace(/[^\d+]/g,''))+'">Call '+esc(c.phone)+'</a>':'')}
 function showDonor(d){
  const full=donorGroups(reviewData().gifts).find(x=>x.key===d.key)||d;
@@ -264,7 +264,7 @@ function showDonor(d){
 
 function selectDirectory(category='',ask=false){type=category;q='';year='';personType='';selected='';view=ask?'ask':'donors';followFilter=ask?'due':'all';sortMode=ask?'followup':'name';draw()}
 function draw(){
- host.innerHTML='<div class="sn-command"><div class="sn-head"><div><div class="sn-eyebrow">BSSC · SPONSORSHIPS</div><h2>'+(view==='dashboard'?'Donor dashboard':view==='ask'?'Who to ask again':'All donors')+'</h2><p>Who gave. What they gave. When to ask again.</p></div><div class="sn-top-actions"><button class="sponsor-tab" data-sn-export '+(loading||!reviewedReady?'disabled':'')+'>Export donor list</button><button class="sponsor-tab" data-sn-refresh '+(loading?'disabled':'')+'>Refresh records</button></div></div><div class="sn-metrics" data-sn-metrics '+(view==='dashboard'?'':'hidden')+'></div></div>'+
+ host.innerHTML='<div class="sn-command"><div class="sn-head"><div><div class="sn-eyebrow">BSSC · SPONSORSHIPS</div><h2>'+(view==='dashboard'?'Donor dashboard':view==='ask'?'Who to ask again':'All donors')+'</h2><p>Who gave. What they gave. When to ask again.</p></div><div class="sn-top-actions"><button class="sponsor-tab" data-sn-export '+(loading||!loaded||!reviewedReady||failed.length?'disabled':'')+'>Export donor list</button><button class="sponsor-tab" data-sn-refresh '+(loading?'disabled':'')+'>Refresh records</button></div></div><div class="sn-metrics" data-sn-metrics '+(view==='dashboard'?'':'hidden')+'></div></div>'+
  '<div class="sn-nav" role="group" aria-label="Sponsorship views">'+[['dashboard','Dashboard'],['donors','All donors'],['ask','Ask again']].map(([v,l])=>'<button type="button" data-sn-view="'+v+'" aria-pressed="'+(view===v)+'">'+l+'</button>').join('')+'</div>'+
  (view==='dashboard'?'':'<div class="sn-category-bar" role="group" aria-label="Donation category">'+[['','All'],['Sponsor','Sponsor'],['Cash donation','Cash donation'],['Vouchers','Vouchers'],['Item','Items'],['Facilities','Facilities'],['Noncash','All in-kind'],['Cash support','All cash']].map(([v,l])=>'<button type="button" data-category="'+v+'" aria-pressed="'+(type===v)+'">'+l+'</button>').join('')+'</div><div class="sn-controls"><input data-sn-search aria-label="Search donors" placeholder="Search a donor or contact…" value="'+esc(q)+'"></div>')+
  '<p class="sn-status" data-sn-status role="status"></p><div data-sn-results></div><p class="sn-note sn-footnote">Received and Ask again show month and year. Ask again means the end of that month next year, based on the latest dated gift. Click a donor’s name or View donor for their history and contacts.</p>';
@@ -306,12 +306,12 @@ async function load(force=false){
  loading=true;draw();const current=++version;
  const results=await Promise.allSettled([...sourceSpecs.map(s=>getSheetValues("'"+s.tab+"'!"+s.range,s.book)),getSheetValues("'Sponsorships New Reviewed'!A1:Q1000",SPREADSHEET_ID)]);
  if(current!==version)return;
- const reviewed=results.pop();reviewError='';reviewedReady=reviewed.status==='fulfilled';
+ const reviewed=results.pop();reviewError='';reviewedReady=reviewed.status==='fulfilled'&&Array.isArray(reviewed.value)&&reviewed.value.every(Array.isArray);
  if(reviewedReady){reviewedRows=reviewed.value.slice(1).filter(row=>row[0]&&row[13]);}
  else{reviewError='Retry Refresh records';}
  records=[];failed=[];
  results.forEach((r,i)=>{
- const spec=sourceSpecs[i];if(r.status!=='fulfilled'){failed.push(spec.name);return}
+ const spec=sourceSpecs[i];if(r.status!=='fulfilled'||!Array.isArray(r.value)||!r.value.every(Array.isArray)){failed.push(spec.name);return}
  const rows=r.value,headers=rows[spec.header]||[];
  rows.slice(spec.header+1).forEach((row,j)=>{if(row.some(v=>text(v))&&(spec.kind!=='bft'||text(row[0]))&&includeSponsorRecord(spec,row))records.push(rowRecord(spec,row,spec.header+j+2,headers))});
  });
@@ -320,6 +320,6 @@ async function load(force=false){
 // Retire the original module after its replacement navigation has been built.
 document.querySelectorAll('[data-module="sponsors"],[data-module-card="sponsors"],[data-mobile-module="sponsors"]').forEach(element=>element.remove());
 window.portalViewAdapters=window.portalViewAdapters||{};
-window.portalViewAdapters.sponsorships={module:'sponsorsnew',refresh:()=>load(),capture:()=>({selected,q,type,year,personType,view,followFilter,sortMode}),restore:s=>{selected=s.selected;q=s.q;type=s.type;year=s.year;personType=s.personType;view=s.view;followFilter=s.followFilter;sortMode=s.sortMode}};
+window.portalViewAdapters.sponsorships={module:'sponsorsnew',refresh:()=>load(true),capture:()=>({selected,q,type,year,personType,view,followFilter,sortMode}),restore:s=>{selected=s.selected;q=s.q;type=s.type;year=s.year;personType=s.personType;view=s.view;followFilter=s.followFilter;sortMode=s.sortMode}};
 const originalShow=showModule;showModule=function(moduleKey){if(moduleKey==='sponsors')moduleKey=key;host.hidden=true;originalShow(moduleKey);if(moduleKey===key){document.getElementById('detailTasks').innerHTML='';host.hidden=false;load()}};
 })();
