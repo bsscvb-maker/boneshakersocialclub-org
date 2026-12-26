@@ -1,7 +1,8 @@
 # Operational pilot handoff — NOT a production cutover
 
-Source data remains authoritative in Sheets. Nothing in this draft changes the deployed application, enables billing, modifies
-the archived repository, or changes Firestore rules. The explicitly approved
+Source data remains authoritative in Sheets. The status-only broker stage described
+below is deployed; the Firestore route, public UI hook, and operational authority
+remain disabled. No billing, archived repository, or Firestore rules changes. The explicitly approved
 one-off operator canary did exercise real Firestore create/edit/cleanup on a
 synthetic record; it is not the portal execution path.
 
@@ -93,3 +94,120 @@ application switch, or Firestore writes occurred in this phase.
 See tools/oneroad-server/README.md for the exact deployment and rollback
 sequence. Keep the Events route hook OFF and the old source authoritative until
 the quota, roles, scoped service and source-reversal acceptance all pass.
+
+## Live broker staging — 8:45 PM ET
+
+- Existing BSSC Portal Access and Audit deployment updated in place from v5
+  to v6, preserving web-app URL, execution identity and access policy. The
+  exact prior deployed source matched the editor before the narrow addition.
+- The status-only handler runs after the existing verified identity check;
+  it returns Sheets authority and three exact scoped rights. List/save
+  are explicitly held. No Firestore calls, business-record writes, workbook
+  permission changes, or added OAuth consent. Existing broker actions unchanged.
+- Actual editor self-test completed: source=sheets, adminReadWrite=3,
+  secretaryWrite=0, noFirestore=true. This is configured-role evidence,
+  not a live end-to-end secretary sign-in.
+- After deployment, the existing signed-in Web Administrator portal displayed
+  Operational (10/10 modules), full catalog access, and opened Events &
+  Volunteers with Ready / Google Sheets. Direct browser access to the Apps
+  Script endpoint returned a Google Drive error; the new authenticated status
+  RPC has not been independently exercised from the client. UI hook stays OFF.
+- 85/85 Node checks and 5/5 Python tests passed. Prior provider test results:
+  47/47 candidate, 39/39 released rules. Version 5 remains the exact broker
+  rollback. No additional production Firestore operations in this stage.
+- The existing private monitoring collector's actual execution log confirmed
+  HTTP 403 PERMISSION_DENIED: the quota API method requires billing enabled.
+  Do not enable billing. Its independent collection path is not operational;
+  measured storage and outbound remain unavailable. Keep the 90% policy and
+  Sheets authority until the gates can actually be proven.
+
+## Bike Nights — verified formula replacement rehearsal, Dec 25 evening
+
+The live Bike Night List-2026 workbook and its restricted pre-migration backup
+were reread. All populated cells and formulas on all three tabs still match:
+149 raw records, 298 raw formulas (Month/Day), 1,405 Club Scorecard formulas
+and 10 Dashboard formulas (1,713 formulas total). All 149 record fingerprints
+are unique, and all club/date pairs are unique. Workbook timezone is
+America/Los_Angeles; preserve its TODAY boundary, not the portal device's
+timezone.
+
+New uninstalled code `bike-night-views.mjs` derives all three legacy views
+solely from validated Bike Nights records. Tested against the present source
+rows without Firestore requests: exact displayed-value equality on all 13
+Dashboard rows, 21 populated Scorecard rows, and 150 raw rows including
+header. The actual workbook data was read for the test but is not included in
+the repository. Tested logic preserves the existing goal, suggested club
+selection, explicit exact club names (including current name variants),
+planned/visited flags, priority sort, date presentation, and first-match tie
+semantics. Equivalent server execution still needs integration and live
+acceptance.
+
+`bike-night-cutover.mjs` is an isolated draft contract for the immutable
+149-ID source order, exact typed row edits with current revision, conditional
+single-document writes and full readback. It covers visited/planned, club,
+time, location and date; Month/Day are computed/read-only. A date edit writes
+the ISO date and serial together. No generic create or delete path. New
+document creation/year rollover must be separately confirmed against existing
+workflows. Scoped dashboard and scorecard responses do not expose raw record
+metadata. Current unscoped direct-file readers remain read-only in the
+candidate until real role acceptance. The existing special president-direct
+route and scoped permissions are not broadened.
+
+These local contracts are not a deployed server executor and cannot perform
+a source switch. The private source order must be persisted/read back after
+reconciling actual current Firestore document IDs, and the source must be
+protected against direct writers. Server-side integration, scoped live rules,
+all-five quota gating, lock/checkpoint, real permissions and end-to-end
+source-rollback tests are still required. No Firestore operations were made
+by this rehearsal, no existing spreadsheet data or permissions changed.
+
+Events source recheck at the same stage: all three live source tabs exactly
+match the private backup; one event, zero assignments/checklist items and
+zero formulas in these tabs. The previously deployed status-only v6 broker
+remains staged in Sheets mode; no authenticated production cutover occurred.
+
+All 100 Node tests and 5 Python canary tests passed. The unified GitHub
+repository continued intermittent PR metadata visibility but file/tree and
+direct browser access returned 404; do not publish to the archived repo or
+blindly overwrite the unified branch. The actual operation relay remains
+below its daily 90% limits; storage/monthly transfer still lack measured
+evidence. Strict all-five cap remains in force.
+
+## Temporary owner approval — Dec 25 9:03:39 PM ET to Dec 26 9:03:39 PM ET
+
+The owner granted a single 24-hour exception for missing actual Firestore
+storage and outbound transfer observations. It is recorded and read back in
+the owner-only private journal, `Temporary Byte Exception!A1:F2`.
+Keep the raw byte fields unknown; daily operations remain capped at
+45,000 reads, 18,000 writes and 18,000 deletes, existing reservation limits
+and actual byte limits remain when measured, and billing stays disabled.
+The local server candidate validates the exact project, approval and
+timestamp window and automatically refuses new operations at/after
+2026-12-27T02:03:39Z unless strict measured gates pass. No caller override.
+
+The owner-only `Events Checkpoints` sheet is now initialized and header
+verified, with no checkpoint rows, no changed access, and no Firestore
+writes. 112 local tests (107 Node + 5 Python) passed. The exception does
+not bypass other operational release gates. Before permanent authority
+switch, ensure the source can continue safely after expiry: otherwise new
+operations may hold; no silent fallback to an obsolete spreadsheet.
+
+## Bike Nights candidate and hourly retry window — Dec 25 9 PM ET
+
+Prepared a local server coordinator, deterministic bundled view/edit helpers,
+protected reservation/checkpoint bindings, additive candidate rule fragment,
+client adapter, and disabled navigation wiring patch. The candidate shares one
+bounded query across all three permitted views (149 documents; reserve 153 reads
+in three pages). Existing raw edits use stable IDs and exact revisions; formula
+columns and create/delete remain forbidden. Private `Bike Nights Checkpoints`
+and `Bike Nights Source Order` journal tabs were created and their headers
+verified empty; access remains owner-only. The source order must be reconciled
+with actual Firestore document IDs before use. No Firestore calls or business
+records changed in these steps. 121 Node and 5 Python tests passed locally;
+provider rules, actual users, rollback, annual rollover, protected legacy
+writers, and post-exception quota continuity have not passed live acceptance.
+The disabled candidate UI patch must be rebased onto the actual unified branch;
+never overwrite ongoing unrelated updates. Permanent routing remains off.
+GitHub again returned 404 on draft PR #103. Hourly continuation is scheduled for
+24 runs, 10 PM Dec 25 through 9 PM Dec 26 Eastern; waiver ends 9:03:39 PM Dec 26.
+Prioritize completion of both Bike Nights and Events before additional modules.
