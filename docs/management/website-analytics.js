@@ -165,7 +165,7 @@
         .website-analytics .wa-heading-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
         .website-analytics .wa-cards{display:grid;gap:clamp(8px,1vw,12px);margin:12px 0 20px}
         .website-analytics [data-live-totals]{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
-        .website-analytics [data-totals]{grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr))}
+        .website-analytics [data-totals]{grid-template-columns:repeat(5,minmax(0,1fr))}
         .website-analytics .wa-gauge{container-type:inline-size;position:relative;min-width:0;aspect-ratio:1.3;isolation:isolate;color:#e9edf5;overflow:hidden;border-radius:48% 48% 16% 16% / 62% 62% 17% 17%;background:linear-gradient(180deg,#d6dce6 0,#777f8e 4%,#303641 9%,#818b99 12%,#1a1c22 19%,#06080b 73%,#2e1519 93%,#a83240 98%,#2d0d14);padding:5px;box-shadow:0 10px 22px #000a,0 3px 8px #ed1c3833;display:flex;align-items:center;justify-content:center}
         .website-analytics .wa-gauge-face{position:relative;width:100%;height:100%;border-radius:inherit;background:radial-gradient(ellipse at 50% 13%,#202c3a 0,transparent 57%),repeating-linear-gradient(135deg,#ffffff04 0 1px,transparent 1px 5px),#090c10;border:1px solid #444e60;box-shadow:inset 0 0 11px #000,inset 0 -2px #c62b3b;overflow:hidden}
         .website-analytics .wa-gauge-face>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -195,20 +195,23 @@
         .website-analytics td:not(:first-child),.website-analytics th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
         .website-analytics tbody tr:nth-child(odd){background:#ffffff05}.website-analytics thead{background:#131a22!important}
         .website-analytics .wa-path{font-size:.75rem;color:#aab9c9;display:block;overflow-wrap:anywhere}
+        @container(max-width:880px){.website-analytics [data-totals]{grid-template-columns:repeat(3,minmax(0,1fr))}}
         @container(max-width:740px){.website-analytics [data-live-totals]{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @container(max-width:530px){.website-analytics .wa-header-actions{width:100%;justify-content:space-between}.website-analytics .wa-header-actions .wa-info{margin-left:auto}.website-analytics [data-totals]{grid-template-columns:repeat(2,minmax(0,1fr))}.website-analytics .wa-report-grid{grid-template-columns:1fr}}
         @container(max-width:320px){.website-analytics .wa-header-actions{justify-content:flex-start}.website-analytics .wa-header-actions .wa-info{margin-left:auto}}
         @container(max-width:270px){.website-analytics [data-live-totals],.website-analytics [data-totals]{grid-template-columns:1fr}.website-analytics .wa-info-content{right:0;width:min(248px,80vw)}}
         /* Match the Firebase dashboard chrome only while Website Analytics is open. */
-        body.portal-authenticated:has(#detail.active .website-analytics),body.portal-authenticated:has(#detail.active .website-analytics) .main{background:#090c0f!important;color:#eef1f5}
-        body.portal-authenticated:has(#detail.active .website-analytics) .topbar{background:linear-gradient(150deg,#1d222a,#080a0d)!important;border-bottom-color:#e12a3d!important;box-shadow:0 2px 14px #a6192e55;color:#eef1f5}
-        body.portal-authenticated:has(#detail.active .website-analytics) .topbar .page-title{color:#eef2f6!important;text-shadow:0 2px 3px #000}
-        body.portal-authenticated:has(#detail.active .website-analytics) .topbar .page-title small{color:#c3cbd6!important}
-        body.portal-authenticated:has(#detail.active .website-analytics) .topbar #portalSearchInput{background:#141a22!important;border-color:#657386!important;color:#fff!important}
-        body.portal-authenticated:has(#detail.active .website-analytics) .topbar #portalSearchInput::placeholder{color:#aeb8c7}
-        body.portal-authenticated:has(#detail.active .website-analytics) .topbar .signout-btn,body.portal-authenticated:has(#detail.active .website-analytics) .topbar .menu-toggle{background:linear-gradient(#292f38,#11151a)!important;border:1px solid #525e6d!important;color:#f2f5f7!important}
+        body:has(#detail.active .website-analytics),body:has(#detail.active .website-analytics) .main{background:#090c0f!important;color:#eef1f5}
+        body:has(#detail.active .website-analytics) .topbar{background:linear-gradient(150deg,#1d222a,#080a0d)!important;border-bottom-color:#e12a3d!important;box-shadow:0 2px 14px #a6192e55;color:#eef1f5}
+        body:has(#detail.active .website-analytics) .topbar .page-title{color:#eef2f6!important;text-shadow:0 2px 3px #000}
+        body:has(#detail.active .website-analytics) .topbar .page-title small{color:#c3cbd6!important}
+        body:has(#detail.active .website-analytics) .topbar #portalSearchInput{background:#141a22!important;border-color:#657386!important;color:#fff!important}
+        body:has(#detail.active .website-analytics) .topbar #portalSearchInput::placeholder{color:#aeb8c7}
+        body:has(#detail.active .website-analytics) .topbar .signout-btn,body:has(#detail.active .website-analytics) .topbar .menu-toggle,body:has(#detail.active .website-analytics) .topbar .portal-browser-button,body:has(#detail.active .website-analytics) .topbar .mobile-page-refresh{background:linear-gradient(#292f38,#11151a)!important;border:1px solid #525e6d!important;color:#f2f5f7!important}
         #detail.active:has(.website-analytics) .detail-shell,#detail.active:has(.website-analytics) .detail-body{background:#090c0f!important;color:#eef1f5!important;border-color:#333c48!important}
+        body:has(#detail.active .website-analytics) .topbar .portal-account-email{background:#143723!important;border:1px solid #40805a!important;color:#b1f2c8!important}
         #detail.active:has(.website-analytics) .detail-head{display:none!important}
+        #adminCommandCenter:has(#adminCenterBody .website-analytics)>.ac-top{display:none!important}
       </style>
       <div class="wa-header"><div><h2>Website Analytics</h2><div class="wa-domain">Official public website · boneshakerssocialclub.org</div></div>
         <div class="wa-header-actions"><button type="button" data-refresh-live>↻ Refresh live</button><a class="wa-link" href="${analyticsUrl}" target="_blank" rel="noopener">Google Analytics ↗</a><details class="wa-info"><summary aria-label="Website Analytics information" title="Website Analytics information">ⓘ</summary><div class="wa-info-content"><p><strong>Public .org only.</strong> Google Analytics property 565139028 · stream 16625008881. The .com site and private member analytics are excluded. The Google Analytics link opens the full property.</p><p><strong>Live:</strong> Last 30 minutes; refreshes every minute while visible. Dial scales expand with activity and are not goals or limits. A dash means unavailable.</p><p><strong>History:</strong> Public .org analytics began December 25, 2026. Completed-day reports refresh every five minutes while visible; Google processing may lag. Only consenting visitors are measured; Google may withhold breakdowns for privacy. Distinct user counts across rows are not additive.</p></div></details></div>

@@ -11,7 +11,7 @@ const script=path.join(__dirname,'../docs/management/website-analytics.js');
    const page=await browser.newPage({viewport:{width,height:920},deviceScaleFactor:1});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    // Local, synthetic fixture: no Google account, credentials or production services.
-   await page.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui,sans-serif;background:#15171b}#detail{margin:12px}.detail-body{min-width:0}.task-grid{display:grid;grid-template-columns:minmax(0,1fr)}</style></head><body><main id="detail" class="active"><div class="detail-shell"><div class="detail-body"><div id="detailTasks" class="task-grid"></div></div></div></main></body></html>');
+   await page.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:16px system-ui,sans-serif;background:#15171b}#detail{margin:12px}.detail-body{min-width:0}.task-grid{display:grid;grid-template-columns:minmax(0,1fr)}</style></head><body class="bssc-home-refresh"><header class="topbar" style="background:white;height:40px"><button class="portal-browser-button" style="background:white">Back</button></header><main id="detail" class="active"><div class="detail-shell"><div class="detail-body"><div id="adminCommandCenter"><div class="ac-top"><h2>Website Analytics</h2></div><div id="adminCenterBody" class="task-grid"></div></div></div></div></main></body></html>');
    await page.evaluate(()=>{
     window.accessToken='synthetic-preview-token';
     const row=(d,m)=>({dimensionValues:d.map(value=>({value})),metricValues:m.map(value=>({value:String(value)}))});
@@ -22,9 +22,12 @@ const script=path.join(__dirname,'../docs/management/website-analytics.js');
     };
    });
    await page.addScriptTag({path:script});
-   await page.evaluate(()=>window.BSSCWebsiteAnalytics.render(document.querySelector('#detailTasks')));
+   await page.evaluate(()=>window.BSSCWebsiteAnalytics.render(document.querySelector('#adminCenterBody')));
    await page.locator('[data-history-status]').filter({hasText:'Processed activity loaded'}).waitFor();
    assert.equal(await page.locator('.wa-gauge').count(),4);
+   assert.equal(await page.locator('#adminCommandCenter>.ac-top').isVisible(),false);
+   const chrome=await page.evaluate(()=>({bar:getComputedStyle(document.querySelector('.topbar')).backgroundImage,button:getComputedStyle(document.querySelector('.portal-browser-button')).backgroundImage}));
+   assert.match(chrome.bar,/linear-gradient/);assert.match(chrome.button,/linear-gradient/);
    assert.deepEqual(await page.locator('.wa-gauge-value strong').allTextContents(),['3','12','15','0']);
    assert.equal(await page.locator('.wa-card').count(),9);
    assert.equal(await page.locator('[data-totals] .wa-card strong').first().textContent(),'142');
