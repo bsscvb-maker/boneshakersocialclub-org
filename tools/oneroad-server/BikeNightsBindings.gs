@@ -16,6 +16,7 @@ function orBikeBindings_(brokerIdentity){
   if(payload!==undefined){opt.contentType='application/json';opt.payload=JSON.stringify(payload);}
   const response=UrlFetchApp.fetch(url,opt),code=response.getResponseCode();
   if(missingOk&&code===404)return null;
+   if(code===429)throw Error('Firebase free-plan limit or rate limit reached. Try later; no automatic retry.');
   orBikeRequire_(code>=200&&code<300,'HOLD: provider request failed; do not retry.');
   try{return JSON.parse(response.getContentText());}catch(e){throw Error('HOLD: invalid provider receipt.');}
  }
@@ -35,28 +36,22 @@ function orBikeBindings_(brokerIdentity){
   if(mode!=='firestore')return {mode};
   let flags;try{flags=JSON.parse(cfg('VERIFIED_GATES')||'{}')}catch(e){return {mode:'hold'};}
   if(!OR_BIKE_GATES.every(k=>flags[k]===true))return {mode:'hold'};
-  const bill=raw('https://cloudbilling.googleapis.com/v1/projects/bssc-members-portal/billingInfo',ScriptApp.getOAuthToken());
-  return {mode,...Object.fromEntries(OR_BIKE_GATES.map(k=>[k,true])),billingDisabled:bill.billingEnabled===false};
- }
- function readLedger(){
-  const tab=ss().getSheetByName('Ledger'),last=tab?.getLastRow();
-  orBikeRequire_(tab&&last>=5&&last<10005,'Private reservation ledger unavailable.');
-  return {tab,last,rows:oneRoadRead_(ss(),'Ledger',last-4,ONEROAD_READONLY.ledger,5,2)};
+  // Spark plan independently confirmed in the Firebase console by the owner.
+  // No live Cloud Billing/Monitoring API permission or artificial daily cap
+  // is required. This private policy marker is not an observation of usage.
+  return {mode,...Object.fromEntries(OR_BIKE_GATES.map(k=>[k,true])),sparkPlanConfirmed:props.getProperty('ONEROAD_PLAN_POLICY')==='spark-only-20261226'};
  }
  function reserve(bound){
-  const list=ONEROAD_READONLY.metrics.map(k=>bound[k]),at=Date.now(),day=oneRoadDay_(at),{tab,last,rows}=readLedger();
-  const evaluate=(ledger,now,planned)=>oneRoadEvaluate_(oneRoadRead_(ss(),'Firebase Usage Relay',2,ONEROAD_READONLY.relay),oneRoadRead_(ss(),'Verified Usage Snapshots',3,ONEROAD_READONLY.manual),ledger,now,planned,oneRoadReadByteException_(ss()));
-  orBikeRequire_(evaluate(rows,at,list).quotaExecutionReady,'HOLD: required quota evidence or reservation headroom unavailable.');
-  const row=['bike-server-'+Utilities.getUuid(),new Date(at).toISOString(),'migration',...list,'reserved'];
-  tab.getRange(last+1,2,1,3).setNumberFormat('@');
-  tab.getRange(last+1,2,1,row.length).setValues([row]);SpreadsheetApp.flush();
-  const verified=readLedger(),found=verified.rows.filter(r=>r[0]===row[0]),now=Date.now(),after=evaluate(verified.rows,now,[0,0,0,0,0]);
-  orBikeRequire_(found.length===1&&JSON.stringify(found[0])===JSON.stringify(row)&&oneRoadDay_(now)===day&&after.quotaExecutionReady,'HOLD: reservation readback or quota evidence changed.');
-  reservation={day,until:after.exceptionExpiresAt===null?null:Date.parse(after.exceptionExpiresAt)};committedId=null;
+  // Bound a single internal request, not overall daily/monthly quota. Spark
+  // enforces its own limits; provider errors stop visibly, without retries.
+  const list=['reads','writes','deletes','storage','egress'].map(k=>bound[k]);
+  orBikeRequire_(list.every(n=>Number.isSafeInteger(n)&&n>=0)&&list[0]<=52&&list[1]<=1&&list[2]===0&&list[3]<=65536&&list[4]<=1048576,'Invalid bounded provider operation.');
+  reservation={reads:list[0],writes:list[1]};
+  committedId=null;
  }
- function assertReservedTime(){
-  const now=Date.now();
-  orBikeRequire_(reservation&&oneRoadDay_(now)===reservation.day&&(reservation.until===null||now<reservation.until),'HOLD: reservation window expired.');
+ function consume(reads,writes=0){
+  orBikeRequire_(reservation&&reservation.reads>=reads&&reservation.writes>=writes,'HOLD: bounded operation exhausted.');
+  reservation.reads-=reads;reservation.writes-=writes;
  }
  function sourceOrder(){
   const tab=ss().getSheetByName('Bike Nights Source Order');
@@ -104,7 +99,7 @@ function orBikeBindings_(brokerIdentity){
   checkpointExists:id=>cpRows().byId.has(id),
   reserve,
   query:(cursor,limit)=>{
-   assertReservedTime();
+   consume(limit+1);
    const q={from:[{collectionId:'bikeNights'}],orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit};
    if(cursor)q.startAt={values:[{referenceValue:OR_BIKE_ROOT+cursor}],before:false};
    const result=raw(firestore+':runQuery',firebase(),'post',{structuredQuery:q});
@@ -112,12 +107,11 @@ function orBikeBindings_(brokerIdentity){
    return result.filter(x=>x.document).map(x=>x.document);
   },
   get:id=>{
-   // At expiry finish only the one already reserved post-commit readback.
-   if(committedId===null)assertReservedTime();else orBikeRequire_(id===committedId,'HOLD: only committed document readback allowed.');
+   consume(1);if(committedId!==null)orBikeRequire_(id===committedId,'HOLD: only committed document readback allowed.');
    return raw('https://firestore.googleapis.com/v1/'+OR_BIKE_ROOT+id,firebase(),'get',undefined,true);
   },
   commit:write=>{
-   assertReservedTime();orBikeRequire_(committedId===null&&typeof write?.update?.name==='string'&&write.update.name.startsWith(OR_BIKE_ROOT),'HOLD: invalid commit identity.');
+   consume(0,1);orBikeRequire_(committedId===null&&typeof write?.update?.name==='string'&&write.update.name.startsWith(OR_BIKE_ROOT),'HOLD: invalid commit identity.');
    const id=write.update.name.slice(OR_BIKE_ROOT.length);orBikeRequire_(orBikeId_(id),'HOLD: invalid commit target.');committedId=id;
    return raw(firestore+':commit',firebase(),'post',{writes:[write]});
   },

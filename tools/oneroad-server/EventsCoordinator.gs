@@ -87,7 +87,7 @@ const orEvtFields_=record=>Object.fromEntries(Object.entries(record).map(([k,v])
 function orEvtRow_(kind,r){return orEvtSpec_(kind).fields.map(k=>r[k]);}
 function orEvtRows_(kind,docs){return docs.map(d=>({id:d.id,revision:d.revision,values:orEvtRow_(kind,d.record)}));}
 function orEvtConfigured_(s){
- return s&&s.mode==='firestore'&&s.scopeRulesVerified===true&&s.childNamesVerified===true&&s.legacyWritesFrozen===true&&s.dependenciesVerified===true&&s.reconciled===true&&s.roleTestsVerified===true&&s.durableServerOnly===true&&s.billingDisabled===true;
+ return s&&s.mode==='firestore'&&s.scopeRulesVerified===true&&s.childNamesVerified===true&&s.legacyWritesFrozen===true&&s.dependenciesVerified===true&&s.reconciled===true&&s.roleTestsVerified===true&&s.durableServerOnly===true&&s.sparkPlanConfirmed===true;
 }
 /** Trusted dependencies implement one exclusive server lock, actual quota
  * reserve+readback, exact Firestore queries, and durable checkpoint storage.

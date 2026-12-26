@@ -11,7 +11,7 @@ function fixture(options={}){
  const day=pacific(clock);
  const now=nowAtStart;
  const keys=['scopeRulesVerified','childNamesVerified','legacyWritesFrozen','dependenciesVerified','reconciled','roleTestsVerified','durableServerOnly'];
- const props={ONEROAD_PRIVATE_JOURNAL_ID:journalId,ONEROAD_EVENTS_MODE:'firestore',ONEROAD_EVENTS_VERIFIED_GATES:JSON.stringify(Object.fromEntries(keys.map(k=>[k,true]))),ONEROAD_EVENTS_SOURCE_BOOK:bookId,ONEROAD_EVENTS_SECRETARY_EMAIL:'secretary@example.test',ONEROAD_EVENTS_API_KEY:'synthetic-key',ONEROAD_EVENTS_SERVICE_EMAIL:'scoped@example.test',ONEROAD_EVENTS_SERVICE_PASSWORD:'synthetic-password',ONEROAD_EVENTS_SERVICE_UID:'scope-uid',...options.props};
+ const props={ONEROAD_PLAN_POLICY:options.billing?"not-spark":"spark-only-20261226",ONEROAD_PRIVATE_JOURNAL_ID:journalId,ONEROAD_EVENTS_MODE:'firestore',ONEROAD_EVENTS_VERIFIED_GATES:JSON.stringify(Object.fromEntries(keys.map(k=>[k,true]))),ONEROAD_EVENTS_SOURCE_BOOK:bookId,ONEROAD_EVENTS_SECRETARY_EMAIL:'secretary@example.test',ONEROAD_EVENTS_API_KEY:'synthetic-key',ONEROAD_EVENTS_SERVICE_EMAIL:'scoped@example.test',ONEROAD_EVENTS_SERVICE_PASSWORD:'synthetic-password',ONEROAD_EVENTS_SERVICE_UID:'scope-uid',...options.props};
  const rows={
  'Firebase Usage Relay':[['schema','source','project','quota_day','checked_at','through_at','reads','writes','deletes','storage_bytes','egress_bytes','reads_latest','writes_latest','deletes_latest','storage_latest'],['oneroad-relay-v1','cloud-monitoring','bssc-members-portal',day,iso(now-1000),iso(now-300000),100,100,1,1024,'',iso(now-300000),iso(now-300000),iso(now-300000),iso(now-300000)]],
  'Verified Usage Snapshots':[['metric','bytes','observed_at_utc','recorded_at_utc','source','evidence_reference'],['storage','','','','',''],['egress',2048,iso(now-1000),iso(now-500),'Firebase console','synthetic evidence']],
@@ -31,10 +31,10 @@ function fixture(options={}){
  DriveApp:{getFileById:v=>{assert.equal(v,bookId);return {getAccess:()=>options.access??'EDIT',getOwner:()=>({getEmail:()=>''})}}},
  SpreadsheetApp:{openById:v=>{assert.equal(v,journalId);return {getName:()=> 'BSSC OneRoad synthetic',getSheetByName:sheet}},flush:()=>assert(locked)},
  UrlFetchApp:{fetch:(url,opt)=>{
-   if(url.includes('cloudbilling.googleapis.com')){assert.equal(opt.headers.Authorization,'Bearer synthetic-google-token');return response(200,{billingEnabled:options.billing??false})}
+   if(url.includes('cloudbilling.googleapis.com')||url.includes('monitoring.googleapis.com'))throw Error('No quota/billing API access expected');
    if(url.includes('identitytoolkit.googleapis.com')){assert(locked);log.push(['auth']);assert.equal(JSON.parse(opt.payload).password,'synthetic-password');return response(200,{localId:options.uid??'scope-uid',email:'scoped@example.test',idToken:token});}
-   assert(locked);assert.equal(opt.headers.Authorization,'Bearer '+token);assert(!url.includes('google-token'));assert(rows.Ledger.length>1);
-   if(url.endsWith(':runQuery')){log.push(['query']);return response(200,[{document:db}])}
+   assert(locked);assert.equal(opt.headers.Authorization,'Bearer '+token);assert(!url.includes('google-token'));assert.equal(rows.Ledger.length,1);
+   if(url.endsWith(':runQuery')){log.push(['query']);return options.quotaReject?response(429,{}):response(200,[{document:db}])}
    if(url.endsWith(':commit')){assert.equal(rows['Events Checkpoints'].at(-1)[1],'prepared');const w=JSON.parse(opt.payload).writes[0];assert.equal(w.currentDocument.updateTime,db.updateTime);db={...w.update,updateTime:newRev};log.push(['commit']);if(options.expireAfterCommit)clock=Date.parse('2026-12-27T02:03:39Z');if(options.lost)return response(500,{});return response(200,{writeResults:[{updateTime:newRev}]})}
    log.push(['get']);return response(200,db);
  }}
@@ -47,20 +47,20 @@ function fixture(options={}){
  const call=req=>{if(req)c.request=req;return JSON.parse(JSON.stringify(vm.runInContext('orEvtCoordinator_(orEvtBindings_(syntheticIdentity)).handle(request,verifiedEmail)',c)))};
  return {call,log,rows};
 }
-test('binding uses actual private B5:J ledger and separate verified checkpoint before scoped token commit',()=>{
+test('Spark-only binding uses scoped auth and exact durable checkpoint without aggregate reservation gate',()=>{
  const f=fixture();const result=f.call();assert.equal(result.record.values[5],'Scheduled');
- assert.deepEqual(f.log.map(x=>x.join(':')),['sheet-write:Ledger','auth','get','sheet-write:Events Checkpoints','commit','get','sheet-write:Events Checkpoints']);
- assert.equal(f.rows.Ledger[1][2],'migration');assert.deepEqual(Array.from(f.rows.Ledger[1].slice(3,8)),[4,1,0,65536,1048576]);assert.equal(f.rows['Events Checkpoints'][2][1],'verified');
+ assert.deepEqual(f.log.map(x=>x.join(':')),['auth','get','sheet-write:Events Checkpoints','commit','get','sheet-write:Events Checkpoints']);
+ assert.equal(f.rows.Ledger.length,1);assert.equal(f.rows['Events Checkpoints'][2][1],'verified');
 });
-test('binding with unavailable actual transfer or storage refuses any reservation or provider operation',()=>{
- const f=fixture({mutate:r=>{r['Verified Usage Snapshots'][2]=['egress'];r['Firebase Usage Relay'][1][9]='';}});
- assert.throws(()=>f.call(),/all five fresh quota/);assert.deepEqual(f.log,[]);assert.equal(f.rows.Ledger.length,1);
+test('missing actual metrics and even absent relay/ledger do not hold Spark-only operations',()=>{
+ const f=fixture({mutate:r=>{delete r['Verified Usage Snapshots'];delete r['Firebase Usage Relay'];}});
+ assert.equal(f.call().source,'firestore');assert.equal(f.rows.Ledger.length,1);
 });
 test('billing on, missing release gates or wrong service UID fail closed',()=>{
  for(const opt of [{billing:true},{props:{ONEROAD_EVENTS_VERIFIED_GATES:'{}'}}]){
   const f=fixture(opt);assert.throws(()=>f.call(),/not ready/);assert.deepEqual(f.log,[]);
  }
- const g=fixture({uid:'wrong'});assert.throws(()=>g.call(),/Scoped service identity mismatch/);assert.deepEqual(g.log.map(x=>x[0]),['sheet-write','auth']);
+ const g=fixture({uid:'wrong'});assert.throws(()=>g.call(),/Scoped service identity mismatch/);assert.deepEqual(g.log.map(x=>x[0]),['auth']);
 });
 test('unresolved durable checkpoint holds next execution after lost receipt',()=>{
  const f=fixture({lost:true});assert.throws(()=>f.call(),/provider request failed/);assert.equal(f.rows['Events Checkpoints'].at(-1)[1],'prepared');
@@ -69,33 +69,15 @@ test('unresolved durable checkpoint holds next execution after lost receipt',()=
 test('read-only current workbook role blocks mutation; no provider operations',()=>{
  const f=fixture({access:'VIEW'});assert.throws(()=>f.call(),/operation denied/);assert.deepEqual(f.log,[]);
 });
-test('dynamic planned reservation enforces the actual cap for a full page before any query',()=>{
- const f=fixture({mutate:r=>{r['Firebase Usage Relay'][1][6]=44980}});
- assert.throws(()=>f.call({action:'portalEventsList',kind:'events'}),/all five fresh quota/);assert.deepEqual(f.log,[]);
+test('former 90% threshold has no operational gate; provider 429 is visible and never retried',()=>{
+ const f=fixture({mutate:r=>{r['Firebase Usage Relay'][1][6]=45000}});
+ assert.equal(f.call({action:'portalEventsList',kind:'events'}).source,'firestore');
+ const q=fixture({quotaReject:true});assert.throws(()=>q.call({action:'portalEventsList',kind:'events'}),/free-plan limit/);
+ assert.equal(q.log.filter(x=>x[0]==='query').length,1);
 });
-
-const activeStart=Date.parse('2026-12-26T02:03:39Z'),activeEnd=activeStart+86400000;
-function temporaryByteApproval(r){
- r['Firebase Usage Relay'][1][9]='';r['Verified Usage Snapshots'][2]=['egress'];
- r['Temporary Byte Exception']=[
- ['Exception ID','Project','Starts UTC','Expires UTC','Scope','Approval'],
- ['oneroad-byte-exception-20261225','bssc-members-portal','2026-12-26T02:03:39Z','2026-12-27T02:03:39Z','missing-storage-and-egress-only','Owner authorized 24 hours; Spark and 90% daily operation caps unchanged']];
-}
-test('approved active byte-only exception permits bounded reservation while retaining actual operation cap',()=>{
- const f=fixture({clock:activeStart+1000,mutate:temporaryByteApproval});
- assert.equal(f.call().source,'firestore');assert.deepEqual(Array.from(f.rows.Ledger[1].slice(3,8)),[4,1,0,65536,1048576]);
- const higher=fixture({clock:activeStart+1000,mutate:r=>{temporaryByteApproval(r);r['Firebase Usage Relay'][1][7]=18000;}});
- assert.throws(()=>higher.call(),/reservation headroom/);assert.deepEqual(higher.log,[]);
-});
-test('expired exception blocks all provider operations and reservations',()=>{
- const f=fixture({clock:activeEnd,mutate:temporaryByteApproval});
- assert.throws(()=>f.call(),/reservation headroom/);assert.deepEqual(f.log,[]);
-});
-test('exception expiry between prepare and commit refuses new provider mutation',()=>{
- const f=fixture({clock:activeEnd-1000,mutate:temporaryByteApproval,expireBeforeCommit:true});
- assert.throws(()=>f.call(),/window expired/);assert(!f.log.some(x=>x[0]==='commit'));assert.equal(f.rows['Events Checkpoints'].at(-1)[1],'prepared');
-});
-test('already-reserved commit verification can safely complete across expiry',()=>{
- const f=fixture({clock:activeEnd-1000,mutate:temporaryByteApproval,expireAfterCommit:true});
- assert.equal(f.call().source,'firestore');assert.equal(f.rows['Events Checkpoints'].at(-1)[1],'verified');
+test('operation and verification proceed after obsolete byte-exception expiry',()=>{
+ const end=Date.parse('2026-12-27T02:03:39Z');
+ for(const o of [{clock:end},{clock:end-1,expireBeforeCommit:true},{clock:end-1,expireAfterCommit:true}]){
+  const f=fixture(o);assert.equal(f.call().source,'firestore');assert.equal(f.rows['Events Checkpoints'].at(-1)[1],'verified');
+ }
 });

@@ -5,7 +5,7 @@ const api=vm.runInContext('({orEvtCoordinator_,orEvtRights_,orEvtName_,orEvtFiel
 const clone=x=>JSON.parse(JSON.stringify(x)),time='2026-12-26T01:24:00.000Z',rev='2026-12-26T01:23:00Z',newRev='2026-12-26T01:24:01Z';
 const parentId='event-001',uuid='12c76f60-35b1-4d5a-8b79-9d4576bbb5ab',reqId='2c6a118b-95d3-4a2d-8e59-53ed68a36cbf';
 const admin={email:'admin@example.test',isAdmin:true,permissions:{}},secretary={email:'secretary@example.test',isAdmin:false,permissions:{volunteers:'write','volunteers/events':'write','volunteers/volunteer-assignments':'read'}};
-const valid={mode:'firestore',scopeRulesVerified:true,childNamesVerified:true,legacyWritesFrozen:true,dependenciesVerified:true,reconciled:true,roleTestsVerified:true,durableServerOnly:true,billingDisabled:true};
+const valid={mode:'firestore',scopeRulesVerified:true,childNamesVerified:true,legacyWritesFrozen:true,dependenciesVerified:true,reconciled:true,roleTestsVerified:true,durableServerOnly:true,sparkPlanConfirmed:true};
 const old={eventId:parentId,event:'Synthetic event',date:'2026-12-31',location:'Venue',lead:'',status:'Planning',notes:'',updatedAt:'2026-12-25',schemaVersion:1};
 const doc=(kind,r,revision)=>({name:api.orEvtName_(kind,r[api.OR_EVENTS[kind].fields[0]]),fields:clone(api.orEvtFields_(r)),updateTime:revision});
 function fixture(opts={}){
@@ -26,7 +26,7 @@ function fixture(opts={}){
 const list=kind=>({action:'portalEventsList',kind}),save=(changes={})=>({action:'portalEventsSave',kind:'events',id:parentId,requestId:reqId,expectedRevision:rev,values:['Synthetic event','2026-12-31','Venue','','Scheduled',''],...changes});
 test('server authority defaults to explicitly configured mode; no fallback or client mode override',()=>{
  const f=fixture({state:{mode:'sheets'}});assert.equal(f.call({action:'portalEventsStatus',mode:'firestore'}).source,'sheets');assert.throws(()=>f.call(list('events')),/not ready/);assert.deepEqual(f.audit,[]);
- const g=fixture({state:{...valid,billingDisabled:false}});assert.throws(()=>g.call(save()),/not ready/);assert.deepEqual(g.audit,[]);
+ const g=fixture({state:{...valid,sparkPlanConfirmed:false}});assert.throws(()=>g.call(save()),/not ready/);assert.deepEqual(g.audit,[]);
 });
 test('missing or changed identity, missing workbook grant and unknown section denied',()=>{
  assert.throws(()=>fixture().call(list('events'),'imposter@example.test'),/identity mismatch/);

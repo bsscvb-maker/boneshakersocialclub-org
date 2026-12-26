@@ -16,6 +16,7 @@ function orEvtBindings_(brokerIdentity){
    if(payload!==undefined){opts.contentType='application/json';opts.payload=JSON.stringify(payload);}
    const res=UrlFetchApp.fetch(url,opts),code=res.getResponseCode();
    if(missingOk&&code===404)return null;
+   if(code===429)throw Error('Firebase free-plan limit or rate limit reached. Try later; no automatic retry.');
    orEvtRequire_(code>=200&&code<300,'HOLD: provider request failed; do not retry automatically.');
    try{return JSON.parse(res.getContentText());}catch(e){orEvtFail_('HOLD: invalid provider receipt.');}
  };
@@ -37,36 +38,22 @@ function orEvtBindings_(brokerIdentity){
    if(mode!=='firestore')return {mode};
    let flags;try{flags=JSON.parse(cfg('VERIFIED_GATES')||'{}')}catch(e){return {mode:'hold'};}
    if(!OR_EVT_BINDING_KEYS.every(k=>flags[k]===true))return {mode:'hold'};
-   // Independently confirm billing disabled each execution; missing permission
-   // or unavailable provider info is a hold, never an inferred Spark state.
-   const billing=raw('https://cloudbilling.googleapis.com/v1/projects/bssc-members-portal/billingInfo',ScriptApp.getOAuthToken());
-   return {mode,...Object.fromEntries(OR_EVT_BINDING_KEYS.map(k=>[k,true])),billingDisabled:billing.billingEnabled===false};
- }
- function readLedger(){
-   const tab=ss().getSheetByName('Ledger'),last=tab?.getLastRow();
-   orEvtRequire_(tab&&last>=5&&last<10005,'Private reservation journal unavailable.');
-   return {tab,last,rows:oneRoadRead_(ss(),'Ledger',last-4,ONEROAD_READONLY.ledger,5,2)};
+  // Spark plan independently confirmed in the Firebase console by the owner.
+  // No live Cloud Billing/Monitoring API permission or artificial daily cap
+  // is required. This private policy marker is not an observation of usage.
+  return {mode,...Object.fromEntries(OR_EVT_BINDING_KEYS.map(k=>[k,true])),sparkPlanConfirmed:props.getProperty('ONEROAD_PLAN_POLICY')==='spark-only-20261226'};
  }
  function reserve(bound){
-   const list=ONEROAD_READONLY.metrics.map(k=>bound[k]),at=Date.now(),day=oneRoadDay_(at);
-   const {tab,last,rows}=readLedger();
-   const evalQuota=(ledger,now,planned)=>oneRoadEvaluate_(oneRoadRead_(ss(),'Firebase Usage Relay',2,ONEROAD_READONLY.relay),oneRoadRead_(ss(),'Verified Usage Snapshots',3,ONEROAD_READONLY.manual),ledger,now,planned,oneRoadReadByteException_(ss()));
-   const pre=evalQuota(rows,at,list);
-   orEvtRequire_(pre.quotaExecutionReady,'HOLD: all five fresh quota metrics or exact active byte-only exception, plus reservation headroom required.');
-   const row=['events-server-'+Utilities.getUuid(),new Date(at).toISOString(),'migration',...list,'reserved'];
-   // Append at actual B5:J ledger coordinates. Do not touch other tabs/cells.
-   tab.getRange(last+1,2,1,3).setNumberFormat('@');
-   tab.getRange(last+1,2,1,row.length).setValues([row]);SpreadsheetApp.flush();
-   const verified=readLedger(),found=verified.rows.filter(r=>r[0]===row[0]);
-   orEvtRequire_(found.length===1&&JSON.stringify(found[0])===JSON.stringify(row),'HOLD: reservation not verified.');
-   const next=Date.now(),post=evalQuota(verified.rows,next,[0,0,0,0,0]);
-   orEvtRequire_(oneRoadDay_(next)===day&&post.quotaExecutionReady,'HOLD: quota evidence changed after reservation.');
-   reservation={day,until:post.exceptionExpiresAt===null?null:Date.parse(post.exceptionExpiresAt)};
-   commitStarted=false;
+  // Bound a single internal request, not overall daily/monthly quota. Spark
+  // enforces its own limits; provider errors stop visibly, without retries.
+  const list=['reads','writes','deletes','storage','egress'].map(k=>bound[k]);
+  orEvtRequire_(list.every(n=>Number.isSafeInteger(n)&&n>=0)&&list[0]<=52&&list[1]<=1&&list[2]===0&&list[3]<=65536&&list[4]<=1048576,'Invalid bounded provider operation.');
+  reservation={reads:list[0],writes:list[1]};
+  commitStarted=false;
  }
- function assertReservedTime(){
-   const now=Date.now();
-   orEvtRequire_(reservation&&oneRoadDay_(now)===reservation.day&&(reservation.until===null||now<reservation.until),'HOLD: reservation window expired; no new provider operation.');
+ function consume(reads,writes=0){
+  orEvtRequire_(reservation&&reservation.reads>=reads&&reservation.writes>=writes,'HOLD: bounded operation exhausted.');
+  reservation.reads-=reads;reservation.writes-=writes;
  }
  function cpRows(){
    const tab=ss().getSheetByName('Events Checkpoints'),last=tab?.getLastRow();
@@ -115,7 +102,7 @@ function orEvtBindings_(brokerIdentity){
    checkpointExists:id=>cpRows().byId.has(id),
    reserve,
    query:(kind,cursor,limit)=>{
-     assertReservedTime();
+     consume(limit+1);
      const q={from:[{collectionId:orEvtSpec_(kind).collection}],orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit};
      if(cursor)q.startAt={values:[{referenceValue:orEvtName_(kind,cursor)}],before:false};
      const result=raw(firestore+':runQuery',firebase(),'post',{structuredQuery:q});
@@ -123,12 +110,10 @@ function orEvtBindings_(brokerIdentity){
      return result.filter(r=>r.document).map(r=>r.document);
    },
    get:(kind,id)=>{
-     // Post-commit verification may finish a previously reserved request
-     // even if expiry occurs in flight; it cannot begin another mutation.
-     if(!commitStarted)assertReservedTime();
+     consume(1);
      return raw('https://firestore.googleapis.com/v1/'+orEvtName_(kind,id),firebase(),'get',undefined,true);
    },
-   commit:write=>{assertReservedTime();commitStarted=true;return raw(firestore+':commit',firebase(),'post',{writes:[write]});},
+   commit:write=>{consume(0,1);orEvtRequire_(!commitStarted,"HOLD: duplicate commit.");commitStarted=true;return raw(firestore+':commit',firebase(),'post',{writes:[write]});},
    prepare:cp=>appendCheckpoint([cp.requestId,'prepared',new Date().toISOString(),cp.kind,cp.id,cp.actor,JSON.stringify(cp.previous),JSON.stringify(cp.after),'']),
    complete:(id,rev)=>{const cp=cpRows().byId.get(id);orEvtRequire_(cp?.stage==='prepared','HOLD: prepared checkpoint missing.');appendCheckpoint([id,'verified',new Date().toISOString(),cp.kind,cp.doc,cp.actor,'','',rev]);}
  };

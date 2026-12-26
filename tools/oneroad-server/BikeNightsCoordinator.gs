@@ -9,7 +9,7 @@ const orBikeRequire_=(ok,m)=>{if(!ok)throw Error(m)};
 const orBikeId_=s=>typeof s==='string'&&/^bn_[0-9a-f]{32}$/.test(s);
 const orBikeUuid_=s=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(s);
 const orBikeRevision_=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(s)&&Number.isFinite(Date.parse(s));
-function orBikeConfigured_(s){return s&&s.mode==='firestore'&&s.billingDisabled===true&&OR_BIKE_GATES.every(k=>s[k]===true)}
+function orBikeConfigured_(s){return s&&s.mode==='firestore'&&s.sparkPlanConfirmed===true&&OR_BIKE_GATES.every(k=>s[k]===true)}
 function orBikeDecode_(raw,expectedId=null){
  orBikeRequire_(raw&&typeof raw.name==='string'&&raw.name.startsWith(OR_BIKE_ROOT)&&orBikeRevision_(raw.updateTime)&&raw.fields&&Object.keys(raw.fields).length===8,'Invalid Bike Nights provider response.');
  const id=raw.name.slice(OR_BIKE_ROOT.length);orBikeRequire_(orBikeId_(id)&&(!expectedId||expectedId===id),'Wrong Bike Nights document ID.');
