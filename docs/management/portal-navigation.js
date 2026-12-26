@@ -633,6 +633,35 @@
   };
   // Production broker determines authority; never fall back after Firestore activation.
   const eventsBrokerReady = true;
+  // Report the authenticated broker authority, not a protected legacy backup.
+  // The monitor checks status only; repeating full 149-row reads would waste Spark quota.
+  const operationalSources=window.BSSCOperationalSources=Object.create(null);
+  function recordOperationalSource(key,source){
+    operationalSources[key]=source;
+    renderModuleLoading();
+  }
+  window.BSSCOperationalSourceHealth=async function(key){
+    const events=key==='volunteers';
+    if(!events&&key!=='bikenights')throw Error('Unknown operational module');
+    const rights=events?['events','assignments','checklist']:['dashboard','scorecard','raw'];
+    try{
+      const status=await request(events?'portalEventsStatus':'portalBikeCutoverStatus');
+      if(!['firestore','sheets'].includes(status.source)||
+         !rights.every(k=>typeof status.rights?.[k]?.read==='boolean'&&typeof status.rights[k].write==='boolean')||
+         !rights.some(k=>status.rights[k].read))throw Error('Operational source is not available');
+      if(status.source==='sheets'){
+        // The broker explicitly authorized rollback; never use this path on failure.
+        if(events){
+          for(const tab of eventTabNames){
+            const rows=await baseEventsRead("'"+tab+"'!A1:"+columnNumberToLetters(clubSchemas[tab].length)+"1",MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false);
+            if(JSON.stringify(rows[0])!==JSON.stringify(clubSchemas[tab]))throw Error('Unexpected rollback columns in '+tab);
+          }
+        }else await baseEventsRead("'Dashboard'!A1:A1",BIKE_NIGHTS_SPREADSHEET_ID,'FORMATTED_VALUE',false);
+      }
+      recordOperationalSource(key,status.source);
+      return status.source;
+    }catch(error){recordOperationalSource(key,'unavailable');throw error;}
+  };
   const baseEventsRead = getSheetValues, baseEventsBatch = getSheetRanges, baseEventsWrite = writePortalSheetRequest;
   const eventTabNames = ['Club Events','Volunteer Assignments','Event Checklist'];
   const eventRange = range => typeof range === 'string' && eventTabNames.some(tab => range.startsWith("'"+tab+"'!") || range.startsWith(tab+'!'));
@@ -642,28 +671,43 @@
       return u.origin==='https://sheets.googleapis.com' && u.pathname.startsWith('/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID+'/values/') && eventRange(decodeURIComponent(u.pathname.split('/values/')[1]));
     } catch { return false; }
   };
-  let eventsWiringToken=null,eventsWiringPromise=null;
+  let eventsWiringToken=null,eventsWiringPromise=null,eventsAuthority=null;
   function getEventsWiring() {
     const token=accessToken;
     if(!token) return Promise.reject(Error('Sign in to the BSSC portal.'));
-    if(eventsWiringToken!==token){eventsWiringPromise=null;eventsWiringToken=token;}
+    if(eventsWiringToken!==token){eventsWiringPromise=null;eventsWiringToken=token;eventsAuthority=null;delete operationalSources.volunteers;}
     if(!eventsWiringPromise) eventsWiringPromise=import('./events-cutover-wiring.mjs?v=20261226-spark').then(({createEventsCutoverWiring})=>{
       if(accessToken!==token) throw Error('Your sign-in changed. Try again.');
       return createEventsCutoverWiring({
-        book:MEMBERSHIP_SPREADSHEET_ID,request,legacyRead:baseEventsRead,
+        book:MEMBERSHIP_SPREADSHEET_ID,request:async(action,data)=>{
+          const result=await request(action,data);
+          if(action==='portalEventsStatus')eventsAuthority=result.source;
+          return result;
+        },legacyRead:baseEventsRead,
         legacyBatch:baseEventsBatch,legacyWrite:baseEventsWrite,
         audit:(action,location,itemCount)=>{portalSearchCache=null;portalSearchCacheAt=0;recordPortalAudit(action,location,itemCount);}
       });
     });
     return eventsWiringPromise;
   }
+  async function trackEventsRead(run){
+    const finish=beginModuleRequest('volunteers');
+    let failed=true;
+    try{
+      const data=await run();
+      if(!['firestore','sheets'].includes(eventsAuthority))throw Error('Events authority unavailable');
+      recordOperationalSource('volunteers',eventsAuthority);
+      failed=false;return data;
+    }catch(error){recordOperationalSource('volunteers','unavailable');throw error;}
+    finally{finish(failed);}
+  }
   getSheetValues = async function(range,spreadsheetId,...options) {
     if(!eventsBrokerReady || spreadsheetId!==MEMBERSHIP_SPREADSHEET_ID || !eventRange(range)) return baseEventsRead(range,spreadsheetId,...options);
-    return (await getEventsWiring()).read(range,spreadsheetId,...options);
+    return trackEventsRead(async()=>(await getEventsWiring()).read(range,spreadsheetId,...options));
   };
   getSheetRanges = async function(ranges,spreadsheetId) {
     if(!eventsBrokerReady || spreadsheetId!==MEMBERSHIP_SPREADSHEET_ID || !ranges.some(eventRange)) return baseEventsBatch(ranges,spreadsheetId);
-    return (await getEventsWiring()).batch(ranges,spreadsheetId);
+    return trackEventsRead(async()=>(await getEventsWiring()).batch(ranges,spreadsheetId));
   };
   writePortalSheetRequest = async function(url,options,...details) {
     if(!eventsBrokerReady || !eventWrite(url)) return baseEventsWrite(url,options,...details);
@@ -740,6 +784,7 @@
     let failed=true;
     try {
       const data=await (await getBikeWiring()).load(year);
+      recordOperationalSource(bikeKey,data.source);
       if(data.source==='sheets'){bikeSelectedYear=null;bikeLifecycleHost?.remove();bikeLifecycleHost=null;failed=false;return false;}
       bikeSelectedYear=data.year;
       const ids={dashboard:'bikeDashboardStatus',scorecard:'bikeScorecardStatus',raw:'bikeRawStatus'};
@@ -748,11 +793,11 @@
       applyBikeTabs({isAdmin:false,permissions});
       const views=data.views;
       for(const tab of Object.keys(bikeTabs))if(!data.rights[tab].read)document.getElementById(ids[tab]).textContent='Access restricted.';
-      if(views.dashboard){renderBikeNightDashboard(views.dashboard.values,views.scorecard?.values||[],views.raw?.values||[]);document.getElementById(ids.dashboard).textContent='Bike Nights dashboard loaded.';}
+      if(views.dashboard){renderBikeNightDashboard(views.dashboard.values,views.scorecard?.values||[],views.raw?.values||[]);document.getElementById(ids.dashboard).textContent='Bike Nights dashboard loaded from Cloud Firestore.';}
       if(views.scorecard)renderDataTable('bikeScorecardTable',ids.scorecard,views.scorecard.values,9,8);
       if(views.raw)renderDataTable('bikeRawTable',ids.raw,views.raw.values,0,8,data.rights.raw.write?{sheetName:bikeTabs.raw,spreadsheetId:BIKE_NIGHTS_SPREADSHEET_ID}:null);
       bikeLifecycleControls(data);failed=false;return true;
-    } finally {finish(failed);}
+    } catch(error){recordOperationalSource(bikeKey,'unavailable');throw error;} finally {finish(failed);}
   }
   function applyBikeTabs(user) {
     const buttons = [...document.querySelectorAll('[data-bike-tab]')];
