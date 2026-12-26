@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createBftResultsUiLoader,makeBftPortalRequest} from '../bft-results-ui-loader.mjs';
+const empty=()=>({Sales:[['Sale ID','Date / time (ET)','Activity','Item','Gross received','Processing fee','Net received','Status','Payment method']],Tickets:[['Raffle','Ticket number','Purchaser']],Payments:[['Raffle','Purchaser','Ticket count','Recorded amount']],Adjustments:[['Entry ID','Activity','Description','Event date','Gross received','Processing fee','Payout / cost','Status']]});
+function setup({status='sheets',list,token='session',fetchSheet}={}){
+ let sheet=0,requests=[];let current=token;
+ const loader=createBftResultsUiLoader({sessionToken:()=>current,emptyYearData:empty,sheetRead:async range=>{sheet++;return fetchSheet?fetchSheet(range):[['heading']]},request:async(action,body)=>{requests.push([action,body]);return action==='portalBftResultsStatus'?{ok:true,read:true,source:status}:list;}});
+ return {loader,requests,get sheet(){return sheet},setToken:t=>{current=t}};
+}
+test('explicit Sheets status reads exactly four legacy ranges',async()=>{let h=setup();let r=await h.loader('2026');assert.equal(r.source,'sheets');assert.equal(h.sheet,4);assert.equal(h.requests.length,1);});
+test('2027 header-only legacy view needs no Sheets reads',async()=>{let h=setup();assert.deepEqual((await h.loader('2027')).data,empty());assert.equal(h.sheet,0);});
+test('Firestore route has zero Sheets calls and preserves result shape',async()=>{let h=setup({status:'firestore',list:{ok:true,source:'firestore',year:'2027',referenceOnly:true,counts:{Sales:0,Tickets:0,Payments:0,Adjustments:0},views:empty()}});assert.equal((await h.loader('2027')).source,'firestore');assert.equal(h.sheet,0);assert.equal(h.requests.length,2);});
+test('hold or malformed Firestore never falls back to Sheets',async()=>{for(let h of [setup({status:'hold'}),setup({status:'firestore',list:{ok:false}})]){await assert.rejects(h.loader('2026'));assert.equal(h.sheet,0);}});
+test('sign-out during Sheets read rejects stale results',async()=>{let release=[];let h=setup({fetchSheet:()=>new Promise(resolve=>release.push(resolve))});let pending=h.loader('2026');await new Promise(r=>setImmediate(r));assert.equal(release.length,4);h.setToken('new');release.forEach(r=>r([['heading']]));await assert.rejects(pending,/session changed/);});
+test('request payload is restricted to action, year and current token',async()=>{let calls=[];let r=makeBftPortalRequest({endpoint:'https://script.google.com/macros/s/abc/exec',sessionToken:()=> 'synthetic',fetcher:async(url,opts)=>{calls.push(JSON.parse(opts.body));return {ok:true,json:async()=>({ok:true})}}});await r('portalBftResultsList',{year:'2026',role:'admin',collection:'finance'});assert.deepEqual(calls,[{action:'portalBftResultsList',year:'2026',token:'synthetic'}]);await assert.rejects(r('portalBftResultsWrite'),/Unsupported/);});
+test('session change during broker request rejects response',async()=>{let token='old';let r=makeBftPortalRequest({endpoint:'https://script.google.com/macros/s/abc/exec',sessionToken:()=>token,fetcher:async()=>{token='new';return {ok:true,json:async()=>({ok:true})}}});await assert.rejects(r('portalBftResultsStatus'),/session changed/);});

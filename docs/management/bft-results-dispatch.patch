@@ -1,0 +1,6 @@
+# Existing BSSC Portal Access and Audit / Code.gs.
+# Apply inside portalControlRequest_ after minutesIdentity_ has verified
+# the caller; preserve all existing routes and their order.
+@@
+   if(['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action))return orRoadDispatch_(request,email,'events');
++  if(['portalBftResultsStatus','portalBftResultsList'].includes(action))return orBftResultsDispatch_(request,email);

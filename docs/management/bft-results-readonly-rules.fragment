@@ -1,0 +1,24 @@
+// Published 2026-12-26 inside match /databases/{database}/documents,
+// before the existing catch-all deny. All previous rules preserved.
+// No get, mutation, or cross-module permission.
+function orBftResultsService() {
+  return request.auth != null
+    && request.auth.uid == 'YghWnFlnqdONJAYvrgSDG2k3YTn2'
+    && request.auth.token.email == 'oneroad-bft-service@boneshakerssocialclub.com';
+}
+match /bftResultsSalesReference/{id} {
+  allow list: if orBftResultsService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 60;
+  allow get, create, update, delete: if false;
+}
+match /bftResultsTicketsReference/{id} {
+  allow list: if orBftResultsService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 246;
+  allow get, create, update, delete: if false;
+}
+match /bftResultsPaymentsReference/{id} {
+  allow list: if orBftResultsService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 42;
+  allow get, create, update, delete: if false;
+}
+match /bftResultsAdjustmentsReference/{id} {
+  allow list: if orBftResultsService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 3;
+  allow get, create, update, delete: if false;
+}
