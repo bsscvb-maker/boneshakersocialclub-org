@@ -49,34 +49,134 @@
     }
     return res.json();
   }
+  // Display ranges are visual scales only (not targets, limits or Google quotas).
+  const gaugeSpecs=[
+    {max:10,color:'#33c8ff',icon:'users'},
+    {max:20,color:'#33c8ff',icon:'users'},
+    {max:50,color:'#58f392',icon:'screen'},
+    {max:10,color:'#ffc14e',icon:'events'},
+    {max:10,color:'#d2dce9',icon:'key'}
+  ];
+  const iconPaths={
+    users:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3zM15 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v2h-3"/>',
+    screen:'<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M8 21h8m-4-4v4M3 7h18"/>',
+    events:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h.01m4 0h.01m4 0h.01m-8 3h.01m4 0h.01m4 0h.01"/>',
+    key:'<circle cx="16" cy="8" r="5"/><path d="m12.5 11.5-9 9v-4l2-2h3v-3l2-2"/>',
+    globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/>',
+    activity:'<path d="M1 13h5l3-9 4 17 3-11 2 3h5"/>',
+    history:'<path d="M4 20V12h3v8zm6 0V7h3v13zm6 0V3h3v17z"/>'
+  };
+  const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+iconPaths[name]+'</svg>';
+  function visualScale(value,minimum){
+    if(value==null||value<=minimum)return minimum;
+    const power=10**Math.floor(Math.log10(value)),scaled=value/power;
+    return Math.max(minimum,([1,2,5,10].find(n=>n>=scaled)||10)*power);
+  }
+  const scaleText=value=>value>=1000?new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(value):fmt.format(value);
+  function drawGauge(parent,name,value,i){
+    const spec=gaugeSpecs[i],formatted=count(value);
+    const number=formatted==='—'?null:Number(value);
+    const actual=number!==null&&number>=0?number:null;
+    const max=visualScale(actual,spec.max),fraction=actual===null?0:Math.min(1,actual/max);
+    const gauge=cell(parent,'div','','fa-gauge');gauge.style.setProperty('--gauge-color',spec.color);
+    gauge.dataset.metric=name;gauge.dataset.scaleMax=String(max);
+    if(actual===null)gauge.setAttribute('data-unavailable','');
+    gauge.title=name+': '+(actual===null?'Unavailable':formatted+' · visual scale 0–'+fmt.format(max));
+    const face=cell(gauge,'div','','fa-gauge-face');
+    const point=(radius,amount)=>{const angle=Math.PI+(Math.PI*amount);return [100+radius*Math.cos(angle),108+radius*Math.sin(angle)];};
+    const ticks=Array.from({length:21},(_,j)=>{
+      const major=j%5===0,a=point(major?74:78,j/20),b=point(83,j/20);
+      return '<line x1="'+a[0].toFixed(2)+'" y1="'+a[1].toFixed(2)+'" x2="'+b[0].toFixed(2)+'" y2="'+b[1].toFixed(2)+'" stroke="'+(major?'#c4d1df':'#65768b')+'" stroke-width="'+(major?1.4:.9)+'"/>';
+    }).join('');
+    const tip=point(82,fraction),inner=point(70,fraction);
+    face.innerHTML='<svg viewBox="0 0 200 152" preserveAspectRatio="none" aria-hidden="true" focusable="false">'+
+      '<path d="M 13 108 A 87 87 0 0 1 187 108" fill="none" stroke="#4a5667" stroke-width="2"/>'+
+      '<path d="M 17 108 A 83 83 0 0 1 183 108" stroke="#233040" stroke-width="6" fill="none" pathLength="100"/>'+
+      (actual!==null&&fraction>0?'<path class="fa-gauge-sweep" d="M 17 108 A 83 83 0 0 1 183 108" stroke="'+spec.color+'" stroke-width="6" fill="none" pathLength="100" stroke-dasharray="'+(fraction*100)+' 100" stroke-linecap="butt"/>':'')+
+      ticks+(actual!==null?'<line x1="'+inner[0]+'" y1="'+inner[1]+'" x2="'+tip[0]+'" y2="'+tip[1]+'" stroke="'+spec.color+'" stroke-width="3.4" stroke-linecap="round" class="fa-gauge-sweep"/>':'')+
+      '<text x="15" y="131" class="fa-gauge-scale">0</text><text x="185" y="131" text-anchor="end" class="fa-gauge-scale">'+scaleText(max)+'</text></svg>';
+    const display=cell(face,'div','','fa-gauge-value');
+    display.innerHTML=icon(spec.icon);
+    const digital=cell(display,'strong',actual===null?'—':formatted);
+    if(formatted.length>5)digital.setAttribute('data-long','');
+    cell(display,'span',name);
+  }
   function render(target,insideAdmin=false){
     target.innerHTML=`<section class="fa-dashboard" aria-label="Firebase Analytics">
       <style>
-      .fa-dashboard{grid-column:1/-1;min-width:0;background:#fff;color:#171a20;padding:clamp(12px,2vw,24px);border:1px solid #cad0d7;border-radius:12px}
-      .fa-dashboard h2,.fa-dashboard h3{margin:0 0 8px}.fa-dashboard p{margin:8px 0}.fa-dashboard .fa-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
-      .fa-dashboard button,.fa-dashboard select{font:inherit;border-radius:6px;padding:9px 12px;border:1px solid #c7cbd1;background:#fff;color:#171a20}.fa-dashboard button{background:#960d2d;color:#fff;font-weight:700;border-color:#960d2d}.fa-dashboard button:disabled{opacity:.55}
-      .fa-dashboard a{color:#8a102b}.fa-dashboard .fa-muted{font-size:.83rem;color:#58616b}.fa-dashboard .fa-status{border-left:3px solid #a0a8b1;background:#f1f3f5;padding:9px 12px;margin:8px 0 15px;overflow-wrap:anywhere}
-      .fa-dashboard .fa-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;margin:12px 0 20px}.fa-dashboard .fa-card{padding:13px;background:#f4f5f7;border:1px solid #e0e3e7;border-radius:8px}.fa-dashboard .fa-card strong{display:block;font-size:1.65rem;line-height:1.2;margin-top:7px;font-variant-numeric:tabular-nums}.fa-dashboard .fa-card span{font-size:.85rem;font-weight:700}
-      .fa-dashboard .fa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:10px 0 24px}.fa-dashboard .fa-panel{border:1px solid #dde1e6;border-radius:8px;padding:12px;min-width:0;overflow:auto}.fa-dashboard table{border-collapse:collapse;width:100%;font-size:.88rem}.fa-dashboard td,.fa-dashboard th{padding:7px 6px;border-bottom:1px solid #e4e7ea;text-align:left;overflow-wrap:anywhere}.fa-dashboard td:not(:first-child),.fa-dashboard th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.fa-dashboard thead{background:#f4f5f7}
-      .fa-dashboard [data-error]{color:#8a102b}.fa-dashboard .fa-section{border-top:1px solid #dce0e4;padding-top:18px;margin-top:18px}
+      .fa-dashboard{--fa-ink:#eef1f5;--fa-muted:#afb9c7;--fa-red:#fa3348;grid-column:1/-1;min-width:0;container-type:inline-size;color:var(--fa-ink);color-scheme:dark;padding:clamp(12px,2vw,24px);border:1px solid #353941;border-radius:15px;background:radial-gradient(ellipse at 50% 0,#232830 0,transparent 48%),repeating-linear-gradient(135deg,#ffffff03 0 1px,transparent 1px 5px),#090b0e;box-shadow:inset 0 1px #777b8740,0 8px 26px #0008;line-height:1.45}
+      .fa-dashboard h2,.fa-dashboard h3{margin:0 0 8px;color:var(--fa-ink)!important}
+      .fa-dashboard h2{font-size:clamp(1.25rem,2.4vw,1.8rem)!important;letter-spacing:-.025em}
+      .fa-dashboard h3{font-size:1.02rem!important}.fa-dashboard p{margin:8px 0;color:inherit}
+      .fa-dashboard .fa-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+      .fa-dashboard button,.fa-dashboard select{font:inherit;border-radius:8px;padding:9px 12px;min-height:38px;border:1px solid #65717e;background:linear-gradient(#242b34,#11151b);color:#f5f7fa;box-shadow:inset 0 1px #ffffff15}
+      .fa-dashboard button{cursor:pointer;background:linear-gradient(#50131c,#270c10);color:#fff;font-weight:700;border-color:#b42f3d;box-shadow:0 0 12px #e42c3825,inset 0 1px #f46a7355}
+      .fa-dashboard button:hover:not(:disabled){border-color:#ff7180;background:#62202a}
+      .fa-dashboard button:disabled{opacity:.5;cursor:default}.fa-dashboard button:focus-visible,.fa-dashboard select:focus-visible,.fa-dashboard a:focus-visible{outline:2px solid #64c9ff;outline-offset:3px}
+      .fa-dashboard [data-collection-yes]{background:linear-gradient(#144a32,#0a251a);border-color:#419d72;box-shadow:0 0 10px #3bec7733}
+      .fa-dashboard a{color:#9bd9ff}.fa-dashboard .fa-muted{font-size:.83rem;color:var(--fa-muted)}
+      .fa-dashboard .fa-status{display:flex;align-items:center;gap:9px;border:1px solid #3d4653;background:#12171d;border-radius:7px;padding:9px 12px;margin:8px 0 15px;overflow-wrap:anywhere;color:#dce4ee;font-size:.86rem}
+      .fa-dashboard .fa-status::before{content:"";width:8px;height:8px;flex:0 0 8px;background:#94a6bb;border-radius:50%;box-shadow:0 0 8px #94a6bb85}
+      .fa-dashboard .fa-status[data-state=ok]::before{background:#50e78f;box-shadow:0 0 10px #50e78f}.fa-dashboard .fa-status[data-state=warning]::before{background:#ffc56e;box-shadow:0 0 8px #ffc56e70}
+      .fa-dashboard .fa-section-title{display:flex;align-items:center;gap:10px}.fa-dashboard .fa-section-title::after{content:"";height:1px;flex:1;min-width:8px;background:linear-gradient(90deg,#e53b4d,#6c2533,transparent);box-shadow:0 0 8px #fa334866}
+      .fa-dashboard .fa-heading-icon{display:inline-flex;width:29px;flex:0 0 29px;color:#ff5969;filter:drop-shadow(0 0 5px #fa334877)}
+      .fa-dashboard .fa-heading-icon svg,.fa-dashboard .fa-table-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+      .fa-dashboard .fa-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:10px;margin:12px 0 20px}
+      .fa-dashboard [data-live-totals]{grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:clamp(7px,1vw,12px)}
+      .fa-dashboard .fa-gauge{container-type:inline-size;position:relative;min-width:0;aspect-ratio:1.3;isolation:isolate;color:#e9edf5;overflow:hidden;border-radius:48% 48% 16% 16% / 62% 62% 17% 17%;background:linear-gradient(180deg,#d6dce6 0,#777f8e 4%,#303641 9%,#818b99 12%,#1a1c22 19%,#06080b 73%,#2e1519 93%,#a83240 98%,#2d0d14);padding:5px;box-shadow:0 10px 22px #000a,0 3px 8px #ed1c3833;display:flex;align-items:center;justify-content:center}
+      .fa-dashboard .fa-gauge-face{position:relative;width:100%;height:100%;border-radius:inherit;background:radial-gradient(ellipse at 50% 13%,#202c3a 0,transparent 57%),repeating-linear-gradient(135deg,#ffffff04 0 1px,transparent 1px 5px),#090c10;border:1px solid #444e60;box-shadow:inset 0 0 11px #000,inset 0 -2px #c62b3b;overflow:hidden}
+      .fa-dashboard .fa-gauge-face>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+      .fa-dashboard .fa-gauge-value{position:absolute;top:31%;left:15%;right:15%;display:grid;justify-items:center;text-align:center;gap:2px;line-height:1.02;pointer-events:none}
+      .fa-dashboard .fa-gauge-value>svg{width:clamp(13px,10.5cqi,28px);height:clamp(13px,10.5cqi,28px);fill:none;stroke:#d8dee7;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 2px 2px #000)}
+      .fa-dashboard .fa-gauge-value strong{font-size:clamp(1rem,17.5cqi,2.6rem);font-weight:800;line-height:1.03;letter-spacing:-.04em;font-variant-numeric:tabular-nums;text-shadow:0 2px 4px #000;max-width:100%;overflow-wrap:anywhere;color:#f4f6f9}
+      .fa-dashboard .fa-gauge-value strong[data-long]{font-size:clamp(.7rem,11cqi,1.65rem);letter-spacing:-.035em}
+      .fa-dashboard .fa-gauge-value span{font-size:clamp(.61rem,7cqi,.95rem);font-weight:650;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+      .fa-dashboard .fa-gauge[data-unavailable] .fa-gauge-value strong{color:#abb5c3}.fa-dashboard .fa-gauge-sweep{filter:drop-shadow(0 0 4px var(--gauge-color))}
+      .fa-dashboard .fa-gauge-scale{fill:#dce3ed;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
+      .fa-dashboard .fa-card{padding:13px;min-width:0;background:linear-gradient(150deg,#20262e,#0e1217);border:1px solid #424a56;border-radius:10px;box-shadow:0 4px 12px #0004}
+      .fa-dashboard .fa-card strong{display:block;font-size:1.65rem;line-height:1.2;margin-top:7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#f5f7fb}.fa-dashboard .fa-card span{font-size:.85rem;font-weight:700;color:#c3cbd6}
+      .fa-dashboard .fa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;margin:10px 0 24px}
+      .fa-dashboard [data-live-tables]{grid-template-columns:repeat(4,minmax(0,1fr))}
+      .fa-dashboard .fa-panel{border:1px solid #46515e;border-bottom-color:#bf3442;border-radius:12px;padding:14px;min-width:0;overflow:auto;background:linear-gradient(150deg,#1d242d,#0d1116 52%,#161317);box-shadow:inset 0 1px #ffffff19,0 4px 14px #0006,0 2px 8px #e5394922}
+      .fa-dashboard .fa-table-title{display:flex;align-items:center;gap:8px;padding-bottom:9px;border-bottom:1px solid #a63843}.fa-dashboard .fa-table-icon{width:21px;height:21px;flex:0 0 21px;color:#cbd6e3}
+      .fa-dashboard .fa-consent{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:22px;border-color:#6b7481;border-bottom-color:#e53b4d;box-shadow:inset 0 1px #ffffff29,0 4px 14px #0006,0 2px 9px #e5394940}
+      .fa-dashboard .fa-consent .fa-toolbar{margin-bottom:0}.fa-dashboard .fa-collection-status{align-self:stretch;display:flex;align-items:center;gap:10px;margin:0;padding:12px;border:1px solid #464d56;background:#0d1115;border-radius:9px;color:#cbd3df;font-size:.86rem}
+      .fa-dashboard .fa-collection-status[data-state=ok]{border-color:#3b8155;color:#bcf4cb}.fa-dashboard .fa-collection-status[data-state=ok]::before{content:"✓";color:#5ce98a;border:1px solid currentColor;border-radius:50%;width:27px;height:27px;display:grid;place-items:center;flex:0 0 27px;font-weight:800;box-shadow:0 0 12px #38d97555}
+      .fa-dashboard table{border-collapse:collapse;width:100%;font-size:.82rem;table-layout:auto;color:#e6edf7;background:transparent!important}
+      .fa-dashboard td,.fa-dashboard th{padding:7px 6px;border-bottom:1px solid #35414d;text-align:left;overflow-wrap:anywhere;background:transparent!important;color:#e8edf4!important}
+      .fa-dashboard th{font-size:.76rem;font-weight:750;color:#c1cbd9!important}.fa-dashboard td:not(:first-child),.fa-dashboard th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.fa-dashboard tbody tr:nth-child(odd){background:#ffffff05}.fa-dashboard thead{background:#131a22!important}
+      .fa-dashboard [data-error]{color:#ff9eab}.fa-dashboard .fa-section{border-top:1px solid #92313d;padding-top:18px;margin-top:18px}
+      @container(max-width:1050px){.fa-dashboard [data-live-tables]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @container(max-width:850px){.fa-dashboard [data-live-totals]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+      @container(max-width:530px){.fa-dashboard [data-live-totals]{grid-template-columns:repeat(2,minmax(0,1fr))}.fa-dashboard .fa-consent,.fa-dashboard [data-live-tables]{grid-template-columns:1fr}}
+      @container(max-width:270px){.fa-dashboard [data-live-totals]{grid-template-columns:1fr}}
+      /* Scope the dark portal chrome to the actual dashboard, restoring the rest of the portal on navigation. */
+      body:has(.fa-dashboard [data-live-status]) .topbar{background:linear-gradient(150deg,#1d222a,#080a0d)!important;border-bottom-color:#e12a3d!important;box-shadow:0 2px 14px #a6192e55;color:#eef1f5}
+      body:has(.fa-dashboard [data-live-status]) .topbar .page-title{color:#eef2f6!important;text-shadow:0 2px 3px #000}body:has(.fa-dashboard [data-live-status]) .topbar .page-title small{color:#c3cbd6!important}
+      body:has(.fa-dashboard [data-live-status]) .topbar #portalSearchInput{background:#141a22!important;border-color:#657386!important;color:#fff!important}body:has(.fa-dashboard [data-live-status]) .topbar #portalSearchInput::placeholder{color:#aeb8c7}
+      body:has(.fa-dashboard [data-live-status]) .topbar .signout-btn,body:has(.fa-dashboard [data-live-status]) .topbar .menu-toggle{background:linear-gradient(#292f38,#11151a)!important;border:1px solid #525e6d!important;color:#f2f5f7!important}
+      body:has(.fa-dashboard [data-live-status]) .detail-shell,body:has(.fa-dashboard [data-live-status]) .detail-body,body:has(.fa-dashboard [data-live-status]) #adminWorkspace,body:has(.fa-dashboard [data-live-status]) #adminCommandCenter{background:#090c0f!important;color:#eef1f5!important;border-color:#333c48!important}
+      body:has(.fa-dashboard [data-live-status]) .detail-head{background:#10141a!important;color:#eef1f5!important;border-color:#333c48!important}body:has(.fa-dashboard [data-live-status]) .detail-head h1,body:has(.fa-dashboard [data-live-status]) .detail-head p{color:#edf1f5!important}
+      body:has(.fa-dashboard [data-live-status]) #sidebar .admin-side-nav [data-firebase-analytics-section][aria-current=page]{background:linear-gradient(#a82435,#580e19);border:1px solid #e04a58;box-shadow:0 0 12px #ed273855,inset 0 1px #ff9b9e77}
+      #adminCommandCenter:has(#firebaseAnalyticsAdminHost:not([hidden])) .ac-top{display:none}
       </style>
       ${insideAdmin?'<h2>Firebase Analytics</h2>':''}<div class="fa-toolbar"><a href="${GA}" target="_blank" rel="noopener">Open Google Analytics ↗</a><button type="button" data-refresh>Refresh all</button><span class="fa-muted">Firebase project: BSSC Members Portal · Google Analytics property 571654744</span></div>
-      <div class="fa-panel" style="margin-bottom:16px"><h3>Optional portal usage analytics</h3><p class="fa-muted">With your permission, Google receives a generic management portal visit, not your identity, private club data, or login details. Member and management visits appear separately in Pages &amp; screens. No advertising. Change your choice at any time.</p><div class="fa-toolbar"><button type="button" data-collection-yes disabled>Allow usage analytics</button><button type="button" data-collection-no disabled>Keep analytics off</button></div><p data-collection-status role="status">Usage collection is off until you allow it.</p></div>
-      <h2>Live activity</h2><p class="fa-muted">Last 30 minutes unless specified. Refreshes every minute while this page is open. Only aggregate Google Analytics measurements are displayed. Zero counts mean Google returned an empty successful count report; dashes indicate unavailable metrics.</p>
+      <div class="fa-panel fa-consent"><div><h3>Optional portal usage analytics</h3><p class="fa-muted">With your permission, Google receives a generic management portal visit, not your identity, private club data, or login details. Member and management visits appear separately in Pages &amp; screens. No advertising. Change your choice at any time.</p><div class="fa-toolbar"><button type="button" data-collection-yes disabled>Allow usage analytics</button><button type="button" data-collection-no disabled>Keep analytics off</button></div></div><p class="fa-collection-status" data-collection-status role="status">Usage collection is off until you allow it.</p></div>
+      <h2 class="fa-section-title"><span class="fa-heading-icon">${icon('activity')}</span>Live activity</h2><p class="fa-muted">Last 30 minutes unless specified. Refreshes every minute while this page is open. Only aggregate Google Analytics measurements are displayed. Zero counts mean Google returned an empty successful count report; dashes indicate unavailable metrics. Dial scales expand with activity; they are not quotas.</p>
       <div class="fa-status" data-live-status role="status">Connecting to Google Analytics…</div>
       <div class="fa-cards" data-live-totals></div>
       <div class="fa-grid" data-live-tables></div>
-      <div class="fa-section"><h2>Activity history</h2><div class="fa-toolbar"><label>Period <select data-range><option value="today">Today so far</option><option value="7" selected>Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option></select></label><button type="button" data-history-refresh>Refresh history</button></div>
+      <div class="fa-section"><h2 class="fa-section-title"><span class="fa-heading-icon">${icon('history')}</span>Activity history</h2><div class="fa-toolbar"><label>Period <select data-range><option value="today">Today so far</option><option value="7" selected>Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option></select></label><button type="button" data-history-refresh>Refresh history</button></div>
       <p class="fa-muted">Historical reports may be delayed by Google. Users are distinct for the selected period; table totals may overlap or be privacy-thresholded. Analytics is not an exact security or login audit.</p><div class="fa-status" data-history-status role="status">Loading history…</div><div class="fa-cards" data-history-totals></div><div class="fa-grid" data-history-tables></div></div>
     </section>`;
     const section=target.querySelector('.fa-dashboard');
-    const status=(which,msg)=>{section.querySelector('[data-'+which+'-status]').textContent=msg;};
+    const status=(which,msg)=>{const el=section.querySelector('[data-'+which+'-status]');el.textContent=msg;el.dataset.state=msg.startsWith('Updated ')?'ok':/unavailable|restricted|failed/i.test(msg)?'warning':'pending';};
     const group=(which,suffix)=>section.querySelector('[data-'+which+'-'+suffix+']');
     let token, timer, liveBusy=false, historyBusy=false, liveController, historyController;
     const still=()=>section.isConnected&&(moduleLoadingKey==='firebaseAnalytics'||insideAdmin&&moduleLoadingKey==='admin')&&accessToken===token&&Boolean(token);
     const stop=()=>{clearInterval(timer);liveController?.abort();historyController?.abort();stopCollection();window.removeEventListener('storage',onConsentStorage);};
     const observer=new MutationObserver(()=>{if(!still()){stop();observer.disconnect();section.replaceChildren();}});
-    const collectionStatus=message=>{const el=section.querySelector('[data-collection-status]');if(el)el.textContent=message;};
+    const collectionStatus=message=>{const el=section.querySelector('[data-collection-status]');if(el){el.textContent=message;el.dataset.state=message.startsWith('Google tag loaded')?'ok':'pending';}};
     const onConsentStorage=e=>{if(e.key!==CONSENT_KEY||!still())return;if(savedConsent())startCollection(still,collectionStatus);else{stopCollection();collectionStatus('Usage collection is off.');}};
     function authorizeCollection(){
       const yes=section.querySelector('[data-collection-yes]'),no=section.querySelector('[data-collection-no]');
@@ -86,9 +186,9 @@
       window.addEventListener('storage',onConsentStorage);
       if(savedConsent())startCollection(still,collectionStatus);
     }
-    function addCards(which,items){const g=group(which,'totals');g.replaceChildren();for(const [name,value,format=count] of items){const card=cell(g,'div','','fa-card');cell(card,'span',name);cell(card,'strong',format(value));}}
+    function addCards(which,items){const g=group(which,'totals');g.replaceChildren();for(const [i,[name,value,format=count]] of items.entries()){if(which==='live'){drawGauge(g,name,value,i);continue;}const card=cell(g,'div','','fa-card');cell(card,'span',name);cell(card,'strong',format(value));}}
     function addTable(which,title,headers,result){
-      const panel=cell(group(which,'tables'),'section','','fa-panel');cell(panel,'h3',title);
+      const panel=cell(group(which,'tables'),'section','','fa-panel');const heading=cell(panel,'h3','','fa-table-title');const symbol=({'Pages & screens':'screen','Events':'events','Devices':'screen','Countries':'globe','Key events':'key','Daily activity':'history'})[title];if(symbol){const mark=cell(heading,'span','','fa-table-icon');mark.innerHTML=icon(symbol);}heading.append(document.createTextNode(title));
       if(result.status==='rejected'){cell(panel,'p',result.reason.message||'Report unavailable').setAttribute('data-error','');return;}
       let rows;try{rows=responseRows(result.value);}catch(e){cell(panel,'p',e.message);return;}
       if(!rows.length){cell(panel,'p','No data reported for this period.','fa-muted');return;}
