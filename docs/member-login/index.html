@@ -456,6 +456,14 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 @container (max-width:255px){.member-card-logos .member-extra-recognition{width:auto}.member-extra-recognition .member-recognition-crest{width:46px}}
 </style>
 <style id="compact-member-directory">
+/* Directory-only distinctions; preserve profile, credential and wallet tones. */
+.member-directory-grid [data-member-tone="lifer"]{--member-metal:#ffb9bd;--member-edge:#b94b59;--member-top:#541c2b;--member-base:#210b13;--member-glow:#d73d5840}
+.member-directory-grid [data-member-tone="past-president"]{--member-metal:#ffe1a0;--member-edge:#a184d0;--member-top:#38205a;--member-base:#150e25;--member-glow:#8d60df42}
+.member-directory-grid [data-member-tone="charter"]{--member-metal:#edb88b;--member-edge:#a76e48;--member-top:#49311f;--member-base:#1c100c;--member-glow:#c8864d38}
+.member-directory-grid [data-member-tone="founding-charter"]{--member-metal:#fff0b8;--member-edge:#e0b75c;--member-top:#574017;--member-base:#201609;--member-glow:#efbd514d}
+.app-shell .member-directory-grid button.member-contact-card[data-member-tone="founding-charter"]{border-width:2px;box-shadow:inset 0 0 0 2px #e9c36536,0 0 15px #dba73735,0 7px 18px #0005}
+.member-directory-grid [data-member-tone="founding-charter"] .member-card-class{color:var(--member-metal);font-weight:900}
+
 .app-shell .member-directory-section{margin:15px 0 20px}
 .app-shell .member-directory-section h2{margin:0 0 9px}
 .app-shell .member-directory-grid{gap:10px}
@@ -948,11 +956,13 @@ function directoryHistoryMarkup(p,terms){
  return history+currentLine+(offices.length?'<small class="member-past-service">'+offices.map(esc).join(' · ')+'</small>':'');
 }
 const memberCharterLabel=p=>['Charter Member','Founding Charter Member'].includes(p.charterRecognition)?p.charterRecognition:'';
+const memberIsFoundingCharter=p=>memberCharterLabel(p)==='Founding Charter Member'||/^founding charter(?: member)?$/i.test(String(p.membershipType||'').trim());
 function memberGroup(p){const type=String(p.membershipType||'').toLowerCase().trim();if(memberBoardRoles(p).length)return 'Board of Directors';if(memberCharterLabel(p)||/^(?:founding )?charter(?: member)?$/.test(type))return 'Charter Members';if(/past president/.test(type)||memberPastOffices(p).some(x=>x.role==='President'))return 'Past Presidents';if(/^(?:lifer|d lifer|life member|lifetime member|life membership)$/.test(type))return 'Lifers';if(type==='prospect')return 'Prospects';return 'Members';}
 const memberGroups=['Board of Directors','Charter Members','Past Presidents','Lifers','Members','Prospects'];
 const memberAlphabetical=(a,b)=>String(a.lastName||'').localeCompare(String(b.lastName||''),undefined,{sensitivity:'base'})||String(a.firstName||'').localeCompare(String(b.firstName||''),undefined,{sensitivity:'base'});
 function memberDirectoryOrder(a,b){
  const groupRank=memberGroups.indexOf(memberGroup(a))-memberGroups.indexOf(memberGroup(b));if(groupRank)return groupRank;
+ if(memberGroup(a)==='Charter Members'){const foundingRank=Number(memberIsFoundingCharter(b))-Number(memberIsFoundingCharter(a));if(foundingRank)return foundingRank;}
  const rank=memberBoardRank(a)-memberBoardRank(b);
  if(rank)return rank;
  if(memberBoardRoles(a).length&&memberBoardRoles(b).length){
@@ -976,6 +986,7 @@ function memberTone(p={}){
  if(type==='prospect')return 'prospect';
  return 'general';
 }
+const directoryMemberToneAttr=p=>{const group=memberGroup(p),tone=group==='Charter Members'?(memberIsFoundingCharter(p)?'founding-charter':'charter'):group==='Past Presidents'?'past-president':group==='Lifers'?'lifer':memberTone(p);return ' data-member-tone="'+tone+'"'+(memberBoardRoles(p).length?' data-member-board="true"':'');};
 const memberToneAttr=p=>' data-member-tone="'+memberTone(p)+'"'+(memberBoardRoles(p).length?' data-member-board="true"':'');
 const memberClassMarkup=p=>memberBoardRoles(p).length?'<small class="member-card-class">Board of Directors</small>':memberCharterLabel(p)?'<small class="member-card-class">'+esc(memberCharterLabel(p))+'</small>':p.membershipType?'<small class="member-card-class">'+val(membershipLabel(p.membershipType))+'</small>':'';
 // Honorific recognition is separate from roster membership classification and officer authority.
@@ -1533,7 +1544,7 @@ function render(){
    const drawDirectory=()=>{if(!directory.isConnected||session!==currentSession)return;directory.innerHTML='<h2>'+esc(data.year)+(prospectMode()?' limited member directory · ':' active roster · ')+rows.length+' members</h2>'+(data.omitted?'<p>'+esc(data.omitted)+' incomplete or duplicate-name roster entries require review.</p>':'')+'<label>Search members<input id="directory-search" type="search" placeholder="Name, road name, membership type"></label><div id="directory-table"></div>';
    const table=directory.querySelector('#directory-table'),search=directory.querySelector('#directory-search');
    const update=()=>{const q=search.value.toLowerCase().trim(),limited=prospectMode(),filtered=rows.filter(r=>[r.firstName,r.lastName,r.roadName,...(limited?[]:[r.membershipType,memberOfficeLabel(r),memberBoardRoles(r).length?'Board of Directors':'',memberGroup(r),memberCharterLabel(r),...memberPastOffices(r).map(x=>'Past '+x.role)])].some(v=>String(v||'').toLowerCase().includes(q))||[r.firstName,r.lastName].join(' ').toLowerCase().includes(q));
-    const renderCard=(r,i)=>{const name=[r.firstName,r.lastName].join(' '),identity='<h3>'+val(name)+'</h3>'+(r.roadName?roadPatch(r.roadName):'');if(limited)return '<article class="mx-surface member-directory-limited-card"><div class="member-card-body"><div class="member-card-identity">'+identity+'</div><div class="member-card-logos">'+memberClubCrest()+'</div></div></article>';const board=memberBoardRoles(r).length,card='<div class="member-card-body"><div class="member-card-identity">'+memberClassMarkup(r)+(board?memberOfficeMarkup(r)+identity+memberSecondaryMarkup(r):identity+memberOfficeMarkup(r)+memberSecondaryMarkup(r))+directoryHistoryMarkup(r,terms)+'</div><div class="member-card-logos">'+memberRoleCrest(r)+memberExtraRecognition(r)+'</div></div>';return '<button type="button" class="mx-surface member-contact-card"'+memberToneAttr(r)+' data-member-card="'+i+'" aria-label="View '+esc(name)+' profile">'+card+'<span class="member-card-action">View profile <span aria-hidden="true">›</span></span></button>';};
+    const renderCard=(r,i)=>{const name=[r.firstName,r.lastName].join(' '),identity='<h3>'+val(name)+'</h3>'+(r.roadName?roadPatch(r.roadName):'');if(limited)return '<article class="mx-surface member-directory-limited-card"><div class="member-card-body"><div class="member-card-identity">'+identity+'</div><div class="member-card-logos">'+memberClubCrest()+'</div></div></article>';const board=memberBoardRoles(r).length,card='<div class="member-card-body"><div class="member-card-identity">'+memberClassMarkup(r)+(board?memberOfficeMarkup(r)+identity+memberSecondaryMarkup(r):identity+memberOfficeMarkup(r)+memberSecondaryMarkup(r))+directoryHistoryMarkup(r,terms)+'</div><div class="member-card-logos">'+memberRoleCrest(r)+memberExtraRecognition(r)+'</div></div>';return '<button type="button" class="mx-surface member-contact-card"'+directoryMemberToneAttr(r)+' data-member-card="'+i+'" aria-label="View '+esc(name)+' profile">'+card+'<span class="member-card-action">View profile <span aria-hidden="true">›</span></span></button>';};
     const grid=items=>'<div class="member-directory-grid">'+items.map(r=>renderCard(r,filtered.indexOf(r))).join('')+'</div>';
     const sections=limited?grid(filtered):memberGroups.map(g=>{const items=filtered.filter(r=>memberGroup(r)===g);return items.length?'<section class="member-directory-section"><h2>'+esc(g)+'</h2>'+grid(items)+'</section>':'';}).join('');
     table.innerHTML='<p>'+filtered.length+' of '+rows.length+' members</p>'+(filtered.length?sections:'<p>No matching members.</p>');table.querySelectorAll('[data-member-card]').forEach(b=>b.onclick=()=>openMemberContact(filtered[Number(b.dataset.memberCard)],directory,drawDirectory));};
