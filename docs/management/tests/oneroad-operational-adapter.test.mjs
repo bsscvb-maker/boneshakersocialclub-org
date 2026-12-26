@@ -118,3 +118,68 @@ test('Readback rejects wrong document, wrong revision, malformed field or unexpe
  assert.throws(()=>verifyReadback(p,{},doc),/uncertain/);
  assert.throws(()=>decodePilotDocument({...doc,fields:{schemaVersion:{doubleValue:1}}},p.name),/Unsupported/);
 });
+
+test('Rollback restores exact event baseline and uses a separate reservation',async()=>{
+ const r=runner([{kind:'events',id:eventId,record:event,updateTime:rev}]);
+ const updated={...event,status:'Completed',notes:'changed',updatedAt:newRev};
+ await r.run(runArgs('events',{kind:'events',record:updated,previous:event,updateTime:rev},'synthetic-forward'));
+ const result=await r.rollback({originalId:'synthetic-forward',id:'synthetic-rollback',identity,quota:quota()});
+ assert.deepEqual(result.verified.record,event);
+ assert.equal(result.removedSyntheticCreate,false);
+ assert.equal(r.journal().length,3);assert.equal(r.commitAttempts(),2);
+ await assert.rejects(r.rollback({originalId:'synthetic-forward',id:'synthetic-rollback-2',identity,quota:quota()}),/No eligible/);
+});
+test('Bike rollback restores original null flag and does not touch visited',async()=>{
+ const r=runner([{kind:'bike',id:bikeId,record:bike,updateTime:rev}]);
+ await r.run(runArgs('bike',bikeArgs,'synthetic-forward'));
+ const result=await r.rollback({originalId:'synthetic-forward',id:'synthetic-rollback',identity,quota:quota()});
+ assert.deepEqual(result.verified.record,bike);
+ assert.deepEqual(r.snapshot('bike',bikeId).fields.planToAttend,{nullValue:null});
+ assert.deepEqual(r.snapshot('bike',bikeId).fields.visited,{nullValue:null});
+});
+test('Only explicit synthetic create cleanup uses an independent delete reservation',async()=>{
+ const r=runner([]);await r.run(runArgs('events',argsForCreate,'synthetic-forward'));
+ const input={originalId:'synthetic-forward',id:'synthetic-rollback',identity,quota:quota()};
+ await assert.rejects(r.rollback(input),/confirmation required/);
+ const q=quota();q.values.deletes.value=BUDGET_METRICS.find(m=>m.id==='deletes').limit-1;
+ await assert.rejects(r.rollback({...input,confirmSyntheticDeletion:true,quota:q}),/HOLD/);
+ assert.ok(r.snapshot('events',eventId));
+ const result=await r.rollback({...input,confirmSyntheticDeletion:true});
+ assert.equal(result.removedSyntheticCreate,true);assert.equal(r.snapshot('events',eventId),null);
+ const reservation=r.journal().at(-1);assert.equal(reservation[4],0);assert.equal(reservation[5],1);
+});
+test('Rollback denies member, anonymous, arbitrary checkpoint and production mode',async()=>{
+ const r=runner([]);await r.run(runArgs('events',argsForCreate,'synthetic-forward'));
+ const input={originalId:'synthetic-forward',id:'synthetic-rollback',identity,quota:quota(),confirmSyntheticDeletion:true};
+ await assert.rejects(r.rollback({...input,identity:null}),/administrator/);
+ await assert.rejects(r.rollback({...input,identity:{...identity,role:'member'}}),/administrator/);
+ await assert.rejects(r.rollback({...input,originalId:'forged-checkpoint'}),/No eligible/);
+ await assert.rejects(r.rollback({...input,mode:'migration'}),/Production disabled/);
+ assert.equal(r.commitAttempts(),1);
+});
+test('Rollback cannot erase a later change, even when requested by authorized administrator',async()=>{
+ const r=runner([{kind:'bike',id:bikeId,record:bike,updateTime:rev}]);
+ const first=await r.run(runArgs('bike',bikeArgs,'synthetic-forward'));
+ const later=await r.run(runArgs('bike',{...bikeArgs,record:first.verified.record,updateTime:first.verified.updateTime,next:false},'synthetic-later'));
+ await assert.rejects(r.rollback({originalId:'synthetic-forward',id:'synthetic-rollback',identity,quota:quota()}),/newer change/);
+ assert.deepEqual(decodePilotDocument(r.snapshot('bike',bikeId),bikeRequest(bikeArgs).name),later.verified);
+ assert.equal(r.commitAttempts(),2);
+});
+test('Unknown forward or rollback outcome freezes retry and preserves reservations',async()=>{
+ const r=runner([{kind:'bike',id:bikeId,record:bike,updateTime:rev}]);
+ await r.run(runArgs('bike',bikeArgs,'synthetic-forward'));
+ await assert.rejects(r.rollback({originalId:'synthetic-forward',id:'synthetic-rollback',identity,quota:quota(),failure:'lost-response'}),/uncertain/);
+ assert.ok(r.isHeld());assert.equal(r.journal().length,3);
+ await assert.rejects(r.rollback({originalId:'synthetic-forward',id:'synthetic-rollback-2',identity,quota:quota()}),/ambiguous/);
+ const ambiguous=runner([]);await assert.rejects(ambiguous.run({...runArgs('events',argsForCreate,'synthetic-forward'),failure:'lost-response'}),/uncertain/);
+ await assert.rejects(ambiguous.rollback({originalId:'synthetic-forward',id:'synthetic-rollback',identity,quota:quota(),confirmSyntheticDeletion:true}),/ambiguous/);
+});
+test('Missing storage or egress blocks rollback before a new reservation',async()=>{
+ const r=runner([{kind:'bike',id:bikeId,record:bike,updateTime:rev}]);
+ await r.run(runArgs('bike',bikeArgs,'synthetic-forward'));
+ for(const k of ['storage','egress']){
+  const q=quota();delete q.values[k];
+  await assert.rejects(r.rollback({originalId:'synthetic-forward',id:'synthetic-rollback',identity,quota:q}),/HOLD/);
+ }
+ assert.equal(r.journal().length,2);assert.equal(r.commitAttempts(),1);
+});

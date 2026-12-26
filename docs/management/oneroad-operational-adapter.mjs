@@ -68,19 +68,19 @@ export const PILOT_RESERVATION=Object.freeze({reads:3,writes:1,deletes:0,storage
 // EXPLICITLY synthetic quota snapshot. This tests fail-closed behavior only.
 // Production provider provenance, fresh timestamps and exclusive durable locking
 // must be implemented server-side before reusing these contracts.
-export function assessSyntheticQuota(actual,now){
+export function assessSyntheticQuota(actual,now,reservation=PILOT_RESERVATION){
  if(actual?.synthetic!==true||!Number.isFinite(now)||!BUDGET_METRICS.every(m=>{
   const sample=actual.values?.[m.id],age=now-sample?.observedAt;
   const maxAge=m.id==='storage'?24*3600000:m.id==='egress'?3600000:15*60000;
   return Number.isSafeInteger(sample?.value)&&sample.value>=0&&Number.isFinite(age)&&age>=0&&age<=maxAge&&
    (m.period==='persistent'||(m.period==='daily'?budgetDay(sample.observedAt)===budgetDay(now):budgetDay(sample.observedAt).slice(0,7)===budgetDay(now).slice(0,7)))&&
-   sample.value+PILOT_RESERVATION[m.id]<m.limit;
+   Number.isSafeInteger(reservation[m.id])&&reservation[m.id]>=0&&sample.value+reservation[m.id]<m.limit;
  }))fail('HOLD: one or more actual quota readings missing, stale, or at cap');
 }
 // Simulated Firestore service — no injectable real transport, no fetch or SDK.
 // In-memory state is discarded after rehearsal. Exposes only cloned snapshots.
 export function createPilotRehearsal({initial=[],clock=()=>Date.now()}={}){
- const db=new Map(),ledger=[LEDGER_HEADER.slice()];let busy=false,sequence=0,held=false,attempts=0;
+ const db=new Map(),ledger=[LEDGER_HEADER.slice()],checkpoints=new Map();let busy=false,sequence=0,held=false,attempts=0;
  for(const item of initial){
   const name=safeName(item.kind,item.id);
   if(db.has(name)||!revision(item.updateTime))fail('Invalid synthetic seed');
@@ -91,9 +91,10 @@ export function createPilotRehearsal({initial=[],clock=()=>Date.now()}={}){
  const current=name=>structuredClone(db.get(name)??null);
  function commit(prepared){
   attempts++;
-  const {update,currentDocument,updateMask}=prepared.request.body.writes[0],old=db.get(update.name);
+  const {update,delete:remove,currentDocument,updateMask}=prepared.request.body.writes[0],name=remove??update.name,old=db.get(name);
   if(currentDocument.exists===false?!!old:!old||old.updateTime!==currentDocument.updateTime)fail('Conflict; refresh rather than retry');
   const updateTime=new Date(clock()+ ++sequence).toISOString();
+  if(remove){db.delete(name);return {writeResults:[{}],commitTime:updateTime};}
   const next={name:update.name,fields:updateMask?{...old.fields,...update.fields}:update.fields,updateTime};
   db.set(update.name,structuredClone(next));return {writeResults:[{updateTime}],commitTime:updateTime};
  }
@@ -116,9 +117,49 @@ export function createPilotRehearsal({initial=[],clock=()=>Date.now()}={}){
     const saved=current(prepared.name);
     if(failure==='readback-mismatch')saved.fields.schemaVersion={integerValue:'9'};
     const verified=verifyReadback(prepared,result,saved);
+    checkpoints.set(id,structuredClone({name:prepared.name,kind:prepared.kind,previous:prepared.previous,after:verified.record,updateTime:verified.updateTime,rolledBack:false}));
     return {verified,rollbackBaseline:prepared.previous};
    }catch(error){held=true;throw error}
   }});
  }
- return {run,snapshot:(kind,id)=>current(safeName(kind,id)),journal:read,commitAttempts:()=>attempts,isHeld:()=>held};
+ // Roll back only a verified, stored synthetic checkpoint. The caller cannot
+ // supply a replacement record, revision, collection, or field mask.
+ async function rollback({originalId,id,identity,quota,mode='rehearsal',confirmSyntheticDeletion=false,failure}){
+  if(mode!=='rehearsal')fail('Production disabled');
+  if(held)fail('HOLD: ambiguous prior outcome; reconcile before rollback');
+  if(identity?.synthetic!==true||identity?.role!=='admin'||identity?.uid!=='synthetic-admin')fail('Synthetic administrator required');
+  const cp=checkpoints.get(originalId);
+  if(!cp||cp.rolledBack)fail('No eligible verified rollback checkpoint');
+  if(cp.previous===null&&!confirmSyntheticDeletion)fail('Explicit synthetic create cleanup confirmation required');
+  const reservation=cp.previous===null?{...PILOT_RESERVATION,writes:0,deletes:1}:PILOT_RESERVATION;
+  assessSyntheticQuota(quota,clock(),reservation);
+  return reserveBeforeRun({read,append:async row=>{ledger.push(structuredClone(row))},exclusive,mode,id,now:clock,values:reservation,run:()=>{
+   assessSyntheticQuota(quota,clock(),reservation);
+   if(cp.rolledBack)fail('Rollback checkpoint already consumed');
+   if(assessBudget(budgetForDay(parseLedger(ledger,clock()),budgetDay(clock()),'rehearsal').values,{reads:0,writes:0,deletes:0,storage:0,egress:0}).status==='hold')fail('HOLD: independent reservation stop');
+   const existing=current(cp.name);
+   if(!existing)fail('Conflict: rollback target missing');
+   const before=decodePilotDocument(existing,cp.name);
+   if(before.updateTime!==cp.updateTime||!same(before.record,cp.after))fail('Conflict: newer change prevents rollback');
+   const condition={updateTime:cp.updateTime};
+   let write;
+   if(cp.previous===null)write={delete:cp.name,currentDocument:condition};
+   else {
+    const mask=Object.keys(cp.previous).filter(k=>cp.previous[k]!==cp.after[k]);
+    if(!mask.length||cp.kind==='bike'&&(mask.length!==1||mask[0]!=='planToAttend'))fail('Rollback field mask invalid');
+    write={update:{name:cp.name,fields:fields(Object.fromEntries(mask.map(k=>[k,cp.previous[k]])))},updateMask:{fieldPaths:mask},currentDocument:condition};
+   }
+   const prepared={name:cp.name,expected:cp.previous,request:{database:ROOT,body:{writes:[write]}}};
+   const result=commit(prepared);
+   try {
+    if(failure==='lost-response')fail('Rollback outcome uncertain; do not retry');
+    const saved=current(cp.name);
+    if(failure==='readback-mismatch')fail('Rollback readback mismatch');
+    const verified=cp.previous===null?(saved===null&&result.writeResults.length===1?null:fail('Rollback cleanup readback mismatch')):verifyReadback(prepared,result,saved);
+    cp.rolledBack=true;
+    return {verified,removedSyntheticCreate:cp.previous===null};
+   }catch(error){held=true;throw error;}
+  }});
+ }
+ return {run,rollback,snapshot:(kind,id)=>current(safeName(kind,id)),journal:read,commitAttempts:()=>attempts,isHeld:()=>held};
 }

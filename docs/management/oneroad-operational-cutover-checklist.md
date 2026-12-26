@@ -37,14 +37,16 @@ Do not move the next module ahead of a verified predecessor.
   preconditions, one-field Bike Nights update, full readback, duplicate/stale
   conflict detection, quota refusal, role refusal, and ambiguous outcome hold.
   No test asserts a real live write succeeded.
-- Rollback is not implemented: preserve the prior verified record and revision
-  and reserve any corrective writes independently. For a newly created document,
-  deletion requires an explicit, independently verified rollback decision;
-  for an existing record, restore only intended fields under an exact-revision
-  precondition (including original null flags). A mismatch or unknown commit
-  stops all operations and requires reconciliation rather than an automatic
-  retry. Never switch the authoritative source until the entire rollback
-  procedure has been exercised safely.
+- Synthetic rollback is now implemented and tested: verified checkpoint, exact
+  revision, separate reservation, original null flags, explicit synthetic-only
+  create cleanup, and refusal on newer changes or ambiguous outcomes. Production
+  checkpoint persistence, recovery and rollback acceptance remain required.
+- The draft owner-only read-only Apps Script preflight is in
+  tools/oneroad-server. It gates on private server-configured journal data and
+  lock, not client-supplied identity or numbers; production remains disabled.
+  Provider storage returned no series, outbound bytes were unavailable, and
+  39/39 provider rules simulation cases passed the current read-only rules.
+  See tools/oneroad-server/README.md for evidence and remaining gates.
 
 ## Run offline
 
