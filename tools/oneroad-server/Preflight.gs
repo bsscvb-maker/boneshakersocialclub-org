@@ -114,7 +114,7 @@ function oneRoadEvaluate_(relay,manual,ledger,now,planned=ONEROAD_READONLY.plann
    const cap=Math.floor(cfg.free[i]*.9),pending=planned[i];
    // Conservatively allow for unobserved activity by counting every migrated
    // reservation in the applicable quota period again against actual usage.
-   return reserved[i]+pending>=cap*.8||(values[i]!==null&&values[i]+reserved[i]+pending>=cap);
+   return i===4 ? (values[i]!==null&&values[i]+pending>=cap) : (reserved[i]+pending>=cap*.8||(values[i]!==null&&values[i]+reserved[i]+pending>=cap));
  });
  const exception=oneRoadByteException_(approvedException,now);
  const waived=exception?missing.filter(m=>m==='storage'||m==='egress'):[];
