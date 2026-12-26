@@ -1,0 +1,28 @@
+name: OneRoad remaining module checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/oneroad-server/**'
+      - 'docs/management/tests/oneroad-*.test.*'
+      - '.github/workflows/oneroad-remaining-checks.yml'
+  pull_request:
+    paths:
+      - 'tools/oneroad-server/**'
+      - 'docs/management/tests/oneroad-*.test.*'
+      - '.github/workflows/oneroad-remaining-checks.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test staged routes and guards without Firebase credentials
+        run: node --test tools/oneroad-server/RemainingModuleConnections.test.cjs tools/oneroad-server/VerifiedSnapshotAdapter.test.cjs tools/oneroad-server/offline-cutover-review.test.cjs docs/management/tests/oneroad-*.test.*
