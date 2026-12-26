@@ -968,7 +968,7 @@
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
       const scopedRequest = permissionService &&
-        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)));
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }
@@ -1526,3 +1526,44 @@
  const start=()=>{setTimeout(check,3500);setInterval(check,60000);window.addEventListener('focus',check);document.addEventListener('visibilitychange',check);new MutationObserver(()=>{if(!config.authorized()&&dialog?.open)dialog.close()}).observe(document.body,{attributes:true,attributeFilter:['class','data-portal-authenticated']})};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })({name:'bssc',accent:'#a51a35',authorized:()=>typeof accessToken!=='undefined'&&!!accessToken&&document.getElementById('authGate')?.classList.contains('hidden')&&typeof window.bsscEmbeddedPortalAccess==='function',inTracker:()=>document.getElementById('trackerWorkspace')?.classList.contains('active')&&document.getElementById('detail')?.classList.contains('active'),open:()=>document.querySelector('.sidebar [data-module="tracker"]')?.click(),read:async({shared,intake})=>{await window.bsscEmbeddedPortalAccess('tracker',false);const actor=await getPortalAuditActor();if(!['bsscvb@boneshakerssocialclub.com','president@boneshakerssocialclub.com'].includes(String(actor).toLowerCase()))return [];const result=await Promise.allSettled([window.taskIntake.read(),fetch('https://script.google.com/macros/s/AKfycbyCVOwhCtWJX2X7bQE9dVNKgtVt-TBt8HTioqFf9Xk1EY-XM8joKX9GS5a0gAzvwouZgw/exec?action=getAll&_='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('Task service unavailable');return r.json()})]);return [...(result[0].status==='fulfilled'?intake(result[0].value):[]),...(result[1].status==='fulfilled'&&Array.isArray(result[1].value)?shared(result[1].value,'[BSSC_TASK_V2]'):[])]}});
+/* OneRoad Bikes for Tykes operational source routing. Broker authority is final. */
+(() => {
+  const tabs=['DashBoard','Ticket Control Ledger','Tracking Tab','Finance Sync','Purchase Budget'];
+  const matches=range=>typeof range==='string'&&tabs.some(tab=>range.startsWith("'"+tab+"'!")||range.startsWith(tab+'!'));
+  const endpoint='https://script.google.com/macros/s/AKfycbzzZqAZYGunM9wUhd3TMh4tYNILksey7pGzcM2whlqnmQTyDwqn_HmDpNZvgEvzqgKU/exec';
+  const oldRead=getSheetValues,oldBatch=getSheetRanges,oldWrite=writePortalSheetRequest,oldLoad=loadBftData;
+  let wiringToken=null,wiringPromise=null;
+  const sourceByTab=new Map();
+  async function request(action,data,token){
+    if(!['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action)||!token||accessToken!==token)throw Error('Sign in to the BSSC portal.');
+    let response;try{response=await window.fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...data,action,token}),signal:AbortSignal.timeout(45000)});}catch{throw Error('The BFT data connection is unavailable. Refresh to retry.');}
+    if(accessToken!==token||!response.ok)throw Error('The BFT data connection could not be verified.');
+    const result=await response.json().catch(()=>null);
+    if(!result?.ok){const code=String(result?.error||'');throw Error(/denied|permission/i.test(code)?'This BFT section is restricted.':/revision|changed|stale|concurrent|row/i.test(code)?'BFT data changed. Reload before saving.':'BFT source is on hold. Refresh to retry.');}
+    return result;
+  }
+  function wiring(){
+    const token=accessToken;if(!token)return Promise.reject(Error('Sign in to the BSSC portal.'));
+    if(wiringToken!==token){wiringToken=token;wiringPromise=null;sourceByTab.clear();}
+    if(!wiringPromise)wiringPromise=import('./bft-operations-cutover.mjs?v=20261226-native-v1').then(({createBftOperationsCutover})=>{
+      if(token!==accessToken)throw Error('Your sign-in changed.');
+      return createBftOperationsCutover({book:BFT_SPREADSHEET_ID,request,getSession:()=>accessToken,legacyRead:oldRead,legacyBatch:oldBatch,legacyWrite:oldWrite,onSource:(tab,source)=>sourceByTab.set(tab,source),onAudit:(action,location,count)=>{portalSearchCache=null;portalSearchCacheAt=0;recordPortalAudit(action,location,count);}});
+    }).catch(e=>{wiringPromise=null;throw e;});
+    return wiringPromise;
+  }
+  getSheetValues=async function(range,id,...options){if(id!==BFT_SPREADSHEET_ID||!matches(range))return oldRead(range,id,...options);return(await wiring()).read(range,id,...options);};
+  getSheetRanges=async function(ranges,id){if(id!==BFT_SPREADSHEET_ID||!ranges.some(matches))return oldBatch(ranges,id);return(await wiring()).batch(ranges,id);};
+  writePortalSheetRequest=async function(url,options,...details){
+    if(!String(url).startsWith('https://sheets.googleapis.com/v4/spreadsheets/'+BFT_SPREADSHEET_ID+'/values'))return oldWrite(url,options,...details);
+    return(await wiring()).write(url,options,...details);
+  };
+  loadBftData=async function(...args){
+    sourceByTab.clear();try{return await oldLoad(...args);}finally{
+      const labels={DashBoard:'bftDashboardStatus','Ticket Control Ledger':'bftTicketsStatus','Tracking Tab':'bftDonationsStatus','Finance Sync':'bftFinanceStatus','Purchase Budget':'bftBudgetStatus'};
+      for(const [tab,id] of Object.entries(labels)){const el=document.getElementById(id),source=sourceByTab.get(tab);if(!el)continue;
+        if(source==='firestore'){const prior=el.textContent||'';el.textContent=prior.replace(/(?:\s*[·|]\s*)?Source:\s*(?:Firebase|Google Sheets)/gi,'').trim()+' · Source: Firebase'+(tab==='Finance Sync'?' (authoritative Finance feed)':'');}
+        else if(!source&&/could not be loaded from Google Sheets|Loading from Google Sheets/i.test(el.textContent||''))el.textContent=tab+' source could not be verified. Refresh to retry.';
+      }
+    }
+  };
+})();
