@@ -70,7 +70,7 @@ jobs:
                       if attempt: raise
                       time.sleep(3)
           service=os.environ['SERVICE']
-          repo='bsscvb-maker/boneshakerssocialclub-org'
+          repo=os.environ['GITHUB_REPOSITORY']
           try:
               if service=='github':
                   d=get('https://api.github.com/repos/'+repo+'/actions/runs?per_page=1', {'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})

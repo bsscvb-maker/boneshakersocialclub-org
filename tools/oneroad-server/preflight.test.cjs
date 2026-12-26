@@ -74,3 +74,10 @@ test('active exception does not waive stale daily ops or 90% known measured caps
  }
  const x=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);s.Ledger.push(['reserve-bytes',iso(exceptionStart),'migration',0,0,0,900000000,0,'reserved']);}}).call();assert.equal(x.quotaExecutionReady,false);assert(x.hold.includes('storage'));
 });
+
+test('Owner retired historical estimated egress stop only; measured cap and missing evidence remain',()=>{
+ const ledger=s=>s.Ledger.push(['reserve-egress',iso(now-1000),'migration',0,0,0,0,9000000000,'reserved']);
+ const low=fixture({mutate:ledger}).call();assert(!low.hold.includes('egress'));assert.equal(low.quotaEvidenceReady,true);
+ const high=fixture({mutate:s=>{ledger(s);s['Verified Usage Snapshots'][2][1]=Math.floor(10*1073741824*.9);}}).call();assert(high.hold.includes('egress'));assert.equal(high.quotaExecutionReady,false);
+ const unknown=fixture({mutate:s=>{ledger(s);s['Verified Usage Snapshots'][2]=['egress'];}}).call();assert(unknown.missing.includes('egress'));assert(!unknown.hold.includes('egress'));assert.equal(unknown.quotaExecutionReady,false);
+});

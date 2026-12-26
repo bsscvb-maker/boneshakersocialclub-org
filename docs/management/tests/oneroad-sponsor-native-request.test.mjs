@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readSponsorRequests} from '../sponsor-native-request-client.mjs';
+const headers=['Timestamp','Name','Email','Company','Phone','Level','Amount','Documentation Needed','Notes','Invoice #','Status','Invoice Date','Due Date','Payment Received Date','Paid'];
+test('Uses native rows without a legacy fallback',async()=>{let legacy=0;const r=await readSponsorRequests({session:()=> 'synthetic',request:async q=>{assert.equal(q.action,'portalSponsorRequestsRead');return {ok:true,source:'firestore',rows:[headers]}},legacy:async()=>{legacy++;return []}});assert.equal(r.source,'firestore');assert.equal(legacy,0)});
+test('Only explicit legacy source permits the existing read',async()=>{const r=await readSponsorRequests({session:()=> 'synthetic',request:async()=>({ok:true,source:'sheets'}),legacy:async()=>[headers]});assert.equal(r.source,'sheets')});
+test('Native error or changed session never silently falls back',async()=>{let legacy=0,token='synthetic';const base={session:()=>token,legacy:async()=>{legacy++;return []}};for(const result of [{ok:false},{ok:true,source:'firestore',rows:[['wrong']]},{ok:true,source:'unknown'}])await assert.rejects(readSponsorRequests({...base,request:async()=>result}));await assert.rejects(readSponsorRequests({...base,request:async()=>{token='other';return {ok:true,source:'firestore',rows:[headers]}}}));assert.equal(legacy,0)});
