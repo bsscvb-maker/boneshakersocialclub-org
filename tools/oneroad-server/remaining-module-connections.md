@@ -24,3 +24,19 @@ A current read of the private usage relay showed an empty outbound-transfer byte
 The candidate uses logical module/view keys only, source-specific render modes, a private manifest tied to the actual source range and exact row shapes, and a scoped token pinned by trusted server bindings. The broker must own exclusive lock, permission recheck, billing verification, actual usage, reservation persistence and identity pinning. The existing source remains authoritative. Actual private document mapping, per-view parity, credential/rules tests, source protection, mutations and exact rollback remain required; the code does not guess any collection or install new identities. It rejects duplicate task IDs, unexpected provider responses, role denial, mismatched row widths and any quota exception. The transport is deliberately not registered with any live endpoint. A single-view manifest is capped at 500 documents; larger views need verified partition planning and complete reconciliation before switching, not truncation. No automatic fallback after cutover.
 
 Last verified milestone counts remain 36/44 (81.8%), with 6/15 operational (40%). Staged read code does not count as operational module acceptance. Continue with Sponsorships when all gates are met, then the other five in order. Current signed-in operational acceptance has not been performed in this stage.
+
+
+## Read-only source freshness check — December 26 (after code and CI deployment)
+
+Compared current original workbook values against the existing restricted December 25 backup, using bounded native Sheets ranges and the same unformatted representation. These are current source-versus-backup comparisons only; no fresh Firestore record read or migration occurred. No business records or credentials are included in this report.
+
+| Module | Compared source | Result |
+|---|---|---|
+| Sponsorships | Contributions, Current, Prospective, Requests, Reviewed | All five views match exactly (27, 15, 3, 4, 85 returned rows, respectively, including headers and any existing blanks). |
+| Task Tracker | Tasks and Task Intake | Tasks match exactly (122 returned rows). Intake has 157 returned rows vs. 154 backup rows: 3 additional rows. Preserve and reconcile all three before the intake switch. No email previews read. |
+| Storage Inventory | Inventory A1:K1130 | Exact match, including blank slots and existing metadata. Storage Sections tab was absent from both inspected source and backup metadata; do not create one automatically. |
+| Marketplace | Orders, Merchandise Activity, Vendor Payments | All three match exactly (37, 77, 2 returned rows including headers). |
+| Membership | 2027, 2026, 2025, Dues Payments | 2027, 2025 and dues match exactly. 2026 has 44 changed effective values, exclusively in column P (Waiver); formula-mode comparison had zero changed cells. Preserve current effective waiver results; reconcile their dependency rather than overwrite or replay a stale snapshot. |
+| Finance | 2026 and 2025 transaction ranges | Exact match (945 and 144 returned rows including header/blank slots). |
+
+The exact source-backup matches do not prove latest Firebase parity, and the drift findings are new mandatory reconciliation work. No tracker completion percentage is increased. New credential-free GitHub Actions workflow passed, and Pages deployment #265 passed. Source connections are still staged and private live broker activation remains held by the unverified outbound-transfer safeguard.
