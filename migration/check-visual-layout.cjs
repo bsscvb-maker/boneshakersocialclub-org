@@ -53,6 +53,12 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  await page.goto('http://127.0.0.1:8765/index.html');await page.screenshot({path:'visual-results/home-1920.png'});
  console.log('PASS member handoff and homepage screenshot');
  for(const file of require('node:fs').readdirSync('docs').filter(file=>file.endsWith('.html')&&file!=='members.html')){
+   // The Search Console proof is deliberately plain text, not a navigable public page.
+   if(file==='googlec2ef5eec7bfd3789.html'){
+     assert.equal(require('node:fs').readFileSync('docs/'+file,'utf8').trim(),'google-site-verification: '+file);
+     console.log('PASS exact Google Search Console ownership proof');
+     continue;
+   }
    for(const width of [1920,390]){
      await page.setViewportSize({width,height:900});
      await page.goto('http://127.0.0.1:8765/'+file);
