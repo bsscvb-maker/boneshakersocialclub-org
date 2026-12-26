@@ -2,6 +2,7 @@ function mockBylawsPdf(){let s='%PDF-1.4\n',off=[0];const obj=(n,v)=>{off[n]=Buf
 const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+require('./check-member-usage-analytics.cjs');
 const url='http://127.0.0.1:8765/member-login/';
 const currentYear=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date()));
 const fixture={
@@ -129,6 +130,27 @@ async function run(browser,label,options,missing=false){
  await page.evaluate(()=>location.hash='voting');await page.getByRole('heading',{name:'2027 Board election results'}).waitFor();assert.match(await page.locator('#election-results').innerText(),/Synthetic Director/);assert.match(await page.locator('#election-results').innerText(),/No online ballot is open/);await overflow();
  await page.evaluate(()=>location.hash='recognition');await page.getByRole('heading',{name:'Member Recognition'}).waitFor();assert.equal(await page.locator('.recognition-grid .earned').count(),2);await overflow();
  await page.evaluate(()=>location.hash='settings');await page.getByRole('button',{name:'Save preferences',exact:true}).waitFor();await page.locator('#share-email').uncheck();await page.locator('#share-phone').check();await page.getByRole('button',{name:'Save preferences',exact:true}).click();await page.getByText('Saved.',{exact:true}).waitFor();assert.equal(preferenceSaves,1);await overflow();
+ // Analytics privacy controls live only under Account & Support, not in the footer.
+ assert.equal(await page.locator('#bssc-analytics-preferences').count(),0);
+ if(options.viewport?.width<=760)await page.getByRole('button',{name:'Menu',exact:true}).click();
+ const accountGroup=page.locator('#member-side summary').filter({hasText:'Account & Support'});
+ if(!await accountGroup.evaluate(el=>el.parentElement.open))await accountGroup.click();
+ await page.locator('#member-side').getByRole('button',{name:'Privacy Settings',exact:true}).click();
+ await page.getByRole('heading',{name:'Privacy Settings',exact:true}).waitFor();
+ const analytics=page.locator('#usage-analytics-mount');
+ await analytics.getByRole('button',{name:'Allow usage analytics'}).waitFor();
+ assert.equal(await page.locator('#bssc-analytics-preferences').count(),1);
+ assert.match(await analytics.locator('[role=status]').innerText(),/is off/);
+ await analytics.getByRole('button',{name:'Allow usage analytics'}).click();
+ assert.equal(await analytics.getByRole('button',{name:'Allow usage analytics'}).getAttribute('aria-pressed'),'true');
+ await overflow();
+ if(process.env.COCKPIT_SCREENSHOTS)await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'-privacy-settings.png',animations:'disabled'});
+ await page.evaluate(()=>location.hash='dashboard');await page.locator('.cockpit-v3').waitFor();assert.equal(await page.locator('#bssc-analytics-preferences').count(),0);
+ await page.evaluate(()=>location.hash='privacy-settings');await analytics.getByRole('button',{name:'Keep analytics off'}).waitFor();assert.match(await analytics.locator('[role=status]').innerText(),/allowed/);
+ await analytics.getByRole('button',{name:'Keep analytics off'}).click();assert.match(await analytics.locator('[role=status]').innerText(),/is off/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('bssc-member-analytics-consent-v1')),'no');
+ await page.evaluate(()=>location.hash='dashboard');await page.locator('.cockpit-v3').waitFor();assert.equal(await page.locator('#bssc-analytics-preferences').count(),0);
+ await page.evaluate(()=>location.hash='privacy-settings');await analytics.getByRole('button',{name:'Keep analytics off'}).waitFor();assert.match(await analytics.locator('[role=status]').innerText(),/is off/);await overflow();
  await page.evaluate(()=>location.hash='standards');await page.locator('img.patch-artwork').waitFor();assert.match(await page.locator('img.patch-artwork').getAttribute('src'),/^blob:/);assert.equal(await page.locator('iframe.patch-document').count(),0);assert.equal(await page.getByRole('link',{name:'Download PDF'}).count(),0);
  await page.evaluate(()=>location.hash='directory');await page.getByRole('searchbox',{name:'Search members'}).waitFor();assert.match(await page.locator('#directory-results').innerText(),/IRON RIDER/);await page.getByRole('button',{name:'View Preview Member profile'}).click();await page.getByRole('button',{name:'Open email draft'}).waitFor();assert.match(await page.locator('#member-contact-body').innerText(),/synthetic@example\.invalid/);await page.locator('#member-contact-form input[name=subject]').fill('Test subject');await page.locator('#member-contact-form textarea').fill('Test message');contactShared=false;await page.getByRole('button',{name:'Open email draft'}).click();await page.getByText('This member has not shared their contact information.',{exact:true}).waitFor();assert.equal(relaySends,0);await overflow();
  await page.evaluate(()=>location.hash='impact');await page.getByRole('heading',{name:'Cash on hand'}).waitFor();assert.match(await page.locator('#community-impact-results').innerText(),/\$100\.00/);}
