@@ -28,14 +28,14 @@ function oneRoadServerPreflight(){
    const now=Date.now();
    const relay=oneRoadRead_(ss,'Firebase Usage Relay',2,cfg.relay);
    const manual=oneRoadRead_(ss,'Verified Usage Snapshots',3,cfg.manual);
-   const ledger=ss.getSheetByName('Ledger');if(!ledger||ledger.getLastRow()<1||ledger.getLastRow()>10001)throw Error('Private reservation journal unavailable.');
-   const rows=oneRoadRead_(ss,'Ledger',ledger.getLastRow(),cfg.ledger);
+   const ledger=ss.getSheetByName('Ledger');if(!ledger||ledger.getLastRow()<5||ledger.getLastRow()>10005)throw Error('Private reservation journal unavailable.');
+   const rows=oneRoadRead_(ss,'Ledger',ledger.getLastRow()-4,cfg.ledger,5,2);
    return oneRoadEvaluate_(relay,manual,rows,now);
  }finally{lock.releaseLock();}
 }
-function oneRoadRead_(ss,name,count,header){
- const tab=ss.getSheetByName(name);if(!tab||tab.getLastRow()<count)throw Error('Private journal tab unavailable: '+name);
- const rows=tab.getRange(1,1,count,header.length).getValues();
+function oneRoadRead_(ss,name,count,header,startRow=1,startCol=1){
+ const tab=ss.getSheetByName(name);if(!tab||tab.getLastRow()<startRow+count-1)throw Error('Private journal tab unavailable: '+name);
+ const rows=tab.getRange(startRow,startCol,count,header.length).getValues();
  if(JSON.stringify(rows[0])!==JSON.stringify(header))throw Error('Journal schema changed: '+name);
  return rows;
 }

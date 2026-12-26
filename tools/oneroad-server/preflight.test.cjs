@@ -15,8 +15,8 @@ function fixture(options={}){
    assert.equal(v,id);audit.opened++;
    return {getName:()=>options.name||'BSSC OneRoad — synthetic',getSheetByName:n=>{
      if(!sheets[n])return null;
-     return {getLastRow:()=>sheets[n].length,getRange:(start,col,count,width)=>{
-       assert.equal(start,1);assert.equal(col,1);audit.read++;
+     return {getLastRow:()=>sheets[n].length+(n==='Ledger'?4:0),getRange:(start,col,count,width)=>{
+       assert.equal(start,n==='Ledger'?5:1);assert.equal(col,n==='Ledger'?2:1);audit.read++;
        return {getValues:()=>sheets[n].slice(0,count).map(r=>Array.from({length:width},(_,i)=>r[i]??''))};
      }};
    }};

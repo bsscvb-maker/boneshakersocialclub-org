@@ -1,8 +1,9 @@
 # Operational pilot handoff — NOT a production cutover
 
-Source data remains authoritative in Sheets. Nothing in this draft executes a
-network request, changes the deployed application, enables billing, modifies
-the archived repository, or changes Firestore rules.
+Source data remains authoritative in Sheets. Nothing in this draft changes the deployed application, enables billing, modifies
+the archived repository, or changes Firestore rules. The explicitly approved
+one-off operator canary did exercise real Firestore create/edit/cleanup on a
+synthetic record; it is not the portal execution path.
 
 Order: Events & Volunteers, Bike Nights, Shipments, Club Records, Storage Inventory,
 Task Tracker, Sponsorships, Marketplace, Bikes for Tykes, Finance, Membership.
@@ -36,17 +37,37 @@ Do not move the next module ahead of a verified predecessor.
 - Synthetic tests exercise typed REST request compilation, create-only/revision
   preconditions, one-field Bike Nights update, full readback, duplicate/stale
   conflict detection, quota refusal, role refusal, and ambiguous outcome hold.
-  No test asserts a real live write succeeded.
+  These offline tests do not assert a real live write succeeded; separate live canary evidence is below.
 - Synthetic rollback is now implemented and tested: verified checkpoint, exact
   revision, separate reservation, original null flags, explicit synthetic-only
-  create cleanup, and refusal on newer changes or ambiguous outcomes. Production
-  checkpoint persistence, recovery and rollback acceptance remain required.
+  create cleanup, and refusal on newer changes or ambiguous outcomes. Production business-record checkpoint persistence, recovery and rollback acceptance remain required.
 - The draft owner-only read-only Apps Script preflight is in
   tools/oneroad-server. It gates on private server-configured journal data and
   lock, not client-supplied identity or numbers; production remains disabled.
   Provider storage returned no series, outbound bytes were unavailable, and
   39/39 provider rules simulation cases passed the current read-only rules.
   See tools/oneroad-server/README.md for evidence and remaining gates.
+
+## Live acceptance — Dec 25, 8:21 PM ET
+
+- **Passed:** one bounded real Firestore synthetic create, readback, edit,
+  readback, revision-conditional cleanup, and confirmed absence. Original
+  event and source stayed unchanged. Billing disabled; original rules unchanged.
+- Two private quota reservations persisted and verified (16 reads, 2 writes,
+  1 delete, estimated 128 KiB storage and 2 MiB egress, including rollback).
+  Known operation totals and reservations stayed inside the 90% limits.
+  Owner approved a one-time bounded exception for unavailable provider byte
+  measurements, not an ongoing exception or change to the quota policy.
+- Corrected the private ledger offset to B5:J in server preflight.
+- Existing verified Google identity/role broker has a restricted secretary
+  path (Events read-only). Three existing workbook editors/owner and portal
+  direct writes must be reconciled before source authority changes.
+  Signed event request email relay: no workbook reads/writes or installed
+  triggers found; no email was sent during inspection.
+- **Not complete:** normal Events operations still use Sheets, no production
+  coordinator or persistent quota measurement is installed, and the
+  direct-write freeze and end-to-end role tests are pending. Do not switch
+  source authority or move on to Bike Nights merely because the canary passed.
 
 ## Run offline
 
