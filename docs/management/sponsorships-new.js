@@ -264,7 +264,7 @@ function showDonor(d){
 
 function selectDirectory(category='',ask=false){type=category;q='';year='';personType='';selected='';view=ask?'ask':'donors';followFilter=ask?'due':'all';sortMode=ask?'followup':'name';draw()}
 function draw(){
- host.innerHTML='<div class="sn-command"><div class="sn-head"><div><div class="sn-eyebrow">BSSC · SPONSORSHIPS</div><h2>'+(view==='dashboard'?'Donor dashboard':view==='ask'?'Who to ask again':'All donors')+'</h2><p>Who gave. What they gave. When to ask again.</p>'+ (host.dataset.requestSource==='firestore'?'<p class="sn-note">Sponsorship requests: Firebase</p>':'')+'</div><div class="sn-top-actions"><button class="sponsor-tab" data-sn-export '+(loading||!loaded||!reviewedReady||failed.length?'disabled':'')+'>Export donor list</button><button class="sponsor-tab" data-sn-refresh '+(loading?'disabled':'')+'>Refresh records</button></div></div><div class="sn-metrics" data-sn-metrics '+(view==='dashboard'?'':'hidden')+'></div></div>'+
+ host.innerHTML='<div class="sn-command"><div class="sn-head"><div><div class="sn-eyebrow">BSSC · SPONSORSHIPS</div><h2>'+(view==='dashboard'?'Donor dashboard':view==='ask'?'Who to ask again':'All donors')+'</h2><p>Who gave. What they gave. When to ask again.</p>'+ (host.dataset.requestSource==='firestore'?'<p class="sn-note">Sponsorship workbook: Firebase</p>':'')+'</div><div class="sn-top-actions"><button class="sponsor-tab" data-sn-export '+(loading||!loaded||!reviewedReady||failed.length?'disabled':'')+'>Export donor list</button><button class="sponsor-tab" data-sn-refresh '+(loading?'disabled':'')+'>Refresh records</button></div></div><div class="sn-metrics" data-sn-metrics '+(view==='dashboard'?'':'hidden')+'></div></div>'+
  '<div class="sn-nav" role="group" aria-label="Sponsorship views">'+[['dashboard','Dashboard'],['donors','All donors'],['ask','Ask again']].map(([v,l])=>'<button type="button" data-sn-view="'+v+'" aria-pressed="'+(view===v)+'">'+l+'</button>').join('')+'</div>'+
  (view==='dashboard'?'':'<div class="sn-category-bar" role="group" aria-label="Donation category">'+[['','All'],['Sponsor','Sponsor'],['Cash donation','Cash donation'],['Vouchers','Vouchers'],['Item','Items'],['Facilities','Facilities'],['Noncash','All in-kind'],['Cash support','All cash']].map(([v,l])=>'<button type="button" data-category="'+v+'" aria-pressed="'+(type===v)+'">'+l+'</button>').join('')+'</div><div class="sn-controls"><input data-sn-search aria-label="Search donors" placeholder="Search a donor or contact…" value="'+esc(q)+'"></div>')+
  '<p class="sn-status" data-sn-status role="status"></p><div data-sn-results></div><p class="sn-note sn-footnote">Received and Ask again show month and year. Ask again means the end of that month next year, based on the latest dated gift. Click a donor’s name or View donor for their history and contacts.</p>';
@@ -305,21 +305,20 @@ async function load(force=false){
  if(loading||loaded&&!force)return;
  loading=true;draw();const current=++version;
  const activeToken=accessToken;
- const readSource=async s=>{
-   const legacy=()=>getSheetValues("'"+s.tab+"'!"+s.range,s.book);
-   if(s.kind!=='requests')return legacy();
-   const {readSponsorRequests}=await import('./sponsor-native-request-client.mjs?v=20261226-native-v15');
-   const result=await readSponsorRequests({session:()=>accessToken,legacy,request:async payload=>{
+ delete host.dataset.requestSource;
+ const native=(async()=>{
+   const {readSponsorWorkbook}=await import('./sponsor-native-workbook-client.mjs?v=20261226-native-v16');
+   const views=await readSponsorWorkbook({session:()=>accessToken,request:async payload=>{
       if(!activeToken||payload.token!==activeToken)throw Error('Sponsorship session changed');
-      const response=await fetch('https://script.google.com/macros/s/AKfycbzzZqAZYGunM9wUhd3TMh4tYNILksey7pGzcM2whlqnmQTyDwqn_HmDpNZvgEvzqgKU/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+      const response=await fetch('https://script.google.com/macros/s/AKfycbzzZqAZYGunM9wUhd3TMh4tYNILksey7pGzcM2whlqnmQTyDwqn_HmDpNZvgEvzqgKU/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000)});
       if(!response.ok)throw Error('Sponsorship broker unavailable');
       return response.json();
    }});
-   if(current===version&&activeToken===accessToken)host.dataset.requestSource=result.source;
-   return result.rows;
- };
- delete host.dataset.requestSource;
- const results=await Promise.allSettled([...sourceSpecs.map(readSource),getSheetValues("'Sponsorships New Reviewed'!A1:Q1000",SPREADSHEET_ID)]);
+   if(current===version&&activeToken===accessToken)host.dataset.requestSource='firestore';
+   return views;
+ })();
+ const readSource=async s=>s.kind==='bft'?getSheetValues("'"+s.tab+"'!"+s.range,s.book):(await native)[s.tab];
+ const results=await Promise.allSettled([...sourceSpecs.map(readSource),native.then(views=>views['Sponsorships New Reviewed'])]);
  if(current!==version)return;
  const reviewed=results.pop();reviewError='';reviewedReady=reviewed.status==='fulfilled'&&Array.isArray(reviewed.value)&&reviewed.value.every(Array.isArray);
  if(reviewedReady){reviewedRows=reviewed.value.slice(1).filter(row=>row[0]&&row[13]);}
