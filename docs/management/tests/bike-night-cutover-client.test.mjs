@@ -9,7 +9,7 @@ function fixture({initial='firestore',grants=rights,malformed=false}={}){
  const request=async(action,payload)=>{
   calls.push([action,payload]);
   if(action==='portalBikeCutoverStatus')return {ok:true,source,rights:grants};
-  if(action==='portalBikeCutoverList')return {ok:true,source,views:Object.fromEntries(payload.tabs.map(t=>[t,t==='raw'?{values:[header,...ids.map(()=>['Synthetic','12/31/2026','7 PM','December','Thursday','Place'])],records:ids.map(id=>({id,revision:rev})).slice(0,malformed?148:149)}:{values:[['summary']]}]))};
+  if(action==='portalBikeCutoverList')return {ok:true,source,year:payload.year||'2026',availableYears:['2027','2026'],views:Object.fromEntries(payload.tabs.map(t=>[t,t==='raw'?{values:[header,...ids.map(()=>['Synthetic','12/31/2026','7 PM','December','Thursday','Place'])],records:ids.map(id=>({id,revision:rev})).slice(0,malformed?148:149)}:{values:[['summary']]}]))};
   return {ok:true,source:'firestore',record:{id:payload.id,revision:next,record:{visited:payload.value}}};
  };
  return {client:createBikeNightCutoverClient({request,uuid:()=> '2c6a118b-95d3-4a2d-8e59-53ed68a36cbf'}),calls,setSource:v=>source=v};
@@ -34,4 +34,19 @@ test('summary-only permissions never request raw rows and cannot save',async()=>
 });
 test('malformed mapping fails and cannot be used for a write',async()=>{
  const f=fixture({malformed:true});await assert.rejects(f.client.load(),/mapping unavailable/);await assert.rejects(f.client.save({rowNumber:2,column:7,value:true}),/invalid or stale/i);assert(!f.calls.some(([a])=>a==='portalBikeCutoverSave'));
+});
+
+test('year selector and new record form use one scoped create request and demand exact response',async()=>{
+ const calls=[],requestId='2c6a118b-95d3-4a2d-8e59-53ed68a36cbf',expectedId='bn_'+requestId.replace(/-/g,'');
+ const client=createBikeNightCutoverClient({uuid:()=>requestId,request:async(action,payload)=>{
+ calls.push([action,payload]);
+ if(action==='portalBikeCutoverStatus')return {ok:true,source:'firestore',rights};
+ if(action==='portalBikeCutoverList')return {ok:true,source:'firestore',year:payload.year,availableYears:['2027','2026'],views:Object.fromEntries(payload.tabs.map(t=>[t,t==='raw'?{values:[header],records:[]}:{values:[['summary']]}]))};
+ return {ok:true,source:'firestore',year:payload.year,record:{id:expectedId,revision:next,record:payload.record}};
+ }});
+ const list=await client.load('2027');assert.equal(list.year,'2027');assert.equal(list.views.raw.values.length,1);
+ await assert.rejects(client.create({club:'New',dateLocal:'2026-12-25',location:'Venue'}),/displayed year/);
+ const created=await client.create({club:'New',dateLocal:'2027-01-03',timeText:'7 PM',location:'Venue'});
+ assert.equal(created.record.id,expectedId);assert.equal(calls.at(-1)[0],'portalBikeCutoverCreate');assert.equal(calls.at(-1)[1].record.visited,null);
+ await assert.rejects(client.create({club:'New',dateLocal:'2027-01-03',location:'Venue'}),/Open current/);
 });

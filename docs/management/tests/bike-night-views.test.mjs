@@ -38,7 +38,7 @@ test('empty upcoming filters preserve existing dashboard rows and messages',()=>
  assert.equal(dashboard[4][0],'0 / 2');assert.equal(dashboard[10][0],'No upcoming bike nights this month');assert.match(dashboard[9][7],/^No additional/);
 });
 test('reject invalid date, invalid type, schema change and overlarge list',()=>{
- for(const records of [[{...seed[0],dateLocal:'2026-12-02'}],[{...seed[0],visited:'TRUE'}],[{...seed[0],extra:true}],Array(201).fill(seed[0])])assert.throws(()=>deriveBikeNightViews(records,{today:'2026-12-25'}));
+ for(const records of [[{...seed[0],dateLocal:'2026-12-02'}],[{...seed[0],visited:'TRUE'}],[{...seed[0],extra:true}],Array(220).fill(seed[0])])assert.throws(()=>deriveBikeNightViews(records,{today:'2026-12-25'}));
  assert.throws(()=>deriveBikeNightViews(seed,{today:'2026-02-30'}));
 });
 test('uses workbook local day, not UTC midnight',()=>{

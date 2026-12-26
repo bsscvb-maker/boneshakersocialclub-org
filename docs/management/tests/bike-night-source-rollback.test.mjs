@@ -16,3 +16,22 @@ test('incomplete, stale or corrupted readback holds and never reopens source',()
 test('missing or duplicate document/order cannot restore',()=>{assert.throws(()=>planBikeSourceRollback({...args,currentFirestore:target.slice(1)}));assert.throws(()=>planBikeSourceRollback({...args,order:[...ids.slice(0,-1),ids[0]]}));});
 
 test('a noncontiguous archived raw data map is rejected rather than shifting later rows',()=>{const g=structuredClone(original);g.values[151]=g.values[50];g.values[50]=Array(8).fill('');assert.throws(()=>planBikeSourceRollback({...args,frozenArchive:g,currentArchive:g}),/contiguous order/);});
+
+test('new rows are restored rather than discarded, including native formula extension',()=>{
+ const frozenArchive=snap(records);
+ frozenArchive.values=frozenArchive.values.slice(0,150);frozenArchive.formulas=frozenArchive.formulas.slice(0,150);
+ const added={...latest[1],club:'New synthetic',dateLocal:'2026-12-28',dateSerial:day('2026-12-28')};
+ const id='bn_'+'a'.repeat(32),all=[...target,{id,revision:rev,record:added}],newOrder=[...ids,id];
+ const p=planBikeSourceRollback({...args,frozenArchive,currentArchive:frozenArchive,currentFirestore:all,order:newOrder});
+ assert.equal(p.rowCount,150);assert.equal(p.appendRows,1);assert.equal(p.formulaWrites.length,2);
+ const readback=snap([...latest,added]);readback.values=readback.values.slice(0,151);readback.formulas=readback.formulas.slice(0,151);
+ assert.deepEqual(verifyBikeSourceRollback(p,readback),{verified:true,rows:150});
+});
+test('multi-year restore exports all records with exact stable IDs, refuses missing year or field; no source activation',async()=>{
+ const {planBikeAnnualExport,verifyBikeAnnualExport}=await import('../bike-night-source-rollback.mjs');
+ const p=planBikeAnnualExport({currentFirestore:target,order:ids});
+ assert.equal(p.total,149);assert.deepEqual(p.years.map(y=>[y.year,y.ids.length]),[['2026',148],['2027',1]]);
+ assert.deepEqual(verifyBikeAnnualExport(p,structuredClone(p.years)),{verified:true,restored:149,years:['2026','2027'],source:'hold'});
+ assert.throws(()=>verifyBikeAnnualExport(p,p.years.slice(0,1)),/do not reopen/);
+ const edited=structuredClone(p.years);edited[1].records[0].record.location='lost';assert.throws(()=>verifyBikeAnnualExport(p,edited),/do not reopen/);
+});
