@@ -85,3 +85,13 @@ function orSponsorHistoryReadDispatch_(request,verifiedEmail){
 function oneRoadActivateSponsorHistoryRead(){
  orQuickOwner_();oneRoadSponsorHistoryReadAcceptance();const p=PropertiesService.getScriptProperties(),k='ONEROAD_SPONSOR_HISTORY_READ_MODE';p.setProperty(k,'firestore-v1');orSrAssert_(p.getProperty(k)==='firestore-v1','History activation not persisted');console.log('SPONSOR_HISTORICAL_READ_FIRESTORE_ACTIVE');
 }
+
+/** Combined five-view portal response; one permission check, one lock. */
+function orSponsorReadAllDispatch_(request,verifiedEmail){
+ orSrAssert_(request&&request.action==='portalSponsorReadAll'&&typeof verifiedEmail==='string'&&verifiedEmail&&typeof request.token==='string'&&Object.keys(request).sort().join(',')==='action,token','Invalid sponsor read request');
+ const p=PropertiesService.getScriptProperties();orSrAssert_(p.getProperty('ONEROAD_SPONSOR_REQUEST_READ_MODE')==='firestore-v1'&&p.getProperty('ONEROAD_SPONSOR_HISTORY_READ_MODE')==='firestore-v1','Native sponsor views not activated');
+ const permission=UrlFetchApp.fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(OR_SPON_BOOK_)+'?fields=spreadsheetId',{headers:{Authorization:'Bearer '+request.token},muteHttpExceptions:true,followRedirects:false});
+ orSrAssert_(permission.getResponseCode()===200&&JSON.parse(permission.getContentText()).spreadsheetId===OR_SPON_BOOK_,'Original sponsorship permission denied');
+ const lock=LockService.getScriptLock();orSrAssert_(lock.tryLock(10000),'Sponsor view busy');
+ try{const m=orSponsorHistoryManifest_(p),docs=[];for(const col of Object.keys(OR_SPON_HIST_COUNTS_))docs.push(...orSponsorHistoryDocs_(col));const views={};for(const tab of Object.keys(OR_SPON_HIST_VIEWS_))views[tab]=orSponsorHistoryProject_(docs,m,tab,OR_SPON_BOOK_);views.Requests=orSponsorNativeRequestsLoad_(p).rows;return {source:'firestore',views};}finally{lock.releaseLock();}
+}
