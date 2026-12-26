@@ -30,7 +30,7 @@ export function dateForWorkbook(now,timeZone='America/Los_Angeles'){
  return ['year','month','day'].map(k=>p.find(v=>v.type===k).value).join('-');
 }
 export function deriveBikeNightViews(records,{today,formatted=false}={}){
- if(!Array.isArray(records)||records.length>200||!dateOk(today))fail('Bike Nights view inputs invalid');
+ if(!Array.isArray(records)||records.length>219||!dateOk(today))fail('Bike Nights view inputs invalid');
  const rows=records.map(validate),current=toSerial(today),month=today.slice(0,7);
  const inMonth=r=>r.dateLocal.slice(0,7)===month;
  const currentMonth=rows.filter(inMonth),upcoming=currentMonth.filter(r=>r.dateSerial>=current);
