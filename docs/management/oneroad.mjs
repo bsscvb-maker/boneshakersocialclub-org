@@ -434,7 +434,7 @@ const COCKPIT_CSS=`
 @media(max-width:900px){.oneroad .or-current-gauges{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:440px){.oneroad .or-current-gauges{grid-template-columns:repeat(2,minmax(0,1fr))}.oneroad .or-gauge-heading{min-height:52px}.oneroad .or-cockpit-brand img{width:48px;height:48px}.oneroad .or-current-gauges .or-panel{padding:10px}}
 `;
-const metricDisplayName=m=>m.id==='egress'?'Data Transfer':m.label;
+const metricDisplayName=m=>({reads:'Reads',writes:'Writes',deletes:'Deletes',storage:'Storage',egress:'Data Transfer'}[m.id]??m.label);
 const statusLabel={verified:'Verified',underway:'In progress',pending:'Pending',unknown:'Not connected',green:'Green',yellow:'Caution',red:'Hold'};
 
 /* Coarse, conservative planning bands based on source inventory (2026-12-25).
