@@ -472,6 +472,8 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .app-shell .member-directory-grid .member-directory-limited-card{min-height:0;padding:12px;gap:7px}
 .app-shell .member-directory-grid .member-card-body{grid-template-columns:minmax(0,1fr) clamp(52px,29cqw,88px);align-items:start;gap:8px}
 .app-shell .member-directory-grid .member-card-identity{gap:5px}
+/* Fit selected long road names inside the identity column without changing the artwork. */
+.app-shell .member-directory-grid .member-card-identity .road-patch--fit{white-space:nowrap;overflow-wrap:normal;font-size:min(1rem,8cqw);letter-spacing:.025em}
 .app-shell .member-directory-grid .member-card-tenure{display:block;font-size:.76rem;color:#c5cbd3;line-height:1.25;overflow-wrap:anywhere}
 .app-shell .member-directory-grid .member-card-logos{display:grid;justify-items:end;align-content:start;align-items:start;justify-content:stretch;gap:4px;min-width:0;padding:0}
 .app-shell .member-directory-grid .member-card-logos .member-card-crest,
@@ -891,7 +893,7 @@ const mxMoney=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}
 const mxStatus=p=>'<span class="mx-status '+(String(p.status).trim().toLowerCase()==='active'?'active':'')+'">'+val(p.status)+'</span>';
 function roadNameKind(v){const n=String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();return /^9[\s./–—-]*8[\s./–—-]*7\s*lives$/.test(n)?'lives':/^godfather\s+gordon$/.test(n)?'long':'';}
 function roadNameText(v){const kind=roadNameKind(v);if(kind==='lives')return '<span class="road-name-art" aria-label="'+esc(v)+'"><span class="life-spent">9</span><span class="life-spent">8</span>7 LIVES</span>';if(kind==='long')return '<span class="road-name-art road-name-art--long">'+esc(v)+'</span>';return esc(v);}
-const roadPatch=v=>{const kind=roadNameKind(v);return '<span class="road-patch'+(kind?' road-patch--special road-patch--'+kind:'')+'">'+roadNameText(v)+'</span>';};
+const roadPatch=(v,directory=false)=>{const kind=roadNameKind(v)||(directory&&/^(?:uncle\s+russell?|load\s*out\s+larry)$/i.test(String(v??'').trim())?'fit':'');return '<span class="road-patch'+(kind?' road-patch--special road-patch--'+kind:'')+'">'+roadNameText(v)+'</span>';};
 const duesTone=v=>/^(yes|paid|current)$/i.test(String(v||'').trim())?'paid':/^(no|unpaid|not marked paid|overdue|past due)$/i.test(String(v||'').trim())?'unpaid':'unknown';
 const duesLabel=v=>duesTone(v)==='paid'?'Paid':duesTone(v)==='unpaid'?'Unpaid':v||'Not recorded';
 const membershipLabel=v=>String(v||'').trim()==='General'?'General member':v;
@@ -1424,17 +1426,17 @@ function bindMemberMenu(){
 }
 
 let dashboardSelection={uid:null,year:null};
-let portalNavigation={uid:null,list:[],index:-1};
 let lastAuditPage='';
 function logAuditPage(page){if(!session?.auditEnabled||session?.testAccount)return;const key=authorizedUid+':'+page;if(key===lastAuditPage)return;lastAuditPage=key;api('/audit/event',{event:'page',page}).catch(()=>{});}
-function trackPortalRoute(page){if(portalNavigation.uid!==authorizedUid){portalNavigation={uid:authorizedUid,list:[page],index:0};return;}const h=portalNavigation;if(h.list[h.index]!==page){h.list=h.list.slice(0,h.index+1);h.list.push(page);h.index=h.list.length-1;}}
-function bindPortalNavigation(){const h=portalNavigation,b=root.querySelector('#portal-back'),f=root.querySelector('#portal-forward'),r=root.querySelector('#portal-refresh');if(!b||!f||!r)return;b.disabled=h.index<=0;f.disabled=h.index>=h.list.length-1;b.onclick=()=>{if(h.index>0)location.hash=h.list[--h.index];};f.onclick=()=>{if(h.index<h.list.length-1)location.hash=h.list[++h.index];};r.onclick=async()=>{r.disabled=true;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;publicLeadershipCache=null;await refresh(null,true);if(session)render();};}
+function bindPortalNavigation(){const b=root.querySelector('#portal-back'),f=root.querySelector('#portal-forward'),r=root.querySelector('#portal-refresh');if(!b||!f||!r)return;b.onclick=()=>history.back();f.onclick=()=>history.forward();r.onclick=()=>location.reload();}
 function render(){
  releasePatchUrl();
  if(!session)return;
  const p=session.profile,page=route(),name=[p.firstName,p.lastName].filter(Boolean).join(' '),year=p.year,
  attendance=(session.attendance||[]).find(x=>String(x.year)===String(year)),recent=session.mostRecentEvent;
- trackPortalRoute(page);logAuditPage(page);const nav={...pages,...(session.role==='admin'?{admin:'Administration'}:{})};
+ // Canonicalize only the current entry; never push history during render or authorization.
+ if(location.hash!=='#card'&&location.hash!=='#'+page)history.replaceState(history.state,'','#'+page);
+ logAuditPage(page);const nav={...pages,...(session.role==='admin'?{admin:'Administration'}:{})};
  let content='';
  if(page==='dashboard'){
   const currentYear=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date()));
@@ -1524,7 +1526,7 @@ function render(){
  if(page==='calendar')bindClubCalendar();if(page==='leadership')loadLeadership();if(page==='impact')loadImpact();if(page==='standards')loadPatchDiagram();if(page==='documents')bindBylaws();if(page==='forms')bindLiveForms();if(page==='contact')bindLeadershipContact();if(page==='training')bindCertificate();if(page==='voting')loadElection();if(page==='settings')bindSettings();
  if(page==='dashboard'){startMotoCounters(root.querySelector('.cockpit-v3'));const mount=root.querySelector('#garage-reminder'),uid=authorizedUid,epoch=viewEpoch;if(mount){const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch&&route()==='dashboard';import('./garage.mjs?v=20261225-32').then(mod=>{if(active())return mod.mountGarageReminder(mount,api,active);}).catch(()=>{});}}
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
- root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.route;window.scrollTo(0,0);closeMenu();});
+ root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{if(location.hash!=='#'+b.dataset.route){location.hash=b.dataset.route;window.scrollTo(0,0);}closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
  if(yearPicker)yearPicker.onchange=()=>{dashboardSelection={uid:authorizedUid,year:yearPicker.value};render();root.querySelector('#dashboard-year')?.focus({preventScroll:true});};
  if(page==='profile'){bindProfileCard(p);const bio=root.querySelector('#member-bio-editor'),uid=authorizedUid,epoch=viewEpoch,active=()=>bio?.isConnected&&viewEpoch===epoch&&authorizedUid===uid&&auth.currentUser?.uid===uid&&route()==='profile';if(bio)import('./biography.mjs?v=20261225-27').then(mod=>{if(active())return mod.mountBiographyEditor(bio,api,active);}).catch(()=>{if(active())bio.textContent='Biography temporarily unavailable.';});}
@@ -1544,7 +1546,7 @@ function render(){
    const drawDirectory=()=>{if(!directory.isConnected||session!==currentSession)return;directory.innerHTML='<h2>'+esc(data.year)+(prospectMode()?' limited member directory · ':' active roster · ')+rows.length+' members</h2>'+(data.omitted?'<p>'+esc(data.omitted)+' incomplete or duplicate-name roster entries require review.</p>':'')+'<label>Search members<input id="directory-search" type="search" placeholder="Name, road name, membership type"></label><div id="directory-table"></div>';
    const table=directory.querySelector('#directory-table'),search=directory.querySelector('#directory-search');
    const update=()=>{const q=search.value.toLowerCase().trim(),limited=prospectMode(),filtered=rows.filter(r=>[r.firstName,r.lastName,r.roadName,...(limited?[]:[r.membershipType,memberOfficeLabel(r),memberBoardRoles(r).length?'Board of Directors':'',memberGroup(r),memberCharterLabel(r),...memberPastOffices(r).map(x=>'Past '+x.role)])].some(v=>String(v||'').toLowerCase().includes(q))||[r.firstName,r.lastName].join(' ').toLowerCase().includes(q));
-    const renderCard=(r,i)=>{const name=[r.firstName,r.lastName].join(' '),identity='<h3>'+val(name)+'</h3>'+(r.roadName?roadPatch(r.roadName):'');if(limited)return '<article class="mx-surface member-directory-limited-card"><div class="member-card-body"><div class="member-card-identity">'+identity+'</div><div class="member-card-logos">'+memberClubCrest()+'</div></div></article>';const board=memberBoardRoles(r).length,card='<div class="member-card-body"><div class="member-card-identity">'+memberClassMarkup(r)+(board?memberOfficeMarkup(r)+identity+memberSecondaryMarkup(r):identity+memberOfficeMarkup(r)+memberSecondaryMarkup(r))+directoryHistoryMarkup(r,terms)+'</div><div class="member-card-logos">'+memberRoleCrest(r)+memberExtraRecognition(r)+'</div></div>';return '<button type="button" class="mx-surface member-contact-card"'+directoryMemberToneAttr(r)+' data-member-card="'+i+'" aria-label="View '+esc(name)+' profile">'+card+'<span class="member-card-action">View profile <span aria-hidden="true">›</span></span></button>';};
+    const renderCard=(r,i)=>{const name=[r.firstName,r.lastName].join(' '),identity='<h3>'+val(name)+'</h3>'+(r.roadName?roadPatch(r.roadName,true):'');if(limited)return '<article class="mx-surface member-directory-limited-card"><div class="member-card-body"><div class="member-card-identity">'+identity+'</div><div class="member-card-logos">'+memberClubCrest()+'</div></div></article>';const board=memberBoardRoles(r).length,card='<div class="member-card-body"><div class="member-card-identity">'+memberClassMarkup(r)+(board?memberOfficeMarkup(r)+identity+memberSecondaryMarkup(r):identity+memberOfficeMarkup(r)+memberSecondaryMarkup(r))+directoryHistoryMarkup(r,terms)+'</div><div class="member-card-logos">'+memberRoleCrest(r)+memberExtraRecognition(r)+'</div></div>';return '<button type="button" class="mx-surface member-contact-card"'+directoryMemberToneAttr(r)+' data-member-card="'+i+'" aria-label="View '+esc(name)+' profile">'+card+'<span class="member-card-action">View profile <span aria-hidden="true">›</span></span></button>';};
     const grid=items=>'<div class="member-directory-grid">'+items.map(r=>renderCard(r,filtered.indexOf(r))).join('')+'</div>';
     const sections=limited?grid(filtered):memberGroups.map(g=>{const items=filtered.filter(r=>memberGroup(r)===g);return items.length?'<section class="member-directory-section"><h2>'+esc(g)+'</h2>'+grid(items)+'</section>':'';}).join('');
     table.innerHTML='<p>'+filtered.length+' of '+rows.length+' members</p>'+(filtered.length?sections:'<p>No matching members.</p>');table.querySelectorAll('[data-member-card]').forEach(b=>b.onclick=()=>openMemberContact(filtered[Number(b.dataset.memberCard)],directory,drawDirectory));};
@@ -1753,7 +1755,7 @@ async function refresh(ignition=null,quiet=false){
  const current=()=>epoch===viewEpoch&&request===refreshSequence&&backgroundRefresh===state&&auth.currentUser?.uid===uid&&!idleCheck();
  const clearPrivate=()=>{session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;};
  const checking=(message)=>{clearPrivate();if(ignition){const announcement=root.querySelector('.ignition-announcement');if(announcement)announcement.textContent=message;}else root.textContent=message;};
- if(!retain){if(ignition){const destination=['#admin','#profile'].includes(location.hash)?location.hash:'#dashboard';history.replaceState(null,'',location.pathname+location.search+destination);dashboardSelection={uid:null,year:null};}checking('Checking membership access…');}
+ if(!retain){if(ignition){dashboardSelection={uid:null,year:null};}checking('Checking membership access…');}
  try{
   const user=auth.currentUser;
   if(!user.emailVerified&&!sharedUser(user)){if(ignition)await ignition;if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
@@ -1783,7 +1785,7 @@ else {
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
  authSDK=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
  auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
- authSDK.onIdTokenChanged(auth,async user=>{if(user&&!idleStart(user.uid))return;if(user&&backgroundRefresh?.uid===user.uid&&backgroundRefresh.epoch===viewEpoch&&backgroundRefresh.email===user.email&&backgroundRefresh.verified===user.emailVerified)return;if(user&&authorizedUid===user.uid&&session&&(user.emailVerified||sharedUser(user))&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;financialCache=null;directoryCache=null;impactCache=null;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){idleClear();idleExpiredUid=null;dashboardSelection={uid:null,year:null};location.hash='';signInPage(idleNotice);idleNotice='';return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
+ authSDK.onIdTokenChanged(auth,async user=>{if(user&&!idleStart(user.uid))return;if(user&&backgroundRefresh?.uid===user.uid&&backgroundRefresh.epoch===viewEpoch&&backgroundRefresh.email===user.email&&backgroundRefresh.verified===user.emailVerified)return;if(user&&authorizedUid===user.uid&&session&&(user.emailVerified||sharedUser(user))&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;financialCache=null;directoryCache=null;impactCache=null;session=null;authorizedUid=null;backgroundRefresh=null;if(!user){idleClear();idleExpiredUid=null;dashboardSelection={uid:null,year:null};signInPage(idleNotice);idleNotice='';return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
 
