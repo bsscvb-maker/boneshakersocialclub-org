@@ -2787,8 +2787,11 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
     window.addEventListener('message', event => {
       const frame = document.getElementById('shipmentsFrame');
       if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
-      const {type, status} = event.data || {};
+      const {type, status, source} = event.data || {};
       if (type !== 'bssc-shipments-workbook' || !['loading','ready','error'].includes(status)) return;
+      window.BSSCOperationalSources=window.BSSCOperationalSources||{};
+      if(status==='ready'&&['firestore','sheets'].includes(source))window.BSSCOperationalSources.shipments=source;
+      else if(status==='error')delete window.BSSCOperationalSources.shipments;
       moduleLoadingStates.set('shipments', {
         pending: status === 'loading' ? 1 : 0,
         loaded: status === 'ready',
@@ -10618,7 +10621,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
           }, {once:true});
           moduleLoadingStates.set('shipments', {pending:1,loaded:false,error:false});
           renderModuleLoading();
-          frame.src = 'shipments.html?v=20261213-access';
+          frame.src = 'shipments.html?v=20261226-oneroad';
         }
       } else if (key === 'storage') { taskGrid.innerHTML='';document.getElementById('storageWorkspace').classList.add('active');loadStorage();
       } else if (key === 'records' || key === 'volunteers') {
