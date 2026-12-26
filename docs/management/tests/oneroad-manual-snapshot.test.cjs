@@ -8,7 +8,7 @@ test('shared snapshots require exact bytes, source, evidence and nonfuture times
  assert.deepEqual(m.parseManualSnapshots(blank,now),{});
  const row=['storage',536870912,iso(now-60000),iso(now),'Firebase console','verified-test-fixture'];
  const data=m.parseManualSnapshots([m.MANUAL_HEADERS,row,['egress']],now);
- assert.equal(data.storage.value,.5); assert.equal(m.actualLevel(data.storage.value,1),'red');
+ assert.equal(data.storage.value,.5); assert.equal(m.actualLevel(data.storage.value,1),'green'); assert.equal(m.actualLevel(.9,1),'red');
  for(const bad of [[...row.slice(0,1),0.1,...row.slice(2)],[...row.slice(0,2),iso(now+1),...row.slice(3)],[...row.slice(0,5),''],[...row.slice(0,4),'estimate',row[5]]])assert.throws(()=>m.parseManualSnapshots([m.MANUAL_HEADERS,bad,['egress']],now));
 });
 test('manual storage 24h, transfer 1h and Pacific month reset; fresh newer provider replaces manual',async()=>{
@@ -23,7 +23,7 @@ test('manual storage 24h, transfer 1h and Pacific month reset; fresh newer provi
  assert.equal(m.selectVerifiedReading({...provider,stale:true},sample,'storage',now).source,sample.source);
  assert.equal(m.selectVerifiedReading(null,null,'egress',now).value,null);
  assert.equal(m.selectVerifiedReading(null,sample,'storage',now+25*3600000).stale,true);
- assert.equal(m.actualLevel(5,10),'red');
+ assert.equal(m.actualLevel(5,10),'green'); assert.equal(m.actualLevel(8,10),'yellow'); assert.equal(m.actualLevel(9,10),'red');
 });
 test('relay storage uses daily observation freshness but operation checks stay unchanged; unsupported transfer rejected',async()=>{
  const m=await import('../oneroad.mjs');

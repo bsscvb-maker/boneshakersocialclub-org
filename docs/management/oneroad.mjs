@@ -1,7 +1,7 @@
-import {mountBikePreview} from './bike-preview.mjs?v=20261225-dashboard1';
-import {mountEventsPreview} from './events-preview.mjs?v=20261225-events1';
+import {mountBikePreview} from './bike-preview.mjs?v=20261225-cap90';
+import {mountEventsPreview} from './events-preview.mjs?v=20261225-cap90';
 import {mountMigrationTracker,parseMigrationTracker} from './migration-status.mjs?v=20261225-compact1';
-import { BUDGET_METRICS, budgetDay, parseLedger, budgetForDay, budgetRemaining, budgetState, reserveBeforeRun, REHEARSAL_RESERVATION, GIB } from './oneroad-budget.mjs?v=20261225-meter1';
+import { BUDGET_METRICS, budgetDay, parseLedger, budgetForDay, budgetRemaining, budgetState, reserveBeforeRun, REHEARSAL_RESERVATION, GIB, MAX_FREE_USAGE, ACTUAL_CAUTION_RATIO } from './oneroad-budget.mjs?v=20261225-cap90';
 // BSSC OneRoad: read-only monitoring and migration planning. No cloud data writes or stored monitoring credentials.
 export const METRICS = Object.freeze([
   {id:'reads',label:'Document reads',limit:50000,period:'daily',unit:'',integer:true},
@@ -10,7 +10,7 @@ export const METRICS = Object.freeze([
   {id:'storage',label:'Database storage',limit:1,period:'persistent',unit:' GiB',integer:false},
   {id:'egress',label:'Outbound data transfer',limit:10,period:'monthly',unit:' GiB',integer:false}
 ]);
-export const CAUTION = .60, HOLD = .80, ACTUAL_CAUTION = .40, ACTUAL_HOLD = .50, MAX_AGE_MS = 15*60*1000;
+export const CAUTION = .60, HOLD = .80, ACTUAL_CAUTION = ACTUAL_CAUTION_RATIO, ACTUAL_HOLD = MAX_FREE_USAGE, MAX_AGE_MS = 15*60*1000;
 const moneyless = new Intl.NumberFormat('en-US',{maximumFractionDigits:4});
 const fmt = (v,m) => moneyless.format(v)+m.unit;
 const percentFmt = new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
@@ -95,9 +95,9 @@ export function assess(snapshot,plan,now=Date.now()) {
   if(!snapshot) return {status:'blocked',reason:'No observed usage. Do not start a migration batch.',rows};
   if(!fresh) return {status:'blocked',reason:'Snapshot missing, stale or from an expired quota period. Refresh from the console.',rows};
   if(rows.some(r=>r.added===null)) return {status:'blocked',reason:'Enter an estimate for all five metrics; use an explicit zero if no usage is expected.',rows};
-  if(rows.some(r=>r.projectedLevel==='red')) return {status:'hold',reason:'HOLD — at least one projected metric reaches the 50% free-quota safety threshold. Reduce the batch or wait for the applicable quota reset.',rows};
+  if(rows.some(r=>r.projectedLevel==='red')) return {status:'hold',reason:'HOLD — at least one projected metric reaches the 90% free-quota safety threshold. Reduce the batch or wait for the applicable quota reset.',rows};
   if(!rows.some(r=>r.added>0)) return {status:'blocked',reason:'Enter a positive batch estimate to assess the transfer.',rows};
-  if(rows.some(r=>r.projectedLevel==='yellow')) return {status:'caution',reason:'CAUTION — projected usage reaches 40% of free quota. Reduce or split the batch and recheck actual usage.',rows};
+  if(rows.some(r=>r.projectedLevel==='yellow')) return {status:'caution',reason:'CAUTION — projected usage reaches 80% of free quota. Reduce or split the batch and recheck actual usage.',rows};
   return {status:'low',reason:'Within planning headroom. This is an estimate, not transfer authorization; verify live quota and migration gates before proceeding.',rows};
 }
 // Usage is cumulative within a Pacific quota day; keep the latest observed sample,
@@ -713,7 +713,7 @@ export function render(host,options={}) {
   if(!trackerAllowed())clearRetiredNavigation();
   if(trackerAllowed()){const liveTracker=add(root,'section','or-section or-panel');closeTracker=mountMigrationTracker(liveTracker,{...options.tracker,read:async()=>{try{const raw=await options.tracker.read();if(trackerAllowed()){trackerRows=parseMigrationTracker(raw);refreshModuleBudget();}return raw;}catch(e){trackerRows=null;clearRetiredNavigation();refreshModuleBudget();throw e;}}});}
   const quota=add(root,'section','or-section');
-  const quotaHead=add(quota,'div','or-row');add(quotaHead,'h2','','Actual Firebase usage');add(quotaHead,'span','or-status verified','50% safety budget');
+  const quotaHead=add(quota,'div','or-row');add(quotaHead,'h2','','Actual Firebase usage');add(quotaHead,'span','or-status verified','90% safety cap · 10% reserved');
   const status=add(quota,'div','or-notice red','Journal unavailable — pause transfers.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const quotaActions=add(quota,'div','or-row or-quota-actions');
   const actualActions=add(quotaActions,'div','or-actions');
@@ -964,7 +964,7 @@ export function render(host,options={}) {
         add(card,'div','or-value',reading===null?'Actual: unavailable':(shown.stale?'Last reported: ':'Actual: ')+fmt(reading,metric));
         add(card,'p','or-muted',reading===null?'No verified reading':shown.source+' · measured '+new Date(shown.at).toLocaleString()+(shown.stale?' · stale':'')+(shown.evidence?' · evidence: '+shown.evidence:''));
         add(card,'div','or-muted','Free limit: '+fmt(metric.limit,metric)+' / '+(m.period==='persistent'?'stored':m.period==='monthly'?'month':'day'));
-        add(card,'div','or-muted','50% safety cap: '+fmt(metric.limit*ACTUAL_HOLD,metric));
+        add(card,'div','or-muted','90% safety cap: '+fmt(metric.limit*ACTUAL_HOLD,metric));
         const projected=outcome?.rows.find(r=>r.metric.id===m.id)?.projected;
         if(outcome)add(card,'div','or-muted',projected==null?'After batch: unknown':'After batch: '+fmt(projected,metric)+' ('+compactPercent(projected/metric.limit)+')');
       }
@@ -991,8 +991,8 @@ export function render(host,options={}) {
     if(displayMode!=='actual'){
       status.className='or-notice '+(!connected||peak>=.8?'red':peak>=.6?'':'green');
       status.textContent=!connected?'HOLD — journal unavailable.':displayMode==='rehearsal'?(peak>=.8?'TEST — stop threshold reached.':'TEST — no Firebase operations.'):peak>=.8?'HOLD — migration budget at 80%.':peak>=.6?'CAUTION — split the next migration batch.':'';
-      if(displayMode==='migration'&&measuredLevels.includes('red')){status.className='or-notice red';status.textContent='HOLD — actual Firebase usage reached 50% of free quota. Do not transfer data.';}
-      else if(displayMode==='migration'&&measuredLevels.includes('yellow')&&connected&&peak<.8){status.className='or-notice';status.textContent='CAUTION — actual Firebase usage reached 40% of free quota. Verify and reduce the batch.';}
+      if(displayMode==='migration'&&measuredLevels.includes('red')){status.className='or-notice red';status.textContent='HOLD — actual Firebase usage reached 90% of free quota. Do not transfer data.';}
+      else if(displayMode==='migration'&&measuredLevels.includes('yellow')&&connected&&peak<.8){status.className='or-notice';status.textContent='CAUTION — actual Firebase usage reached 80% of free quota. Verify and reduce the batch.';}
       if(displayMode==='migration'&&measured.some(v=>v===null)&&!status.className.includes(' red')){status.className='or-notice red';status.textContent='HOLD — current Firebase readings incomplete. Check Firebase before migrating.';}
       status.hidden=displayMode==='migration'&&connected&&!status.textContent;
       stamp.textContent=displayMode==='rehearsal'?'Rehearsal only; no Firebase operations.':measured.every(v=>v!==null)?'Reported usage recorded; verify quota before each batch.':'Some actual readings are unavailable or stale. Verify all quota readings before each batch; monthly transfer requires a verified source.';
@@ -1005,13 +1005,13 @@ export function render(host,options={}) {
     status.className='or-notice '+(outcome.status==='low'?'green':outcome.status==='caution'?'':'red');
     status.textContent=outcome.reason;
     if(!monitorSession&&snapshot){const known=METRICS.filter(m=>metricFresh(snapshot,m)).map(m=>actualLevel(parseMetric(snapshot.values[m.id],m),m.limit));
-      if(known.includes('red')){status.className='or-notice red';status.textContent='HOLD — a recorded reading reached 50% of free quota. Do not transfer data.';}
-      else if(!fresh&&known.includes('yellow')){status.className='or-notice red';status.textContent='HOLD — a recorded reading reached 40% of free quota and some readings are unavailable. Do not transfer data.';}
+      if(known.includes('red')){status.className='or-notice red';status.textContent='HOLD — a recorded reading reached 90% of free quota. Do not transfer data.';}
+      else if(!fresh&&known.includes('yellow')){status.className='or-notice red';status.textContent='HOLD — a recorded reading reached 80% of free quota and some readings are unavailable. Do not transfer data.';}
     }
     if(monitorSession){
       const monitored=METRICS.map(m=>monitoredValue(monitorCurrent,m.id));
-      if(monitored.some((v,i)=>v!==null&&actualLevel(v,METRICS[i].limit)==='red')){status.className='or-notice red';status.textContent='HOLD — measured usage reached the 50% free-quota safety threshold. Do not transfer data.';}
-      else if(monitored.some((v,i)=>v!==null&&actualLevel(v,METRICS[i].limit)==='yellow')&&outcome.status!=='hold'){status.className='or-notice red';status.textContent='CAUTION — monitored usage reached 40% of free quota. Verify exact quotas and reduce the batch.';}
+      if(monitored.some((v,i)=>v!==null&&actualLevel(v,METRICS[i].limit)==='red')){status.className='or-notice red';status.textContent='HOLD — measured usage reached the 90% free-quota safety threshold. Do not transfer data.';}
+      else if(monitored.some((v,i)=>v!==null&&actualLevel(v,METRICS[i].limit)==='yellow')&&outcome.status!=='hold'){status.className='or-notice red';status.textContent='CAUTION — monitored usage reached 80% of free quota. Verify exact quotas and reduce the batch.';}
       else if(monitored.some(v=>v===null)&&outcome.status!=='hold'){status.className='or-notice red';status.textContent='Monitoring has missing or delayed readings. Do not start a transfer.';}
     }
     stamp.textContent=monitorSession?'Actual readings: Google Cloud Monitoring estimates. Batch assessment uses separately verified manual readings.':fresh?'Reported provider and verified manual readings; verify live quotas before migrating.':'Some readings missing or stale. Check the verified snapshot panel before assessing.';

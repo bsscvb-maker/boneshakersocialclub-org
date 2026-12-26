@@ -1,11 +1,15 @@
 // Free OneRoad migration reservations. Never claim these as provider-wide usage.
 export const GIB=1073741824;
+// Owner-approved ceiling; Spark remains the no-cost plan. The independent 80% reservation stop stays intact.
+export const MAX_FREE_USAGE=.90;
+export const ACTUAL_CAUTION_RATIO=.80;
+const cap=free=>Math.floor(free*MAX_FREE_USAGE);
 export const BUDGET_METRICS=Object.freeze([
- {id:'reads',label:'Document reads',limit:25000,freeLimit:50000,period:'daily',bytes:false},
- {id:'writes',label:'Document writes',limit:10000,freeLimit:20000,period:'daily',bytes:false},
- {id:'deletes',label:'Document deletes',limit:10000,freeLimit:20000,period:'daily',bytes:false},
- {id:'storage',label:'Database storage',limit:GIB/2,freeLimit:GIB,period:'persistent',bytes:true},
- {id:'egress',label:'Outbound data transfer',limit:5*GIB,freeLimit:10*GIB,period:'monthly',bytes:true}
+ {id:'reads',label:'Document reads',limit:cap(50000),freeLimit:50000,period:'daily',bytes:false},
+ {id:'writes',label:'Document writes',limit:cap(20000),freeLimit:20000,period:'daily',bytes:false},
+ {id:'deletes',label:'Document deletes',limit:cap(20000),freeLimit:20000,period:'daily',bytes:false},
+ {id:'storage',label:'Database storage',limit:cap(GIB),freeLimit:GIB,period:'persistent',bytes:true},
+ {id:'egress',label:'Outbound data transfer',limit:cap(10*GIB),freeLimit:10*GIB,period:'monthly',bytes:true}
 ]);
 export const LEDGER_HEADER=Object.freeze(['Event ID','Timestamp UTC','Mode','Reads','Writes','Deletes','Storage bytes reserved','Transfer bytes reserved','Kind']);
 export const LEDGER_MODES=Object.freeze(['migration','rehearsal']);
