@@ -1,11 +1,20 @@
 (() => {
-  const knownPages = ["/", "/%E2%9D%A4%EF%B8%8F-our-impact", "/%F0%9F%8F%85-hall-of-honor", "/%F0%9F%91%A5-our-leadership", "/%F0%9F%93%96-our-story-and-mission", "/%F0%9F%95%B0%EF%B8%8F-history-%26-legacy", "/%F0%9F%96%BC%EF%B8%8F-gallery", "/%F0%9F%9B%A1%EF%B8%8F-club-code-of-conduct", "/bft-donation-thank-you", "/bike-night", "/bikes-for-tykes", "/board-service-2027", "/bod-nominations", "/club-event-request", "/contact", "/election-2027", "/event-calendar", "/guest-waiver", "/join-the-boneshakers-1", "/legacy-membership", "/marketplace", "/meet-the-candidates", "/patch-vote", "/pictures", "/renew-membership", "/request-event-support", "/request-funding", "/requirements-to-serve", "/ride-incident-report-form", "/ride-partners", "/signature-rides", "/sponsor", "/volunteer-with-bssc", "/we-salute-you-1"];
   const property = '565139028';
-  const scope = 'https://www.googleapis.com/auth/analytics.readonly';
-  const clubAccount = 'bsscvb@boneshakerssocialclub.com';
   const analyticsUrl = 'https://analytics.google.com/analytics/web/?authuser=bsscvb%40boneshakerssocialclub.com#/a416966110p565139028/reports/intelligenthome';
-  const sites={com:{label:'boneshakerssocialclub.com',hosts:['boneshakerssocialclub.com','www.boneshakerssocialclub.com']},org:{label:'boneshakerssocialclub.org',hosts:['boneshakerssocialclub.org','www.boneshakerssocialclub.org']}};
-  const filterFor=site=>({filter:{fieldName:'hostName',inListFilter:{values:sites[site].hosts}}});
+  const sites={org:{label:'boneshakerssocialclub.org',hosts:['boneshakerssocialclub.org','www.boneshakerssocialclub.org'],streamId:'16625008881'}};
+  const filterFor=site=>({andGroup:{expressions:[{filter:{fieldName:'hostName',inListFilter:{values:sites[site].hosts}}},{filter:{fieldName:'streamId',stringFilter:{matchType:'EXACT',value:sites[site].streamId}}}]}});
+  const totalMetrics=['screenPageViews','totalUsers','sessions','activeUsers','newUsers','eventCount','keyEvents','engagementRate','averageSessionDuration'];
+  const breakdowns=[
+    {id:'daily',title:'Daily activity',dimension:'date',metric:'screenPageViews',label:'Date',value:'Page views'},
+    {id:'acquisition',title:'First user acquisition',dimension:'firstUserSourceMedium',metric:'activeUsers',label:'First source / medium',value:'Active users'},
+    {id:'returning',title:'New versus returning',dimension:'newVsReturning',metric:'activeUsers',label:'Visitor type',value:'Active users'},
+    {id:'devices',title:'Devices',dimension:'deviceCategory',metric:'activeUsers',label:'Device',value:'Active users'},
+    {id:'countries',title:'Countries',dimension:'country',metric:'activeUsers',label:'Country',value:'Active users'},
+    {id:'cities',title:'Cities',dimension:'city',metric:'activeUsers',label:'City',value:'Active users'},
+    {id:'events',title:'Events',dimension:'eventName',metric:'eventCount',label:'Event',value:'Count'},
+    {id:'keyevents',title:'Key events by platform',dimension:'platform',metric:'keyEvents',label:'Platform',value:'Key events'},
+    {id:'audience',title:'Audiences',dimension:'audienceName',metric:'activeUsers',label:'Audience',value:'Active users'}
+  ];
   const actionLabels = {
     candidate_open_austin_reiter:'Austin Reiter interview',
     candidate_open_debby_farland:'Debby Farland interview',
@@ -47,7 +56,7 @@
 
   function labelForPage(path) {
     if (path === '/') return 'Home';
-    try { return decodeURIComponent(path).slice(1).replace(/-/g,' '); }
+    try { return decodeURIComponent(path).slice(1).replace(/\.html$/i,'').replace(/-/g,' '); }
     catch { return path; }
   }
 
@@ -77,10 +86,10 @@
         .website-analytics th{white-space:nowrap;background:#f1f3f5}
         .website-analytics .wa-path{font-size:.8rem;color:#535b66;display:block;overflow-wrap:anywhere}
       </style>
-      <div class="wa-sites" role="group" aria-label="Website"><button type="button" data-site="com" aria-pressed="true">boneshakerssocialclub.com</button><button type="button" data-site="org" aria-pressed="false">boneshakerssocialclub.org</button></div>
+      <h3>Official public website · boneshakerssocialclub.org</h3><p>Google Analytics property 565139028 · .org stream 16625008881. The .com candidate site and private member analytics are not included.</p>
       <form><label>Date range<select><option value="7">Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option><option value="today" selected>Today so far</option></select></label>
-      <button type="submit">Refresh report</button><a href="${analyticsUrl}" target="_blank" rel="noopener">Open Google Analytics</a></form>
-      <p role="status">Choose a website or refresh the report.</p>
+      <button type="submit">Refresh report</button><a href="${analyticsUrl}" target="_blank" rel="noopener">Open Google Analytics (full property)</a></form>
+      <p role="status">Loading official website activity…</p>
       <div data-report hidden>
         <div class="wa-cards" data-totals></div>
         <h2>Pages</h2><p>Click totals cover measured actions. A dash means no clicks were reported or configured for that page.</p>
@@ -89,6 +98,8 @@
         <div class="wa-table"><table><thead><tr><th>Page</th><th>Action or destination</th><th>Count</th></tr></thead><tbody data-actions></tbody></table></div>
         <h2>Where visitors came from</h2>
         <div class="wa-table"><table><thead><tr><th>Source / medium</th><th>Sessions</th></tr></thead><tbody data-sources></tbody></table></div>
+        ${breakdowns.map(b=>`<h2>${b.title}</h2><div class="wa-table"><table><thead><tr><th>${b.label}</th><th>${b.value}</th></tr></thead><tbody data-${b.id}></tbody></table></div>`).join('')}
+        <p>Optional analytics only measures consenting visitors. Some breakdowns may be withheld by Google due to privacy thresholds or unavailable metrics. Distinct user counts across rows are not additive.</p>
       </div>
     </section>`;
     const section = target.querySelector('.website-analytics');
@@ -99,7 +110,7 @@
     const range = form.querySelector('select');
     const status = section.querySelector('[role=status]');
     const output = section.querySelector('[data-report]');
-    let selected='com',request=0;
+    const selected='org'; let request=0;
     const load=async()=>{
       const site=selected,hostFilter=filterFor(site),active=++request;
       const session = accessToken;
@@ -114,21 +125,41 @@
         const previous = {name:'previous',startDate:days ? 2*days+'daysAgo' : 'yesterday',endDate:days ? (days+1)+'daysAgo' : 'yesterday'};
         const actionFilter = {andGroup:{expressions:[hostFilter,{filter:{fieldName:'eventName',inListFilter:{values:['click',...Object.keys(actionLabels)]}}}]}};
         const [totals,pages,actions,sources] = await Promise.all([
-          fetchReport(token, report([current,previous],[],['screenPageViews','totalUsers','sessions'],hostFilter)),
+          fetchReport(token, report([current,previous],[],totalMetrics,hostFilter)),
           fetchReport(token, report([current,previous],['pagePath'],['screenPageViews','totalUsers'],hostFilter)),
           fetchReport(token, report([current],['pagePath','eventName','linkDomain'],['eventCount'],actionFilter)),
           fetchReport(token, report([current],['sessionSourceMedium'],['sessions'],hostFilter))
         ]);
         if (!section.isConnected || accessToken !== session || active!==request) return;
         fillReport(section, {totals,pages,actions,sources}, Boolean(days),site);
+        for(const b of breakdowns) section.querySelector('[data-'+b.id+']').replaceChildren();
+        for(const b of breakdowns) cell(cell(section.querySelector('[data-'+b.id+']'),'tr',''),'td','Loading…').colSpan=2;
         output.hidden = false;
-        status.textContent = sites[site].label+': '+(pages.rows?.length ? 'Activity loaded. Google Analytics processing can lag.' : 'No processed page views for this period. This does not establish that no one visited; the site must have an active Analytics tag.') +
+        status.textContent = sites[site].label+': '+(pages.rows?.length ? 'Activity loaded. Google Analytics processing can lag. Refreshes every 5 minutes while visible.' : 'No processed page views for this period. Visitors may decline analytics, and newly collected activity may take time to appear.') +
           (days ? '' : ' Today’s in-progress totals are compared with all of yesterday.');
+        for(let i=0;i<breakdowns.length;i+=3){
+          if(!section.isConnected||accessToken!==session||active!==request)return;
+          const batch=breakdowns.slice(i,i+3);
+          const results=await Promise.allSettled(batch.map(b=>fetchReport(token,report([current],[b.dimension],[b.metric],hostFilter))));
+          if(!section.isConnected||accessToken!==session||active!==request)return;
+          results.forEach((result,j)=>fillBreakdown(section,batch[j],result));
+        }
       } catch (error) {
         if (section.isConnected && accessToken === session && active===request) status.textContent = error.message;
       } finally { if(active===request)button.disabled = false; }
     };
-    form.onsubmit=event=>{event.preventDefault();load()};section.querySelectorAll('[data-site]').forEach(b=>b.onclick=()=>{selected=b.dataset.site;section.querySelectorAll('[data-site]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));load()});
+    form.onsubmit=event=>{event.preventDefault();load()}; range.onchange=()=>load();
+    load();
+    const timer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(timer);return;}if(document.visibilityState==='visible'&&section.getClientRects().length&&!button.disabled)load();},300000);
+  }
+
+  function fillBreakdown(section,b,result){
+    const table=section.querySelector('[data-'+b.id+']');table.replaceChildren();
+    if(result.status!=='fulfilled'){cell(cell(table,'tr',''),'td','Report unavailable from Google Analytics.').colSpan=2;return;}
+    const rows=[...(result.value.rows||[])];
+    rows.sort(b.dimension==='date'?(a,c)=>a.dimensionValues[0].value.localeCompare(c.dimensionValues[0].value):(a,c)=>Number(c.metricValues[0].value)-Number(a.metricValues[0].value));
+    for(const data of rows.slice(0,100)){const row=cell(table,'tr','');let label=data.dimensionValues[0].value;if(b.dimension==='date'&&/^\d{8}$/.test(label))label=label.slice(0,4)+'-'+label.slice(4,6)+'-'+label.slice(6);cell(row,'td',label);cell(row,'td',number.format(Number(data.metricValues[0].value)));}
+    if(!rows.length)cell(cell(table,'tr',''),'td','No data reported for this period.').colSpan=2;
   }
 
   function fillReport(section, {totals,pages,actions,sources}, compareFullPeriod,site) {
@@ -138,14 +169,15 @@
       return element;
     };
     const totalRows = new Map((totals.rows || []).map(row=>[row.dimensionValues[0]?.value,row.metricValues.map(x=>Number(x.value))]));
+    const formatMetric=(value,i)=>{if(i===7)return Number.isFinite(value)?(value*100).toFixed(1)+'%':'—';if(i===8)return Number.isFinite(value)?Math.round(value)+' s':'—';return Number.isFinite(value)?number.format(value):'—';};
     const cards = get('totals');
-    ['Page views','Visitors','Sessions'].forEach((label,i)=>{
+    ['Page views','Visitors','Sessions','Active users','New users','Events','Key events','Engagement rate','Average session duration'].forEach((label,i)=>{
       const card = cell(cards,'div','');
       cell(card,'span',label);
-      cell(card,'strong',number.format(totalRows.get('current')?.[i] || 0));
-      cell(card,'small',number.format(totalRows.get('previous')?.[i] || 0)+(compareFullPeriod ? ' previous period' : ' yesterday'));
+      cell(card,'strong',formatMetric(totalRows.get('current')?.[i],i));
+      cell(card,'small',formatMetric(totalRows.get('previous')?.[i],i)+(compareFullPeriod ? ' previous period' : ' yesterday'));
     });
-    const pageRows = new Map((site==='com'&&pages.rows?.length?knownPages:[]).map(path=>[pagePath(path),{views:0,previous:0,users:0}]));
+    const pageRows = new Map();
     for (const row of pages.rows || []) {
       const [path,period] = row.dimensionValues.map(x=>x.value);
       if (!path.startsWith('/') || path.startsWith('/m/')) continue;
@@ -156,12 +188,7 @@
       else if (period === 'previous') rowData.previous += views;
       pageRows.set(key,rowData);
     }
-    const actionRows = new Map(Object.entries(actionLabels).filter(([name])=>site==='com'&&pages.rows?.length&&name.startsWith('candidate_open_')).map(([name,label])=>[
-      '/meet-the-candidates|'+name,{path:'/meet-the-candidates',label,count:0}
-    ]));
-    if(site==='com'&&pages.rows?.length)for (const [path,event] of [['/bikes-for-tykes','bssc_donate_click'],['/event-calendar','bssc_calendar_add'],['/marketplace','bssc_marketplace_item_open'],['/request-funding','bssc_support_request_start']]) {
-      actionRows.set(path+'|'+event,{path,label:actionLabels[event],count:0});
-    }
+    const actionRows = new Map();
     for (const row of actions.rows || []) {
       const [path,event,domain] = row.dimensionValues.map(x=>x.value);
       if (!path.startsWith('/') || path.startsWith('/m/')) continue;
@@ -190,6 +217,8 @@
       cell(row,'td',clickTotals.has(path)&&data.views?(100*clickTotals.get(path)/data.views).toFixed(1):'—');
     }
     const sourceTable = get('sources');
+    if(!pageRows.size)cell(cell(pageTable,'tr',''),'td','No pages reported for this period.').colSpan=6;
+    if(!actionRows.size)cell(cell(actionTable,'tr',''),'td','No measured actions reported for this period.').colSpan=3;
     const sourceRows = [...(sources.rows || [])].sort((a,b)=>Number(b.metricValues[0].value)-Number(a.metricValues[0].value));
     for (const source of sourceRows) {
       const row = cell(sourceTable,'tr','');
