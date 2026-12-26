@@ -1,4 +1,4 @@
-import {assessBudget, budgetDay, budgetForDay, parseLedger, reserveRow} from './oneroad-budget.mjs?v=20261225-meter1';
+import {assessBudget, budgetDay, budgetForDay, parseLedger, reserveRow} from './oneroad-budget.mjs?v=20261225-cap90';
 
 const HEADER=['Club','Date','Time','Month','Day','Location','Visited?','Plan to Attend?'];
 export const QUERY_LIMIT=150;
