@@ -53,6 +53,7 @@ export function mountMigrationTracker(host,config){
   const refresh=el(heading,'button','Refresh','or-secondary');refresh.type='button';refresh.setAttribute('aria-label','Refresh migration tracker');
   const summary=el(host,'div','','or-kpis');
   const details=el(host,'details','','or-details or-milestone-drilldown');details.id='oneroad-milestone-details';
+  details.hidden=true;
   const detailHeading=el(details,'summary','Detailed milestones & evidence');
   const detailInfo=el(details,'p','','or-muted or-description');
   const actions=el(details,'div','','or-actions');
@@ -64,13 +65,11 @@ export function mountMigrationTracker(host,config){
   const tiles=STATUS_TILES.map(def=>{
     const button=el(summary,'button','','or-kpi or-kpi-button');button.type='button';button.setAttribute('aria-controls',details.id);button.setAttribute('aria-pressed','false');button.disabled=true;
     const count=el(button,'strong','—');el(button,'span',def.title,'or-status '+def.color);
-    button.title=def.description;button.addEventListener('click',()=>{if(!authorized()||!rows.length)return;if(details.open&&filter===def.filter){details.open=false;syncSelection();return;}filter=def.filter;select.value=filter;details.open=true;renderRows();syncSelection();});
+    button.title=def.description;button.addEventListener('click',()=>{if(!authorized()||!rows.length)return;if(details.open&&filter===def.filter){details.open=false;syncSelection();return;}filter=def.filter;select.value=filter;details.hidden=false;details.open=true;renderRows();syncSelection();});
     return {def,button,count};
   });
-  const next=el(host,'div','','or-next-grid');
   const status=el(host,'p','Loading tracker…','or-muted or-compact-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-  const modules=el(host,'details','','or-details');el(modules,'summary','Module status');
-  const moduleList=el(modules,'div');
+
   function syncSelection(){for(const {def,button} of tiles)button.setAttribute('aria-pressed',String(details.open&&filter===def.filter));}
   function jumpTo(selector,focusSelector,expand=false){
     if(!authorized())return;
@@ -108,27 +107,14 @@ export function mountMigrationTracker(host,config){
     if(!list.children.length)el(list,'p','No milestones in this status.','or-muted');
   }
   function render(){
-    const s=summarizeMigrationTracker(rows);next.replaceChildren();moduleList.replaceChildren();
+    const s=summarizeMigrationTracker(rows);
     for(const {def,button,count} of tiles){
       const matching=filterMigrationMilestones(rows,def.filter);count.textContent=def.filter==='Complete'?`${matching.length}/${s.total}`:String(matching.length);button.disabled=false;
       button.title=`${def.title}: ${def.description} ${matching.length} milestone${matching.length===1?'':'s'}. Click to view.`;
       button.setAttribute('aria-label',`${def.title}, ${count.textContent}. View milestones`);button.setAttribute('aria-description',def.description);
     }
     syncSelection();
-    const action=el(next,'div','','or-next');el(action,'span',s.action?'Next action':'All recorded milestones complete','or-muted');
-    if(s.action){
-      el(action,'h3',s.action.module+' — '+s.action.milestone);
-      el(action,'p',s.action.next,'or-muted');
-      renderTaskActions(action,s.action,false);
-    }
-    if(s.work&&s.work.id!==s.action?.id){
-      const work=el(next,'div','','or-next');el(work,'span','Next module','or-muted');
-      el(work,'h3',s.work.module);el(work,'p',s.work.milestone,'or-muted');
-    }
-    for(const m of summarizeModules(rows)){
-      const line=el(moduleList,'div','','or-module-row');el(line,'strong',m.module);el(line,'span',m.completed+'/'+m.total+' milestones','or-muted');el(line,'span',m.status,'or-status '+COLORS[m.status]);
-    }
-    status.className='or-muted or-compact-status';status.textContent='Tracker updated '+when(s.updated)+' · refreshes every minute';
+    status.hidden=true;
     if(details.open)renderRows();
   }
   function close(){if(disposed)return;disposed=true;clearInterval(interval);observer.disconnect();rows=[];host.replaceChildren();}
@@ -138,11 +124,11 @@ export function mountMigrationTracker(host,config){
     if(!authorized()){close();return;}if(loading)return;
     loading=true;refresh.disabled=true;
     try{const incoming=parseMigrationTracker(await config.read());if(!authorized())return;rows=incoming;render();}
-    catch{if(authorized()){status.className='or-notice red';status.textContent=rows.length?'Tracker unavailable — last verified snapshot.':'Tracker unavailable — status unknown.';}}
+    catch{if(authorized()){status.hidden=false;status.className='or-notice red';status.textContent=rows.length?'Tracker unavailable — last verified snapshot.':'Tracker unavailable — status unknown.';}}
     finally{loading=false;if(authorized())refresh.disabled=false;}
   }
   select.onchange=()=>{filter=select.value;renderRows();syncSelection();};
-  details.addEventListener('toggle',()=>{if(details.open)renderRows();else{list.replaceChildren();detailHeading.textContent='Detailed milestones & evidence';}syncSelection();});
+  details.addEventListener('toggle',()=>{if(details.open)renderRows();else{details.hidden=true;list.replaceChildren();detailHeading.textContent='Detailed milestones & evidence';}syncSelection();});
   refresh.onclick=()=>void load();void load();
   interval=setInterval(()=>void load(),60000);
   return close;

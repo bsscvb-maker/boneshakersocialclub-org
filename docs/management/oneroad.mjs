@@ -1,6 +1,6 @@
 import {mountBikePreview} from './bike-preview.mjs?v=20261225-dashboard1';
 import {mountEventsPreview} from './events-preview.mjs?v=20261225-events1';
-import {mountMigrationTracker,parseMigrationTracker} from './migration-status.mjs?v=20261225-cleanup1';
+import {mountMigrationTracker,parseMigrationTracker} from './migration-status.mjs?v=20261225-compact1';
 import { BUDGET_METRICS, budgetDay, parseLedger, budgetForDay, budgetRemaining, budgetState, reserveBeforeRun, REHEARSAL_RESERVATION, GIB } from './oneroad-budget.mjs?v=20261225-meter1';
 // BSSC OneRoad: read-only monitoring and migration planning. No cloud data writes or stored monitoring credentials.
 export const METRICS = Object.freeze([
@@ -716,15 +716,13 @@ export function render(host,options={}) {
   const quotaHead=add(quota,'div','or-row');add(quotaHead,'h2','','Actual Firebase usage');add(quotaHead,'span','or-status verified','50% safety budget');
   const status=add(quota,'div','or-notice red','Journal unavailable — pause transfers.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const quotaActions=add(quota,'div','or-row or-quota-actions');
-  add(quotaActions,'p','or-muted','Dials show reported Firebase usage only. Migration reservations are in the planning table below.');
   const actualActions=add(quotaActions,'div','or-actions');
-  const providerUsage=add(actualActions,'a','or-task-link','Firebase usage');providerUsage.href=FIREBASE_USAGE_URL;providerUsage.target='_blank';providerUsage.rel='noopener noreferrer';
-  const recordButton=add(actualActions,'button','or-usage-toggle','Record Firebase usage');recordButton.type='button';
   const toolsButton=add(actualActions,'button','or-secondary or-usage-toggle','Usage tools');toolsButton.type='button';toolsButton.setAttribute('aria-controls','oneroad-usage-tools');toolsButton.setAttribute('aria-expanded','false');
   const gaugeTools=add(quota,'details','or-details or-dashboard-tools or-collapsed-tools');gaugeTools.id='oneroad-usage-tools';const toolsSummary=add(gaugeTools,'summary','','Usage controls');
   toolsButton.onclick=()=>{gaugeTools.open=!gaugeTools.open;if(gaugeTools.open)toolsSummary.focus();};
   gaugeTools.addEventListener('toggle',()=>toolsButton.setAttribute('aria-expanded',String(gaugeTools.open)));
   const nativeActions=add(gaugeTools,'div','or-actions');
+  const recordButton=add(nativeActions,'button','or-usage-toggle','Record Firebase usage');recordButton.type='button';
   const nativeLink=add(nativeActions,'a','or-native-link','Google usage gauges');
   nativeLink.href=NATIVE_MONITOR_URL;nativeLink.target='_blank';nativeLink.rel='noopener noreferrer';
   const usageLink=add(nativeActions,'a','or-native-link','Firebase usage & billing');usageLink.href=FIREBASE_USAGE_URL;usageLink.target='_blank';usageLink.rel='noopener noreferrer';
@@ -736,10 +734,10 @@ export function render(host,options={}) {
   for(const [value,label] of [['migration','Migration overview'],['actual','Record usage & assess batch'],['rehearsal','Test gauges']]){const opt=add(modeSelect,'option','',label);opt.value=value;}modeSelect.value=displayMode;
   const refreshBudget=add(modeRow,'button','or-secondary','Refresh meter');refreshBudget.type='button';
   const testBudget=add(modeRow,'button','or-secondary','Run gauge rehearsal');testBudget.type='button';testBudget.hidden=true;
-  const ledgerNote=add(quota,'p','or-muted or-compact-status','Loading journal…');ledgerNote.setAttribute('role','status');
+  const ledgerNote=add(gaugeTools,'p','or-muted or-compact-status','Loading journal…');ledgerNote.setAttribute('role','status');
   const cards=add(quota,'div','or-grid or-current-gauges');
   const stamp=add(quota,'p','or-muted or-compact-status','Usage unknown.');
-  const relayNote=add(quota,'p','or-muted or-compact-status','Checking private Monitoring relay…');relayNote.setAttribute('role','status');
+  const relayNote=add(gaugeTools,'p','or-muted or-compact-status','Checking private Monitoring relay…');relayNote.setAttribute('role','status');
   quota.append(gaugeTools);
   const monitorConfig=DIRECT_MONITORING_ENABLED?options.monitoring:null;
   let monitorSession=null,monitorCurrent=null,monitorHistory=null,monitorTimer=null,monitorController=null,historyController=null,monitorGeneration=0;
@@ -824,7 +822,7 @@ export function render(host,options={}) {
       monitorHistory={day,error:true,values:{}};renderHistory();
     }finally{clearTimeout(timeout);if(historyController===controller)historyController=null;}
   }
-  const history=add(quota,'section','or-section or-history');const historyTitle=add(history,'h2','','Migration reservation history');
+  const history=add(gaugeTools,'section','or-section or-history');history.hidden=true;add(history,'h3','','Actual Firebase usage history');
   const historyHint=add(history,'p','or-muted','Choose a date.');
   const pastLink=add(history,'a','','View earlier days in Google’s automatic gauges');pastLink.href=NATIVE_MONITOR_URL;pastLink.target='_blank';pastLink.rel='noopener noreferrer';
   add(gaugeTools,'p','or-muted or-description','Migration history is saved permanently in the private journal. Actual Firebase history is separate; manual readings are local unless backed up.');
@@ -839,23 +837,9 @@ export function render(host,options={}) {
   const historyPanel=add(history,'div','or-panel');
   let selectedHistoryDay='';
   function renderHistory(){
-    const entries=loadDailyHistory();historyPanel.replaceChildren();historyTitle.textContent=displayMode==='actual'?'Actual Firebase usage history':displayMode==='rehearsal'?'Rehearsal reservation history':'Migration reservation history';
-    backupActions.hidden=displayMode!=='actual';backupNote.hidden=displayMode!=='actual';pastLink.hidden=displayMode!=='actual';
-    if(displayMode!=='actual'){
-      historyHint.textContent='Automatic history of migration reservations (not measured Firebase usage).';
-      const controls=add(historyPanel,'div','or-history-controls');const label=add(controls,'label','','History Date');const dayInput=add(label,'input');dayInput.type='date';dayInput.setAttribute('aria-label','Migration history day');
-      const today=budgetDay(),modeEvents=ledgerState?.events?.filter(e=>e.mode===displayMode)??[];
-      const earliest=modeEvents[0]?.day??today;dayInput.min=earliest;dayInput.max=today;
-      if(!selectedHistoryDay||selectedHistoryDay<earliest||selectedHistoryDay>today)selectedHistoryDay=today;dayInput.value=selectedHistoryDay;
-      dayInput.onchange=()=>{if(dayInput.value>=earliest&&dayInput.value<=today){selectedHistoryDay=dayInput.value;renderHistory();}};
-      const sample=ledgerState?budgetForDay(ledgerState.events,selectedHistoryDay,displayMode):null;
-      const peak=sample?BUDGET_METRICS.map(m=>({metric:m,ratio:sample.values[m.id]/m.limit})).reduce((a,b)=>a.ratio>=b.ratio?a:b):null;
-      const layout=add(historyPanel,'div','or-history-layout');gauge(layout,'Highest daily migration allowance used',peak?100*peak.ratio:null,100,peak?percentFmt.format(peak.ratio*100)+'% of '+peak.metric.label:'Unknown');
-      const readout=add(layout,'div','or-history-readout');add(readout,'h3','',sample?(sample.eventCount?'Highest allowance used: '+peak.metric.label:'No reservations on this day'):'Journal unavailable');
-      add(readout,'p','or-muted',displayMode==='rehearsal'?'Test data only.':'Storage cumulative · transfer month-to-date. Daily quota resets at midnight Pacific.');
-      for(const m of BUDGET_METRICS){const line=add(readout,'div','or-history-metric');add(line,'span','',metricDisplayName(m));add(line,'strong','',sample?budgetFmt(sample.values[m.id],m):'Unknown');}
-      return;
-    }
+    history.hidden=displayMode!=='actual';historyPanel.replaceChildren();
+    if(history.hidden)return;
+    const entries=loadDailyHistory();
     if(monitorSession){
       historyHint.textContent='Choose one of the last 30 completed quota days. Counts come from Google Cloud Monitoring, not final billing; missing readings stay unknown. The permanent daily archive is not active.';
       const controls=add(historyPanel,'div','or-history-controls');const label=add(controls,'label','','History Date');
