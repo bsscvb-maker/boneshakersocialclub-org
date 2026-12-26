@@ -101,6 +101,37 @@
     if(formatted.length>5)digital.setAttribute('data-long','');
     cell(display,'span',name);
   }
+  const CONSENT_CHANGED='bssc-management-analytics-consent-changed';
+  let privacyDialog=null;
+  async function openPrivacySettings(){
+    try{await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);}catch{return;}
+    const session=accessToken;
+    const valid=()=>Boolean(session)&&accessToken===session&&(moduleLoadingKey==='admin'||moduleLoadingKey==='firebaseAnalytics');
+    if(!valid())return;
+    if(privacyDialog?.isConnected){privacyDialog.focus();return;}
+    const dialog=document.createElement('dialog');privacyDialog=dialog;dialog.className='fa-privacy-dialog';dialog.setAttribute('aria-labelledby','faPrivacyTitle');
+    dialog.innerHTML=`<style>
+      .fa-privacy-dialog{box-sizing:border-box;width:min(92vw,540px);max-height:85vh;overflow:auto;background:#11171e;color:#ecf0f5;border:1px solid #6b7584;border-bottom:2px solid #d63c4f;border-radius:15px;padding:22px;box-shadow:0 16px 80px #000b;color-scheme:dark}
+      .fa-privacy-dialog::backdrop{background:#06080bc9}.fa-privacy-dialog h2,.fa-privacy-dialog h3{color:#f4f6fa;margin:0 0 12px}.fa-privacy-dialog p{color:#c7d0dd;line-height:1.5;margin:10px 0}
+      .fa-privacy-dialog .fa-privacy-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.fa-privacy-dialog .fa-privacy-actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+      .fa-privacy-dialog button{font:inherit;font-weight:700;min-height:40px;padding:8px 12px;border-radius:8px;background:#242c36;color:#fff;border:1px solid #75808e;cursor:pointer}
+      .fa-privacy-dialog button[data-privacy-allow]{background:#15472f;border-color:#51a779}.fa-privacy-dialog button[aria-pressed=true]{outline:2px solid #89cfff;outline-offset:2px}.fa-privacy-dialog button:focus-visible{outline:2px solid #9bd9ff;outline-offset:3px}
+      .fa-privacy-dialog [data-privacy-status]{padding:10px;border-radius:7px;background:#080d13;border:1px solid #4b5564;color:#e5ecf7}
+      </style><div class="fa-privacy-head"><h2 id="faPrivacyTitle">Privacy Settings</h2><button type="button" data-privacy-close aria-label="Close Privacy Settings">×</button></div>
+      <h3>Optional management portal usage analytics</h3><p>With your permission, Google receives a generic management portal visit, not your identity, private club data or login details. No advertising. Your choice applies to this browser and can be changed at any time.</p>
+      <p data-privacy-status role="status"></p><div class="fa-privacy-actions"><button type="button" data-privacy-allow>Allow usage analytics</button><button type="button" data-privacy-off>Keep analytics off</button></div>
+      <p>Changing this preference does not change your ability to view existing aggregate analytics reports.</p>`;
+    document.body.append(dialog);
+    const allow=dialog.querySelector('[data-privacy-allow]'),off=dialog.querySelector('[data-privacy-off]'),state=dialog.querySelector('[data-privacy-status]');
+    function sync(){const enabled=savedConsent();allow.setAttribute('aria-pressed',String(enabled));off.setAttribute('aria-pressed',String(!enabled));state.textContent=enabled?'Usage analytics: allowed in this browser.':'Usage analytics: off in this browser.';}
+    function choose(value){if(!valid()){dialog.close();return;}setConsent(value);if(!value)stopCollection();window.dispatchEvent(new Event(CONSENT_CHANGED));sync();if(savedConsent()!==value)state.textContent='Unable to save your choice in this browser.';}
+    const onStorage=e=>{if(e.key===CONSENT_KEY)sync();};
+    const guard=new MutationObserver(()=>{if(!valid()&&dialog.open)dialog.close();});
+    const gate=document.getElementById('authGate');if(gate)guard.observe(gate,{attributes:true,attributeFilter:['class']});
+    dialog.addEventListener('close',()=>{guard.disconnect();window.removeEventListener('storage',onStorage);privacyDialog=null;dialog.remove();},{once:true});
+    allow.onclick=()=>choose(true);off.onclick=()=>choose(false);dialog.querySelector('[data-privacy-close]').onclick=()=>dialog.close();
+    window.addEventListener('storage',onStorage);sync();dialog.showModal();
+  }
   function render(target,insideAdmin=false){
     target.innerHTML=`<section class="fa-dashboard" aria-label="Firebase Analytics">
       <style>
@@ -109,6 +140,19 @@
       .fa-dashboard h2{font-size:clamp(1.25rem,2.4vw,1.8rem)!important;letter-spacing:-.025em}
       .fa-dashboard h3{font-size:1.02rem!important}.fa-dashboard p{margin:8px 0;color:inherit}
       .fa-dashboard .fa-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+      .fa-dashboard .fa-compact-header{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:6px}
+      .fa-dashboard .fa-compact-header h2{margin:0;font-size:clamp(1.2rem,1.7vw,1.5rem)!important}
+      .fa-dashboard .fa-header-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+      .fa-dashboard .fa-header-actions a{border:1px solid #65717e;background:#161d25;border-radius:8px;padding:8px 10px;text-decoration:none;font-weight:650;font-size:.82rem}
+      .fa-dashboard .fa-header-actions button{padding:7px 10px;font-size:.82rem;min-height:34px}
+      .fa-dashboard .fa-info{position:relative}.fa-dashboard .fa-info summary{list-style:none;cursor:pointer;width:34px;height:34px;border-radius:8px;border:1px solid #65717e;display:grid;place-items:center;color:#bce5ff;background:#161d25;font-weight:800;font-size:1rem}
+      .fa-dashboard .fa-info summary::-webkit-details-marker{display:none}.fa-dashboard .fa-info summary:focus-visible{outline:2px solid #64c9ff;outline-offset:3px}
+      .fa-dashboard .fa-info-content{position:absolute;right:0;top:calc(100% + 7px);z-index:30;width:min(340px,76vw);border:1px solid #65717e;border-radius:10px;background:#11171e;box-shadow:0 10px 28px #000b;padding:14px;color:#dce4ee;font-size:.84rem}
+      .fa-dashboard .fa-info-content p{margin:0 0 12px;line-height:1.45}.fa-dashboard .fa-info-content button{width:100%}
+      .fa-dashboard .fa-live-heading{font-size:clamp(1.05rem,1.5vw,1.25rem)!important;margin:10px 0 2px}
+      .fa-dashboard .fa-live-heading .fa-heading-icon{width:21px;flex-basis:21px}
+      @container(max-width:530px){.fa-dashboard .fa-header-actions{width:100%;justify-content:space-between}.fa-dashboard .fa-info-content{right:0}}
+      body:has(#firebaseAnalyticsAdminHost .fa-dashboard [data-live-status]) #detail .detail-head{display:none!important}
       .fa-dashboard button,.fa-dashboard select{font:inherit;border-radius:8px;padding:9px 12px;min-height:38px;border:1px solid #65717e;background:linear-gradient(#242b34,#11151b);color:#f5f7fa;box-shadow:inset 0 1px #ffffff15}
       .fa-dashboard button{cursor:pointer;background:linear-gradient(#50131c,#270c10);color:#fff;font-weight:700;border-color:#b42f3d;box-shadow:0 0 12px #e42c3825,inset 0 1px #f46a7355}
       .fa-dashboard button:hover:not(:disabled){border-color:#ff7180;background:#62202a}
@@ -116,6 +160,7 @@
       .fa-dashboard [data-collection-yes]{background:linear-gradient(#144a32,#0a251a);border-color:#419d72;box-shadow:0 0 10px #3bec7733}
       .fa-dashboard a{color:#9bd9ff}.fa-dashboard .fa-muted{font-size:.83rem;color:var(--fa-muted)}
       .fa-dashboard .fa-status{display:flex;align-items:center;gap:9px;border:1px solid #3d4653;background:#12171d;border-radius:7px;padding:9px 12px;margin:8px 0 15px;overflow-wrap:anywhere;color:#dce4ee;font-size:.86rem}
+      .fa-dashboard [data-live-status]{border:0;background:transparent;padding:3px 0;margin:0 0 8px;font-size:.82rem}
       .fa-dashboard .fa-status::before{content:"";width:8px;height:8px;flex:0 0 8px;background:#94a6bb;border-radius:50%;box-shadow:0 0 8px #94a6bb85}
       .fa-dashboard .fa-status[data-state=ok]::before{background:#50e78f;box-shadow:0 0 10px #50e78f}.fa-dashboard .fa-status[data-state=warning]::before{background:#ffc56e;box-shadow:0 0 8px #ffc56e70}
       .fa-dashboard .fa-section-title{display:flex;align-items:center;gap:10px}.fa-dashboard .fa-section-title::after{content:"";height:1px;flex:1;min-width:8px;background:linear-gradient(90deg,#e53b4d,#6c2533,transparent);box-shadow:0 0 8px #fa334866}
@@ -139,16 +184,13 @@
       .fa-dashboard [data-live-tables]{grid-template-columns:repeat(4,minmax(0,1fr))}
       .fa-dashboard .fa-panel{border:1px solid #46515e;border-bottom-color:#bf3442;border-radius:12px;padding:14px;min-width:0;overflow:auto;background:linear-gradient(150deg,#1d242d,#0d1116 52%,#161317);box-shadow:inset 0 1px #ffffff19,0 4px 14px #0006,0 2px 8px #e5394922}
       .fa-dashboard .fa-table-title{display:flex;align-items:center;gap:8px;padding-bottom:9px;border-bottom:1px solid #a63843}.fa-dashboard .fa-table-icon{width:21px;height:21px;flex:0 0 21px;color:#cbd6e3}
-      .fa-dashboard .fa-consent{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:22px;border-color:#6b7481;border-bottom-color:#e53b4d;box-shadow:inset 0 1px #ffffff29,0 4px 14px #0006,0 2px 9px #e5394940}
-      .fa-dashboard .fa-consent .fa-toolbar{margin-bottom:0}.fa-dashboard .fa-collection-status{align-self:stretch;display:flex;align-items:center;gap:10px;margin:0;padding:12px;border:1px solid #464d56;background:#0d1115;border-radius:9px;color:#cbd3df;font-size:.86rem}
-      .fa-dashboard .fa-collection-status[data-state=ok]{border-color:#3b8155;color:#bcf4cb}.fa-dashboard .fa-collection-status[data-state=ok]::before{content:"✓";color:#5ce98a;border:1px solid currentColor;border-radius:50%;width:27px;height:27px;display:grid;place-items:center;flex:0 0 27px;font-weight:800;box-shadow:0 0 12px #38d97555}
       .fa-dashboard table{border-collapse:collapse;width:100%;font-size:.82rem;table-layout:auto;color:#e6edf7;background:transparent!important}
       .fa-dashboard td,.fa-dashboard th{padding:7px 6px;border-bottom:1px solid #35414d;text-align:left;overflow-wrap:anywhere;background:transparent!important;color:#e8edf4!important}
       .fa-dashboard th{font-size:.76rem;font-weight:750;color:#c1cbd9!important}.fa-dashboard td:not(:first-child),.fa-dashboard th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.fa-dashboard tbody tr:nth-child(odd){background:#ffffff05}.fa-dashboard thead{background:#131a22!important}
       .fa-dashboard [data-error]{color:#ff9eab}.fa-dashboard .fa-section{border-top:1px solid #92313d;padding-top:18px;margin-top:18px}
       @container(max-width:1050px){.fa-dashboard [data-live-tables]{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @container(max-width:850px){.fa-dashboard [data-live-totals]{grid-template-columns:repeat(3,minmax(0,1fr))}}
-      @container(max-width:530px){.fa-dashboard [data-live-totals]{grid-template-columns:repeat(2,minmax(0,1fr))}.fa-dashboard .fa-consent,.fa-dashboard [data-live-tables]{grid-template-columns:1fr}}
+      @container(max-width:530px){.fa-dashboard [data-live-totals]{grid-template-columns:repeat(2,minmax(0,1fr))}.fa-dashboard [data-live-tables]{grid-template-columns:1fr}}
       @container(max-width:270px){.fa-dashboard [data-live-totals]{grid-template-columns:1fr}}
       /* Scope the dark portal chrome to the actual dashboard, restoring the rest of the portal on navigation. */
       body:has(.fa-dashboard [data-live-status]) .topbar{background:linear-gradient(150deg,#1d222a,#080a0d)!important;border-bottom-color:#e12a3d!important;box-shadow:0 2px 14px #a6192e55;color:#eef1f5}
@@ -160,31 +202,28 @@
       body:has(.fa-dashboard [data-live-status]) #sidebar .admin-side-nav [data-firebase-analytics-section][aria-current=page]{background:linear-gradient(#a82435,#580e19);border:1px solid #e04a58;box-shadow:0 0 12px #ed273855,inset 0 1px #ff9b9e77}
       #adminCommandCenter:has(#firebaseAnalyticsAdminHost:not([hidden])) .ac-top{display:none}
       </style>
-      ${insideAdmin?'<h2>Firebase Analytics</h2>':''}<div class="fa-toolbar"><a href="${GA}" target="_blank" rel="noopener">Open Google Analytics ↗</a><button type="button" data-refresh>Refresh all</button><span class="fa-muted">Firebase project: BSSC Members Portal · Google Analytics property 571654744</span></div>
-      <div class="fa-panel fa-consent"><div><h3>Optional portal usage analytics</h3><p class="fa-muted">With your permission, Google receives a generic management portal visit, not your identity, private club data, or login details. Member and management visits appear separately in Pages &amp; screens. No advertising. Change your choice at any time.</p><div class="fa-toolbar"><button type="button" data-collection-yes disabled>Allow usage analytics</button><button type="button" data-collection-no disabled>Keep analytics off</button></div></div><p class="fa-collection-status" data-collection-status role="status">Usage collection is off until you allow it.</p></div>
-      <h2 class="fa-section-title"><span class="fa-heading-icon">${icon('activity')}</span>Live activity</h2><p class="fa-muted">Last 30 minutes unless specified. Refreshes every minute while this page is open. Only aggregate Google Analytics measurements are displayed. Zero counts mean Google returned an empty successful count report; dashes indicate unavailable metrics. Dial scales expand with activity; they are not quotas.</p>
+      <div class="fa-compact-header"><h2>Firebase Analytics</h2><div class="fa-header-actions"><button type="button" data-refresh aria-label="Refresh all">↻ Refresh all</button><a href="${GA}" target="_blank" rel="noopener">Google Analytics ↗</a><details class="fa-info"><summary aria-label="Analytics information" title="Analytics information">ⓘ</summary><div class="fa-info-content"><p><strong>Live reports:</strong> last 30 minutes unless specified. Refreshes every minute while this page is open. Only aggregate measurements are displayed. Zero means a successful empty count report; a dash means unavailable. Dial scales expand with activity and are not quotas.</p><p><strong>History:</strong> Google may delay processed reports. Users are distinct for the selected period; tables may overlap or be privacy-thresholded. Analytics is not a security or login audit.</p><button type="button" data-open-privacy>Privacy Settings</button></div></details></div></div>
+      <h2 class="fa-section-title fa-live-heading"><span class="fa-heading-icon">${icon('activity')}</span>Live activity</h2>
       <div class="fa-status" data-live-status role="status">Connecting to Google Analytics…</div>
       <div class="fa-cards" data-live-totals></div>
       <div class="fa-grid" data-live-tables></div>
       <div class="fa-section"><h2 class="fa-section-title"><span class="fa-heading-icon">${icon('history')}</span>Activity history</h2><div class="fa-toolbar"><label>Period <select data-range><option value="today">Today so far</option><option value="7" selected>Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option></select></label><button type="button" data-history-refresh>Refresh history</button></div>
-      <p class="fa-muted">Historical reports may be delayed by Google. Users are distinct for the selected period; table totals may overlap or be privacy-thresholded. Analytics is not an exact security or login audit.</p><div class="fa-status" data-history-status role="status">Loading history…</div><div class="fa-cards" data-history-totals></div><div class="fa-grid" data-history-tables></div></div>
+      <div class="fa-status" data-history-status role="status">Loading history…</div><div class="fa-cards" data-history-totals></div><div class="fa-grid" data-history-tables></div></div>
     </section>`;
     const section=target.querySelector('.fa-dashboard');
     const status=(which,msg)=>{const el=section.querySelector('[data-'+which+'-status]');el.textContent=msg;el.dataset.state=msg.startsWith('Updated ')?'ok':/unavailable|restricted|failed/i.test(msg)?'warning':'pending';};
     const group=(which,suffix)=>section.querySelector('[data-'+which+'-'+suffix+']');
     let token, timer, liveBusy=false, historyBusy=false, liveController, historyController;
     const still=()=>section.isConnected&&(moduleLoadingKey==='firebaseAnalytics'||insideAdmin&&moduleLoadingKey==='admin')&&accessToken===token&&Boolean(token);
-    const stop=()=>{clearInterval(timer);liveController?.abort();historyController?.abort();stopCollection();window.removeEventListener('storage',onConsentStorage);};
+    const stop=()=>{clearInterval(timer);liveController?.abort();historyController?.abort();stopCollection();window.removeEventListener('storage',onConsentStorage);window.removeEventListener(CONSENT_CHANGED,refreshConsent);};
     const observer=new MutationObserver(()=>{if(!still()){stop();observer.disconnect();section.replaceChildren();}});
-    const collectionStatus=message=>{const el=section.querySelector('[data-collection-status]');if(el){el.textContent=message;el.dataset.state=message.startsWith('Google tag loaded')?'ok':'pending';}};
-    const onConsentStorage=e=>{if(e.key!==CONSENT_KEY||!still())return;if(savedConsent())startCollection(still,collectionStatus);else{stopCollection();collectionStatus('Usage collection is off.');}};
+    const collectionStatus=()=>{}; // Provider diagnostics do not clutter the dashboard.
+    function refreshConsent(){if(!still())return;if(savedConsent())startCollection(still,collectionStatus);else stopCollection();}
+    const onConsentStorage=e=>{if(e.key===CONSENT_KEY)refreshConsent();};
     function authorizeCollection(){
-      const yes=section.querySelector('[data-collection-yes]'),no=section.querySelector('[data-collection-no]');
-      yes.disabled=false;no.disabled=false;
-      yes.onclick=()=>{if(!still())return;setConsent(true);startCollection(still,collectionStatus);};
-      no.onclick=()=>{setConsent(false);stopCollection();collectionStatus('Usage collection is off.');};
       window.addEventListener('storage',onConsentStorage);
-      if(savedConsent())startCollection(still,collectionStatus);
+      window.addEventListener(CONSENT_CHANGED,refreshConsent);
+      refreshConsent();
     }
     function addCards(which,items){const g=group(which,'totals');g.replaceChildren();for(const [i,[name,value,format=count]] of items.entries()){if(which==='live'){drawGauge(g,name,value,i);continue;}const card=cell(g,'div','','fa-card');cell(card,'span',name);cell(card,'strong',format(value));}}
     function addTable(which,title,headers,result){
@@ -214,7 +253,7 @@
         addCards('live',[['Active users · 5 min',get(results[1],0)],['Active users · 30 min',get(results[0],0)],['Page views',get(results[0],1)],['Events',get(results[0],2)],['Key events',get(results[0],3)]]);
         group('live','tables').replaceChildren();
         [['Pages & screens',['Page / screen','Views']],['Events',['Event','Count']],['Devices',['Device','Active users']],['Countries',['Country','Active users']]].forEach(([t,h],i)=>addTable('live',t,h,results[i+2]));
-        const failed=results.filter(x=>x.status==='rejected');status('live',failed.length?(failed.length+' live report(s) unavailable · '+failed[0].reason.message+' · '+new Date().toLocaleTimeString()):'Updated '+new Date().toLocaleTimeString()+' · Google Analytics Realtime · 0 = successful empty count report; — = unavailable.');
+        const failed=results.filter(x=>x.status==='rejected');status('live',failed.length?(failed.length+' live report(s) unavailable · '+failed[0].reason.message+' · '+new Date().toLocaleTimeString()):'Updated '+new Date().toLocaleTimeString()+' · Live · Auto-refresh every minute');
       }finally{clearTimeout(timeout);liveBusy=false;}
     }
     async function history(){
@@ -241,9 +280,10 @@
         const values=results[0].status==='fulfilled'?Array.from({length:9},(_,i)=>{try{const report=results[0].value;const v=total(report,i);return v??(i<7&&responseRows(report).length===0&&Number(report.rowCount||0)===0?'0':null);}catch{return null;}}):[];
         addCards('history',[['Active users',values[0]],['Total users',values[1]],['New users',values[2]],['Sessions',values[3]],['Page views',values[4]],['Events',values[5]],['Key events',values[6]],['Engagement rate',values[7],percentage],['Avg. session duration',values[8],seconds]]);
         reports.slice(1).forEach(([t,h],i)=>addTable('history',t,h,results[i+1]));
-        const failed=results.filter(x=>x.status==='rejected');status('history',failed.length?(failed.length+' report(s) unavailable · '+failed[0].reason.message):'Updated '+new Date().toLocaleTimeString()+' · Google Analytics processed reports'+(values[0]==null?' · No totals reported.':''));
+        const failed=results.filter(x=>x.status==='rejected');status('history',failed.length?(failed.length+' report(s) unavailable · '+failed[0].reason.message):'Updated '+new Date().toLocaleTimeString()+' · History'+(values[0]==null?' · No totals reported.':''));
       }finally{clearTimeout(timeout);historyBusy=false;}
     }
+    section.querySelector('[data-open-privacy]').onclick=()=>{section.querySelector('.fa-info').open=false;void openPrivacySettings();};
     section.querySelector('[data-refresh]').onclick=()=>{void live();void history();};
     section.querySelector('[data-history-refresh]').onclick=()=>void history();
     section.querySelector('[data-range]').onchange=()=>{if(!historyBusy)void history();else status('history','Current report is loading; click Refresh history after it finishes.');};
@@ -252,7 +292,7 @@
   }
   window.BSSCFirebaseAnalytics={render};
   // Administration's dedicated sidebar is built dynamically. Add only one
-  // owner-gated section; retain its existing navigation and all other panels.
+  // owner-gated report and Privacy Settings entry; retain existing panels.
   function attachAdminMenu(){
     const nav=document.querySelector('nav[aria-label="Administration sections"]');
     if(!nav||nav.querySelector('[data-firebase-analytics-section]'))return;
@@ -261,6 +301,9 @@
     button.setAttribute('aria-current','false');
     const icon=cell(button,'span','▥','nav-icon');icon.setAttribute('aria-hidden','true');
     button.append(document.createTextNode('Firebase Analytics'));
+    const privacy=document.createElement('button');privacy.type='button';privacy.dataset.firebasePrivacySettings='true';
+    const privacyIcon=cell(privacy,'span','⚙','nav-icon');privacyIcon.setAttribute('aria-hidden','true');privacy.append(document.createTextNode('Privacy Settings'));
+    privacy.onclick=event=>{event.preventDefault();event.stopPropagation();void openPrivacySettings();};
     button.onclick=async event=>{
       event.preventDefault();event.stopPropagation();
       try{
@@ -276,9 +319,9 @@
       }catch{ /* Restricted sections never request data. */ }
     };
     nav.addEventListener('click',event=>{
-      if(!button.contains(event.target)){button.setAttribute('aria-current','false');button.classList.remove('active');const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;document.getElementById('firebaseAnalyticsAdminHost')?.remove();}
+      if(!button.contains(event.target)&&!privacy.contains(event.target)){button.setAttribute('aria-current','false');button.classList.remove('active');const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;document.getElementById('firebaseAnalyticsAdminHost')?.remove();}
     },true);
-    nav.append(button);
+    nav.append(button,privacy);
   }
   new MutationObserver(()=>{attachAdminMenu();const host=document.getElementById('firebaseAnalyticsAdminHost');if(host&&moduleLoadingKey!=='admin'){const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;host.remove();}}).observe(document.body,{childList:true,subtree:true});
   attachAdminMenu();
