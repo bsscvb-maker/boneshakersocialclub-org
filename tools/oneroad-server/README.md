@@ -101,3 +101,111 @@ workflows remain on Sheets. No measured storage or transfer readings, no
 scoped deployed production mutation service, and no verified retirement of
 direct Sheets writes. No IAM, billing, released rules, or legacy repository
 changes. Spark remains free.
+
+## Permanent route candidate — Dec 25, 8:35 PM ET
+
+The new server coordinator supports the three current Event Center tabs, not
+just the previously copied event. The source change remains **disabled**.
+The live application still uses Sheets. The following are staged in this
+draft only:
+
+- `EventsCoordinator.gs` processes the verified broker's Events status/list/
+  save actions using stable IDs, current direct workbook permission plus portal
+  roles, exact revisions and parent checks. The secretary remains read-only
+  with explicit parent and per-tab grants. There is no generic collection
+  access, caller-provided source switch, deletion, retry or fallback.
+- `EventsBindings.gs` binds the coordinator to the private Apps Script lock,
+  exact B5:J reservation journal, all five fresh actual quota metrics, and a
+  separate append-only `Events Checkpoints` tab. It checks project billing
+  before execution, uses a dedicated Firebase Auth ID token pinned to a
+  configured UID (not broad IAM for document requests), and writes no provider
+  document until the reservation and durable checkpoint are verified. Ambiguous
+  results freeze future Events operations. No real scoped credential exists yet.
+- `events-rules.fragment` is an additive candidate only, with a placeholder
+  service identity and two proposed child collection names. It is not a
+  complete replacement ruleset. Provider simulator `events-rules-simulator.py`
+  merged it only in memory with the exact currently released rules hash:
+  **47/47 passed**, no rules compiler warnings, and the released hash remained
+  unchanged. The simulator treats ISO-looking JSON strings as timestamps;
+  candidate rules support historical date-only strings for exact restore,
+  normal server writes use a validated ISO string encoded as Firestore
+  `stringValue`. The live typed ISO path still needs acceptance testing.
+- `docs/management/events-cutover-client.mjs` and
+  `events-cutover-wiring.mjs` route only the known Events sheet-shaped calls
+  through server authority, retain permissions and original audit behavior,
+  refuse stale revisions, and do not fall back on provider error. The staged
+  navigation hook is OFF until broker and source-protection acceptance.
+  Unrelated Club Records and other modules keep original routes.
+- `events-source-rollback.mjs` plans exact source restoration with every
+  post-switch change and child record, not just the original baseline.
+  Diverged archives, orphan children and partial readback block reopening
+  Sheets. It is a pure plan, not a deployed restore executor.
+- 79/79 Node checks + 5/5 Python canary tests pass; the prior 39/39 released
+  rules tests continue to describe the unchanged production rules. No new
+  production Firestore document requests or charges occurred in this phase.
+
+### Deployment order / remaining pass criteria
+
+1. Establish independently operating, owner-private usage collection and
+   genuine provider evidence for storage and month-to-date outbound transfer.
+   At recheck, the Firebase console explicitly showed Spark/no-cost but
+   its Firestore Usage view exposed only operations; the Usage and Billing
+   screen did not give measured storage or transfer. The private relay had
+   fresh operations as of 01:34:12 UTC (11,065 reads, 4,046 writes, 76 deletes), both byte fields blank, and the
+   manual snapshots were also blank. The existing cloud collector project
+   had only a probe function and zero installed triggers when inspected.
+   Do not record missing metrics as zero. Do not enable Blaze or use paid
+   services to obtain them.
+2. Before configuring any service identity, verify the actual empty child
+   collection names against live inventory; scope the new Firebase Auth
+   identity to exactly the three collections. Store credentials only in
+   private Script Properties and validate the exact UID and email. Keep
+   ordinary clients' existing rules unchanged; deploy only after actual
+   UID/rule tests and typed live request acceptance. Do not grant unrestricted
+   IAM document access as a substitute.
+3. Install the reviewed scripts in the existing access/audit broker, behind
+   its existing verified-email/token check. Route only
+   `portalEventsStatus`, `portalEventsList`, and `portalEventsSave`
+   to `orEvtCoordinator_(orEvtBindings_(freshVerifiedBrokerIdentity)).handle(request, verifiedEmail)`;
+   the callback is SERVER code calling the existing fresh role lookup, not
+   a client-supplied identity. Retain all other broker actions and existing
+   deployment for rollback. Review scopes and service execution permissions.
+   Initialize an owner-private checkpoint tab with `OR_EVT_CP_HEADER`;
+   verify only the authorized service/operator can write the journal and
+   checkpoints. The old browser preview and every other reservation writer
+   must share the exclusive server reservation boundary or be disabled.
+   Existing direct workbook owner/editors are reconciled, not removed from
+   unrelated workbook tabs.
+4. Configure private properties with `ONEROAD_EVENTS_MODE=sheets`,
+   `ONEROAD_PRIVATE_JOURNAL_ID`, source workbook and secretary identity.
+   Keep `ONEROAD_EVENTS_VERIFIED_GATES` unset until all requirements are
+   independently proven. Never publish credentials/IDs in public source.
+   Deploy broker in Sheets mode, verify existing real administrator/secretary/
+   direct-editor/unauthorized account behavior, then deploy the guarded UI
+   hook with the broker ready while source still Sheets and check desktop
+   and mobile. Observe no Firestore mutation.
+5. Reconcile the live event, assignments and checklist with a current source
+   snapshot. Protect the three old tabs from direct writers, including an
+   explicit owner procedure not to edit the archived source; verify no
+   legacy application/automation writes. The signed email relay inspected
+   previously is independent of the workbook. Ensure rollback can preserve
+   every new Firestore record and verified checkpoint. Protect all other
+   tabs and roles unchanged.
+6. Under the durable exclusive service lock, transition source to `hold`,
+   freeze legacy writes, recheck actual quota, reconcile again, and activate
+   `firestore` only if all independent gates pass. Verify actual normal
+   event create/edit, child assignment and checklist paths, constrained
+   secretary access, no residual legacy writes, no duplicate record, and
+   controlled rollback. No ordinary delete endpoint. If the source must
+   reverse, hold the broker, reserve the scoped export, verify the protected
+   archive, restore the complete current authoritative snapshot, compare
+   every field on readback and reopen Sheets only after exact verification.
+   Never fall back while new Firestore data might be untransferred.
+7. Mark OneRoad complete only after live operational acceptance. Until then
+   keep Sheets authoritative and do not move on to Bike Nights. Both
+   storage and transfer remain unverifiable on the current Spark view; a
+   new policy using estimates instead of measured 90% limits requires an
+   explicit decision, not a silent change.
+
+Run the candidate suite: `node --test docs/management/tests/*.test.* tools/oneroad-server/*.test.cjs`
+and `python tools/oneroad-server/event-canary.test.py`.

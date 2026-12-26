@@ -631,6 +631,47 @@
     return request('portalSecretaryWrite',{sheet,row,values:JSON.parse(options.body).values[0],
       expected:row ? secretaryReadCache.get(sheet+'/'+row) : undefined});
   };
+  // Staged permanent Events route. Keep OFF until the new verified access
+  // broker actions are deployed in Sheets mode, candidate rules and source
+  // protection pass, and the actual five quota readings are maintainable.
+  // This draft cannot change live authority or bypass the legacy route.
+  const eventsBrokerReady = false;
+  const baseEventsRead = getSheetValues, baseEventsBatch = getSheetRanges, baseEventsWrite = writePortalSheetRequest;
+  const eventTabNames = ['Club Events','Volunteer Assignments','Event Checklist'];
+  const eventRange = range => typeof range === 'string' && eventTabNames.some(tab => range.startsWith("'"+tab+"'!") || range.startsWith(tab+'!'));
+  const eventWrite = url => {
+    try {
+      const u=new URL(url);
+      return u.origin==='https://sheets.googleapis.com' && u.pathname.startsWith('/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID+'/values/') && eventRange(decodeURIComponent(u.pathname.split('/values/')[1]));
+    } catch { return false; }
+  };
+  let eventsWiringToken=null,eventsWiringPromise=null;
+  function getEventsWiring() {
+    const token=accessToken;
+    if(!token) return Promise.reject(Error('Sign in to the BSSC portal.'));
+    if(eventsWiringToken!==token){eventsWiringPromise=null;eventsWiringToken=token;}
+    if(!eventsWiringPromise) eventsWiringPromise=import('./events-cutover-wiring.mjs?v=20261225-staged').then(({createEventsCutoverWiring})=>{
+      if(accessToken!==token) throw Error('Your sign-in changed. Try again.');
+      return createEventsCutoverWiring({
+        book:MEMBERSHIP_SPREADSHEET_ID,request,legacyRead:baseEventsRead,
+        legacyBatch:baseEventsBatch,legacyWrite:baseEventsWrite,
+        audit:(action,location,itemCount)=>{portalSearchCache=null;portalSearchCacheAt=0;recordPortalAudit(action,location,itemCount);}
+      });
+    });
+    return eventsWiringPromise;
+  }
+  getSheetValues = async function(range,spreadsheetId,...options) {
+    if(!eventsBrokerReady || spreadsheetId!==MEMBERSHIP_SPREADSHEET_ID || !eventRange(range)) return baseEventsRead(range,spreadsheetId,...options);
+    return (await getEventsWiring()).read(range,spreadsheetId,...options);
+  };
+  getSheetRanges = async function(ranges,spreadsheetId) {
+    if(!eventsBrokerReady || spreadsheetId!==MEMBERSHIP_SPREADSHEET_ID || !ranges.some(eventRange)) return baseEventsBatch(ranges,spreadsheetId);
+    return (await getEventsWiring()).batch(ranges,spreadsheetId);
+  };
+  writePortalSheetRequest = async function(url,options,...details) {
+    if(!eventsBrokerReady || !eventWrite(url)) return baseEventsWrite(url,options,...details);
+    return (await getEventsWiring()).write(url,options,...details);
+  };
   const presidentEmail = 'president@boneshakerssocialclub.com';
   const presidentOwnsBikeAccess = user => user.email === presidentEmail &&
     Object.keys(bikeTabs).every(tab => canBike(user,tab,true));
@@ -798,7 +839,7 @@
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
       const scopedRequest = permissionService &&
-        ['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action);
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }

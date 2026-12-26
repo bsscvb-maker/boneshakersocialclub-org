@@ -74,3 +74,22 @@ Do not move the next module ahead of a verified predecessor.
 `node --test docs/management/tests/oneroad-cutover-rehearsal.test.mjs docs/management/tests/oneroad-operational-adapter.test.mjs`
 
 The synthetic fixture contains no personal or actual member data.
+
+## Permanent route draft — 8:35 PM ET
+
+The production-path candidate is now staged: exact three-tab access policies,
+server-only quota reservation + durable checkpoint, scoped Firebase identity
+binding and candidate rules, stable IDs/revisions, guarded existing UI routing,
+and complete-source rollback planning. Local 84/84 checks and 47/47 candidate
+provider rules simulation cases passed; the current released rules were not
+changed. This is not a claim of live operational acceptance.
+
+Live Firebase console still shows Spark without measured storage/monthly
+transfer, and both private byte snapshots are blank. The cloud collector probe
+has no installed trigger. The actual 90% limit across all five metrics cannot
+be certified. No provisioning, IAM grants, source-freeze changes, live
+application switch, or Firestore writes occurred in this phase.
+
+See tools/oneroad-server/README.md for the exact deployment and rollback
+sequence. Keep the Events route hook OFF and the old source authoritative until
+the quota, roles, scoped service and source-reversal acceptance all pass.

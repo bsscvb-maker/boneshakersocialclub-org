@@ -46,7 +46,8 @@ function oneRoadTime_(v){
 }
 function oneRoadDay_(ms){return Utilities.formatDate(new Date(ms),ONEROAD_READONLY.zone,'yyyy-MM-dd');}
 function oneRoadInteger_(v){return Number.isSafeInteger(v)&&v>=0;}
-function oneRoadEvaluate_(relay,manual,ledger,now){
+function oneRoadEvaluate_(relay,manual,ledger,now,planned=ONEROAD_READONLY.planned){
+ if(!Array.isArray(planned)||planned.length!==5||!planned.every(oneRoadInteger_))throw Error('Invalid server reservation bound.');
  const cfg=ONEROAD_READONLY,day=oneRoadDay_(now),month=day.slice(0,7);
  const a=relay[1],at=oneRoadTime_(a[4]),through=oneRoadTime_(a[5]);
  const values=[null,null,null,null,null],observedAt=[null,null,null,null,null];
@@ -87,10 +88,10 @@ function oneRoadEvaluate_(relay,manual,ledger,now){
  }
  const missing=cfg.metrics.filter((m,i)=>values[i]===null);
  const hold=cfg.metrics.filter((m,i)=>{
-   const cap=Math.floor(cfg.free[i]*.9),planned=cfg.planned[i];
+   const cap=Math.floor(cfg.free[i]*.9),pending=planned[i];
    // Conservatively allow for unobserved activity by counting every migrated
    // reservation in the applicable quota period again against actual usage.
-   return reserved[i]+planned>=cap*.8||(values[i]!==null&&values[i]+reserved[i]+planned>=cap);
+   return reserved[i]+pending>=cap*.8||(values[i]!==null&&values[i]+reserved[i]+pending>=cap);
  });
  return {project:cfg.project,checkedAt:new Date(now).toISOString(),quotaDay:day,missing:missing,hold:hold,
    quotaEvidenceReady:missing.length===0&&hold.length===0,
