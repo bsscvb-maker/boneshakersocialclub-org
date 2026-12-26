@@ -358,3 +358,6 @@
   new MutationObserver(()=>{attachAdminMenu();syncAdminMobileMenu();const host=document.getElementById('firebaseAnalyticsAdminHost');if(host&&moduleLoadingKey!=='admin'){const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;host.remove();}}).observe(document.body,{childList:true,subtree:true});
   attachAdminMenu();syncAdminMobileMenu();
 })();
+
+// Independent, owner-only GroupMe dashboard; failure never interrupts Firebase Analytics.
+void import(new URL('groupme-analytics.js?v=20261226-1',document.currentScript?.src||location.href).href).catch(()=>console.warn('GroupMe Analytics module unavailable.'));
