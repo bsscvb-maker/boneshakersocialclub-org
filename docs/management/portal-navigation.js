@@ -983,6 +983,41 @@
     return !isLimited(user) || canUse(user,key);
   }
 
+  // Direct mobile More shortcut, using the same server-verified identity as
+  // the desktop Administration route. No new authorization or data requests.
+  let firebaseAnalyticsMobileToken=null;
+  function syncFirebaseAnalyticsMobile(user){
+    if(arguments.length)firebaseAnalyticsMobileToken=user&&allowed(user,'firebaseAnalytics')?accessToken:null;
+    const permitted=()=>Boolean(firebaseAnalyticsMobileToken)&&firebaseAnalyticsMobileToken===accessToken&&gate.classList.contains('hidden');
+    const sheet=document.querySelector('.mobile-more-sheet');
+    const grid=sheet?.querySelector('.mobile-more-grid');
+    if(!grid)return;
+    let button=grid.querySelector('[data-mobile-module="firebaseAnalytics"]');
+    if(!permitted()){button?.remove();return;}
+    if(!button){
+      button=document.createElement('button');button.type='button';button.dataset.mobileModule='firebaseAnalytics';button.textContent='Firebase Analytics';
+      button.onclick=async()=>{
+        if(!permitted())return;
+        sheet.classList.remove('open');
+        document.querySelector('.mobile-app-nav [data-mobile-module="more"]')?.setAttribute('aria-expanded','false');
+        await showModule('firebaseAnalytics');
+        syncFirebaseAnalyticsMobile();
+      };
+      const next=[...grid.querySelectorAll('button')].find(b=>b.textContent.trim().localeCompare('Firebase Analytics','en')>0);
+      grid.insertBefore(button,next||null);
+    }
+    const active=moduleLoadingKey==='firebaseAnalytics'&&document.getElementById('dashboard')?.classList.contains('hidden');
+    button.classList.toggle('active',active);
+    if(active)document.querySelectorAll('.mobile-app-nav [data-mobile-module]').forEach(b=>b.classList.toggle('active',b.dataset.mobileModule==='more'));
+  }
+  new MutationObserver(records=>{
+    if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('.mobile-more-sheet')||n.querySelector?.('.mobile-more-sheet')))))syncFirebaseAnalyticsMobile();
+  }).observe(document.body,{childList:true});
+  new MutationObserver(()=>{if(!gate.classList.contains('hidden'))syncFirebaseAnalyticsMobile(null);}).observe(gate,{attributes:true,attributeFilter:['class']});
+  window.addEventListener('portalviewrestored',()=>syncFirebaseAnalyticsMobile());
+  document.addEventListener('click',event=>{if(event.target.closest('.mobile-app-nav,.mobile-more-sheet'))queueMicrotask(()=>syncFirebaseAnalyticsMobile());});
+  new MutationObserver(()=>syncFirebaseAnalyticsMobile()).observe(document.getElementById('detailTasks'),{childList:true});
+
   const originalOverview = loadOperationsOverview;
   loadOperationsOverview = function(...args) {
     if (!sessionUser?.isAdmin) return Promise.resolve();
@@ -1023,6 +1058,7 @@
       node.style.setProperty('display',visible ? '' : 'none',visible ? '' : 'important');
     });
     window.bsscSyncOneRoadNavigation?.(allowed(user,'oneroad'));
+    syncFirebaseAnalyticsMobile(user);
   }
   function oneRoadOptions(user,portalToken){
     const authorized=()=>!!portalToken&&accessToken===portalToken&&sessionUser?.isAdmin===true&&sessionUser?.email===administrator&&
@@ -1157,8 +1193,9 @@
       const user = await identity();
       if (checkedToken !== accessToken || !gate.classList.contains('hidden')) return;
       window.bsscSyncOneRoadNavigation?.(allowed(user,'oneroad'));
+      syncFirebaseAnalyticsMobile(user);
     } catch {
-      if (checkedToken === accessToken) window.bsscSyncOneRoadNavigation?.(false);
+      if (checkedToken === accessToken) {window.bsscSyncOneRoadNavigation?.(false);syncFirebaseAnalyticsMobile(null);}
     }
   }
   new MutationObserver(()=>void syncRestoredOneRoad()).observe(gate,{attributes:true,attributeFilter:['class']});
