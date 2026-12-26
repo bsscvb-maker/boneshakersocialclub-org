@@ -29,8 +29,8 @@
   };
   const number = new Intl.NumberFormat('en-US');
   // The management login now requests the read-only Analytics scope once.
-  async function fetchReport(token, settings) {
-    const response = await fetch('https://analyticsdata.googleapis.com/v1beta/properties/' + property + ':runReport', {
+  async function fetchReport(token, settings, method='runReport') {
+    const response = await fetch('https://analyticsdata.googleapis.com/v1beta/properties/' + property + ':' + method, {
       method:'POST',
       headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
       body:JSON.stringify(settings),
@@ -43,6 +43,18 @@
       throw Error('Google Analytics could not load the report. Try again.');
     }
     return response.json();
+  }
+
+  const realtimeMetrics=['activeUsers','screenPageViews','eventCount','keyEvents'];
+  const realtimeLabels=['Active visitors','Page views','Events','Key events'];
+  const realtimeFilter={filter:{fieldName:'streamId',stringFilter:{matchType:'EXACT',value:sites.org.streamId}}};
+  const refreshedAt=()=>new Date().toLocaleString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+  async function fetchRealtime(token){
+    const result=await fetchReport(token,{dimensions:[{name:'streamId'}],metrics:realtimeMetrics.map(name=>({name})),dimensionFilter:realtimeFilter,limit:5},'runRealtimeReport');
+    const rows=result.rows||[];
+    if(rows.some(row=>row.dimensionValues?.[0]?.value!==sites.org.streamId)||rows.length>1)throw Error('Google returned an unexpected stream. Realtime data was not displayed.');
+    if(!rows.length)return realtimeMetrics.map(()=>0);
+    return realtimeMetrics.map((_,i)=>{const value=rows[0].metricValues?.[i]?.value;return value==null||value===''?null:Number(value);});
   }
 
   function report(dateRanges, dimensions, metrics, dimensionFilter) {
@@ -87,9 +99,17 @@
         .website-analytics .wa-path{font-size:.8rem;color:#535b66;display:block;overflow-wrap:anywhere}
       </style>
       <h3>Official public website · boneshakerssocialclub.org</h3><p>Google Analytics property 565139028 · .org stream 16625008881. The .com candidate site and private member analytics are not included.</p>
+      <section aria-label="Realtime public website analytics">
+        <h2>Realtime activity · last 30 minutes</h2>
+        <p>Google Analytics realtime data for the dedicated .org public stream. Refreshes every minute while visible.</p>
+        <button type="button" data-refresh-live>Refresh live activity</button>
+        <p role="status" data-live-status>Loading live activity…</p>
+        <div class="wa-cards" data-live-totals></div>
+      </section>
+      <h2>Historical activity</h2>
       <form><label>Date range<select><option value="7">Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option><option value="today" selected>Today so far</option></select></label>
       <button type="submit">Refresh report</button><a href="${analyticsUrl}" target="_blank" rel="noopener">Open Google Analytics (full property)</a></form>
-      <p role="status">Loading official website activity…</p>
+      <p role="status" data-history-status>Loading official website activity…</p>
       <div data-report hidden>
         <div class="wa-cards" data-totals></div>
         <h2>Pages</h2><p>Click totals cover measured actions. A dash means no clicks were reported or configured for that page.</p>
@@ -108,9 +128,28 @@
     const form = section.querySelector('form');
     const button = form.querySelector('button');
     const range = form.querySelector('select');
-    const status = section.querySelector('[role=status]');
+    const status = section.querySelector('[data-history-status]');
+    const liveStatus=section.querySelector('[data-live-status]');
+    const liveButton=section.querySelector('[data-refresh-live]');
+    const liveCards=section.querySelector('[data-live-totals]');
     const output = section.querySelector('[data-report]');
-    const selected='org'; let request=0;
+    const selected='org'; let request=0, liveRequest=0, liveHasData=false;
+    const visible=()=>document.visibilityState==='visible'&&section.getClientRects().length>0;
+    const loadLive=async()=>{
+      const session=accessToken,id=++liveRequest;
+      if(!session){liveStatus.textContent='Sign in to the portal to load realtime activity.';return;}
+      liveButton.disabled=true;
+      liveStatus.textContent=liveHasData?'Refreshing live activity… Last successful figures shown below.':'Loading live activity…';
+      try{
+        const values=await fetchRealtime(session);
+        if(!section.isConnected||accessToken!==session||id!==liveRequest)return;
+        liveCards.replaceChildren();
+        realtimeLabels.forEach((label,i)=>{const card=cell(liveCards,'div','');cell(card,'span',label);cell(card,'strong',Number.isFinite(values[i])?number.format(values[i]):'—');});
+        liveHasData=true;
+        liveStatus.textContent='Updated '+refreshedAt()+' · Google Analytics Realtime · .org stream only · Auto-refresh 1 min.';
+      }catch(error){if(section.isConnected&&accessToken===session&&id===liveRequest)liveStatus.textContent='Realtime report unavailable: '+error.message+(liveHasData?' Last successful figures remain displayed.':'');}
+      finally{if(id===liveRequest)liveButton.disabled=false;}
+    };
     const load=async()=>{
       const site=selected,hostFilter=filterFor(site),active=++request;
       const session = accessToken;
@@ -135,7 +174,7 @@
         for(const b of breakdowns) section.querySelector('[data-'+b.id+']').replaceChildren();
         for(const b of breakdowns) cell(cell(section.querySelector('[data-'+b.id+']'),'tr',''),'td','Loading…').colSpan=2;
         output.hidden = false;
-        status.textContent = sites[site].label+': '+(pages.rows?.length ? 'Activity loaded. Google Analytics processing can lag. Refreshes every 5 minutes while visible.' : 'No processed page views for this period. Visitors may decline analytics, and newly collected activity may take time to appear.') +
+        status.textContent = 'Updated '+refreshedAt()+' · '+sites[site].label+': '+(pages.rows?.length ? 'Activity loaded. Google Analytics processing can lag.' : 'No processed page views for this period. Visitors may decline analytics, and newly collected activity may take time to appear.')+' Auto-refresh 5 min while visible.' +
           (days ? '' : ' Today’s in-progress totals are compared with all of yesterday.');
         for(let i=0;i<breakdowns.length;i+=3){
           if(!section.isConnected||accessToken!==session||active!==request)return;
@@ -148,9 +187,11 @@
         if (section.isConnected && accessToken === session && active===request) status.textContent = error.message;
       } finally { if(active===request)button.disabled = false; }
     };
-    form.onsubmit=event=>{event.preventDefault();load()}; range.onchange=()=>load();
-    load();
-    const timer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(timer);return;}if(document.visibilityState==='visible'&&section.getClientRects().length&&!button.disabled)load();},300000);
+    form.onsubmit=event=>{event.preventDefault();load();}; range.onchange=()=>load();
+    liveButton.onclick=()=>loadLive();
+    loadLive();load();
+    const liveTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(liveTimer);return;}if(visible()&&!liveButton.disabled)loadLive();},60000);
+    const historyTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(historyTimer);return;}if(visible()&&!button.disabled)load();},300000);
   }
 
   function fillBreakdown(section,b,result){
