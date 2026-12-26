@@ -1,7 +1,7 @@
 // Free OneRoad migration reservations. Never claim these as provider-wide usage.
 export const GIB=1073741824;
-// Owner-approved ceiling; Spark remains the no-cost plan. The independent 80% reservation stop stays intact.
-export const MAX_FREE_USAGE=.90;
+// Owner removed custom caps; use the full published Spark limits. Warnings are informational.
+export const MAX_FREE_USAGE=1;
 export const ACTUAL_CAUTION_RATIO=.80;
 const cap=free=>Math.floor(free*MAX_FREE_USAGE);
 export const BUDGET_METRICS=Object.freeze([
@@ -56,7 +56,7 @@ export function budgetForDay(events,day,mode='migration'){
  }
  return {day,values,eventCount};
 }
-export function budgetState(value,limit){return !integer(value)?'unknown':value>=limit*.8?'red':value>=limit*.6?'yellow':'green';}
+export function budgetState(value,limit){return !integer(value)?'unknown':value>=limit?'red':value>=limit*ACTUAL_CAUTION_RATIO?'yellow':'green';}
 export function budgetRemaining(value,limit){return integer(value)?Math.max(0,limit-value):null;}
 export function assessBudget(values,additional){
  const used=validateBudgetValues(values),planned=validateBudgetValues(additional);
@@ -74,7 +74,7 @@ export async function reserveBeforeRun({read,append,exclusive,mode='rehearsal',i
   const events=parseLedger(await read(),at);
   if(events.some(e=>e.id===id))throw Error('Reservation already exists; do not replay');
   const result=assessBudget(budgetForDay(events,budgetDay(at),mode).values,values);
-  if(result.status==='hold')throw Error('HOLD: projected migration allowance reaches 80%');
+  if(result.status==='hold')throw Error('HOLD: projected test reservations reach the full Spark limit');
   if(budgetDay(now())!==budgetDay(at))throw Error('Quota-day changed; retry with a new preflight');
   await append(row);
   const check=parseLedger(await read(),now());
