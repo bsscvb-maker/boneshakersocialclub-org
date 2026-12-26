@@ -20,6 +20,15 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Test original roster emblems in both dashboard gauges
+        env:
+          IGNITION_ENGINE: ${{ matrix.engine }}
+        run: |
+          python3 -m http.server 8765 --directory docs > /tmp/bssc-gauges-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..10}; do curl -fsS http://127.0.0.1:8765/member-login/ >/dev/null && break; sleep 1; done
+          COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-gauge-emblems.cjs
       - name: Test login UI using isolated Firebase mock
         env:
           IGNITION_ENGINE: ${{ matrix.engine }}
@@ -33,7 +42,6 @@ jobs:
           node migration/member-history/preview-test.cjs
           node migration/check-member-ignition.cjs
           COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-member-cockpit.cjs
-          COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-gauge-emblems.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
