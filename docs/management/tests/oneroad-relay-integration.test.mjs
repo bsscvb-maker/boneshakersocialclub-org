@@ -18,7 +18,7 @@ const iso=t=>new Date(t).toISOString();let authorized=false,calls=0,fail=false;
 const snapshot=()=>[RELAY_HEADERS,['oneroad-relay-v1','cloud-monitoring','bssc-members-portal','2026-12-25',iso(now),iso(now-300000),12345+calls,2345,67,'','',iso(now-400000),iso(now-400000),iso(now-400000)]];
 const host=new E('div');const options={usageRelay:{authorized:()=>authorized,read:async()=>{calls++;if(fail)throw Error('test');return snapshot()}},ledger:{authorized:()=>true,read:async()=>[LEDGER_HEADER,reserveRow('fixture',now,'migration',{reads:1,writes:1,deletes:0,storage:0,egress:0})]}};
 render(host,options);await flush();assert.equal(calls,0);assert.match(host.textContent,/Waiting for authorized OneRoad session/);
-authorized=true;tick();await flush();assert.equal(calls,1);assert.match(host.textContent,/Actual: 12,346/);assert.match(host.textContent,/Some Firebase readings are unavailable or stale. No custom cap applies./);assert.doesNotMatch(host.textContent,/HOLD:/);
+authorized=true;tick();await flush();assert.equal(calls,1);assert.match(host.textContent,/Actual: 12,346/);assert.match(host.textContent,/HOLD: Some Firebase readings are unavailable or stale. New migration batches are blocked./);
 now+=RELAY_REFRESH-30000;tick();await flush();assert.equal(calls,1);
 now+=30000;tick();await flush();assert.equal(calls,2);assert.match(host.textContent,/Actual: 12,347/);
 fail=true;now+=RELAY_REFRESH;tick();await flush();assert.equal(calls,3);assert.match(host.textContent,/request failed/);
