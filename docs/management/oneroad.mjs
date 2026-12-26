@@ -607,7 +607,7 @@ const COPY_MILESTONES={
   tracker:['Copy and reconcile task and intake records']
 };
 // These module-specific final milestones record verified production migrations (not merely a copy).
-const FINAL_MODULE_MIGRATIONS=new Set(['bft','records','shipments']);
+const FINAL_MODULE_MIGRATIONS=new Set(['bft','records','shipments','sponsors']);
 let hideVerifiedCutovers=true,showCompletedModules=false,retiredStyle=null;
 function clearRetiredNavigation(){retiredStyle?.remove();retiredStyle=null;}
 export function moduleForecasts(trackerRows){
@@ -623,7 +623,7 @@ export function moduleForecasts(trackerRows){
     const pilotCopy=rows.some(r=>['bike-copy','events-copy'].includes(r.id)&&r.status==='Complete');
     const copy=pilotCopy||rows.some(r=>r.status==='Complete'&&(COPY_MILESTONES[base.key]||[]).some(title=>r.milestone===title||r.milestone===r.module+' — '+title));
     const migrationStage=operational?'operational':copy?'copied':'pending';
-    const result={...base,cutover,noCopyRequired,operational,copy,migrationStage,trackerKnown:trackerRows!==null,stage:noCopyRequired?'Operational · no Firebase copy required':cutover?'Fully migrated / operational':copy?'Data copied & verified':rows.some(r=>r.status==='Hold')?'On hold':rows.some(r=>r.status==='Action required')?'Action required':rows.some(r=>r.status==='In progress')?'In progress':rows.length?'Not cut over':'Scope check'};
+    const result={...base,cutover,noCopyRequired,operational,copy,migrationStage,trackerKnown:trackerRows!==null,stage:noCopyRequired?'Operational · no Firebase copy required':cutover?(base.key==='sponsors'?'Operational · payment compatibility bridge retained':'Fully migrated / operational'):copy?'Data copied & verified':rows.some(r=>r.status==='Hold')?'On hold':rows.some(r=>r.status==='Action required')?'Action required':rows.some(r=>r.status==='In progress')?'In progress':rows.length?'Not cut over':'Scope check'};
     if(operational)for(const id of MODULE_METRICS)result[id]=0;
     else if(pilotCopy){Object.assign(result,{reads:base.key==='bikenights'?300:50,writes:0,deletes:0,storage:0,egress:(base.key==='bikenights'?16:2)*1048576});}
     return result;
