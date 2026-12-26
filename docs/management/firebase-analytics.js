@@ -192,6 +192,14 @@
       @container(max-width:850px){.fa-dashboard [data-live-totals]{grid-template-columns:repeat(3,minmax(0,1fr))}}
       @container(max-width:530px){.fa-dashboard [data-live-totals]{grid-template-columns:repeat(2,minmax(0,1fr))}.fa-dashboard [data-live-tables]{grid-template-columns:1fr}}
       @container(max-width:270px){.fa-dashboard [data-live-totals]{grid-template-columns:1fr}}
+      /* Mobile Safari: inline-size containment + aspect ratio can shrink a grid item to its padding. */
+      @media(max-width:760px){
+        .fa-dashboard [data-live-totals]{width:100%;box-sizing:border-box;justify-items:stretch;align-items:start;gap:10px}
+        .fa-dashboard [data-live-totals]>.fa-gauge{box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:auto;aspect-ratio:1.3;justify-self:stretch;align-self:start;display:block}
+        .fa-dashboard [data-live-totals]>.fa-gauge>.fa-gauge-face{position:absolute;inset:5px;width:auto;height:auto;box-sizing:border-box}
+        .fa-dashboard .fa-gauge-value{top:28%;left:12%;right:12%;gap:1px}
+        .fa-dashboard .fa-gauge-value span{font-size:clamp(.65rem,7cqi,.9rem)}
+      }
       /* Scope the dark portal chrome to the actual dashboard, restoring the rest of the portal on navigation. */
       body:has(.fa-dashboard [data-live-status]) .topbar{background:linear-gradient(150deg,#1d222a,#080a0d)!important;border-bottom-color:#e12a3d!important;box-shadow:0 2px 14px #a6192e55;color:#eef1f5}
       body:has(.fa-dashboard [data-live-status]) .topbar .page-title{color:#eef2f6!important;text-shadow:0 2px 3px #000}body:has(.fa-dashboard [data-live-status]) .topbar .page-title small{color:#c3cbd6!important}
@@ -293,6 +301,29 @@
   window.BSSCFirebaseAnalytics={render};
   // Administration's dedicated sidebar is built dynamically. Add only one
   // owner-gated report and Privacy Settings entry; retain existing panels.
+  // Mirror the existing owner-only sidebar entry in the mobile Administration tabs.
+  // The mobile button forwards to the same authorization check and renderer.
+  function syncAdminMobileMenu(){
+    const source=document.querySelector('nav[aria-label="Administration sections"] [data-firebase-analytics-section]');
+    const menu=document.querySelector('#adminCommandCenter .ac-mobile');
+    if(!source||!menu)return;
+    let mobile=menu.querySelector('[data-firebase-analytics-mobile]');
+    if(!mobile){
+      mobile=document.createElement('button');mobile.type='button';mobile.dataset.firebaseAnalyticsMobile='true';mobile.textContent='Firebase Analytics';
+      mobile.addEventListener('click',()=>{if(source.isConnected)source.click();});
+      menu.append(mobile);
+      menu.addEventListener('click',event=>{
+        if(event.target.closest('[data-admin-section]')){
+          source.setAttribute('aria-current','false');source.classList.remove('active');
+          const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;
+          document.getElementById('firebaseAnalyticsAdminHost')?.remove();
+        }
+      },true);
+    }
+    const current=source.getAttribute('aria-current')==='page';
+    if(mobile.getAttribute('aria-current')!==(current?'page':'false'))mobile.setAttribute('aria-current',current?'page':'false');
+    if(current)menu.querySelectorAll('[data-admin-section][aria-current="page"]').forEach(b=>b.setAttribute('aria-current','false'));
+  }
   function attachAdminMenu(){
     const nav=document.querySelector('nav[aria-label="Administration sections"]');
     if(!nav||nav.querySelector('[data-firebase-analytics-section]'))return;
@@ -315,6 +346,7 @@
         body.hidden=true;host.hidden=false;
         nav.querySelectorAll('button[aria-current]').forEach(b=>b.setAttribute('aria-current',b===button?'page':'false'));
         button.classList.add('active');
+        syncAdminMobileMenu();
         render(host,true);
       }catch{ /* Restricted sections never request data. */ }
     };
@@ -323,6 +355,6 @@
     },true);
     nav.append(button,privacy);
   }
-  new MutationObserver(()=>{attachAdminMenu();const host=document.getElementById('firebaseAnalyticsAdminHost');if(host&&moduleLoadingKey!=='admin'){const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;host.remove();}}).observe(document.body,{childList:true,subtree:true});
-  attachAdminMenu();
+  new MutationObserver(()=>{attachAdminMenu();syncAdminMobileMenu();const host=document.getElementById('firebaseAnalyticsAdminHost');if(host&&moduleLoadingKey!=='admin'){const body=document.getElementById('adminCenterBody');if(body)body.hidden=false;host.remove();}}).observe(document.body,{childList:true,subtree:true});
+  attachAdminMenu();syncAdminMobileMenu();
 })();
