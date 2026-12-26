@@ -121,7 +121,7 @@ function bftResultsReadRight(email,identity,direct) {
     !['owner','write','read'].includes(direct)) return false;
   const p=identity.permissions;
   if(identity.isAdmin||Object.keys(p).length===0) return true;
-  return readable(p.bft)&&readable(own(p,'bft/auction')?p['bft/auction']:p.bft);
+  return readable(p.bft)&&readable(own(p,'bft/results')?p['bft/results']:p.bft);
 }
 function bftResultsAuthority(config) {
   if(!object(config)) return 'hold';
@@ -246,7 +246,59 @@ function bindBftResultsToAppsScript({properties,drive,fetch,identity}){
 
 return {bindBftResultsToAppsScript};
 })();
-return binding;
+const reconcile=(()=>{
+const projectHistoricalBftResults=cutover.projectHistoricalBftResults;
+const BFT_RESULT_COLLECTIONS=cutover.BFT_RESULT_COLLECTIONS;
+// Staging-only, private comparison contract. No data, network, or write APIs.
+// Source tables must be current Sheets UNFORMATTED_VALUE responses. Raw
+// Firestore documents must come from the scoped broker, not a client preview.
+
+const views=Object.keys(BFT_RESULT_COLLECTIONS);
+const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const exactKeys=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(x,k));
+const fail=m=>{throw Error(m)};
+const scalar=v=>typeof v==='string'||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v));
+const same=(a,b)=>a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
+function normalize(row,width,view){
+ if(!Array.isArray(row)||row.length>width)fail('Unexpected source columns: '+view);
+ return Array.from({length:width},(_,i)=>{
+  const value=row[i];
+  if(value===undefined||value===null)return '';
+  if(!scalar(value))fail('Unexpected source cell type: '+view);
+  return value;
+ });
+}
+function reconcileHistoricalBftResults({sourceTables,records,year,complete}){
+ if(!exactKeys(sourceTables,views)||!exactKeys(records,views))fail('Missing source or target collection.');
+ const expectedCounts={};
+ const expected={};
+ for(const view of views){
+  const table=sourceTables[view];
+  if(!Array.isArray(table)||!Array.isArray(table[0])||!table[0].length||table.length>1000)fail('Unverified source range: '+view);
+  const width=table[0].length;
+  const entries=[];
+  for(let i=1;i<table.length;i++){
+   const row=normalize(table[i],width,view);
+   if(row.some(v=>v!==''))entries.push({sourceRow:i+1,row});
+  }
+  expectedCounts[view]=entries.length;
+  expected[view]=entries;
+ }
+ const projected=projectHistoricalBftResults({year,records,complete,expectedCounts});
+ for(const view of views){
+  if(!same(sourceTables[view][0],projected.views[view][0]))fail('Source header mismatch: '+view);
+  const ordered=[...records[view]].sort((a,b)=>a.data.sourceRow-b.data.sourceRow);
+  const rows=expected[view];
+  if(!rows.every((r,i)=>r.sourceRow===ordered[i].data.sourceRow&&same(r.row,projected.views[view][i+1])))
+    fail('Typed source row mismatch: '+view);
+ }
+ // Only aggregate receipts may leave the private comparison context.
+ return {year,verified:true,referenceOnly:true,counts:{...expectedCounts},total:views.reduce((sum,v)=>sum+expectedCounts[v],0)};
+}
+
+return {reconcileHistoricalBftResults};
+})();
+return {...binding,...broker,...reconcile,...cutover};
 })();
 function orBftResultsDispatch_(request, verifiedEmail) {
   return OR_BFT_RESULTS_.bindBftResultsToAppsScript({
@@ -265,4 +317,58 @@ function oneRoadBftResultsStatusSelfTest() {
   catch(e) {denied=/HOLD/.test(String(e));}
   if(!denied)throw Error('Inactive BFT Firestore route was not denied.');
   console.log('BFT_STATUS_PASS source=sheets ownerRead=true inactiveListDenied=true noFirestore=true');
+}
+// Private editor-only verification. Allows a scoped read in this test's
+// isolated dependency injection; NEVER writes configuration or source data.
+function oneRoadBftResultsLiveReconciliationSelfTest() {
+  if(Session.getActiveUser().getEmail()!==PORTAL_WEB_ADMIN||Session.getEffectiveUser().getEmail()!==PORTAL_WEB_ADMIN)throw Error('Owner-only BFT verification.');
+  const properties=PropertiesService.getScriptProperties();
+  if((properties.getProperty('ONEROAD_BFT_RESULTS_MODE')||'sheets')!=='sheets')throw Error('Source must stay Sheets during verification.');
+  if(properties.getProperty('ONEROAD_PLAN_POLICY')!=='spark-only-20261226')throw Error('Spark policy not verified.');
+  const root='projects/bssc-members-portal/databases/(default)';
+  const source='1cFhb2-Um1rBKj81dFeNWLSfKxuNfc768AFLbcjXdudY';
+  const specs={Sales:'A1:I1000',Tickets:'A1:C1000',Payments:'A1:D1000',Adjustments:'A1:H1000'};
+  const records={};
+  let scopedToken=null;
+  const probeProperties={getProperty:key=>{
+    if(key==='ONEROAD_BFT_RESULTS_MODE')return 'firestore';
+    if(key==='ONEROAD_BFT_RESULTS_VERIFIED_GATES')return JSON.stringify({rulesReadOnly:true,roleParity:true,sourceReconciled:true,legacyFrozen:true,empty2027Verified:true,sparkConfirmed:true});
+    return properties.getProperty(key);
+  }};
+  const handle=OR_BFT_RESULTS_.bindBftResultsToAppsScript({
+    properties:probeProperties,drive:DriveApp,
+    identity:email=>portalControlRequest_({action:'portalAccess'},email),
+    fetch:(url,options)=>{
+      const response=UrlFetchApp.fetch(url,options);
+      if(url.startsWith('https://identitytoolkit.googleapis.com/')&&response.getResponseCode()===200)scopedToken=JSON.parse(response.getContentText()).idToken;
+      if(url.endsWith('/documents:runQuery')&&response.getResponseCode()===200){
+        const collection=JSON.parse(options.payload).structuredQuery.from[0].collectionId;
+        const name=Object.keys(OR_BFT_RESULTS_.BFT_RESULT_COLLECTIONS).find(v=>OR_BFT_RESULTS_.BFT_RESULT_COLLECTIONS[v]===collection);
+        if(!name)throw Error('Unexpected provider query.');
+        records[name]=JSON.parse(response.getContentText()).filter(row=>row.document).map(row=>OR_BFT_RESULTS_.decodeBftReference(row.document,root,collection));
+      }
+      return response;
+    }
+  });
+  const view=handle({action:'portalBftResultsList',year:'2026'},PORTAL_WEB_ADMIN);
+  if(!view.ok||view.source!=='firestore'||!scopedToken)throw Error('Scoped provider read failed.');
+  const query=Object.entries(specs).map(([k,r])=>'ranges='+encodeURIComponent("'BFT Results "+k+"'!"+r)).join('&');
+  const response=UrlFetchApp.fetch('https://sheets.googleapis.com/v4/spreadsheets/'+source+'/values:batchGet?'+query+'&valueRenderOption=UNFORMATTED_VALUE',{
+    headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false
+  });
+  if(response.getResponseCode()!==200)throw Error('Source Sheets comparison unavailable.');
+  const values=JSON.parse(response.getContentText()).valueRanges;
+  if(!Array.isArray(values)||values.length!==4)throw Error('Source Sheets response incomplete.');
+  const sourceTables=Object.fromEntries(Object.keys(specs).map((name,i)=> {
+    if(!String(values[i].range).includes('BFT Results '+name))throw Error('Source range mismatch.');
+    return [name,values[i].values];
+  }));
+  const result=OR_BFT_RESULTS_.reconcileHistoricalBftResults({sourceTables,records,year:'2026',complete:true});
+  const rawQuery=(collection,token,limit)=>UrlFetchApp.fetch('https://firestore.googleapis.com/v1/'+root+'/documents:runQuery',{
+    method:'post',contentType:'application/json',headers:token?{Authorization:'Bearer '+token}:{},
+    payload:JSON.stringify({structuredQuery:{from:[{collectionId:collection}],limit}}),muteHttpExceptions:true,followRedirects:false
+  }).getResponseCode();
+  if(rawQuery('bikeNights',scopedToken,1)!==403||rawQuery('clubEvents',scopedToken,1)!==403||rawQuery('bftResultsSalesReference',null,1)!==403||rawQuery('bftResultsSalesReference',scopedToken,61)!==403)
+    throw Error('Scoped or anonymous denial test failed.');
+  console.log('BFT_LIVE_REFERENCE_PASS records='+result.total+' counts='+JSON.stringify(result.counts)+' exactSource=true otherModulesDenied=true anonymousDenied=true oversizedDenied=true sourceStillSheets=true');
 }

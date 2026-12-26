@@ -12,7 +12,7 @@ export function bftResultsReadRight(email,identity,direct) {
     !['owner','write','read'].includes(direct)) return false;
   const p=identity.permissions;
   if(identity.isAdmin||Object.keys(p).length===0) return true;
-  return readable(p.bft)&&readable(own(p,'bft/auction')?p['bft/auction']:p.bft);
+  return readable(p.bft)&&readable(own(p,'bft/results')?p['bft/results']:p.bft);
 }
 export function bftResultsAuthority(config) {
   if(!object(config)) return 'hold';
