@@ -225,7 +225,7 @@
     home:'home', bikenights:'bike-nights', bft:'bikes-for-tykes', records:'club-records',
     volunteers:'events-and-volunteers', finance:'finance', marketplace:'marketplace', merchandiseCatalog:'merchandise-catalog',
     membership:'membership', shipments:'shipments', sponsorsnew:'sponsorships',
-    storage:'storage-inventory', tracker:'task-tracker', websiteAnalytics:'website-analytics',
+    storage:'storage-inventory', tracker:'task-tracker', websiteAnalytics:'website-analytics', firebaseAnalytics:'firebase-analytics',
     admin:'administration', oneroad:'one-road'
   };
   const tabs = {finance:'finance', bft:'bft', bikenights:'bike', marketplace:'market'};
@@ -807,7 +807,7 @@
   };
   function allowed(user, key) {
     if (key === 'home') return true;
-    if (key === 'admin' || key === 'websiteAnalytics' || key === 'oneroad') return user.isAdmin && user.email === administrator;
+    if (key === 'admin' || key === 'websiteAnalytics' || key === 'firebaseAnalytics' || key === 'oneroad') return user.isAdmin && user.email === administrator;
     if (key === catalog) return canReadCatalog(user);
     if (key === bikeKey && (isLimited(user) || Object.hasOwn(user.permissions,bikeKey))) return canBike(user);
     return !isLimited(user) || canUse(user,key);
@@ -965,7 +965,7 @@
       restrictTabs(user,key);
       if (key === 'admin') await showAccessControls();
     } catch (error) {
-      if (key !== 'admin' && key !== 'websiteAnalytics' && key !== 'oneroad' && key !== catalog) {
+      if (key !== 'admin' && key !== 'websiteAnalytics' && key !== 'firebaseAnalytics' && key !== 'oneroad' && key !== catalog) {
         const email = await getPortalAuditActor();
         if (email === administrator && accessToken) openModule(key);
       }
