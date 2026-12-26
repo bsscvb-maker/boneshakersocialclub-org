@@ -987,7 +987,7 @@
         openModule(key);
         document.getElementById('addPortalFollowUp').hidden=true;
         try{
-          const tracker=await import('./oneroad.mjs?v=20261225-cap90');
+          const tracker=await import('./oneroad.mjs?v=20261225-stages1');
           if(token!==accessToken||!window.BSSCOneRoadAllowed||moduleLoadingKey!==key)return;
           window.BSSCOneRoad=tracker;
           tracker.render(document.getElementById('detailTasks'),oneRoadOptions(user,token));
@@ -1397,4 +1397,3 @@
  const start=()=>{setTimeout(check,3500);setInterval(check,60000);window.addEventListener('focus',check);document.addEventListener('visibilitychange',check);new MutationObserver(()=>{if(!config.authorized()&&dialog?.open)dialog.close()}).observe(document.body,{attributes:true,attributeFilter:['class','data-portal-authenticated']})};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })({name:'bssc',accent:'#a51a35',authorized:()=>typeof accessToken!=='undefined'&&!!accessToken&&document.getElementById('authGate')?.classList.contains('hidden')&&typeof window.bsscEmbeddedPortalAccess==='function',inTracker:()=>document.getElementById('trackerWorkspace')?.classList.contains('active')&&document.getElementById('detail')?.classList.contains('active'),open:()=>document.querySelector('.sidebar [data-module="tracker"]')?.click(),read:async({shared,intake})=>{await window.bsscEmbeddedPortalAccess('tracker',false);const actor=await getPortalAuditActor();if(!['bsscvb@boneshakerssocialclub.com','president@boneshakerssocialclub.com'].includes(String(actor).toLowerCase()))return [];const result=await Promise.allSettled([window.taskIntake.read(),fetch('https://script.google.com/macros/s/AKfycbyCVOwhCtWJX2X7bQE9dVNKgtVt-TBt8HTioqFf9Xk1EY-XM8joKX9GS5a0gAzvwouZgw/exec?action=getAll&_='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('Task service unavailable');return r.json()})]);return [...(result[0].status==='fulfilled'?intake(result[0].value):[]),...(result[1].status==='fulfilled'&&Array.isArray(result[1].value)?shared(result[1].value,'[BSSC_TASK_V2]'):[])]}});
-
