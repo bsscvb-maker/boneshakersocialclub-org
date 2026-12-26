@@ -1758,7 +1758,7 @@ window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
-void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261225-31',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
+void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261225-32',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{
