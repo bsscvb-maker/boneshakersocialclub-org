@@ -1445,6 +1445,11 @@ function render(){
   const trainingTone=/^completed$/i.test(training)?'good':/overdue|expired|incomplete|not started/i.test(training)?'alert':'caution';
   const point=(r,a)=>[120+r*Math.sin(a*Math.PI/180),120-r*Math.cos(a*Math.PI/180)];
   const arc='M 57.77 182.23 A 88 88 0 1 1 182.23 182.23';
+  // Use the current roster profile, not the selected historical attendance year.
+  const gaugeBadge=prospectMode()?'':memberPrimaryBadge(p);
+  const originalGaugeBadges=new Set(['Charter-Member','Director','Good-Will-Ambassador','Lifer','President','Road-Captain','Secretary','Tail-Gunner','Treasurer','Vice-President']);
+  const gaugeEmblemPath=gaugeBadge?(originalGaugeBadges.has(gaugeBadge)?'/assets/gauge-emblems/':'/assets/leadership-badges/')+'BSSC-'+gaugeBadge+'.webp':'/assets/public-media/8d4694992a84c49f04a6daa2.png';
+  const gaugeEmblem='<image class="moto-role-emblem" href="'+gaugeEmblemPath+'" x="97" y="64" width="46" height="46" preserveAspectRatio="xMidYMid meet" aria-hidden="true" pointer-events="none"/>';
   function dial(value,max,display,label,kind){
    const ratio=value!==null&&max>0?Math.min(1,Math.max(0,value/max)):null;
    const steps=kind==='speed'?50:40,major=kind==='speed'?10:10;
@@ -1458,7 +1463,7 @@ function render(){
     return '<text x="'+pos[0].toFixed(2)+'" y="'+(pos[1]+3).toFixed(2)+'" class="moto-scale">'+n+'</text>';
    }).join('');
    const angle=ratio===null?null:-135+ratio*270;
-   return '<svg class="moto-dial '+kind+'" viewBox="0 0 240 240" role="img" aria-label="'+esc(label+': '+display)+'"><circle class="moto-rim" cx="120" cy="120" r="116"/><circle class="moto-face" cx="120" cy="120" r="109"/>'+ticks+'<path d="'+arc+'" pathLength="100" class="moto-track"/>'+(ratio===null?'':'<path d="'+arc+'" pathLength="100" class="moto-fill" style="--fill:'+ratio*100+';stroke-dasharray:'+ratio*100+' 100"/>')+labels+(angle===null?'':'<g class="moto-needle" style="--angle:'+angle+'deg" transform="rotate('+angle+' 120 120)"><path d="M 116 135 L 120 39 L 124 135 Z"/><circle cx="120" cy="120" r="7"/></g>')+'<rect x="66" y="155" width="108" height="46" rx="7" class="moto-lcd"/>'+motoSvgCounter(value,display,kind==='speed')+'<text x="120" y="196" class="moto-unit">'+esc(label)+'</text></svg>';
+   return '<svg class="moto-dial '+kind+'" viewBox="0 0 240 240" role="img" aria-label="'+esc(label+': '+display)+'"><circle class="moto-rim" cx="120" cy="120" r="116"/><circle class="moto-face" cx="120" cy="120" r="109"/>'+ticks+'<path d="'+arc+'" pathLength="100" class="moto-track"/>'+(ratio===null?'':'<path d="'+arc+'" pathLength="100" class="moto-fill" style="--fill:'+ratio*100+';stroke-dasharray:'+ratio*100+' 100"/>')+labels+gaugeEmblem+(angle===null?'':'<g class="moto-needle" style="--angle:'+angle+'deg" transform="rotate('+angle+' 120 120)"><path d="M 116 135 L 120 39 L 124 135 Z"/><circle cx="120" cy="120" r="7"/></g>')+'<rect x="66" y="155" width="108" height="46" rx="7" class="moto-lcd"/>'+motoSvgCounter(value,display,kind==='speed')+'<text x="120" y="196" class="moto-unit">'+esc(label)+'</text></svg>';
   }
   const gauge=dial(rate,100,attendancePercent(rate),'ATTENDANCE','speed');
   const tachMax=recorded!==null?Math.max(4,Math.ceil(recorded/4)*4):null;
@@ -1760,7 +1765,7 @@ window.addEventListener('hashchange',()=>{if(session)render()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
-void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261225-33',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
+void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261226-01',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
  try{

@@ -1,7 +1,7 @@
 name: Member login ignition checks
 on:
   pull_request:
-    paths: ['docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', 'migration/check-member-cockpit.cjs', 'migration/check-profile-card.cjs', 'migration/member-history/**', '.github/workflows/member-ignition-checks.yml']
+    paths: ['docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', 'migration/check-member-cockpit.cjs', 'migration/check-gauge-emblems.cjs', 'docs/assets/gauge-emblems/**', 'migration/check-profile-card.cjs', 'migration/member-history/**', '.github/workflows/member-ignition-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,7 @@ jobs:
           node migration/member-history/preview-test.cjs
           node migration/check-member-ignition.cjs
           COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-member-cockpit.cjs
+          COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-gauge-emblems.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
