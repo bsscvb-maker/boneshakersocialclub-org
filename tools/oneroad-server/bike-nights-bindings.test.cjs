@@ -1,0 +1,102 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),cp=require('node:child_process');
+const now=Date.parse('2026-12-26T02:10:00Z'),end=Date.parse('2026-12-27T02:03:39Z'),iso=t=>new Date(t).toISOString();
+const ROOT='projects/bssc-members-portal/databases/(default)/documents/bikeNights/',email='test@example.invalid',req='2c6a118b-95d3-4a2d-8e59-53ed68a36cbf',rev='2026-12-25T23:01:00Z',newRev='2026-12-26T02:10:01Z',token='x'.repeat(150);
+const ids=Array.from({length:149},(_,i)=>'bn_'+i.toString(16).padStart(32,'0'));
+const day='2026-12-31',serial=Date.parse(day+'T00:00:00Z')/86400000+25569;
+const enc=r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v===null?{nullValue:null}:typeof v==='boolean'?{booleanValue:v}:Number.isSafeInteger(v)?{integerValue:String(v)}:{stringValue:v}]));
+const pacific=t=>{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(t);return ['year','month','day'].map(k=>p.find(v=>v.type===k).value).join('-')};
+function fixture(opt={}){
+ let clock=opt.clock??now,seq=0,locked=false;
+ const initialDay=pacific(clock);
+ const keys=['scopeRulesVerified','legacyWritesFrozen','dependenciesVerified','reconciled','roleTestsVerified','durableServerOnly','stableOrderVerified','formulaParityVerified','rolloverWorkflowVerified'];
+ const props={ONEROAD_PRIVATE_JOURNAL_ID:'synthetic_journal_abcdefgh',ONEROAD_BIKE_MODE:'firestore',ONEROAD_BIKE_VERIFIED_GATES:JSON.stringify(Object.fromEntries(keys.map(k=>[k,true]))),ONEROAD_BIKE_SOURCE_BOOK:'synthetic_source_abcdefgh',ONEROAD_BIKE_API_KEY:'synthetic-key',ONEROAD_BIKE_SERVICE_EMAIL:'bike-scope@example.invalid',ONEROAD_BIKE_SERVICE_PASSWORD:'synthetic-password',ONEROAD_BIKE_SERVICE_UID:'synthetic-uid',...opt.props};
+ const rows={
+  'Firebase Usage Relay':[['schema','source','project','quota_day','checked_at','through_at','reads','writes','deletes','storage_bytes','egress_bytes','reads_latest','writes_latest','deletes_latest','storage_latest'],['oneroad-relay-v1','cloud-monitoring','bssc-members-portal',initialDay,iso(clock-1000),iso(clock-300000),100,50,1,'','',iso(clock-300000),iso(clock-300000),iso(clock-300000),'']],
+  'Verified Usage Snapshots':[['metric','bytes','observed_at_utc','recorded_at_utc','source','evidence_reference'],['storage'],['egress']],
+  'Temporary Byte Exception':[['Exception ID','Project','Starts UTC','Expires UTC','Scope','Approval'],['oneroad-byte-exception-20261225','bssc-members-portal','2026-12-26T02:03:39Z','2026-12-27T02:03:39Z','missing-storage-and-egress-only','Owner authorized 24 hours; Spark and 90% daily operation caps unchanged']],
+  Ledger:[['Event ID','Timestamp UTC','Mode','Reads','Writes','Deletes','Storage bytes reserved','Transfer bytes reserved','Kind']],
+  'Bike Nights Source Order':[['Ordinal','Document ID'],...ids.slice().reverse().map((id,i)=>[i+1,id])],
+  'Bike Nights Checkpoints':[['Request ID','Stage','UTC','Document ID','Actor','Previous','After','Revision']]
+ };
+ const db=new Map(ids.map((id,i)=>[id,{name:ROOT+id,updateTime:rev,fields:enc({club:'Synthetic '+i,dateLocal:day,dateSerial:serial,timeText:'7 PM',location:'Place',visited:null,planToAttend:null,schemaVersion:1})}]));
+ opt.mutate?.(rows,db);const log=[];
+ const sheet=n=>{
+  if(!rows[n])return null;
+  const start=n==='Ledger'?5:1,col=n==='Ledger'?2:1;
+  return {getLastRow:()=>rows[n].length+start-1,getRange(r,c,count,width){
+   assert.equal(c,col);
+   const ret={setNumberFormat(){return ret},setValues(v){assert(locked);assert.equal(count,1);assert.equal(r,rows[n].length+start);rows[n].push(Array.from(v[0]));log.push(['sheet',n]);if(n==='Bike Nights Checkpoints'&&v[0][1]==='prepared'&&opt.expireBefore)clock=end;return ret},getValues(){return rows[n].slice(r-start,r-start+count).map(v=>Array.from({length:width},(_,i)=>v[i]??''))}};return ret
+  }};
+ };
+ const response=(status,body)=>({getResponseCode:()=>status,getContentText:()=>JSON.stringify(body)});
+ const env={Date:class extends Date{static now(){return clock}constructor(...args){super(...(args.length?args:[clock]))}},Utilities:{formatDate:d=>pacific(d),getUuid:()=>String(++seq).padStart(8,'0')+'-35b1-4d5a-8b79-9d4576bbb5ab'},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null})},ScriptApp:{getOAuthToken:()=> 'synthetic-google-token'},LockService:{getScriptLock:()=>({tryLock:()=>{assert(!locked);locked=true;return true},releaseLock:()=>locked=false})},DriveApp:{getFileById:v=>{assert.equal(v,'synthetic_source_abcdefgh');return{getAccess:()=>opt.access??'EDIT',getOwner:()=>({getEmail:()=>''})}}},SpreadsheetApp:{openById:v=>{assert.equal(v,'synthetic_journal_abcdefgh');return{getName:()=> 'BSSC OneRoad synthetic',getSheetByName:sheet}},flush:()=>assert(locked)},UrlFetchApp:{fetch:(url,o)=>{
+  if(url.includes('cloudbilling.googleapis.com')){assert.equal(o.headers.Authorization,'Bearer synthetic-google-token');return response(200,{billingEnabled:opt.billing??false})}
+  if(url.includes('identitytoolkit.googleapis.com')){assert(locked);assert.equal(JSON.parse(o.payload).password,'synthetic-password');log.push(['auth']);return response(200,{localId:opt.uid??'synthetic-uid',email:'bike-scope@example.invalid',idToken:token})}
+  assert(locked);assert(rows.Ledger.length>1);assert.equal(o.headers.Authorization,'Bearer '+token);
+  if(url.endsWith(':runQuery')){
+   const q=JSON.parse(o.payload).structuredQuery;assert.equal(q.from[0].collectionId,'bikeNights');assert.equal(q.limit,50);
+   const cursor=q.startAt?.values[0].referenceValue?.slice(ROOT.length),records=[...db.keys()].sort().filter(id=>!cursor||id>cursor).slice(0,50).map(id=>({document:db.get(id)}));log.push(['query',records.length]);
+   return response(200,opt.duplicate?[records[0],records[0]]:records);
+  }
+  if(url.endsWith(':commit')){
+   const w=JSON.parse(o.payload).writes[0],id=w.update.name.slice(ROOT.length),old=db.get(id);
+   assert.equal(rows['Bike Nights Checkpoints'].at(-1)[1],'prepared');assert.equal(w.currentDocument.updateTime,old.updateTime);
+   const record={name:old.name,updateTime:newRev,fields:{...old.fields,...w.update.fields}};db.set(id,record);log.push(['commit',w.updateMask.fieldPaths]);
+   if(opt.expireAfter)clock=end;
+   return opt.lost?response(500,{}):response(200,{writeResults:[{updateTime:newRev}]});
+  }
+  const id=url.split('/').at(-1);log.push(['get',id]);return db.has(id)?response(200,db.get(id)):response(404,{});
+ }}};
+ const c=vm.createContext(env);
+ for(const f of ['Preflight.gs','BikeNightsCore.gs','BikeNightsCoordinator.gs','BikeNightsBindings.gs'])vm.runInContext(fs.readFileSync(path.join(__dirname,f),'utf8'),c);
+ c.identity=e=>({email:e,isAdmin:opt.admin??true,permissions:opt.permissions??{}});
+ c.verifiedEmail=email;c.request={action:'portalBikeCutoverSave',id:ids[0],expectedRevision:rev,column:7,value:true,requestId:req};
+ const call=r=>{if(r)c.request=r;return JSON.parse(JSON.stringify(vm.runInContext('orBikeCoordinator_(orBikeBindings_(identity)).handle(request,verifiedEmail)',c)))};
+ return {call,log,rows,db};
+}
+test('bundle deterministic from reviewed pure helpers',()=>{
+ const expected=fs.readFileSync(path.join(__dirname,'BikeNightsCore.gs'),'utf8');
+ const actual=cp.execFileSync('python',['-c',`import runpy;print(runpy.run_path(r"${path.join(__dirname,'bundle-bike-nights.py')}")["bundle"](),end="")`],{encoding:'utf8'});
+ assert.equal(actual,expected);
+});
+test('all three authorized tabs share one 149-record query, three reserved pages, stable source order',()=>{
+ const f=fixture();const r=f.call({action:'portalBikeCutoverList',tabs:['dashboard','scorecard','raw']});
+ assert.equal(r.source,'firestore');assert.equal(r.views.raw.records.length,149);assert.equal(r.views.raw.records[0].id,ids.at(-1));assert.equal(r.views.raw.values[1][0],'Synthetic 148');
+ assert.deepEqual(f.log.filter(x=>x[0]==='query').map(x=>x[1]),[50,50,49]);assert.equal(f.rows.Ledger.length,4);
+ assert.equal(f.rows.Ledger.slice(1).reduce((a,r)=>a+r[3],0),153);
+});
+test('scoped dashboard-only role receives no raw data and cannot write',()=>{
+ const f=fixture({admin:false,access:'NONE',permissions:{bikenights:'read','bikenights/raw':'none','bikenights/scorecard':'none'}});
+ const r=f.call({action:'portalBikeCutoverList',tabs:['dashboard']});assert.deepEqual(Object.keys(r.views),['dashboard']);assert.deepEqual(Object.keys(r.views.dashboard),['values']);
+ const before=f.log.length;assert.throws(()=>f.call({action:'portalBikeCutoverList',tabs:['raw']}),/section access denied/);assert.equal(f.log.length,before);
+ assert.throws(()=>f.call({action:'portalBikeCutoverSave',id:ids[0],expectedRevision:rev,column:7,value:true,requestId:req}),/write restricted/);
+});
+test('raw edit authenticated and reserved with durable checkpoint and exact typed readback',()=>{
+ const f=fixture();const r=f.call();assert.equal(r.record.record.visited,true);assert.equal(r.record.record.planToAttend,null);
+ assert.deepEqual(f.log.map(x=>x[0]),['sheet','auth','get','sheet','commit','get','sheet']);assert.equal(f.rows['Bike Nights Checkpoints'].at(-1)[1],'verified');assert.deepEqual(Array.from(f.rows.Ledger[1].slice(3,8)),[3,1,0,65536,1048576]);
+ const before=f.log.length;assert.throws(()=>f.call(),/Duplicate request/);assert.equal(f.log.length,before);
+});
+test('sheets mode, missing gates, billing on, wrong UID, stale quota and missing stable order fail closed',()=>{
+ for(const opt of [{props:{ONEROAD_BIKE_MODE:'sheets'}},{props:{ONEROAD_BIKE_VERIFIED_GATES:'{}'}},{billing:true}]){
+  const f=fixture(opt);assert.throws(()=>f.call(),/not ready/);assert.deepEqual(f.log,[]);
+ }
+ const uid=fixture({uid:'wrong'});assert.throws(()=>uid.call(),/identity mismatch/);assert.deepEqual(uid.log.map(x=>x[0]),['sheet','auth']);
+ const cap=fixture({mutate:r=>r['Firebase Usage Relay'][1][7]=18000});assert.throws(()=>cap.call(),/quota evidence/);assert.deepEqual(cap.log,[]);
+ const empty=fixture({mutate:r=>r['Bike Nights Source Order'].splice(1)});assert.throws(()=>empty.call(),/order unavailable/);assert.deepEqual(empty.log,[]);
+});
+test('invalid revision, formula edit and duplicate query do not cause mutation',()=>{
+ const f=fixture();assert.throws(()=>f.call({action:'portalBikeCutoverSave',id:ids[0],expectedRevision:rev,column:4,value:'January',requestId:req}),/invalid/i);assert.deepEqual(f.log,[]);
+ assert.throws(()=>f.call({action:'portalBikeCutoverSave',id:ids[0],expectedRevision:newRev,column:7,value:true,requestId:req}),/Record changed/);assert(!f.log.some(x=>x[0]==='commit'));
+ const duplicate=fixture({duplicate:true});assert.throws(()=>duplicate.call({action:'portalBikeCutoverList',tabs:['raw']}),/Duplicate/);
+});
+test('lost receipt holds next operation; no second mutation or fallback',()=>{
+ const f=fixture({lost:true});assert.throws(()=>f.call(),/provider request failed/);assert.equal(f.rows['Bike Nights Checkpoints'].at(-1)[1],'prepared');const before=f.log.length;assert.throws(()=>f.call({action:'portalBikeCutoverList',tabs:['dashboard']}),/unresolved/);assert.equal(f.log.length,before);
+});
+test('temporary byte evidence expires exactly; no new commit after expiry, reserved verification may finish',()=>{
+ const expired=fixture({clock:end});assert.throws(()=>expired.call(),/quota evidence/);assert.deepEqual(expired.log,[]);
+ const before=fixture({clock:end-1,expireBefore:true});assert.throws(()=>before.call(),/window expired/);assert(!before.log.some(x=>x[0]==='commit'));
+ const after=fixture({clock:end-1,expireAfter:true});assert.equal(after.call().source,'firestore');assert.equal(after.rows['Bike Nights Checkpoints'].at(-1)[1],'verified');
+});
+test('candidate provider fragment is scoped and contains no create/delete allowance (not provider simulation)',()=>{
+ const rules=fs.readFileSync(path.join(__dirname,'bike-nights-rules.fragment'),'utf8');assert.match(rules,/match \/bikeNights\/\{id\}/);assert.match(rules,/request.auth.uid/);assert.match(rules,/request.auth.token.email/);assert.doesNotMatch(rules,/allow\s+(?:create|delete|write)/);assert.match(rules,/affectedKeys\(\).hasOnly/);
+});

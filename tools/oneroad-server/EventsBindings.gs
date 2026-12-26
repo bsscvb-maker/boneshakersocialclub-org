@@ -8,7 +8,7 @@ const OR_EVT_CP_HEADER=['Request ID','Stage','UTC','Section','Document ID','Acto
 const OR_EVT_BINDING_KEYS=['scopeRulesVerified','childNamesVerified','legacyWritesFrozen','dependenciesVerified','reconciled','roleTestsVerified','durableServerOnly'];
 function orEvtBindings_(brokerIdentity){
  const props=PropertiesService.getScriptProperties(),cfg=key=>props.getProperty('ONEROAD_EVENTS_'+key);
- let token=null,journal=null,source=null;
+ let token=null,journal=null,source=null,reservation=null,commitStarted=false;
  const ss=()=>{if(!journal){const id=props.getProperty('ONEROAD_PRIVATE_JOURNAL_ID')||'';orEvtRequire_(/^[-A-Za-z0-9_]{20,120}$/.test(id),'Private journal not configured.');journal=SpreadsheetApp.openById(id);orEvtRequire_(journal.getName().startsWith('BSSC OneRoad'),'Private journal identity mismatch.');}return journal};
  const book=()=>{if(!source){const id=cfg('SOURCE_BOOK')||'';orEvtRequire_(/^[-A-Za-z0-9_]{20,120}$/.test(id),'Source workbook not configured.');source=DriveApp.getFileById(id);}return source};
  const raw=(url,access,method,payload,missingOk=false)=>{
@@ -50,17 +50,23 @@ function orEvtBindings_(brokerIdentity){
  function reserve(bound){
    const list=ONEROAD_READONLY.metrics.map(k=>bound[k]),at=Date.now(),day=oneRoadDay_(at);
    const {tab,last,rows}=readLedger();
-   const evalQuota=(ledger,now,planned)=>oneRoadEvaluate_(oneRoadRead_(ss(),'Firebase Usage Relay',2,ONEROAD_READONLY.relay),oneRoadRead_(ss(),'Verified Usage Snapshots',3,ONEROAD_READONLY.manual),ledger,now,planned);
+   const evalQuota=(ledger,now,planned)=>oneRoadEvaluate_(oneRoadRead_(ss(),'Firebase Usage Relay',2,ONEROAD_READONLY.relay),oneRoadRead_(ss(),'Verified Usage Snapshots',3,ONEROAD_READONLY.manual),ledger,now,planned,oneRoadReadByteException_(ss()));
    const pre=evalQuota(rows,at,list);
-   orEvtRequire_(pre.quotaEvidenceReady,'HOLD: all five fresh quota metrics and reservation headroom required.');
+   orEvtRequire_(pre.quotaExecutionReady,'HOLD: all five fresh quota metrics or exact active byte-only exception, plus reservation headroom required.');
    const row=['events-server-'+Utilities.getUuid(),new Date(at).toISOString(),'migration',...list,'reserved'];
    // Append at actual B5:J ledger coordinates. Do not touch other tabs/cells.
    tab.getRange(last+1,2,1,3).setNumberFormat('@');
    tab.getRange(last+1,2,1,row.length).setValues([row]);SpreadsheetApp.flush();
    const verified=readLedger(),found=verified.rows.filter(r=>r[0]===row[0]);
    orEvtRequire_(found.length===1&&JSON.stringify(found[0])===JSON.stringify(row),'HOLD: reservation not verified.');
-   const next=Date.now();
-   orEvtRequire_(oneRoadDay_(next)===day&&evalQuota(verified.rows,next,[0,0,0,0,0]).quotaEvidenceReady,'HOLD: quota evidence changed after reservation.');
+   const next=Date.now(),post=evalQuota(verified.rows,next,[0,0,0,0,0]);
+   orEvtRequire_(oneRoadDay_(next)===day&&post.quotaExecutionReady,'HOLD: quota evidence changed after reservation.');
+   reservation={day,until:post.exceptionExpiresAt===null?null:Date.parse(post.exceptionExpiresAt)};
+   commitStarted=false;
+ }
+ function assertReservedTime(){
+   const now=Date.now();
+   orEvtRequire_(reservation&&oneRoadDay_(now)===reservation.day&&(reservation.until===null||now<reservation.until),'HOLD: reservation window expired; no new provider operation.');
  }
  function cpRows(){
    const tab=ss().getSheetByName('Events Checkpoints'),last=tab?.getLastRow();
@@ -109,14 +115,20 @@ function orEvtBindings_(brokerIdentity){
    checkpointExists:id=>cpRows().byId.has(id),
    reserve,
    query:(kind,cursor,limit)=>{
+     assertReservedTime();
      const q={from:[{collectionId:orEvtSpec_(kind).collection}],orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit};
      if(cursor)q.startAt={values:[{referenceValue:orEvtName_(kind,cursor)}],before:false};
      const result=raw(firestore+':runQuery',firebase(),'post',{structuredQuery:q});
      orEvtRequire_(Array.isArray(result)&&result.every(r=>r&&!r.error&&!r.skippedResults&&(r.document||r.readTime)),'HOLD: incomplete Firestore query.');
      return result.filter(r=>r.document).map(r=>r.document);
    },
-   get:(kind,id)=>raw('https://firestore.googleapis.com/v1/'+orEvtName_(kind,id),firebase(),'get',undefined,true),
-   commit:write=>raw(firestore+':commit',firebase(),'post',{writes:[write]}),
+   get:(kind,id)=>{
+     // Post-commit verification may finish a previously reserved request
+     // even if expiry occurs in flight; it cannot begin another mutation.
+     if(!commitStarted)assertReservedTime();
+     return raw('https://firestore.googleapis.com/v1/'+orEvtName_(kind,id),firebase(),'get',undefined,true);
+   },
+   commit:write=>{assertReservedTime();commitStarted=true;return raw(firestore+':commit',firebase(),'post',{writes:[write]});},
    prepare:cp=>appendCheckpoint([cp.requestId,'prepared',new Date().toISOString(),cp.kind,cp.id,cp.actor,JSON.stringify(cp.previous),JSON.stringify(cp.after),'']),
    complete:(id,rev)=>{const cp=cpRows().byId.get(id);orEvtRequire_(cp?.stage==='prepared','HOLD: prepared checkpoint missing.');appendCheckpoint([id,'verified',new Date().toISOString(),cp.kind,cp.doc,cp.actor,'','',rev]);}
  };

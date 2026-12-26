@@ -46,3 +46,31 @@ test('Current journal schema and project cannot be replaced by caller',()=>{
  assert.deepEqual(f.call().missing,['reads','writes','deletes','storage']);
  const g=fixture({mutate:s=>s.Ledger[0][0]='wrong-header'});assert.throws(g.call,/schema changed/);
 });
+
+const exceptionStart=Date.parse('2026-12-26T02:03:39Z'),exceptionEnd=exceptionStart+86400000;
+const exceptionRows=()=>[
+ ['Exception ID','Project','Starts UTC','Expires UTC','Scope','Approval'],
+ ['oneroad-byte-exception-20261225','bssc-members-portal','2026-12-26T02:03:39Z','2026-12-27T02:03:39Z','missing-storage-and-egress-only','Owner authorized 24 hours; Spark and 90% daily operation caps unchanged']
+];
+const missingBytes=s=>{s['Firebase Usage Relay'][1][9]='';s['Verified Usage Snapshots'][2]=['egress'];s['Temporary Byte Exception']=exceptionRows();};
+test('owner exception permits only missing bytes during exact 24-hour window, never claims measured evidence',()=>{
+ for(const clock of [exceptionStart,exceptionStart+1000,exceptionEnd-1]){
+  const r=fixture({clock,mutate:missingBytes}).call();
+  assert.equal(r.quotaExecutionReady,true);assert.equal(r.quotaEvidenceReady,false);assert.deepEqual(r.waivedMissing,['storage','egress']);assert.deepEqual(r.missing,['storage','egress']);assert.equal(r.exceptionExpiresAt,iso(exceptionEnd));assert.equal(r.productionEnabled,false);
+ }
+ for(const clock of [exceptionStart-1,exceptionEnd,exceptionEnd+1]){
+  const r=fixture({clock,mutate:missingBytes}).call();assert.equal(r.quotaExecutionReady,false);assert.deepEqual(r.waivedMissing,[]);
+ }
+});
+test('altered/missing/duplicated approval row or altered duration never grants exception',()=>{
+ for(const alter of [s=>delete s['Temporary Byte Exception'],s=>s['Temporary Byte Exception'][1][3]=iso(exceptionEnd+1),s=>s['Temporary Byte Exception'][1][1]='other-project',s=>s['Temporary Byte Exception'][1][4]='all-metrics',s=>s['Temporary Byte Exception'].push(s['Temporary Byte Exception'][1])]){
+  const r=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);alter(s)}}).call();assert.equal(r.quotaExecutionReady,false);assert.deepEqual(r.waivedMissing,[]);
+ }
+});
+test('active exception does not waive stale daily ops or 90% known measured caps',()=>{
+ const daily=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);s['Firebase Usage Relay'][1][6]='';}}).call();assert.equal(daily.quotaExecutionReady,false);assert(daily.missing.includes('reads'));
+ for(const [col,value,metric] of [[6,45000,'reads'],[7,18000,'writes'],[8,18000,'deletes'],[9,1073741824,'storage']]){
+  const r=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);s['Firebase Usage Relay'][1][col]=value;}}).call();assert.equal(r.quotaExecutionReady,false);assert(r.hold.includes(metric));assert(!r.waivedMissing.includes(metric));
+ }
+ const x=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);s.Ledger.push(['reserve-bytes',iso(exceptionStart),'migration',0,0,0,900000000,0,'reserved']);}}).call();assert.equal(x.quotaExecutionReady,false);assert(x.hold.includes('storage'));
+});

@@ -5,6 +5,11 @@ const id='event-001',req='2c6a118b-95d3-4a2d-8e59-53ed68a36cbf',rev='2026-12-26T
 const fields={eventId:id,event:'Synthetic event',date:'2026-12-31',location:'Venue',lead:'',status:'Planning',notes:'',updatedAt:'2026-12-25',schemaVersion:1};
 const enc=r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,k==='schemaVersion'?{integerValue:'1'}:{stringValue:v}]));
 function fixture(options={}){
+ let clock=options.clock??Date.parse('2026-12-26T01:24:00Z');
+ const nowAtStart=clock;
+ const pacific=t=>{const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(t);return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')};
+ const day=pacific(clock);
+ const now=nowAtStart;
  const keys=['scopeRulesVerified','childNamesVerified','legacyWritesFrozen','dependenciesVerified','reconciled','roleTestsVerified','durableServerOnly'];
  const props={ONEROAD_PRIVATE_JOURNAL_ID:journalId,ONEROAD_EVENTS_MODE:'firestore',ONEROAD_EVENTS_VERIFIED_GATES:JSON.stringify(Object.fromEntries(keys.map(k=>[k,true]))),ONEROAD_EVENTS_SOURCE_BOOK:bookId,ONEROAD_EVENTS_SECRETARY_EMAIL:'secretary@example.test',ONEROAD_EVENTS_API_KEY:'synthetic-key',ONEROAD_EVENTS_SERVICE_EMAIL:'scoped@example.test',ONEROAD_EVENTS_SERVICE_PASSWORD:'synthetic-password',ONEROAD_EVENTS_SERVICE_UID:'scope-uid',...options.props};
  const rows={
@@ -18,11 +23,11 @@ function fixture(options={}){
   if(!rows[n])return null;
   const start=n==='Ledger'?5:1,col=n==='Ledger'?2:1;
   return {getLastRow:()=>rows[n].length+start-1,getRange:(r,c,count,width)=>{
-    const a={setNumberFormat(){return a;},setValues(values){assert(locked);assert.equal(c,col);assert.equal(r,rows[n].length+start);assert.equal(count,1);rows[n].push(values[0].slice());log.push(['sheet-write',n]);return a;},getValues(){assert.equal(c,col);return rows[n].slice(r-start,r-start+count).map(v=>Array.from({length:width},(_,i)=>v[i]??''));}};return a;
+    const a={setNumberFormat(){return a;},setValues(values){assert(locked);assert.equal(c,col);assert.equal(r,rows[n].length+start);assert.equal(count,1);rows[n].push(values[0].slice());log.push(['sheet-write',n]);if(n==='Events Checkpoints'&&values[0][1]==='prepared'&&options.expireBeforeCommit)clock=Date.parse('2026-12-27T02:03:39Z');return a;},getValues(){assert.equal(c,col);return rows[n].slice(r-start,r-start+count).map(v=>Array.from({length:width},(_,i)=>v[i]??''));}};return a;
   }};
  }
  function response(code,x){return {getResponseCode:()=>code,getContentText:()=>JSON.stringify(x)};}
- const env={Date:class extends Date{static now(){return now}},Utilities:{formatDate:()=>day,getUuid:()=>String(++num).padStart(8,'0')+'-35b1-4d5a-8b79-9d4576bbb5ab'},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null})},ScriptApp:{getOAuthToken:()=> 'synthetic-google-token'},LockService:{getScriptLock:()=>({tryLock:()=>{assert(!locked);locked=true;return true},releaseLock:()=>locked=false})},
+ const env={Date:class extends Date{static now(){return clock} constructor(...args){super(...(args.length?args:[clock]))}},Utilities:{formatDate:d=>pacific(d),getUuid:()=>String(++num).padStart(8,'0')+'-35b1-4d5a-8b79-9d4576bbb5ab'},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null})},ScriptApp:{getOAuthToken:()=> 'synthetic-google-token'},LockService:{getScriptLock:()=>({tryLock:()=>{assert(!locked);locked=true;return true},releaseLock:()=>locked=false})},
  DriveApp:{getFileById:v=>{assert.equal(v,bookId);return {getAccess:()=>options.access??'EDIT',getOwner:()=>({getEmail:()=>''})}}},
  SpreadsheetApp:{openById:v=>{assert.equal(v,journalId);return {getName:()=> 'BSSC OneRoad synthetic',getSheetByName:sheet}},flush:()=>assert(locked)},
  UrlFetchApp:{fetch:(url,opt)=>{
@@ -30,7 +35,7 @@ function fixture(options={}){
    if(url.includes('identitytoolkit.googleapis.com')){assert(locked);log.push(['auth']);assert.equal(JSON.parse(opt.payload).password,'synthetic-password');return response(200,{localId:options.uid??'scope-uid',email:'scoped@example.test',idToken:token});}
    assert(locked);assert.equal(opt.headers.Authorization,'Bearer '+token);assert(!url.includes('google-token'));assert(rows.Ledger.length>1);
    if(url.endsWith(':runQuery')){log.push(['query']);return response(200,[{document:db}])}
-   if(url.endsWith(':commit')){assert.equal(rows['Events Checkpoints'].at(-1)[1],'prepared');const w=JSON.parse(opt.payload).writes[0];assert.equal(w.currentDocument.updateTime,db.updateTime);db={...w.update,updateTime:newRev};log.push(['commit']);if(options.lost)return response(500,{});return response(200,{writeResults:[{updateTime:newRev}]})}
+   if(url.endsWith(':commit')){assert.equal(rows['Events Checkpoints'].at(-1)[1],'prepared');const w=JSON.parse(opt.payload).writes[0];assert.equal(w.currentDocument.updateTime,db.updateTime);db={...w.update,updateTime:newRev};log.push(['commit']);if(options.expireAfterCommit)clock=Date.parse('2026-12-27T02:03:39Z');if(options.lost)return response(500,{});return response(200,{writeResults:[{updateTime:newRev}]})}
    log.push(['get']);return response(200,db);
  }}
  };
@@ -67,4 +72,30 @@ test('read-only current workbook role blocks mutation; no provider operations',(
 test('dynamic planned reservation enforces the actual cap for a full page before any query',()=>{
  const f=fixture({mutate:r=>{r['Firebase Usage Relay'][1][6]=44980}});
  assert.throws(()=>f.call({action:'portalEventsList',kind:'events'}),/all five fresh quota/);assert.deepEqual(f.log,[]);
+});
+
+const activeStart=Date.parse('2026-12-26T02:03:39Z'),activeEnd=activeStart+86400000;
+function temporaryByteApproval(r){
+ r['Firebase Usage Relay'][1][9]='';r['Verified Usage Snapshots'][2]=['egress'];
+ r['Temporary Byte Exception']=[
+ ['Exception ID','Project','Starts UTC','Expires UTC','Scope','Approval'],
+ ['oneroad-byte-exception-20261225','bssc-members-portal','2026-12-26T02:03:39Z','2026-12-27T02:03:39Z','missing-storage-and-egress-only','Owner authorized 24 hours; Spark and 90% daily operation caps unchanged']];
+}
+test('approved active byte-only exception permits bounded reservation while retaining actual operation cap',()=>{
+ const f=fixture({clock:activeStart+1000,mutate:temporaryByteApproval});
+ assert.equal(f.call().source,'firestore');assert.deepEqual(Array.from(f.rows.Ledger[1].slice(3,8)),[4,1,0,65536,1048576]);
+ const higher=fixture({clock:activeStart+1000,mutate:r=>{temporaryByteApproval(r);r['Firebase Usage Relay'][1][7]=18000;}});
+ assert.throws(()=>higher.call(),/reservation headroom/);assert.deepEqual(higher.log,[]);
+});
+test('expired exception blocks all provider operations and reservations',()=>{
+ const f=fixture({clock:activeEnd,mutate:temporaryByteApproval});
+ assert.throws(()=>f.call(),/reservation headroom/);assert.deepEqual(f.log,[]);
+});
+test('exception expiry between prepare and commit refuses new provider mutation',()=>{
+ const f=fixture({clock:activeEnd-1000,mutate:temporaryByteApproval,expireBeforeCommit:true});
+ assert.throws(()=>f.call(),/window expired/);assert(!f.log.some(x=>x[0]==='commit'));assert.equal(f.rows['Events Checkpoints'].at(-1)[1],'prepared');
+});
+test('already-reserved commit verification can safely complete across expiry',()=>{
+ const f=fixture({clock:activeEnd-1000,mutate:temporaryByteApproval,expireAfterCommit:true});
+ assert.equal(f.call().source,'firestore');assert.equal(f.rows['Events Checkpoints'].at(-1)[1],'verified');
 });

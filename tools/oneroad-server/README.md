@@ -209,3 +209,97 @@ draft only:
 
 Run the candidate suite: `node --test docs/management/tests/*.test.* tools/oneroad-server/*.test.cjs`
 and `python tools/oneroad-server/event-canary.test.py`.
+
+## Deployed status-only first stage — Dec 25, 8:45 PM ET
+
+`EventsStageStatus.gs` is deployed in the existing BSSC Portal Access and
+Audit broker, version 6 (previous version 5 is the rollback). It is **not**
+the production Firestore coordinator. After the existing token verification,
+inside `portalControlRequest_(request,email)`, immediately after
+`const isAdmin = email === PORTAL_WEB_ADMIN;`, insert only:
+
+```js
+if(action==='portalEventsStatus')return orEvtStageStatus_(email);
+if(action==='portalEventsList'||action==='portalEventsSave')throw Error('HOLD: Events Firestore route not active.');
+```
+
+Append the status file to the prior unchanged broker source. Existing
+deployment URL, execution identity and access policy are unchanged. No
+additional OAuth scope approved. The private editor-only self-test completed
+successfully: source=sheets adminReadWrite=3 secretaryWrite=0 noFirestore=true.
+The existing signed-in Web Administrator portal still reported 10/10 modules
+Operational and Events & Volunteers Ready / Google Sheets. Direct browser
+navigation to the web app returned a Google Drive error, so the actual new
+authenticated status RPC still needs client acceptance. The UI hook is off;
+the editor self-test is not a live secretary browser session.
+
+All 85 Node and five Python checks passed. There was no Firestore call from
+the new stage and no new business-record write. The monitoring collector's
+actual execution log confirmed HTTP 403 PERMISSION_DENIED due to billing
+being disabled. Keep Spark, do not enable billing for a quota API. Independent
+collector and measured storage/monthly transfer remain unverified; preserve
+the 90% cap and hold the operational source switch.
+
+## Bike Nights formula replacement and edit contract
+
+See `docs/management/oneroad-operational-cutover-checklist.md` for the new
+read-only live workbook parity evidence and local Bike Nights stage. All
+1,713 existing formulas accounted for; all three populated source view
+arrays matched exactly, with no Firestore reads or writes. The source order
+and exact typed edit contracts are staged locally, not deployed. A verified
+private immutable document ID/order map, server-hosted view derivation,
+trusted existing role lookup, bounded service rules, exclusive quota and
+checkpoint enforcement, actual source protection and live end-to-end
+acceptance remain mandatory. No source activity is switched until all verified
+90%-cap gates pass. The library recovery checkpoint (if saved) is private and
+not a repository publication.
+
+## Owner-approved temporary missing-byte evidence exception (Dec 25–26)
+
+The owner authorized exactly 24 hours from 2026-12-26T02:03:39Z through
+2026-12-27T02:03:39Z (Dec 25 9:03:39 PM through Dec 26 9:03:39 PM ET).
+The exact authorization row exists on the owner-only journal's
+`Temporary Byte Exception` tab and has been read back. Its project, scope and
+timestamps must match the fixed reviewed one-time approval. This relaxes only
+the missing storage/outbound evidence gate, not the actual daily-operation
+caps, known byte caps, reservation stop, billing-off check, identity,
+legacy-write freeze, reconciliation, rollback or operational tests.
+
+`oneRoadEvaluate_` distinguishes strictly measured evidence
+(`quotaEvidenceReady`, still false if any bytes are unknown) from temporary
+execution eligibility (`quotaExecutionReady`, false after expiry or on
+missing/stale operations, known measured limit, reservation limit or bad
+approval). Neither observation nor reserved bytes are fabricated.
+The server binding rechecks expiry before new provider operations and commits;
+readback of a previously reserved commit may finish across expiry for safety.
+If actual storage/transfer remain unavailable when the exception expires,
+new operations hold; never silently switch back to a stale spreadsheet.
+Permanent production activation must account for that service continuity
+requirement before switching source.
+
+The owner-only `Events Checkpoints` tab was created in the existing private
+journal with the exact nine-column header and verified empty. No sharing
+change, Firestore request, or business-record mutation. This does not establish
+a distributed production lock or deployed runner. All 107 Node + 5 Python
+tests passed, including expiry, invalid authorization, real-cap refusal and
+commit/readback boundary tests. The code is a candidate until reviewed,
+published, and actually installed in the existing broker.
+
+### Bike Nights candidate, not deployed
+
+`bundle-bike-nights.py` builds `BikeNightsCore.gs` from the reviewed pure
+view/edit contracts. `BikeNightsCoordinator.gs` and `BikeNightsBindings.gs`
+provide candidate status/list/save actions behind the existing broker's fresh
+verified identity. One bounded scan serves permitted views (149 records;
+153 reserved reads); raw rows expose only stable document IDs and revisions.
+Edits use exact revision guards, a durable private checkpoint and readback;
+formula columns and create/delete remain blocked. The additive
+`bike-nights-rules.fragment` needs provider acceptance and a pinned dedicated
+identity, not merely static testing. The two private journal tabs exist and
+are header-verified empty. Actual stable order reconciliation is outstanding.
+The client adapter and `bike-night-navigation.patch` are staged and disabled:
+review/rebase against current unified source before applying; never enable
+until live server, rules, source/dependency protection, real roles, rollover,
+rollback and post-exception continuity are verified. 121 Node plus 5 Python
+local tests pass. No Firestore operations, production authority switch or
+billing changes occurred. GitHub remains inaccessible (404).
