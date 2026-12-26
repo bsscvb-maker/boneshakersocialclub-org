@@ -902,7 +902,22 @@
     const canOpenMigrationModule=module=>Object.hasOwn(migrationModuleKeys,module)&&authorized()&&allowed(user,migrationModuleKeys[module]);
     const tracker={authorized,canOpenModule:canOpenMigrationModule,openModule:module=>{if(canOpenMigrationModule(module))void showModule(migrationModuleKeys[module]);},read:async()=>{const url=journalBase.slice(0,journalBase.lastIndexOf('/values/')+8)+encodeURIComponent("'Migration Tracker'!A4:G101")+'?valueRenderOption=UNFORMATTED_VALUE';return (await journalRequest(url)).values;},link:'https://docs.google.com/spreadsheets/d/'+journalBase.split('/spreadsheets/')[1].split('/')[0]+'/edit#gid=1825230626'};
     const usageRelay={authorized,read:async()=>{const url=journalBase.slice(0,journalBase.lastIndexOf('/values/')+8)+encodeURIComponent("'Firebase Usage Relay'!A1:O2")+'?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS';return (await journalRequest(url)).values;}};
-    return {bikePreview,eventPreview,tracker,usageRelay,monitoring:{clientId:GOOGLE_CLIENT_ID,email:administrator,authorized},ledger:{
+    // Separate, private, administrator-attested quota snapshots. Never modify the automatic relay or migration ledger.
+    const manualBase=journalBase.slice(0,journalBase.lastIndexOf('/values/')+8);
+    const manualUrl=range=>manualBase+encodeURIComponent("'Verified Usage Snapshots'!"+range);
+    const manualUsage={authorized,link:'https://docs.google.com/spreadsheets/d/1tgSMZmyTGbnecHP7cE-8S247BdHIU83lDp36Rzs5gB4/edit#gid=1701252510',
+      read:async()=>{const result=await journalRequest(manualUrl('A1:F3')+'?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS');return result.values;},
+      write:async row=>{
+        const now=Date.now();
+        if(!Array.isArray(row)||row.length!==6||!['storage','egress'].includes(row[0])||!Number.isSafeInteger(row[1])||row[1]<0||!Number.isFinite(Date.parse(row[2]))||!Number.isFinite(Date.parse(row[3]))||Date.parse(row[2])>Date.parse(row[3])||Date.parse(row[3])>now||!['Firebase console','Google Cloud console'].includes(row[4])||typeof row[5]!=='string'||!row[5].trim()||row[5].length>500)throw Error('Invalid verified snapshot');
+        const number=row[0]==='storage'?2:3,range='A'+number+':F'+number;
+        const prev=await manualUsage.read();if(prev?.[number-1]?.[0]!==row[0])throw Error('Manual snapshot schema mismatch');
+        if(Date.parse(prev[number-1][2])>Date.parse(row[2]))throw Error('Newer manual measurement already recorded');
+        const result=await journalRequest(manualUrl(range)+'?valueInputOption=RAW',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({majorDimension:'ROWS',values:[row]})});
+        if(result?.updatedCells!==6)throw Error('Snapshot write not confirmed');
+      }
+    };
+    return {bikePreview,eventPreview,tracker,usageRelay,manualUsage,monitoring:{clientId:GOOGLE_CLIENT_ID,email:administrator,authorized},ledger:{
       authorized,
       read:readJournal,
       appendTest:async(row)=>{
@@ -931,7 +946,7 @@
         openModule(key);
         document.getElementById('addPortalFollowUp').hidden=true;
         try{
-          const tracker=await import('./oneroad.mjs?v=20261225-relay2');
+          const tracker=await import('./oneroad.mjs?v=20261225-snapshot1');
           if(token!==accessToken||!window.BSSCOneRoadAllowed||moduleLoadingKey!==key)return;
           window.BSSCOneRoad=tracker;
           tracker.render(document.getElementById('detailTasks'),oneRoadOptions(user,token));
