@@ -23,6 +23,7 @@ jobs:
           node migration/check-visual-layout.cjs
           node migration/check-functional-preview.cjs
           node migration/check-marketplace-preview.cjs
+          node migration/check-website-analytics-visual.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

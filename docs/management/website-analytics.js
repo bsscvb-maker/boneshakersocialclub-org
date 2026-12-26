@@ -72,56 +72,169 @@
     catch { return path; }
   }
 
-  function cell(parent, tag, value) {
+  function cell(parent, tag, value, className='') {
     const element = document.createElement(tag);
     element.textContent = value;
+    if(className)element.className=className;
     parent.append(element);
     return element;
+  }
+
+  // Display ranges are visual scales only (not targets, limits or Google quotas).
+  const gaugeSpecs=[
+    {max:10,color:'#33c8ff',icon:'users'},
+    {max:20,color:'#58f392',icon:'screen'},
+    {max:10,color:'#ffc14e',icon:'events'},
+    {max:10,color:'#d2dce9',icon:'key'}
+  ];
+  const iconPaths={
+    users:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3zM15 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v2h-3"/>',
+    screen:'<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M8 21h8m-4-4v4M3 7h18"/>',
+    events:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h.01m4 0h.01m4 0h.01m-8 3h.01m4 0h.01m4 0h.01"/>',
+    key:'<circle cx="16" cy="8" r="5"/><path d="m12.5 11.5-9 9v-4l2-2h3v-3l2-2"/>',
+    globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/>',
+    activity:'<path d="M1 13h5l3-9 4 17 3-11 2 3h5"/>',
+    history:'<path d="M4 20V12h3v8zm6 0V7h3v13zm6 0V3h3v17z"/>'
+  };
+  const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+iconPaths[name]+'</svg>';
+  function visualScale(value,minimum){
+    if(value==null||value<=minimum)return minimum;
+    const power=10**Math.floor(Math.log10(value)),scaled=value/power;
+    return Math.max(minimum,([1,2,5,10].find(n=>n>=scaled)||10)*power);
+  }
+  const scaleText=value=>value>=1000?new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(value):number.format(value);
+  function drawGauge(parent,name,value,i){
+    const spec=gaugeSpecs[i];
+    const actual=Number.isFinite(value)&&value>=0?value:null,formatted=actual===null?'—':number.format(actual);
+    const max=visualScale(actual,spec.max),fraction=actual===null?0:Math.min(1,actual/max);
+    const gauge=cell(parent,'div','','wa-gauge');gauge.setAttribute('style','--gauge-color:'+spec.color);
+    gauge.setAttribute('data-metric',name);gauge.setAttribute('data-scale-max',String(max));
+    if(actual===null)gauge.setAttribute('data-unavailable','');
+    gauge.title=name+': '+(actual===null?'Unavailable':formatted+' · visual scale 0–'+number.format(max));
+    const face=cell(gauge,'div','','wa-gauge-face');
+    const point=(radius,amount)=>{const angle=Math.PI+(Math.PI*amount);return [100+radius*Math.cos(angle),108+radius*Math.sin(angle)];};
+    const ticks=Array.from({length:21},(_,j)=>{
+      const major=j%5===0,a=point(major?74:78,j/20),b=point(83,j/20);
+      return '<line x1="'+a[0].toFixed(2)+'" y1="'+a[1].toFixed(2)+'" x2="'+b[0].toFixed(2)+'" y2="'+b[1].toFixed(2)+'" stroke="'+(major?'#c4d1df':'#65768b')+'" stroke-width="'+(major?1.4:.9)+'"/>';
+    }).join('');
+    const tip=point(82,fraction),inner=point(70,fraction);
+    face.innerHTML='<svg viewBox="0 0 200 152" preserveAspectRatio="none" aria-hidden="true" focusable="false">'+
+      '<path d="M 13 108 A 87 87 0 0 1 187 108" fill="none" stroke="#4a5667" stroke-width="2"/>'+
+      '<path d="M 17 108 A 83 83 0 0 1 183 108" stroke="#233040" stroke-width="6" fill="none" pathLength="100"/>'+
+      (actual!==null&&fraction>0?'<path class="wa-gauge-sweep" d="M 17 108 A 83 83 0 0 1 183 108" stroke="'+spec.color+'" stroke-width="6" fill="none" pathLength="100" stroke-dasharray="'+(fraction*100)+' 100" stroke-linecap="butt"/>':'')+
+      ticks+(actual!==null?'<line x1="'+inner[0]+'" y1="'+inner[1]+'" x2="'+tip[0]+'" y2="'+tip[1]+'" stroke="'+spec.color+'" stroke-width="3.4" stroke-linecap="round" class="wa-gauge-sweep"/>':'')+
+      '<text x="15" y="131" class="wa-gauge-scale">0</text><text x="185" y="131" text-anchor="end" class="wa-gauge-scale">'+scaleText(max)+'</text></svg>';
+    const display=cell(face,'div','','wa-gauge-value');
+    display.innerHTML=icon(spec.icon);
+    const digital=cell(display,'strong',actual===null?'—':formatted);
+    if(formatted.length>5)digital.setAttribute('data-long','');
+    cell(display,'span',name);
   }
 
   function render(target) {
     target.innerHTML = `<section class="website-analytics" aria-label="Website analytics report">
       <style>
-        .website-analytics{grid-column:1/-1;min-width:0;background:#fff;color:#171a20;padding:clamp(14px,2vw,25px);border:1px solid #cad0d7;border-radius:12px}
-        .website-analytics h2,.website-analytics h3{margin:.35em 0}
-        .website-analytics form{display:flex;flex-wrap:wrap;align-items:end;gap:14px;margin:0 0 14px}
-        .website-analytics label{display:grid;gap:5px;font-weight:700}
-        .website-analytics button,.website-analytics select{padding:8px 12px;border-radius:7px;border:1px solid #adb5bf;background:#fff;color:#171a20}
-        .website-analytics button{background:#a70e2b;color:white;border-color:#a70e2b;font-weight:700}
-        .website-analytics button:disabled{opacity:.55}
-        .website-analytics .wa-sites{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px}.website-analytics .wa-sites button{background:#edf0f3;color:#23262b;border-color:#bdc4cb;padding:12px 16px;text-align:left;min-height:48px}.website-analytics .wa-sites button[aria-pressed=true]{background:#a70e2b;color:white;border-color:#a70e2b}.website-analytics .wa-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:15px 0}
-        .website-analytics .wa-cards>div{padding:12px 15px;border-radius:8px;background:#f1f3f5}
-        .website-analytics .wa-cards strong{display:block;font-size:1.5rem}
-        .website-analytics .wa-table{overflow:auto;margin-bottom:22px}
-        .website-analytics table{width:100%;border-collapse:collapse;font-size:.91rem}
-        .website-analytics th,.website-analytics td{padding:9px;border-bottom:1px solid #e1e5e9;text-align:left}
-        .website-analytics th{white-space:nowrap;background:#f1f3f5}
-        .website-analytics .wa-path{font-size:.8rem;color:#535b66;display:block;overflow-wrap:anywhere}
+        .website-analytics{--wa-ink:#eef1f5;--wa-muted:#b3bdcc;--wa-red:#fa3348;grid-column:1/-1;min-width:0;container-type:inline-size;color:var(--wa-ink);color-scheme:dark;padding:clamp(12px,2vw,24px);border:1px solid #353941;border-radius:15px;background:radial-gradient(ellipse at 50% 0,#232830 0,transparent 48%),repeating-linear-gradient(135deg,#ffffff03 0 1px,transparent 1px 5px),#090b0e;box-shadow:inset 0 1px #777b8740,0 8px 26px #0008;line-height:1.45}
+        .website-analytics *, .website-analytics *::before,.website-analytics *::after{box-sizing:border-box}
+        .website-analytics h2,.website-analytics h3{margin:0 0 8px;color:var(--wa-ink)!important}
+        .website-analytics p{margin:8px 0;color:inherit}
+        .website-analytics .wa-header{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px}
+        .website-analytics .wa-header h2{margin:0;font-size:clamp(1.25rem,2.4vw,1.8rem)!important;letter-spacing:-.025em}
+        .website-analytics .wa-domain{font-size:.83rem;color:#b6c2d2;margin-top:2px;overflow-wrap:anywhere}
+        .website-analytics .wa-header-actions,.website-analytics form{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+        .website-analytics form{margin:12px 0;align-items:end}
+        .website-analytics label{display:grid;gap:5px;color:#cbd4e0;font-size:.8rem;font-weight:700}
+        .website-analytics button,.website-analytics select,.website-analytics .wa-link{font:inherit;border-radius:8px;padding:8px 12px;min-height:38px;border:1px solid #65717e;background:linear-gradient(#242b34,#11151b);color:#f5f7fa;box-shadow:inset 0 1px #ffffff15}
+        .website-analytics button{cursor:pointer;background:linear-gradient(#50131c,#270c10);color:#fff;font-weight:700;border-color:#b42f3d;box-shadow:0 0 12px #e42c3825,inset 0 1px #f46a7355}
+        .website-analytics button:hover:not(:disabled){border-color:#ff7180;background:#62202a}
+        .website-analytics button:disabled{opacity:.55;cursor:default}
+        .website-analytics .wa-link{display:inline-flex;align-items:center;font-size:.82rem;font-weight:650;text-decoration:none;color:#a8deff}
+        .website-analytics button:focus-visible,.website-analytics select:focus-visible,.website-analytics a:focus-visible,.website-analytics summary:focus-visible{outline:2px solid #64c9ff;outline-offset:3px}
+        .website-analytics .wa-info{position:relative}
+        .website-analytics .wa-info summary{list-style:none;cursor:pointer;width:38px;height:38px;border-radius:8px;border:1px solid #65717e;display:grid;place-items:center;color:#bce5ff;background:#161d25;font-weight:800;font-size:1.1rem}
+        .website-analytics .wa-info summary::-webkit-details-marker{display:none}
+        .website-analytics .wa-info-content{position:absolute;right:0;top:calc(100% + 7px);z-index:30;width:min(340px,76vw);border:1px solid #65717e;border-radius:10px;background:#11171e;box-shadow:0 10px 28px #000b;padding:14px;color:#dce4ee;font-size:.84rem}
+        .website-analytics .wa-info-content p{margin:0 0 10px;line-height:1.45}.website-analytics .wa-info-content p:last-child{margin-bottom:0}
+        .website-analytics .wa-status{display:flex;align-items:flex-start;gap:9px;color:#dce4ee;font-size:.84rem;margin:5px 0 12px;overflow-wrap:anywhere}
+        .website-analytics .wa-status::before{content:"";width:8px;height:8px;flex:0 0 8px;margin-top:5px;background:#94a6bb;border-radius:50%;box-shadow:0 0 8px #94a6bb85}
+        .website-analytics .wa-status[data-state=ok]::before{background:#50e78f;box-shadow:0 0 10px #50e78f}
+        .website-analytics .wa-status[data-state=warning]::before{background:#ffc56e;box-shadow:0 0 8px #ffc56e70}
+        .website-analytics .wa-section-title{display:flex;align-items:center;gap:10px;font-size:clamp(1.05rem,1.5vw,1.35rem)!important;letter-spacing:-.015em;margin:12px 0 6px}
+        .website-analytics .wa-section-title::after{content:"";height:1px;flex:1;min-width:8px;background:linear-gradient(90deg,#e53b4d,#6c2533,transparent);box-shadow:0 0 8px #fa334866}
+        .website-analytics .wa-heading-icon{display:inline-flex;width:25px;flex:0 0 25px;color:#ff5969;filter:drop-shadow(0 0 5px #fa334877)}
+        .website-analytics .wa-heading-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+        .website-analytics .wa-cards{display:grid;gap:clamp(8px,1vw,12px);margin:12px 0 20px}
+        .website-analytics [data-live-totals]{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+        .website-analytics [data-totals]{grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr))}
+        .website-analytics .wa-gauge{container-type:inline-size;position:relative;min-width:0;aspect-ratio:1.3;isolation:isolate;color:#e9edf5;overflow:hidden;border-radius:48% 48% 16% 16% / 62% 62% 17% 17%;background:linear-gradient(180deg,#d6dce6 0,#777f8e 4%,#303641 9%,#818b99 12%,#1a1c22 19%,#06080b 73%,#2e1519 93%,#a83240 98%,#2d0d14);padding:5px;box-shadow:0 10px 22px #000a,0 3px 8px #ed1c3833;display:flex;align-items:center;justify-content:center}
+        .website-analytics .wa-gauge-face{position:relative;width:100%;height:100%;border-radius:inherit;background:radial-gradient(ellipse at 50% 13%,#202c3a 0,transparent 57%),repeating-linear-gradient(135deg,#ffffff04 0 1px,transparent 1px 5px),#090c10;border:1px solid #444e60;box-shadow:inset 0 0 11px #000,inset 0 -2px #c62b3b;overflow:hidden}
+        .website-analytics .wa-gauge-face>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+        .website-analytics .wa-gauge-value{position:absolute;top:31%;left:15%;right:15%;display:grid;justify-items:center;text-align:center;gap:2px;line-height:1.02;pointer-events:none}
+        .website-analytics .wa-gauge-value>svg{width:clamp(13px,10.5cqi,28px);height:clamp(13px,10.5cqi,28px);fill:none;stroke:#d8dee7;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 2px 2px #000)}
+        .website-analytics .wa-gauge-value strong{font-size:clamp(1rem,17.5cqi,2.6rem);font-weight:800;line-height:1.03;letter-spacing:-.04em;font-variant-numeric:tabular-nums;text-shadow:0 2px 4px #000;max-width:100%;overflow-wrap:anywhere;color:#f4f6f9}
+        .website-analytics .wa-gauge-value strong[data-long]{font-size:clamp(.7rem,11cqi,1.65rem);letter-spacing:-.035em}
+        .website-analytics .wa-gauge-value span{font-size:clamp(.61rem,7cqi,.95rem);font-weight:650;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+        .website-analytics .wa-gauge[data-unavailable] .wa-gauge-value strong{color:#abb5c3}
+        .website-analytics .wa-gauge-sweep{filter:drop-shadow(0 0 4px var(--gauge-color))}
+        .website-analytics .wa-gauge-scale{fill:#dce3ed;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
+        .website-analytics .wa-card{position:relative;min-width:0;padding:12px 14px;background:linear-gradient(155deg,#222b35,#11161d 60%,#0d1117);border:1px solid #46515f;border-top:2px solid var(--wa-accent,#7d92ad);border-radius:10px;box-shadow:0 4px 14px #0006,inset 0 1px #ffffff13}
+        .website-analytics .wa-card span{font-size:.79rem;font-weight:700;color:#c7d1dd;display:block}
+        .website-analytics .wa-card strong{display:block;color:#f4f7fa;font-size:clamp(1.5rem,2.3cqi,2rem);line-height:1.2;margin:5px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+        .website-analytics .wa-card small{display:block;font-size:.74rem;color:#aebac9}
+        .website-analytics .wa-history{margin-top:20px}
+        .website-analytics .wa-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;margin:16px 0 22px}
+        .website-analytics .wa-panel{border:1px solid #46515e;border-bottom-color:#bf3442;border-radius:12px;padding:14px;min-width:0;background:linear-gradient(150deg,#1d242d,#0d1116 52%,#161317);box-shadow:inset 0 1px #ffffff19,0 4px 14px #0006,0 2px 8px #e5394922}
+        .website-analytics .wa-panel h3{font-size:1rem!important;padding-bottom:9px;border-bottom:1px solid #a63843}
+        .website-analytics .wa-panel.wa-wide{grid-column:1/-1}
+        .website-analytics .wa-panel p,.website-analytics .wa-note{font-size:.78rem;color:var(--wa-muted)}
+        .website-analytics .wa-table{overflow:auto;max-width:100%}
+        .website-analytics table{width:100%;border-collapse:collapse;font-size:.82rem;color:#e6edf7!important;background:transparent!important}
+        .website-analytics .wa-wide table{min-width:540px}
+        .website-analytics th,.website-analytics td{padding:8px 6px;border-bottom:1px solid #35414d;text-align:left;overflow-wrap:anywhere;background:transparent!important;color:#e8edf4!important}
+        .website-analytics th{font-size:.76rem;font-weight:750;color:#c1cbd9!important}
+        .website-analytics td:not(:first-child),.website-analytics th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+        .website-analytics tbody tr:nth-child(odd){background:#ffffff05}.website-analytics thead{background:#131a22!important}
+        .website-analytics .wa-path{font-size:.75rem;color:#aab9c9;display:block;overflow-wrap:anywhere}
+        @container(max-width:740px){.website-analytics [data-live-totals]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @container(max-width:530px){.website-analytics .wa-header-actions{width:100%;justify-content:space-between}.website-analytics .wa-header-actions .wa-info{margin-left:auto}.website-analytics [data-totals]{grid-template-columns:repeat(2,minmax(0,1fr))}.website-analytics .wa-report-grid{grid-template-columns:1fr}}
+        @container(max-width:320px){.website-analytics .wa-header-actions{justify-content:flex-start}.website-analytics .wa-header-actions .wa-info{margin-left:auto}}
+        @container(max-width:270px){.website-analytics [data-live-totals],.website-analytics [data-totals]{grid-template-columns:1fr}.website-analytics .wa-info-content{right:0;width:min(248px,80vw)}}
+        /* Match the Firebase dashboard chrome only while Website Analytics is open. */
+        body.portal-authenticated:has(#detail.active .website-analytics),body.portal-authenticated:has(#detail.active .website-analytics) .main{background:#090c0f!important;color:#eef1f5}
+        body.portal-authenticated:has(#detail.active .website-analytics) .topbar{background:linear-gradient(150deg,#1d222a,#080a0d)!important;border-bottom-color:#e12a3d!important;box-shadow:0 2px 14px #a6192e55;color:#eef1f5}
+        body.portal-authenticated:has(#detail.active .website-analytics) .topbar .page-title{color:#eef2f6!important;text-shadow:0 2px 3px #000}
+        body.portal-authenticated:has(#detail.active .website-analytics) .topbar .page-title small{color:#c3cbd6!important}
+        body.portal-authenticated:has(#detail.active .website-analytics) .topbar #portalSearchInput{background:#141a22!important;border-color:#657386!important;color:#fff!important}
+        body.portal-authenticated:has(#detail.active .website-analytics) .topbar #portalSearchInput::placeholder{color:#aeb8c7}
+        body.portal-authenticated:has(#detail.active .website-analytics) .topbar .signout-btn,body.portal-authenticated:has(#detail.active .website-analytics) .topbar .menu-toggle{background:linear-gradient(#292f38,#11151a)!important;border:1px solid #525e6d!important;color:#f2f5f7!important}
+        #detail.active:has(.website-analytics) .detail-shell,#detail.active:has(.website-analytics) .detail-body{background:#090c0f!important;color:#eef1f5!important;border-color:#333c48!important}
+        #detail.active:has(.website-analytics) .detail-head{display:none!important}
       </style>
-      <h3>Official public website · boneshakerssocialclub.org</h3><p>Google Analytics property 565139028 · .org stream 16625008881. The .com candidate site and private member analytics are not included.</p>
+      <div class="wa-header"><div><h2>Website Analytics</h2><div class="wa-domain">Official public website · boneshakerssocialclub.org</div></div>
+        <div class="wa-header-actions"><button type="button" data-refresh-live>↻ Refresh live</button><a class="wa-link" href="${analyticsUrl}" target="_blank" rel="noopener">Google Analytics ↗</a><details class="wa-info"><summary aria-label="Website Analytics information" title="Website Analytics information">ⓘ</summary><div class="wa-info-content"><p><strong>Public .org only.</strong> Google Analytics property 565139028 · stream 16625008881. The .com site and private member analytics are excluded. The Google Analytics link opens the full property.</p><p><strong>Live:</strong> Last 30 minutes; refreshes every minute while visible. Dial scales expand with activity and are not goals or limits. A dash means unavailable.</p><p><strong>History:</strong> Public .org analytics began December 25, 2026. Completed-day reports refresh every five minutes while visible; Google processing may lag. Only consenting visitors are measured; Google may withhold breakdowns for privacy. Distinct user counts across rows are not additive.</p></div></details></div>
+      </div>
       <section aria-label="Realtime public website analytics">
-        <h2>Realtime activity · last 30 minutes</h2>
-        <p>Google Analytics realtime data for the dedicated .org public stream. Refreshes every minute while visible.</p>
-        <button type="button" data-refresh-live>Refresh live activity</button>
-        <p role="status" data-live-status>Loading live activity…</p>
+        <h2 class="wa-section-title"><span class="wa-heading-icon">${icon('activity')}</span>Realtime activity · last 30 minutes</h2>
+        <p class="wa-status" role="status" data-live-status>Loading live activity…</p>
         <div class="wa-cards" data-live-totals></div>
       </section>
-      <h2>Historical activity</h2>
-      <form><label>Date range<select><option value="7" selected>Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option><option value="today">Today so far</option></select></label>
-      <button type="submit">Refresh report</button><a href="${analyticsUrl}" target="_blank" rel="noopener">Open Google Analytics (full property)</a></form>
-      <p>Public .org analytics began December 25, 2026. Completed-day reports include recorded history; today's activity may still be processing.</p>
-      <p role="status" data-history-status>Loading official website activity…</p>
+      <section class="wa-history" aria-label="Historical public website analytics">
+      <h2 class="wa-section-title"><span class="wa-heading-icon">${icon('history')}</span>Historical activity</h2>
+      <form><label>Date range<select><option value="7" selected>Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option><option value="today">Today so far</option></select></label><button type="submit">↻ Refresh report</button></form>
+      <p class="wa-status" role="status" data-history-status>Loading official website activity…</p>
       <div data-report hidden>
         <div class="wa-cards" data-totals></div>
-        <h2>Pages</h2><p>Click totals cover measured actions. A dash means no clicks were reported or configured for that page.</p>
-        <div class="wa-table"><table><thead><tr><th>Page</th><th>Views</th><th>Previous views</th><th>Visitors</th><th>Measured clicks</th><th>Clicks / 100 views</th></tr></thead><tbody data-pages></tbody></table></div>
-        <h2>Clicks and actions</h2><p>Destination links and the site actions configured for measurement.</p>
-        <div class="wa-table"><table><thead><tr><th>Page</th><th>Action or destination</th><th>Count</th></tr></thead><tbody data-actions></tbody></table></div>
-        <h2>Where visitors came from</h2>
-        <div class="wa-table"><table><thead><tr><th>Source / medium</th><th>Sessions</th></tr></thead><tbody data-sources></tbody></table></div>
-        ${breakdowns.map(b=>`<h2>${b.title}</h2><div class="wa-table"><table><thead><tr><th>${b.label}</th><th>${b.value}</th></tr></thead><tbody data-${b.id}></tbody></table></div>`).join('')}
-        <p>Optional analytics only measures consenting visitors. Some breakdowns may be withheld by Google due to privacy thresholds or unavailable metrics. Distinct user counts across rows are not additive.</p>
+        <div class="wa-report-grid">
+        <article class="wa-panel wa-wide"><h3>Pages</h3><p>Click totals cover measured actions. A dash means no clicks were reported or configured for that page.</p>
+        <div class="wa-table"><table><thead><tr><th>Page</th><th>Views</th><th>Previous views</th><th>Visitors</th><th>Measured clicks</th><th>Clicks / 100 views</th></tr></thead><tbody data-pages></tbody></table></div></article>
+        <article class="wa-panel"><h3>Clicks and actions</h3><p>Destination links and the site actions configured for measurement.</p>
+        <div class="wa-table"><table><thead><tr><th>Page</th><th>Action or destination</th><th>Count</th></tr></thead><tbody data-actions></tbody></table></div></article>
+        <article class="wa-panel"><h3>Where visitors came from</h3>
+        <div class="wa-table"><table><thead><tr><th>Source / medium</th><th>Sessions</th></tr></thead><tbody data-sources></tbody></table></div></article>
+        ${breakdowns.map(b=>`<article class="wa-panel"><h3>${b.title}</h3><div class="wa-table"><table><thead><tr><th>${b.label}</th><th>${b.value}</th></tr></thead><tbody data-${b.id}></tbody></table></div></article>`).join('')}
+        </div>
       </div>
+      </section>
     </section>`;
     const section = target.querySelector('.website-analytics');
     const moduleStatus = document.getElementById('moduleLoading');
@@ -140,15 +253,17 @@
       const session=accessToken,id=++liveRequest;
       if(!session){liveStatus.textContent='Sign in to the portal to load realtime activity.';return;}
       liveButton.disabled=true;
+      liveStatus.setAttribute('data-state','loading');
       liveStatus.textContent=liveHasData?'Refreshing live activity… Last successful figures shown below.':'Loading live activity…';
       try{
         const values=await fetchRealtime(session);
         if(!section.isConnected||accessToken!==session||id!==liveRequest)return;
         liveCards.replaceChildren();
-        realtimeLabels.forEach((label,i)=>{const card=cell(liveCards,'div','');cell(card,'span',label);cell(card,'strong',Number.isFinite(values[i])?number.format(values[i]):'—');});
+        realtimeLabels.forEach((label,i)=>drawGauge(liveCards,label,values[i],i));
         liveHasData=true;
+        liveStatus.setAttribute('data-state','ok');
         liveStatus.textContent='Updated '+refreshedAt()+' · Google Analytics Realtime · .org stream only · Auto-refresh 1 min.';
-      }catch(error){if(section.isConnected&&accessToken===session&&id===liveRequest)liveStatus.textContent='Realtime report unavailable: '+error.message+(liveHasData?' Last successful figures remain displayed.':'');}
+      }catch(error){if(section.isConnected&&accessToken===session&&id===liveRequest){liveStatus.setAttribute('data-state','warning');liveStatus.textContent='Realtime report unavailable: '+error.message+(liveHasData?' Last successful figures remain displayed.':'');}}
       finally{if(id===liveRequest)liveButton.disabled=false;}
     };
     const load=async()=>{
@@ -159,6 +274,7 @@
       const keepPrevious=historyHasTotals&&displayedRange===requestedRange&&displayedSession===session&&!output.hidden;
       button.disabled = true;
       output.hidden = !keepPrevious;
+      status.setAttribute('data-state','loading');
       status.textContent = keepPrevious?'Refreshing historical activity… Last successful figures shown below.':'Loading '+sites[site].label+' activity…';
       try {
         const token = session;
@@ -176,6 +292,7 @@
         const keys=['totals','pages','actions','sources'];
         const unavailable=keys.filter((_,i)=>results[i].status==='rejected');
         if(unavailable.includes('totals')&&keepPrevious){
+          status.setAttribute('data-state','warning');
           status.textContent='Historical totals could not refresh: '+results[0].reason.message+' Last successful figures remain displayed. Auto-refresh 5 min while visible.';
           return;
         }
@@ -187,6 +304,7 @@
         output.hidden = false;
         const currentViews=readTotals(reports.totals).get('current')?.[0];
         const historyMessage=unavailable.includes('totals')?'Historical totals unavailable from Google Analytics: '+results[0].reason.message:currentViews>0?'Processed activity loaded. Google Analytics processing can lag.':'No processed page views for this selected period yet. Visitors may decline analytics or Google may still be processing data.';
+        status.setAttribute('data-state',unavailable.length?'warning':'ok');
         status.textContent = 'Updated '+refreshedAt()+' · '+sites[site].label+': '+historyMessage+
           (unavailable.length?' Unavailable sections: '+unavailable.join(', ')+'.':'')+' Auto-refresh 5 min while visible.'+
           (days ? '' : ' Today’s in-progress totals are compared with all of yesterday.');
@@ -198,11 +316,12 @@
           results.forEach((result,j)=>fillBreakdown(section,batch[j],result));
         }
       } catch (error) {
-        if (section.isConnected && accessToken === session && active===request) status.textContent = error.message+(keepPrevious?' Last successful figures remain displayed.':'');
+        if (section.isConnected && accessToken === session && active===request){status.setAttribute('data-state','warning');status.textContent = error.message+(keepPrevious?' Last successful figures remain displayed.':'');}
       } finally { if(active===request)button.disabled = false; }
     };
     form.onsubmit=event=>{event.preventDefault();load();}; range.onchange=()=>load();
     liveButton.onclick=()=>loadLive();
+    realtimeLabels.forEach((label,i)=>drawGauge(liveCards,label,null,i));
     loadLive();load();
     const liveTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(liveTimer);return;}if(visible()&&!liveButton.disabled)loadLive();},60000);
     const historyTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(historyTimer);return;}if(visible()&&!button.disabled)load();},300000);
@@ -237,7 +356,8 @@
     const formatMetric=(value,i)=>{if(i===7)return Number.isFinite(value)?(value*100).toFixed(1)+'%':'—';if(i===8)return Number.isFinite(value)?Math.round(value)+' s':'—';return Number.isFinite(value)?number.format(value):'—';};
     const cards = get('totals');
     ['Page views','Visitors','Sessions','Active users','New users','Events','Key events','Engagement rate','Average session duration'].forEach((label,i)=>{
-      const card = cell(cards,'div','');
+      const card = cell(cards,'div','','wa-card');
+      card.setAttribute('style','--wa-accent:'+['#58f392','#33c8ff','#33c8ff','#33c8ff','#58f392','#ffc14e','#d2dce9','#b998ff','#b998ff'][i]);
       cell(card,'span',label);
       cell(card,'strong',formatMetric(totalRows.get('current')?.[i],i));
       cell(card,'small',formatMetric(totalRows.get('previous')?.[i],i)+(compareFullPeriod ? ' previous period' : ' yesterday'));
