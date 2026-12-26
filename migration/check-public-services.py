@@ -36,6 +36,10 @@ class Page(HTMLParser):
 pages = {}
 for path in sorted(ROOT.glob("*.html")):
     markup = path.read_text(encoding="utf-8")
+    # Google ownership proofs are plain-text files, not public navigation pages.
+    if path.name == "googlec2ef5eec7bfd3789.html":
+        assert markup.strip() == "google-site-verification: googlec2ef5eec7bfd3789.html", "Invalid Google ownership proof"
+        continue
     page = Page(); page.feed(markup); pages[path.stem] = page
     if path.name == "members.html":
         # The public menu now opens the existing authenticated Firebase form directly.
