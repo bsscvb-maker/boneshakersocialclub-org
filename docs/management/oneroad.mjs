@@ -606,18 +606,25 @@ const COPY_MILESTONES={
   storage:['Copy item metadata and preserve photo references'],
   tracker:['Copy and reconcile task and intake records']
 };
+// These module-specific final milestones record verified production migrations (not merely a copy).
+const FINAL_MODULE_MIGRATIONS=new Set(['bft','records','shipments']);
 let hideVerifiedCutovers=true,showCompletedModules=false,retiredStyle=null;
 function clearRetiredNavigation(){retiredStyle?.remove();retiredStyle=null;}
 export function moduleForecasts(trackerRows){
   return MODULE_FORECASTS.map(base=>{
     const names=TRACKER_NAMES[base.key]||[base.label];
     const rows=(trackerRows||[]).filter(r=>names.includes(r.module));
-    const cutover=base.key!=='admin'&&base.key!=='websiteAnalytics'&&base.key!=='public'&&rows.length>0&&rows.every(r=>r.status==='Complete')&&rows.some(r=>/cutover/i.test(r.id+' '+r.milestone)&&r.status==='Complete');
+    const allComplete=rows.length>0&&rows.every(r=>r.status==='Complete');
+    const finalModule=rows.some(r=>r.status==='Complete'&&r.milestone==='Module migration');
+    const cutover=base.key!=='admin'&&base.key!=='websiteAnalytics'&&base.key!=='public'&&base.key!=='merchandiseCatalog'&&allComplete&&(rows.some(r=>/cutover/i.test(r.id+' '+r.milestone)&&r.status==='Complete')||(FINAL_MODULE_MIGRATIONS.has(base.key)&&finalModule));
+    // The catalog's verified final milestone explicitly retains its GitHub Pages publishing source.
+    const noCopyRequired=base.key==='merchandiseCatalog'&&allComplete&&finalModule;
+    const operational=cutover||noCopyRequired;
     const pilotCopy=rows.some(r=>['bike-copy','events-copy'].includes(r.id)&&r.status==='Complete');
     const copy=pilotCopy||rows.some(r=>r.status==='Complete'&&(COPY_MILESTONES[base.key]||[]).some(title=>r.milestone===title||r.milestone===r.module+' — '+title));
-    const migrationStage=cutover?'operational':copy?'copied':'pending';
-    const result={...base,cutover,copy,migrationStage,trackerKnown:trackerRows!==null,stage:cutover?'Fully migrated / operational':copy?'Data copied & verified':rows.some(r=>r.status==='Hold')?'On hold':rows.some(r=>r.status==='Action required')?'Action required':rows.some(r=>r.status==='In progress')?'In progress':rows.length?'Not cut over':'Scope check'};
-    if(cutover)for(const id of MODULE_METRICS)result[id]=0;
+    const migrationStage=operational?'operational':copy?'copied':'pending';
+    const result={...base,cutover,noCopyRequired,operational,copy,migrationStage,trackerKnown:trackerRows!==null,stage:noCopyRequired?'Operational · no Firebase copy required':cutover?'Fully migrated / operational':copy?'Data copied & verified':rows.some(r=>r.status==='Hold')?'On hold':rows.some(r=>r.status==='Action required')?'Action required':rows.some(r=>r.status==='In progress')?'In progress':rows.length?'Not cut over':'Scope check'};
+    if(operational)for(const id of MODULE_METRICS)result[id]=0;
     else if(pilotCopy){Object.assign(result,{reads:base.key==='bikenights'?300:50,writes:0,deletes:0,storage:0,egress:(base.key==='bikenights'?16:2)*1048576});}
     return result;
   });
@@ -657,7 +664,7 @@ function makeBudgetTable(host){
   const controls=add(host,'div','or-actions');
   const reveal=add(controls,'button','or-secondary','Show completed modules');reveal.type='button';reveal.setAttribute('aria-pressed','false');
   const stages=add(controls,'div','or-actions');stages.setAttribute('aria-label','Module migration stages');
-  add(host,'p','or-muted','Blue = verified copy milestone; green = verified operational cutover. Remaining estimates include unfinished work even when copied modules are hidden.');
+  add(host,'p','or-muted','Blue = verified copy milestone; green = verified operational completion (including catalog scope complete without a Firebase copy). Remaining estimates include unfinished work even when copied modules are hidden.');
   const wrap=add(host,'div');wrap.style.overflowX='auto';wrap.style.marginTop='10px';
   const table=add(wrap,'table','or-budget-table');table.style.cssText='border-collapse:collapse;width:100%;min-width:850px;text-align:left;font-variant-numeric:tabular-nums;font-size:.86rem';
   const header=add(table,'thead');const hr=add(header,'tr');
@@ -672,10 +679,10 @@ function updateBudgetTable(ui,trackerRows,reserved,actual,authorized){
   const rows=moduleForecasts(trackerRows),headroom=migrationHeadroom(reserved,actual),verified=BUDGET_METRICS.every(m=>Number.isFinite(actual[m.id]));
   const totals=Object.fromEntries(MODULE_METRICS.map(id=>[id,rows.reduce((n,r)=>n+r[id],0)]));
   const result=forecastDays(rows,headroom);
-  const count=rows.filter(r=>r.cutover).length;
+  const count=rows.filter(r=>r.operational).length;
   const copied=rows.filter(r=>r.migrationStage==='copied').length;
   const pending=rows.length-count-copied;
-  ui.info.textContent=(result.days===null?'Quota-day estimate unavailable: '+result.block:result.days+' quota day'+(result.days===1?'':'s')+' minimum for estimated data operations')+' · '+count+'/'+rows.length+' cut over · '+(!trackerRows?'tracker unverified · ':'')+(verified?'actual readings current':'actual Firebase usage not verified');
+  ui.info.textContent=(result.days===null?'Quota-day estimate unavailable: '+result.block:result.days+' quota day'+(result.days===1?'':'s')+' minimum for estimated data operations')+' · '+count+'/'+rows.length+' operational ('+compactPercent(count/rows.length)+') · '+(!trackerRows?'tracker unverified · ':'')+(verified?'actual readings current':'actual Firebase usage not verified');
   ui.reveal.textContent=(showCompletedModules?'Hide':'Show')+' completed modules ('+(copied+count)+')';
   ui.reveal.disabled=!trackerRows||copied+count===0;
   ui.reveal.setAttribute('aria-pressed',String(showCompletedModules));
@@ -693,12 +700,12 @@ function updateBudgetTable(ui,trackerRows,reserved,actual,authorized){
   for(const r of rows){
     if(!showCompletedModules&&r.migrationStage!=='pending')continue;
     const tr=add(ui.body,'tr');const label=add(tr,'td');label.style.cssText='padding:8px 7px;border-bottom:1px solid #34343b;vertical-align:top;min-width:150px';
-    add(label,'strong','',r.label);const stageLine=add(label,'div');add(stageLine,'span','or-status '+(r.cutover?'verified':r.copy?'copied':r.stage==='On hold'||r.stage==='Action required'?'red':'yellow'),r.stage);
+    add(label,'strong','',r.label);const stageLine=add(label,'div');add(stageLine,'span','or-status '+(r.operational?'verified':r.copy?'copied':r.stage==='On hold'||r.stage==='Action required'?'red':'yellow'),r.stage);
     for(const m of BUDGET_METRICS)metricCell(tr,r,m);
     const status=add(tr,'td');status.style.cssText='padding:8px 7px;border-bottom:1px solid #34343b;vertical-align:top';
     const total=MODULE_METRICS.reduce((n,id)=>n+r[id],0);
     let txt='Verify actual',color='yellow';
-    if(r.cutover){txt='Cutover verified';color='verified';}
+    if(r.operational){txt=r.noCopyRequired?'Scope verified · catalog stays hosted':'Cutover verified';color='verified';}
     else if(total===0){txt='Scope check';color='unknown';}
     else if(!trackerRows||!headroom){txt='Verify tracker / quota';color='unknown';}
     else if(r.stage==='On hold'){txt='Hold';color='red';}
