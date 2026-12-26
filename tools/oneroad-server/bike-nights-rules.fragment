@@ -1,0 +1,30 @@
+// Candidate only; merge additively inside the existing Firestore ruleset.
+// Do not deploy placeholders. Preserve ordinary current preview rules.
+function orBikeService() {
+ return request.auth != null
+   && request.auth.uid == 'ONEROAD_BIKE_SCOPED_UID_PLACEHOLDER'
+   && request.auth.token.email == 'ONEROAD_BIKE_SCOPED_EMAIL_PLACEHOLDER';
+}
+function orBikeFlag(v) { return v == null || v is bool; }
+function orBikeData(id) {
+ let d = request.resource.data;
+ return id.matches('bn_[0-9a-f]{32}')
+   && d.keys().hasAll(['club','dateLocal','dateSerial','timeText','location','visited','planToAttend','schemaVersion'])
+   && d.keys().hasOnly(['club','dateLocal','dateSerial','timeText','location','visited','planToAttend','schemaVersion'])
+   && d.schemaVersion == 1
+   && d.club is string && d.club.size() > 0 && d.club.size() <= 1000
+   && d.location is string && d.location.size() > 0 && d.location.size() <= 1000
+   && d.timeText is string && d.timeText.size() <= 1000
+   && d.dateLocal is string && d.dateLocal.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+   && d.dateSerial is int
+   && orBikeFlag(d.visited) && orBikeFlag(d.planToAttend);
+}
+match /bikeNights/{id} {
+ allow get: if orBikeService() && id.matches('bn_[0-9a-f]{32}');
+ allow list: if orBikeService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 50;
+ // Create is candidate-only until real provider rules simulation and release.
+ allow create: if orBikeService() && orBikeData(id);
+ allow update: if orBikeService() && orBikeData(id)
+   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['club','dateLocal','dateSerial','timeText','location','visited','planToAttend']);
+}
+// No delete, nested collection, or other collection access.

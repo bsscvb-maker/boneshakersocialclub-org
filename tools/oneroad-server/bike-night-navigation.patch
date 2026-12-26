@@ -1,0 +1,71 @@
+--- a/docs/management/portal-navigation.js
++++ b/docs/management/portal-navigation.js
+@@ -677,6 +677,38 @@
+     Object.keys(bikeTabs).every(tab => canBike(user,tab,true));
+   const previousBikeLoader = loadBikeNightData;
+   const previousCellUpdate = updateSheetCell;
++  // Disabled until the live broker, source freeze, real role/rollback checks,
++  // stable document order and post-exception quota continuity are verified.
++  const bikeBrokerReady = false;
++  let bikeWiringToken=null,bikeWiringPromise=null;
++  function getBikeWiring() {
++    const token=accessToken;
++    if(!token) return Promise.reject(Error('Sign in to the BSSC portal.'));
++    if(bikeWiringToken!==token){bikeWiringPromise=null;bikeWiringToken=token;}
++    if(!bikeWiringPromise) bikeWiringPromise=import('./bike-night-cutover-client.mjs?v=20261225-staged').then(({createBikeNightCutoverClient})=>{
++      if(accessToken!==token) throw Error('Your sign-in changed. Try again.');
++      return createBikeNightCutoverClient({request});
++    });
++    return bikeWiringPromise;
++  }
++  async function loadBrokerBike() {
++    const finish=beginModuleRequest(bikeKey);
++    let failed=true;
++    try {
++      const data=await (await getBikeWiring()).load();
++      if(data.source==='sheets'){failed=false;return false;}
++      const ids={dashboard:'bikeDashboardStatus',scorecard:'bikeScorecardStatus',raw:'bikeRawStatus'};
++      const permissions={bikenights:'write'};
++      for(const [tab,rights] of Object.entries(data.rights))permissions['bikenights/'+tab]=rights.write?'write':rights.read?'read':'none';
++      applyBikeTabs({isAdmin:false,permissions});
++      const views=data.views;
++      for(const tab of Object.keys(bikeTabs))if(!data.rights[tab].read)document.getElementById(ids[tab]).textContent='Access restricted.';
++      if(views.dashboard){renderBikeNightDashboard(views.dashboard.values,views.scorecard?.values||[],views.raw?.values||[]);document.getElementById(ids.dashboard).textContent='Bike Nights dashboard loaded.';}
++      if(views.scorecard)renderDataTable('bikeScorecardTable',ids.scorecard,views.scorecard.values,9,8);
++      if(views.raw)renderDataTable('bikeRawTable',ids.raw,views.raw.values,0,8,data.rights.raw.write?{sheetName:bikeTabs.raw,spreadsheetId:BIKE_NIGHTS_SPREADSHEET_ID}:null);
++      failed=false;return true;
++    } finally {finish(failed);}
++  }
+   function applyBikeTabs(user) {
+     const buttons = [...document.querySelectorAll('[data-bike-tab]')];
+     for (const button of buttons) button.hidden = !canBike(user,button.dataset.bikeTab);
+@@ -688,6 +720,7 @@
+     }
+   }
+   loadBikeNightData = async function() {
++    if(bikeBrokerReady && await loadBrokerBike())return;
+     const user = await identity();
+     if (user.isAdmin || presidentOwnsBikeAccess(user) || !Object.hasOwn(user.permissions,bikeKey)) return previousBikeLoader();
+     applyBikeTabs(user);
+@@ -713,6 +746,12 @@
+   };
+   updateSheetCell = async function(spreadsheetId,sheetName,rowNumber,columnIndex,value) {
+     if (spreadsheetId !== BIKE_NIGHTS_SPREADSHEET_ID) return previousCellUpdate(...arguments);
++    if(bikeBrokerReady){
++      if(sheetName!==bikeTabs.raw)throw Error('Bike Nights summary data is read only.');
++      const result=await (await getBikeWiring()).save({rowNumber,column:columnIndex+1,value});
++      if(result.source==='firestore')return;
++      if(result.source!=='sheets')throw Error('Bike Nights source unavailable.');
++    }
+     const user = await identity();
+     if (user.isAdmin || presidentOwnsBikeAccess(user) || !Object.hasOwn(user.permissions,bikeKey)) return previousCellUpdate(...arguments);
+     if (sheetName !== bikeTabs.raw || !canBike(user,'raw',true)) throw Error('Bike Nights write access is restricted.');
+@@ -839,7 +878,7 @@
+       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
+         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
+       const scopedRequest = permissionService &&
+-        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)));
++        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave'].includes(action)));
+       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
+         return Promise.reject(Error('This portal section is read only for your account.'));
+       }

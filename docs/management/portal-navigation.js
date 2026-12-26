@@ -631,11 +631,129 @@
     return request('portalSecretaryWrite',{sheet,row,values:JSON.parse(options.body).values[0],
       expected:row ? secretaryReadCache.get(sheet+'/'+row) : undefined});
   };
+  // Production broker determines authority; never fall back after Firestore activation.
+  const eventsBrokerReady = true;
+  const baseEventsRead = getSheetValues, baseEventsBatch = getSheetRanges, baseEventsWrite = writePortalSheetRequest;
+  const eventTabNames = ['Club Events','Volunteer Assignments','Event Checklist'];
+  const eventRange = range => typeof range === 'string' && eventTabNames.some(tab => range.startsWith("'"+tab+"'!") || range.startsWith(tab+'!'));
+  const eventWrite = url => {
+    try {
+      const u=new URL(url);
+      return u.origin==='https://sheets.googleapis.com' && u.pathname.startsWith('/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID+'/values/') && eventRange(decodeURIComponent(u.pathname.split('/values/')[1]));
+    } catch { return false; }
+  };
+  let eventsWiringToken=null,eventsWiringPromise=null;
+  function getEventsWiring() {
+    const token=accessToken;
+    if(!token) return Promise.reject(Error('Sign in to the BSSC portal.'));
+    if(eventsWiringToken!==token){eventsWiringPromise=null;eventsWiringToken=token;}
+    if(!eventsWiringPromise) eventsWiringPromise=import('./events-cutover-wiring.mjs?v=20261226-spark').then(({createEventsCutoverWiring})=>{
+      if(accessToken!==token) throw Error('Your sign-in changed. Try again.');
+      return createEventsCutoverWiring({
+        book:MEMBERSHIP_SPREADSHEET_ID,request,legacyRead:baseEventsRead,
+        legacyBatch:baseEventsBatch,legacyWrite:baseEventsWrite,
+        audit:(action,location,itemCount)=>{portalSearchCache=null;portalSearchCacheAt=0;recordPortalAudit(action,location,itemCount);}
+      });
+    });
+    return eventsWiringPromise;
+  }
+  getSheetValues = async function(range,spreadsheetId,...options) {
+    if(!eventsBrokerReady || spreadsheetId!==MEMBERSHIP_SPREADSHEET_ID || !eventRange(range)) return baseEventsRead(range,spreadsheetId,...options);
+    return (await getEventsWiring()).read(range,spreadsheetId,...options);
+  };
+  getSheetRanges = async function(ranges,spreadsheetId) {
+    if(!eventsBrokerReady || spreadsheetId!==MEMBERSHIP_SPREADSHEET_ID || !ranges.some(eventRange)) return baseEventsBatch(ranges,spreadsheetId);
+    return (await getEventsWiring()).batch(ranges,spreadsheetId);
+  };
+  writePortalSheetRequest = async function(url,options,...details) {
+    if(!eventsBrokerReady || !eventWrite(url)) return baseEventsWrite(url,options,...details);
+    return (await getEventsWiring()).write(url,options,...details);
+  };
   const presidentEmail = 'president@boneshakerssocialclub.com';
   const presidentOwnsBikeAccess = user => user.email === presidentEmail &&
     Object.keys(bikeTabs).every(tab => canBike(user,tab,true));
   const previousBikeLoader = loadBikeNightData;
   const previousCellUpdate = updateSheetCell;
+  // Production broker determines authority; no client flag can switch the source.
+  const bikeBrokerReady = true;
+  let bikeWiringToken=null,bikeWiringPromise=null,bikeSelectedYear=null,bikeLifecycleHost=null,bikeLifecycleBusy=false;
+  function getBikeWiring() {
+    const token=accessToken;
+    if(!token) return Promise.reject(Error('Sign in to the BSSC portal.'));
+    if(bikeWiringToken!==token){bikeWiringPromise=null;bikeWiringToken=token;bikeSelectedYear=null;bikeLifecycleHost?.remove();bikeLifecycleHost=null;}
+    if(!bikeWiringPromise) bikeWiringPromise=import('./bike-night-cutover-client.mjs?v=20261226-spark').then(({createBikeNightCutoverClient})=>{
+      if(accessToken!==token) throw Error('Your sign-in changed. Try again.');
+      return createBikeNightCutoverClient({request});
+    });
+    return bikeWiringPromise;
+  }
+  function bikeLifecycleControls(data){
+    bikeLifecycleHost?.remove();
+    const firstTab=document.querySelector('[data-bike-tab]');
+    const anchor=firstTab?.parentElement;
+    if(!anchor||!Object.values(data.rights).some(r=>r.read))return;
+    const host=document.createElement('div');bikeLifecycleHost=host;
+    host.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:.5rem 0 1rem';
+    const label=document.createElement('label');label.textContent='Bike Nights year ';
+    const yearPicker=document.createElement('select');yearPicker.setAttribute('aria-label','Bike Nights year');
+    for(const y of data.availableYears){const opt=document.createElement('option');opt.value=y;opt.textContent=y;opt.selected=y===data.year;yearPicker.append(opt);}
+    label.append(yearPicker);host.append(label);
+    const message=document.createElement('span');message.setAttribute('role','status');host.append(message);
+    yearPicker.onchange=async()=>{
+      if(bikeLifecycleBusy){yearPicker.value=data.year;return;}
+      bikeLifecycleBusy=true;yearPicker.disabled=true;
+      try{if(!await loadBrokerBike(yearPicker.value))throw Error('Bike Nights source changed. Refresh the module.');}
+      catch(e){yearPicker.value=data.year;message.textContent=e.message;}
+      finally{bikeLifecycleBusy=false;yearPicker.disabled=false;}
+    };
+    if(data.rights.raw.read&&data.rights.raw.write){
+      const details=document.createElement('details'),toggle=document.createElement('summary');
+      toggle.textContent='Add bike night';details.append(toggle);
+      const form=document.createElement('form');form.style.cssText='display:flex;flex-wrap:wrap;gap:.5rem;align-items:end;padding:.5rem 0';
+      function input(labelText,type,required,maxLength){
+        const outer=document.createElement('label'),field=document.createElement('input');
+        outer.style.cssText='display:flex;flex-direction:column;gap:.25rem';outer.textContent=labelText;field.type=type;field.required=required;
+        if(maxLength)field.maxLength=maxLength;outer.append(field);form.append(outer);return field;
+      }
+      const club=input('Club','text',true,1000),date=input('Date','date',true);
+      date.min=data.year+'-01-01';date.max=data.year+'-12-31';
+      const time=input('Time','text',false,1000),location=input('Location','text',true,1000);
+      const button=document.createElement('button');button.type='submit';button.textContent='Save bike night';form.append(button);
+      form.onsubmit=async e=>{
+        e.preventDefault();if(bikeLifecycleBusy||!form.reportValidity())return;
+        bikeLifecycleBusy=true;button.disabled=true;yearPicker.disabled=true;message.textContent='Saving…';
+        try{
+          await (await getBikeWiring()).create({club:club.value.trim(),dateLocal:date.value,timeText:time.value.trim(),location:location.value.trim()});
+          // A verified create must never be automatically repeated even if
+          // the subsequent list refresh fails.
+          button.disabled=true;message.textContent='Record saved. Refreshing…';
+          if(!await loadBrokerBike(data.year))throw Error('Record saved; refresh the module.');
+        }catch(e){message.textContent=(e.message||'Save outcome uncertain')+' Refresh before trying again.';button.disabled=true;}
+        finally{bikeLifecycleBusy=false;yearPicker.disabled=false;}
+      };
+      details.append(form);host.append(details);
+    }
+    anchor.insertAdjacentElement('afterend',host);
+  }
+  async function loadBrokerBike(year=bikeSelectedYear) {
+    const finish=beginModuleRequest(bikeKey);
+    let failed=true;
+    try {
+      const data=await (await getBikeWiring()).load(year);
+      if(data.source==='sheets'){bikeSelectedYear=null;bikeLifecycleHost?.remove();bikeLifecycleHost=null;failed=false;return false;}
+      bikeSelectedYear=data.year;
+      const ids={dashboard:'bikeDashboardStatus',scorecard:'bikeScorecardStatus',raw:'bikeRawStatus'};
+      const permissions={bikenights:'write'};
+      for(const [tab,rights] of Object.entries(data.rights))permissions['bikenights/'+tab]=rights.write?'write':rights.read?'read':'none';
+      applyBikeTabs({isAdmin:false,permissions});
+      const views=data.views;
+      for(const tab of Object.keys(bikeTabs))if(!data.rights[tab].read)document.getElementById(ids[tab]).textContent='Access restricted.';
+      if(views.dashboard){renderBikeNightDashboard(views.dashboard.values,views.scorecard?.values||[],views.raw?.values||[]);document.getElementById(ids.dashboard).textContent='Bike Nights dashboard loaded.';}
+      if(views.scorecard)renderDataTable('bikeScorecardTable',ids.scorecard,views.scorecard.values,9,8);
+      if(views.raw)renderDataTable('bikeRawTable',ids.raw,views.raw.values,0,8,data.rights.raw.write?{sheetName:bikeTabs.raw,spreadsheetId:BIKE_NIGHTS_SPREADSHEET_ID}:null);
+      bikeLifecycleControls(data);failed=false;return true;
+    } finally {finish(failed);}
+  }
   function applyBikeTabs(user) {
     const buttons = [...document.querySelectorAll('[data-bike-tab]')];
     for (const button of buttons) button.hidden = !canBike(user,button.dataset.bikeTab);
@@ -647,6 +765,7 @@
     }
   }
   loadBikeNightData = async function() {
+    if(bikeBrokerReady && await loadBrokerBike())return;
     const user = await identity();
     if (user.isAdmin || presidentOwnsBikeAccess(user) || !Object.hasOwn(user.permissions,bikeKey)) return previousBikeLoader();
     applyBikeTabs(user);
@@ -672,6 +791,12 @@
   };
   updateSheetCell = async function(spreadsheetId,sheetName,rowNumber,columnIndex,value) {
     if (spreadsheetId !== BIKE_NIGHTS_SPREADSHEET_ID) return previousCellUpdate(...arguments);
+    if(bikeBrokerReady){
+      if(sheetName!==bikeTabs.raw)throw Error('Bike Nights summary data is read only.');
+      const result=await (await getBikeWiring()).save({rowNumber,column:columnIndex+1,value});
+      if(result.source==='firestore')return;
+      if(result.source!=='sheets')throw Error('Bike Nights source unavailable.');
+    }
     const user = await identity();
     if (user.isAdmin || presidentOwnsBikeAccess(user) || !Object.hasOwn(user.permissions,bikeKey)) return previousCellUpdate(...arguments);
     if (sheetName !== bikeTabs.raw || !canBike(user,'raw',true)) throw Error('Bike Nights write access is restricted.');
@@ -798,7 +923,7 @@
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
       const scopedRequest = permissionService &&
-        ['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action);
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }

@@ -1,0 +1,64 @@
+// DRAFT FRAGMENT, NOT A COMPLETE RULESET. Merge only inside existing
+// match /databases/{database}/documents. Preserve every other current rule.
+// Replace both placeholders with a dedicated non-admin service identity,
+// held only in the private broker; never a normal member/admin login.
+function orEventsService() {
+  return request.auth != null
+    && request.auth.uid == 'ONEROAD_EVENTS_SCOPED_UID_PLACEHOLDER'
+    && request.auth.token.email == 'ONEROAD_EVENTS_SCOPED_EMAIL_PLACEHOLDER';
+}
+function orEventsString(v, max) { return v is string && v.size() <= max; }
+function orEventsId(v) { return v is string && v.matches('[-A-Za-z0-9_]{1,120}'); }
+function orEventsDate(v) { return v is string && v.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
+// Allow historical date-only values for an exact, operator-reviewed restore.
+// The server assigns a validated ISO string on every normal save.
+function orEventsUpdated(v) { return orEventsDate(v) || (v is string && v.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z')); }
+function orEventsShift(v) { return v is string && (v == '' || v.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}')); }
+function orEventsParent(v) { return orEventsId(v) && exists(/databases/$(database)/documents/clubEvents/$(v)); }
+function orEventsEventData(id) {
+  let d = request.resource.data;
+  return d.keys().hasAll(['eventId','event','date','location','lead','status','notes','updatedAt','schemaVersion'])
+    && d.keys().hasOnly(['eventId','event','date','location','lead','status','notes','updatedAt','schemaVersion'])
+    && d.schemaVersion == 1 && d.eventId == id && orEventsId(id)
+    && orEventsString(d.event, 1000) && d.event.size() > 0 && orEventsDate(d.date)
+    && orEventsString(d.location, 1000) && orEventsString(d.lead, 1000)
+    && d.status in ['', 'Planning', 'Scheduled', 'Completed', 'Cancelled']
+    && orEventsString(d.notes, 4000) && orEventsUpdated(d.updatedAt);
+}
+function orEventsAssignmentData(id) {
+  let d = request.resource.data;
+  return d.keys().hasAll(['assignmentId','eventId','member','role','shiftStart','shiftEnd','status','hours','notes','updatedAt','schemaVersion'])
+    && d.keys().hasOnly(['assignmentId','eventId','member','role','shiftStart','shiftEnd','status','hours','notes','updatedAt','schemaVersion'])
+    && d.schemaVersion == 1 && d.assignmentId == id && orEventsId(id) && orEventsParent(d.eventId)
+    && orEventsString(d.member, 1000) && d.member.size() > 0 && orEventsString(d.role, 1000)
+    && orEventsShift(d.shiftStart) && orEventsShift(d.shiftEnd)
+    && d.status in ['', 'Open', 'Assigned', 'Confirmed', 'Completed', 'Cancelled']
+    && d.hours is string && d.hours.size() <= 20 && (d.hours == '' || d.hours.matches('[0-9]+([.][0-9]+)?'))
+    && orEventsString(d.notes, 4000) && orEventsUpdated(d.updatedAt);
+}
+function orEventsChecklistData(id) {
+  let d = request.resource.data;
+  return d.keys().hasAll(['checklistId','eventId','task','owner','dueDate','status','notes','updatedAt','schemaVersion'])
+    && d.keys().hasOnly(['checklistId','eventId','task','owner','dueDate','status','notes','updatedAt','schemaVersion'])
+    && d.schemaVersion == 1 && d.checklistId == id && orEventsId(id) && orEventsParent(d.eventId)
+    && orEventsString(d.task, 1000) && d.task.size() > 0 && orEventsString(d.owner, 1000)
+    && (d.dueDate == '' || orEventsDate(d.dueDate))
+    && d.status in ['', 'Open', 'In progress', 'Completed', 'Cancelled']
+    && orEventsString(d.notes, 4000) && orEventsUpdated(d.updatedAt);
+}
+match /clubEvents/{id} {
+  allow get: if orEventsService();
+  allow list: if orEventsService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 100;
+  allow create, update: if orEventsService() && orEventsEventData(id);
+}
+match /clubVolunteerAssignments/{id} {
+  allow get: if orEventsService();
+  allow list: if orEventsService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 100;
+  allow create, update: if orEventsService() && orEventsAssignmentData(id);
+}
+match /clubEventChecklist/{id} {
+  allow get: if orEventsService();
+  allow list: if orEventsService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 100;
+  allow create, update: if orEventsService() && orEventsChecklistData(id);
+}
+// No deletes, no access to any other collection or nested subcollection.
