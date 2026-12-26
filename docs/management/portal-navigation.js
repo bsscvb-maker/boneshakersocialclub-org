@@ -968,7 +968,7 @@
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
       const scopedRequest = permissionService &&
-        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action));
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }
@@ -1547,7 +1547,7 @@
     if(wiringToken!==token){wiringToken=token;wiringPromise=null;sourceByTab.clear();}
     if(!wiringPromise)wiringPromise=import('./bft-operations-cutover.mjs?v=20261226-native-v1').then(({createBftOperationsCutover})=>{
       if(token!==accessToken)throw Error('Your sign-in changed.');
-      return createBftOperationsCutover({book:BFT_SPREADSHEET_ID,request,getSession:()=>accessToken,legacyRead:oldRead,legacyBatch:oldBatch,legacyWrite:oldWrite,onSource:(tab,source)=>sourceByTab.set(tab,source),onAudit:(action,location,count)=>{portalSearchCache=null;portalSearchCacheAt=0;recordPortalAudit(action,location,count);}});
+      return createBftOperationsCutover({book:BFT_SPREADSHEET_ID,request,getSession:()=>accessToken,legacyRead:oldRead,legacyBatch:oldBatch,legacyWrite:oldWrite,onSource:(tab,source)=>{sourceByTab.set(tab,source);if(window.BSSCOperationalSources)window.BSSCOperationalSources.bft=source;renderModuleLoading();},onAudit:(action,location,count)=>{portalSearchCache=null;portalSearchCacheAt=0;recordPortalAudit(action,location,count);}});
     }).catch(e=>{wiringPromise=null;throw e;});
     return wiringPromise;
   }
@@ -1561,9 +1561,54 @@
     sourceByTab.clear();try{return await oldLoad(...args);}finally{
       const labels={DashBoard:'bftDashboardStatus','Ticket Control Ledger':'bftTicketsStatus','Tracking Tab':'bftDonationsStatus','Finance Sync':'bftFinanceStatus','Purchase Budget':'bftBudgetStatus'};
       for(const [tab,id] of Object.entries(labels)){const el=document.getElementById(id),source=sourceByTab.get(tab);if(!el)continue;
-        if(source==='firestore'){const prior=el.textContent||'';el.textContent=prior.replace(/(?:\s*[·|]\s*)?Source:\s*(?:Firebase|Google Sheets)/gi,'').trim()+' · Source: Firebase'+(tab==='Finance Sync'?' (authoritative Finance feed)':'');}
+        if(source==='firestore'){const prior=(el.textContent||'').replace(/loaded from Google Sheets/gi,'loaded from Firebase');el.textContent=prior.replace(/(?:\s*[·|]\s*)?Source:\s*(?:Firebase|Google Sheets)/gi,'').trim()+' · Source: Firebase'+(tab==='Finance Sync'?' (authoritative Finance feed)':'');}
         else if(!source&&/could not be loaded from Google Sheets|Loading from Google Sheets/i.test(el.textContent||''))el.textContent=tab+' source could not be verified. Refresh to retry.';
       }
     }
+  };
+})();
+
+
+/* OneRoad Club Records operational source routing. Broker authority is final. */
+(() => {
+  const tabs=['Club Records','Club Decisions','Club Actions'];
+  const match=range=>typeof range==='string'&&tabs.some(tab=>range.startsWith("'"+tab+"'!")||range.startsWith(tab+'!'));
+  const endpoint='https://script.google.com/macros/s/AKfycbzzZqAZYGunM9wUhd3TMh4tYNILksey7pGzcM2whlqnmQTyDwqn_HmDpNZvgEvzqgKU/exec';
+  const oldRead=getSheetValues,oldBatch=getSheetRanges,oldWrite=writePortalSheetRequest,oldHealth=window.BSSCOperationalSourceHealth;
+  let session=null,pending=null;
+  function recordSource(key,source){if(window.BSSCOperationalSources)window.BSSCOperationalSources[key]=source;renderModuleLoading();}
+  async function request(action,data,token){
+    if(!['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave','portalBftOpsStatus'].includes(action)||!token||accessToken!==token)throw Error('Sign in to the BSSC portal.');
+    let response;try{response=await window.fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...data,action,token}),signal:AbortSignal.timeout(45000)});}catch{throw Error('The data connection is unavailable. Refresh to retry.');}
+    if(accessToken!==token||!response.ok)throw Error('The data connection could not be verified.');
+    const result=await response.json().catch(()=>null);
+    if(!result?.ok){const code=String(result?.error||'');throw Error(/denied|permission/i.test(code)?'This module is restricted.':/revision|changed|stale|concurrent|row/i.test(code)?'Data changed. Reload before saving.':'The source is on hold. Refresh to retry.');}
+    return result;
+  }
+  function wiring(){
+    const token=accessToken;if(!token)return Promise.reject(Error('Sign in to the BSSC portal.'));
+    if(session!==token){session=token;pending=null;}
+    if(!pending)pending=import('./club-records-cutover.mjs?v=20261226-native-v1').then(({createClubRecordsCutover})=>{
+      if(token!==accessToken)throw Error('Your sign-in changed.');
+      return createClubRecordsCutover({book:MEMBERSHIP_SPREADSHEET_ID,request,getSession:()=>accessToken,legacyRead:oldRead,legacyBatch:oldBatch,legacyWrite:oldWrite,onSource:source=>recordSource('records',source),onAudit:(action,location,count)=>{portalSearchCache=null;portalSearchCacheAt=0;recordPortalAudit(action,location,count);}});
+    }).catch(e=>{pending=null;throw e;});
+    return pending;
+  }
+  getSheetValues=async function(range,id,...options){if(id!==MEMBERSHIP_SPREADSHEET_ID||!match(range))return oldRead(range,id,...options);return(await wiring()).read(range,id,...options);};
+  getSheetRanges=async function(ranges,id){if(id!==MEMBERSHIP_SPREADSHEET_ID||!ranges.some(match))return oldBatch(ranges,id);return(await wiring()).batch(ranges,id);};
+  writePortalSheetRequest=async function(url,options,...details){
+    let u;try{u=new URL(url);}catch{return oldWrite(url,options,...details);}
+    const base='/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID+'/values/';
+    if(u.origin!=='https://sheets.googleapis.com'||!u.pathname.startsWith(base)||!match(decodeURIComponent(u.pathname.slice(base.length))))return oldWrite(url,options,...details);
+    return(await wiring()).write(url,options,...details);
+  };
+  window.BSSCOperationalSourceHealth=async function(key){
+    if(!['bft','records'].includes(key))return oldHealth(key);
+    try{
+      const status=await request(key==='bft'?'portalBftOpsStatus':'portalClubRecordsStatus',{},accessToken);
+      const readable=key==='bft'?Object.values(status.rights||{}).some(r=>r.read===true):status.rights?.read===true;
+      if(!['firestore','sheets'].includes(status.source)||!readable)throw Error('Operational source is not available.');
+      recordSource(key,status.source);return status.source;
+    }catch(e){recordSource(key,'unavailable');throw e;}
   };
 })();
