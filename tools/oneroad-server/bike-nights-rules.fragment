@@ -22,7 +22,9 @@ function orBikeData(id) {
 match /bikeNights/{id} {
  allow get: if orBikeService() && id.matches('bn_[0-9a-f]{32}');
  allow list: if orBikeService() && request.query.limit is int && request.query.limit > 0 && request.query.limit <= 50;
+ // Create is candidate-only until real provider rules simulation and release.
+ allow create: if orBikeService() && orBikeData(id);
  allow update: if orBikeService() && orBikeData(id)
    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['club','dateLocal','dateSerial','timeText','location','visited','planToAttend']);
 }
-// No create, delete, nested collection, or other collection access.
+// No delete, nested collection, or other collection access.

@@ -33,7 +33,7 @@ function dateForWorkbook(now,timeZone='America/Los_Angeles'){
  return ['year','month','day'].map(k=>p.find(v=>v.type===k).value).join('-');
 }
 function deriveBikeNightViews(records,{today,formatted=false}={}){
- if(!Array.isArray(records)||records.length>200||!dateOk(today))fail('Bike Nights view inputs invalid');
+ if(!Array.isArray(records)||records.length>219||!dateOk(today))fail('Bike Nights view inputs invalid');
  const rows=records.map(validate),current=toSerial(today),month=today.slice(0,7);
  const inMonth=r=>r.dateLocal.slice(0,7)===month;
  const currentMonth=rows.filter(inMonth),upcoming=currentMonth.filter(r=>r.dateSerial>=current);
@@ -88,6 +88,9 @@ function deriveBikeNightViews(records,{today,formatted=false}={}){
 const ROOT='projects/bssc-members-portal/databases/(default)/documents/bikeNights/';
 const KEYS=['club','dateLocal','dateSerial','timeText','location','visited','planToAttend','schemaVersion'];
 const MILLIS=86400000, EPOCH=25569;
+// Existing spreadsheet editor supports 219 data rows per annual sheet. The
+// global stable registry retains up to ten annual sheets without deleting history.
+const BIKE_YEAR_CAP=219, BIKE_REGISTRY_CAP=2190;
 const fail=m=>{throw Error(m)};
 const idOk=id=>typeof id==='string'&&/^bn_[0-9a-f]{32}$/.test(id);
 const revOk=r=>typeof r==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(r)&&Number.isFinite(Date.parse(r));
@@ -111,7 +114,7 @@ function buildBikeSourceOrder(source,target){
  if(byFingerprint.size)fail('Source and target differ');return order;
 }
 function orderBikeDocuments(target,order){
- if(!Array.isArray(target)||!Array.isArray(order)||order.length!==target.length||order.length!==149||new Set(order).size!==order.length||order.some(id=>!idOk(id)))fail('Invalid or incomplete private stable order');
+ if(!Array.isArray(target)||!Array.isArray(order)||order.length!==target.length||order.length>BIKE_REGISTRY_CAP||new Set(order).size!==order.length||order.some(id=>!idOk(id)))fail('Invalid or incomplete private stable order');
  const docs=target.map(docInput),byId=new Map(docs.map(d=>[d.id,d]));if(byId.size!==docs.length)fail('Duplicate stable ID');
  return order.map(id=>{if(!byId.has(id))fail('Unknown or missing Firestore document');return byId.get(id);});
 }
@@ -162,6 +165,37 @@ function verifyBikeRawEdit(plan,receipt,saved){
  if(!Array.isArray(receipt?.writeResults)||receipt.writeResults.length!==1||receipt.writeResults[0].updateTime!==d.revision||d.id!==plan.previous.id||d.revision===plan.previous.revision||!equal(d.record,plan.after))fail('HOLD: write outcome requires reconciliation');
  return d;
 }
+
+function bikeYearSelection({documents,order,today,year=null}){
+ if(!dayOk(today))fail('Invalid Bike Nights clock');
+ const ordered=orderBikeDocuments(documents,order),current=today.slice(0,4);
+ const available=new Set([current,...ordered.map(d=>d.record.dateLocal.slice(0,4))]);
+ const selected=year??current;
+ if(typeof selected!=='string'||!/^20[0-9]{2}$/.test(selected)||!available.has(selected)&&selected!==String(Number(current)+1))fail('Unknown Bike Nights year');
+ available.add(String(Number(current)+1));
+ const docs=ordered.filter(d=>d.record.dateLocal.startsWith(selected+'-'));
+ if(docs.length>BIKE_YEAR_CAP)fail('Annual Bike Nights list exceeds portal capacity');
+ // Historical scorecards use year-end; next-year planning uses Jan 1.
+ const asOf=selected===current?today:selected<current?selected+'-12-31':selected+'-01-01';
+ return {year:selected,availableYears:[...available].sort().reverse(),asOf,documents:docs};
+}
+function planBikeCreate({requestId,record,rights,documents,order,today,year=null}){
+ if(!rights?.raw?.read||!rights.raw.write)fail('Bike Nights create restricted');
+ if(typeof requestId!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(requestId))fail('Invalid Bike Nights create request');
+ const id='bn_'+requestId.replace(/-/g,'').toLowerCase();
+ const selection=bikeYearSelection({documents,order,today,year});
+ if(order.length>=BIKE_REGISTRY_CAP||selection.documents.length>=BIKE_YEAR_CAP)fail('Bike Nights capacity reached');
+ const after=validate(record);
+ if(after.dateLocal.slice(0,4)!==selection.year||order.includes(id)||selection.documents.some(d=>equal(d.record,after)))fail('Duplicate or wrong-year Bike Nights record');
+ const fields=Object.fromEntries(KEYS.map(k=>[k,typed(after[k])]));
+ return {id,previous:null,after,write:{update:{name:ROOT+id,fields},currentDocument:{exists:false}},reservation:{reads:2,writes:1,deletes:0,storage:65536,egress:1048576},nextOrder:[...order,id]};
+}
+function verifyBikeCreate(plan,receipt,saved){
+ const d=docInput(saved);
+ if(!Array.isArray(receipt?.writeResults)||receipt.writeResults.length!==1||receipt.writeResults[0].updateTime!==d.revision||d.id!==plan.id||!equal(d.record,plan.after))fail('HOLD: create outcome requires reconciliation');
+ return d;
+}
+
 // Existing scope-specific response: summary-only users cannot recover full
 // raw records or hidden metadata from a service response.
 function renderBikeTab({documents,order,tab,rights,today,formatted=true}){
@@ -169,7 +203,7 @@ function renderBikeTab({documents,order,tab,rights,today,formatted=true}){
  const docs=orderBikeDocuments(documents,order),views=deriveBikeNightViews(docs.map(d=>d.record),{today,formatted});
  return tab==='raw'?{tab,values:views.raw,records:docs.map(d=>({id:d.id,revision:d.revision}))}:{tab,values:views[tab]};
 }
- return {buildBikeSourceOrder,orderBikeDocuments,bikeRights,planBikeRawEdit,verifyBikeRawEdit,renderBikeTab,validateBikeRecord:validate,validateBikeDoc:docInput};
+ return {buildBikeSourceOrder,orderBikeDocuments,bikeRights,planBikeRawEdit,verifyBikeRawEdit,renderBikeTab,bikeYearSelection,planBikeCreate,verifyBikeCreate,BIKE_YEAR_CAP,BIKE_REGISTRY_CAP,validateBikeRecord:validate,validateBikeDoc:docInput};
  })(view);
  return Object.freeze({...view,...contract});
 })();

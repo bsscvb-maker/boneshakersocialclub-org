@@ -60,8 +60,8 @@ function orBikeBindings_(brokerIdentity){
  }
  function sourceOrder(){
   const tab=ss().getSheetByName('Bike Nights Source Order');
-  orBikeRequire_(tab&&tab.getLastRow()===OR_BIKE_BASELINE+1,'HOLD: verified Bike Nights order unavailable.');
-  const rows=oneRoadRead_(ss(),'Bike Nights Source Order',OR_BIKE_BASELINE+1,OR_BIKE_ORDER_HEADER);
+  orBikeRequire_(tab&&tab.getLastRow()>=OR_BIKE_BASELINE+1&&tab.getLastRow()<=OR_BIKE_CORE.BIKE_REGISTRY_CAP+1,'HOLD: verified Bike Nights order unavailable.');
+  const rows=oneRoadRead_(ss(),'Bike Nights Source Order',tab.getLastRow(),OR_BIKE_ORDER_HEADER);
   const ids=rows.slice(1).map((r,i)=>{orBikeRequire_(r[0]===i+1&&orBikeId_(r[1]),'HOLD: invalid source order.');return r[1]});
   orBikeRequire_(new Set(ids).size===ids.length,'HOLD: duplicate source order.');return ids;
  }
@@ -74,8 +74,8 @@ function orBikeBindings_(brokerIdentity){
    orBikeRequire_(orBikeUuid_(id)&&orBikeRevision_(at)&&orBikeId_(doc)&&typeof actor==='string'&&actor,'HOLD: corrupt Bike Nights checkpoint.');
    if(stage==='prepared'){
     orBikeRequire_(!prior&&rev===''&&typeof previous==='string'&&typeof after==='string','HOLD: invalid prepared checkpoint.');
-    let p,a;try{p=OR_BIKE_CORE.validateBikeDoc(JSON.parse(previous));a=OR_BIKE_CORE.validateBikeRecord(JSON.parse(after))}catch(e){throw Error('HOLD: invalid Bike Nights checkpoint data.');}
-    orBikeRequire_(p.id===doc&&a.schemaVersion===1,'HOLD: checkpoint identity mismatch.');
+    let p,a;try{const rawPrevious=JSON.parse(previous);p=rawPrevious===null?null:OR_BIKE_CORE.validateBikeDoc(rawPrevious);a=OR_BIKE_CORE.validateBikeRecord(JSON.parse(after))}catch(e){throw Error('HOLD: invalid Bike Nights checkpoint data.');}
+    orBikeRequire_((p?p.id===doc:doc==='bn_'+id.replace(/-/g,'').toLowerCase())&&a.schemaVersion===1,'HOLD: checkpoint identity mismatch.');
     byId.set(id,{stage,doc,actor});
    }else if(stage==='verified'){
     orBikeRequire_(prior&&prior.stage==='prepared'&&prior.doc===doc&&prior.actor===actor&&previous===''&&after===''&&orBikeRevision_(rev),'HOLD: invalid checkpoint completion.');
@@ -90,7 +90,14 @@ function orBikeBindings_(brokerIdentity){
   const verified=cpRows();orBikeRequire_(verified.last===last+1&&JSON.stringify(tab.getRange(last+1,1,1,row.length).getValues()[0])===JSON.stringify(row),'HOLD: checkpoint readback failed.');
  }
  return {
-  identity:brokerIdentity,state,sourceOrder,today:()=>Utilities.formatDate(new Date(),'America/Los_Angeles','yyyy-MM-dd'),
+  identity:brokerIdentity,state,sourceOrder,
+  appendSourceOrder:(expected,id)=>{
+   const actual=sourceOrder(),tab=ss().getSheetByName('Bike Nights Source Order');
+   orBikeRequire_(JSON.stringify(actual)===JSON.stringify(expected)&&!actual.includes(id)&&actual.length<OR_BIKE_CORE.BIKE_REGISTRY_CAP&&orBikeId_(id),'HOLD: source order changed before append.');
+   if(typeof tab.getMaxRows==='function'&&tab.getMaxRows()<actual.length+2)tab.insertRowsAfter(tab.getMaxRows(),actual.length+2-tab.getMaxRows());
+   tab.getRange(actual.length+2,1,1,2).setValues([[actual.length+1,id]]);SpreadsheetApp.flush();
+   orBikeRequire_(JSON.stringify(sourceOrder())===JSON.stringify([...actual,id]),'HOLD: source order append readback differed.');
+  },today:()=>Utilities.formatDate(new Date(),'America/Los_Angeles','yyyy-MM-dd'),
   bookAccess:email=>{const f=book(),level=String(f.getAccess(email));if(f.getOwner()?.getEmail()===email||level==='OWNER')return 'owner';if(level==='EDIT')return 'write';if(level==='VIEW'||level==='COMMENT')return 'read';return 'none'},
   exclusive:fn=>{const lock=LockService.getScriptLock();orBikeRequire_(lock.tryLock(1000),'HOLD: Bike Nights service busy.');try{return fn()}finally{lock.releaseLock()}},
   assertNoPending:()=>orBikeRequire_([...cpRows().byId.values()].every(v=>v.stage==='verified'),'HOLD: unresolved Bike Nights checkpoint.'),

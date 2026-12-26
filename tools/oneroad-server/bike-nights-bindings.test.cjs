@@ -40,8 +40,9 @@ function fixture(opt={}){
   }
   if(url.endsWith(':commit')){
    const w=JSON.parse(o.payload).writes[0],id=w.update.name.slice(ROOT.length),old=db.get(id);
-   assert.equal(rows['Bike Nights Checkpoints'].at(-1)[1],'prepared');assert.equal(w.currentDocument.updateTime,old.updateTime);
-   const record={name:old.name,updateTime:newRev,fields:{...old.fields,...w.update.fields}};db.set(id,record);log.push(['commit',w.updateMask.fieldPaths]);
+   assert.equal(rows['Bike Nights Checkpoints'].at(-1)[1],'prepared');if(w.currentDocument.exists===false){assert.equal(old,undefined);assert.equal(w.updateMask,undefined);}
+   else assert.equal(w.currentDocument.updateTime,old.updateTime);
+   const record={name:w.update.name,updateTime:newRev,fields:{...(old?.fields||{}),...w.update.fields}};db.set(id,record);log.push(['commit',w.updateMask?.fieldPaths??'create']);
    if(opt.expireAfter)clock=end;
    return opt.lost?response(500,{}):response(200,{writeResults:[{updateTime:newRev}]});
   }
@@ -97,6 +98,33 @@ test('temporary byte evidence expires exactly; no new commit after expiry, reser
  const before=fixture({clock:end-1,expireBefore:true});assert.throws(()=>before.call(),/window expired/);assert(!before.log.some(x=>x[0]==='commit'));
  const after=fixture({clock:end-1,expireAfter:true});assert.equal(after.call().source,'firestore');assert.equal(after.rows['Bike Nights Checkpoints'].at(-1)[1],'verified');
 });
-test('candidate provider fragment is scoped and contains no create/delete allowance (not provider simulation)',()=>{
- const rules=fs.readFileSync(path.join(__dirname,'bike-nights-rules.fragment'),'utf8');assert.match(rules,/match \/bikeNights\/\{id\}/);assert.match(rules,/request.auth.uid/);assert.match(rules,/request.auth.token.email/);assert.doesNotMatch(rules,/allow\s+(?:create|delete|write)/);assert.match(rules,/affectedKeys\(\).hasOnly/);
+test('candidate provider fragment permits schema-validated scoped create but no delete or broad write (not provider simulation)',()=>{
+ const rules=fs.readFileSync(path.join(__dirname,'bike-nights-rules.fragment'),'utf8');assert.match(rules,/match \/bikeNights\/\{id\}/);assert.match(rules,/request.auth.uid/);assert.match(rules,/request.auth.token.email/);assert.match(rules,/allow create: if orBikeService\(\) && orBikeData\(id\)/);assert.doesNotMatch(rules,/allow\s+(?:delete|write)/);assert.match(rules,/affectedKeys\(\).hasOnly/);
+});
+
+const year2027='2027-01-09',newRecord={club:'Synthetic next-year record',dateLocal:year2027,dateSerial:Date.parse(year2027+'T00:00:00Z')/86400000+25569,timeText:'6 PM',location:'New venue',visited:null,planToAttend:false,schemaVersion:1};
+const createRequest={action:'portalBikeCutoverCreate',requestId:req,year:'2027',record:newRecord};
+test('next year is available without deleting or changing the 149 archived records',()=>{
+ const f=fixture(),r=f.call({action:'portalBikeCutoverList',tabs:['dashboard','scorecard','raw'],year:'2027'});
+ assert.equal(r.year,'2027');assert.deepEqual(r.availableYears,['2027','2026']);assert.equal(r.views.raw.records.length,0);assert.equal(r.views.raw.values.length,1);assert.equal(f.db.size,149);
+ const archive=f.call({action:'portalBikeCutoverList',tabs:['raw'],year:'2026'});assert.equal(archive.views.raw.records.length,149);assert.equal(f.db.size,149);
+});
+test('new year record is created once, reserved, exact readback verified and appended in durable registry',()=>{
+ const f=fixture(),r=f.call(createRequest),id='bn_'+req.replace(/-/g,'');
+ assert.equal(r.record.id,id);assert.deepEqual(r.record.record,newRecord);assert.equal(f.db.size,150);
+ assert.equal(f.rows['Bike Nights Checkpoints'].at(-2)[5],'null');assert.equal(f.rows['Bike Nights Checkpoints'].at(-1)[1],'verified');
+ assert.deepEqual(f.rows['Bike Nights Source Order'].at(-1),[150,id]);
+ assert.deepEqual(f.log.filter(x=>x[0]==='commit'),[['commit','create']]);
+ const before=f.log.length;assert.throws(()=>f.call(createRequest),/Duplicate request/);assert.equal(f.log.length,before);
+ const list=f.call({action:'portalBikeCutoverList',tabs:['raw'],year:'2027'});assert.deepEqual(list.views.raw.records,[{id,revision:newRev}]);assert.equal(list.views.raw.values[1][0],newRecord.club);
+});
+test('new record cannot be added by an unauthorized user, or into a wrong year or with a bad schema',()=>{
+ const denied=fixture({admin:false,access:'NONE',permissions:{bikenights:'read'}});assert.throws(()=>denied.call(createRequest),/write restricted/);assert.equal(denied.log.length,0);
+ for(const bad of [{year:'2026'},{record:{...newRecord,location:''}},{record:{...newRecord,dateSerial:0}}]){
+ const f=fixture();assert.throws(()=>f.call({...createRequest,...bad}));assert.equal(f.db.size,149);assert(!f.log.some(x=>x[0]==='commit'));
+ }
+});
+test('lost new record receipt holds without retry, and the registry is unchanged',()=>{
+ const f=fixture({lost:true});assert.throws(()=>f.call(createRequest),/provider request failed/);assert.equal(f.db.size,150);assert.equal(f.rows['Bike Nights Source Order'].length,150);assert.equal(f.rows['Bike Nights Checkpoints'].at(-1)[1],'prepared');
+ const before=f.log.length;assert.throws(()=>f.call({action:'portalBikeCutoverList',tabs:['raw'],year:'2027'}),/unresolved/);assert.equal(f.log.length,before);
 });

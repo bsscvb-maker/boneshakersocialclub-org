@@ -7,7 +7,7 @@ function orRoadDispatch_(request,verifiedEmail,module){
  if(typeof verifiedEmail!=='string'||!verifiedEmail||!request||typeof request!=='object')throw Error('Verified portal identity required.');
  const events=module==='events',bike=module==='bike';
  if(!events&&!bike)throw Error('Unknown OneRoad module.');
- const accepted=events?['portalEventsStatus','portalEventsList','portalEventsSave']:['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave'];
+ const accepted=events?['portalEventsStatus','portalEventsList','portalEventsSave']:['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'];
  if(!accepted.includes(request.action))throw Error('Unknown OneRoad action.');
  const p=PropertiesService.getScriptProperties();
  const mode=p.getProperty(events?'ONEROAD_EVENTS_MODE':'ONEROAD_BIKE_MODE')||'sheets';

@@ -33,7 +33,7 @@ function orBikeCoordinator_(d){
  }
  function handle(request,verifiedEmail){
   const action=request?.action;
-  orBikeRequire_(['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave'].includes(action)&&typeof verifiedEmail==='string'&&verifiedEmail,'Verified Bike Nights identity required.');
+  orBikeRequire_(['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)&&typeof verifiedEmail==='string'&&verifiedEmail,'Verified Bike Nights identity required.');
   const rights=getRights(verifiedEmail);
   orBikeRequire_(Object.values(rights).some(r=>r.read),'Bike Nights access denied.');
   const initial=d.state();
@@ -50,10 +50,8 @@ function orBikeCoordinator_(d){
    orBikeRequire_(tabs?tabs.every(t=>fresh[t].read):fresh.raw.read&&fresh.raw.write,'Bike Nights permissions changed.');
    d.assertNoPending();
    const order=d.sourceOrder();
-   orBikeRequire_(Array.isArray(order)&&order.length===OR_BIKE_BASELINE&&new Set(order).size===OR_BIKE_BASELINE&&order.every(orBikeId_),'HOLD: invalid private source order.');
-   if(tabs){
-    // One bounded collection scan serves ALL permitted views together, rather
-    // than reading 149 documents separately for dashboard, scorecard and raw.
+   orBikeRequire_(Array.isArray(order)&&order.length>=OR_BIKE_BASELINE&&order.length<=OR_BIKE_CORE.BIKE_REGISTRY_CAP&&new Set(order).size===order.length&&order.every(orBikeId_),'HOLD: invalid private source order.');
+   function queryAll(){
     const documents=[];let cursor=null;
     for(;;){
      d.reserve({reads:OR_BIKE_PAGE+1,writes:0,deletes:0,storage:0,egress:1024*1024});
@@ -61,13 +59,32 @@ function orBikeCoordinator_(d){
      orBikeRequire_(Array.isArray(page)&&page.length<=OR_BIKE_PAGE,'Incomplete Bike Nights page.');
      let previous=cursor;
      for(const raw of page){const doc=orBikeDecode_(raw);orBikeRequire_(!previous||doc.id>previous,'Duplicate or unsorted Bike Nights cursor.');documents.push(doc);previous=doc.id;}
-     orBikeRequire_(documents.length<=OR_BIKE_BASELINE,'HOLD: source order diverged.');
+     orBikeRequire_(documents.length<=order.length,'HOLD: source order diverged.');
      if(page.length<OR_BIKE_PAGE)break;
      cursor=previous;
     }
-    const ordered=OR_BIKE_CORE.orderBikeDocuments(documents,order);
-    const views=OR_BIKE_CORE.deriveBikeNightViews(ordered.map(x=>x.record),{today:d.today(),formatted:true});
-    return {ok:true,source:'firestore',views:Object.fromEntries(tabs.map(t=>[t,t==='raw'?{values:views.raw,records:ordered.map(x=>({id:x.id,revision:x.revision}))}:{values:views[t]}]))};
+    // Exact global registry reconciliation, including all historical years.
+    return OR_BIKE_CORE.orderBikeDocuments(documents,order);
+   }
+   if(tabs){
+    const all=queryAll(),selection=OR_BIKE_CORE.bikeYearSelection({documents:all,order,today:d.today(),year:request.year??null}),ordered=selection.documents;
+    const views=OR_BIKE_CORE.deriveBikeNightViews(ordered.map(x=>x.record),{today:selection.asOf,formatted:true});
+    return {ok:true,source:'firestore',year:selection.year,availableYears:selection.availableYears,views:Object.fromEntries(tabs.map(t=>[t,t==='raw'?{values:views.raw,records:ordered.map(x=>({id:x.id,revision:x.revision}))}:{values:views[t]}]))};
+   }
+   if(action==='portalBikeCutoverCreate'){
+    const {requestId,record,year}=request;
+    orBikeRequire_(orBikeUuid_(requestId)&&typeof year==='string','Invalid Bike Nights create request.');
+    orBikeRequire_(!d.checkpointExists(requestId),'Duplicate request; refresh instead of retrying.');
+    const all=queryAll();
+    const plan=OR_BIKE_CORE.planBikeCreate({requestId,record,rights:fresh,documents:all,order,today:d.today(),year});
+    d.reserve(plan.reservation);
+    d.prepare({requestId,id:plan.id,actor:verifiedEmail,previous:null,after:plan.after});
+    const receipt=d.commit(plan.write),saved=OR_BIKE_CORE.verifyBikeCreate(plan,receipt,orBikeDecode_(d.get(plan.id),plan.id));
+    // A lost receipt or interrupted registry append intentionally leaves a
+    // prepared checkpoint and blocks all further operations for reconciliation.
+    d.appendSourceOrder(order,plan.id);
+    d.complete(requestId,saved.revision);
+    return {ok:true,source:'firestore',record:saved,year};
    }
    const {id,expectedRevision,column,value,requestId}=request;
    orBikeRequire_(orBikeId_(id)&&order.includes(id)&&orBikeRevision_(expectedRevision)&&orBikeUuid_(requestId)&&[1,2,3,6,7,8].includes(column),'Invalid Bike Nights save request.');
@@ -76,6 +93,12 @@ function orBikeCoordinator_(d){
    const raw=d.get(id);orBikeRequire_(raw,'Bike Nights document unavailable.');
    const current=orBikeDecode_(raw,id);
    const plan=OR_BIKE_CORE.planBikeRawEdit({current,id,expectedRevision,column,value,rights:fresh});
+   if(plan.after.dateLocal.slice(0,4)!==plan.previous.record.dateLocal.slice(0,4)){
+    const all=queryAll(),newYear=plan.after.dateLocal.slice(0,4),selected=OR_BIKE_CORE.bikeYearSelection({documents:all,order,today:d.today(),year:newYear});
+    orBikeRequire_(selected.documents.length<OR_BIKE_CORE.BIKE_YEAR_CAP,'Annual Bike Nights capacity reached.');
+    // Re-reserve the mutation after the read-only reconciliation reservation.
+    d.reserve({reads:2,writes:1,deletes:0,storage:65536,egress:1048576});
+   }
    d.prepare({requestId,id,actor:verifiedEmail,previous:plan.previous,after:plan.after});
    const receipt=d.commit(plan.write);
    const saved=OR_BIKE_CORE.verifyBikeRawEdit(plan,receipt,orBikeDecode_(d.get(id),id));
