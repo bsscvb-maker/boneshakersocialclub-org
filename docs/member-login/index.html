@@ -1052,7 +1052,7 @@ function bindProfileCard(p){
  const mount=dialog.querySelector('.profile-card-dialog-content'),close=dialog.querySelector('#mx-card-close');let opener=trigger;
  function paint(back=false){mount.innerHTML=mxCard(p,back);const flip=mount.querySelector('#mx-card-flip');flip.onclick=()=>{paint(!back);mount.querySelector('#mx-card-flip').focus();};}
  function open(){if(dialog.open)return;opener=trigger;paint();dialog.showModal();close.focus();}
- function openWallet(){if(dialog.open||!walletPreviewEligible(p))return;opener=wallet;mount.innerHTML=mxWalletPreview(p);dialog.showModal();close.focus();}
+ function openWallet(){if(dialog.open||!walletPreviewEligible(p))return;opener=wallet;mount.innerHTML=mxWalletPreview(p);dialog.showModal();close.focus();const currentSession=session,uid=authorizedUid,container=document.createElement('div');mount.append(container);const current=()=>container.isConnected&&dialog.open&&session===currentSession&&auth.currentUser?.uid===uid;import('./wallet-download.mjs').then(m=>{if(current())m.mountWalletDownload(container,currentSession,()=>auth.currentUser.getIdToken(true),current);}).catch(()=>{});}
  trigger.onclick=open;if(wallet)wallet.onclick=openWallet;
  close.onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{if(dialog.open)return;mount.replaceChildren();if(opener?.isConnected)opener.focus({preventScroll:true});});
