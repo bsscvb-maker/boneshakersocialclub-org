@@ -352,16 +352,17 @@ function oneRoadBftResultsLiveReconciliationSelfTest() {
   });
   const view=handle({action:'portalBftResultsList',year:'2026'},PORTAL_WEB_ADMIN);
   if(!view.ok||view.source!=='firestore'||!scopedToken)throw Error('Scoped provider read failed.');
-  const query=Object.entries(specs).map(([k,r])=>'ranges='+encodeURIComponent("'BFT Results "+k+"'!"+r)).join('&');
-  const response=UrlFetchApp.fetch('https://sheets.googleapis.com/v4/spreadsheets/'+source+'/values:batchGet?'+query+'&valueRenderOption=UNFORMATTED_VALUE',{
-    headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false
-  });
-  if(response.getResponseCode()!==200)throw Error('Source Sheets comparison unavailable.');
-  const values=JSON.parse(response.getContentText()).valueRanges;
-  if(!Array.isArray(values)||values.length!==4)throw Error('Source Sheets response incomplete.');
-  const sourceTables=Object.fromEntries(Object.keys(specs).map((name,i)=> {
-    if(!String(values[i].range).includes('BFT Results '+name))throw Error('Source range mismatch.');
-    return [name,values[i].values];
+  console.log('BFT_PROVIDER_READ_PASS records='+Object.values(view.counts).reduce((a,b)=>a+b,0)+' identityPinned=true sourceStillSheets=true');
+  // Native Sheets service shares the existing broker's authorized scope.
+  // Sheets API UNFORMATTED_VALUE represents Dates as spreadsheet serials.
+  const wb=SpreadsheetApp.openById(source);
+  const timezone=wb.getSpreadsheetTimeZone();
+  const nativeValue=v=>v instanceof Date?
+    Date.parse(Utilities.formatDate(v,timezone,"yyyy-MM-dd'T'HH:mm:ss.SSS")+'Z')/86400000+25569:v;
+  const sourceTables=Object.fromEntries(Object.entries(specs).map(([name,range])=>{
+    const tab=wb.getSheetByName('BFT Results '+name);
+    if(!tab)throw Error('Source results tab unavailable: '+name);
+    return [name,tab.getRange(range).getValues().map(row=>row.map(nativeValue))];
   }));
   const result=OR_BFT_RESULTS_.reconcileHistoricalBftResults({sourceTables,records,year:'2026',complete:true});
   const rawQuery=(collection,token,limit)=>UrlFetchApp.fetch('https://firestore.googleapis.com/v1/'+root+'/documents:runQuery',{
