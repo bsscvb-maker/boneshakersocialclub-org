@@ -144,9 +144,9 @@ test('storage load is read-only on missing, empty, mismatched and valid inventor
  const header=['Item ID','Item','Category','Quantity','Color','Location','Status','Notes','Last Checked','Updated At','Photo'];
  for(const [exists,rows,ok] of [[false,[],false],[true,[],false],[true,[header.slice(0,10)],false],[true,[header,['id','Item']],true]]){
   const writes=[],message={};
-  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageHeaders:header,storageNativeMode:'unknown',getStorageMode:async()=> 'sheets',renderStorage(){},accessToken:'synthetic',MEMBERSHIP_SPREADSHEET_ID:'synthetic',fetch:async()=>({ok:true,json:async()=>({sheets:exists?[{properties:{title:'Storage Inventory'}}]:[]})}),getSheetValues:async()=>rows,writePortalSheetRequest:async(...args)=>writes.push(args),document:{getElementById:()=>message},AbortSignal};
+  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageHeaders:header,storageNativeMode:'unknown',window:{},renderModuleLoading(){},getStorageMode:async()=> 'sheets',renderStorage(){},accessToken:'synthetic',MEMBERSHIP_SPREADSHEET_ID:'synthetic',fetch:async()=>({ok:true,json:async()=>({sheets:exists?[{properties:{title:'Storage Inventory'}}]:[]})}),getSheetValues:async()=>rows,writePortalSheetRequest:async(...args)=>writes.push(args),document:{getElementById:()=>message},AbortSignal};
   vm.createContext(ctx);vm.runInContext(code,ctx);await ctx.loadStorage();
-  assert.equal(writes.length,0);assert.equal(ctx.storageShared,ok);assert.equal(ctx.storageLoading,false);
+  assert.equal(writes.length,0);assert.equal(ctx.storageShared,ok);assert.equal(ctx.storageLoading,false);assert.equal(ctx.window.BSSCOperationalSources.storage,ok?'sheets':'unavailable');
  }
 });
 test('Sheets validation distinguishes confirmed empty range from malformed or incomplete data',async()=>{
@@ -172,8 +172,9 @@ test('active native inventory loads only from broker and disables mutations on f
  const code=extract('async function loadStorage(){','function buildStorageCatalog(');
  for(const ok of [true,false]){
   let legacyReads=0,nativeReads=0;const message={};
-  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageNativeMode:'unknown',getStorageMode:async()=> 'firestore',accessToken:'synthetic',window:{bsscNativeStorageRequest:async()=>{nativeReads++;return {source:'firestore'}}},acceptStorageNative(){if(!ok)throw Error('malformed native response')},fetch:async()=>{legacyReads++;throw Error('legacy read forbidden')},renderStorage(){},document:{getElementById:()=>message}};
-  vm.createContext(ctx);vm.runInContext(code,ctx);await ctx.loadStorage();
-  assert.equal(nativeReads,1);assert.equal(legacyReads,0);assert.equal(ctx.storageShared,ok);
+  const header=['Item ID','Item','Category','Quantity','Color','Location','Status','Notes','Last Checked','Updated At','Photo'];
+  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageHeaders:header,storageNativeKeys:[],storageSections:[],storageNativeRevision:'',storageNativeMode:'unknown',getStorageMode:async()=> 'firestore',accessToken:'synthetic',window:{bsscNativeStorageRequest:async()=>{nativeReads++;return ok?{source:'firestore',headers:header,rows:[Array(11).fill('')],keys:['doc'],sections:[],revision:'verified'}:{source:'firestore'}}},fetch:async()=>{legacyReads++;throw Error('legacy read forbidden')},renderStorage(){},renderModuleLoading(){},document:{getElementById:()=>message}};
+  vm.createContext(ctx);vm.runInContext(extract('function acceptStorageNative(result){','async function verifyStorageWriteSource(')+'\n'+code,ctx);await ctx.loadStorage();
+  assert.equal(ctx.window.BSSCOperationalSources.storage,ok?'firestore':'unavailable');assert.equal(nativeReads,1);assert.equal(legacyReads,0);assert.equal(ctx.storageShared,ok);
  }
 });
