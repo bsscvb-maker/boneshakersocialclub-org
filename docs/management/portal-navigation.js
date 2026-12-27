@@ -980,10 +980,12 @@
     return request(action,data);
   };
   window.bsscNativeMembershipRequest = async (action,data={}) => {
-    if (!['portalMembershipNativeStatus','portalMembershipNativeRead','portalMembershipNativeMutate'].includes(action)) throw Error('Unknown Membership action.');
+    const decisionActions=['portalMembershipRenewalDecisionStatus','portalMembershipRenewalDecisionRead','portalMembershipRenewalDecisionSave'],isDecision=decisionActions.includes(action);
+    if (!isDecision&&!['portalMembershipNativeStatus','portalMembershipNativeRead','portalMembershipNativeMutate'].includes(action)) throw Error('Unknown Membership action.');
     const user=await identity();
-    const section=membershipPermission(data.sheet);
-    if(!canUse(user,'membership',section,action==='portalMembershipNativeMutate')) throw Error('This Membership section is restricted for your account.');
+    if(isDecision&&data.sheet!=='Renewal Decisions')throw Error('Invalid renewal scope');
+    const section=membershipPermission(isDecision?'2026 - Non Renewal':data.sheet);
+    if(!canUse(user,'membership',section,action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave')) throw Error('This Membership section is restricted for your account.');
     return request(action,data);
   };
   const portalDataFetch = window.fetch;
@@ -1001,10 +1003,11 @@
       // Membership read/status RPCs are POSTs but are not writes. Check their
       // exact section and intended operation rather than the active UI tab.
       // The authenticated broker independently enforces section/field rights.
-      const membershipRpc = permissionService && ['portalMembershipNativeStatus','portalMembershipNativeRead','portalMembershipNativeMutate'].includes(action);
+      const decisionRpc=permissionService&&['portalMembershipRenewalDecisionStatus','portalMembershipRenewalDecisionRead','portalMembershipRenewalDecisionSave'].includes(action);
+      const membershipRpc = decisionRpc || permissionService && ['portalMembershipNativeStatus','portalMembershipNativeRead','portalMembershipNativeMutate'].includes(action);
       if(membershipRpc){
-        const sheet=requestData?.sheet;
-        if(typeof sheet!=='string'||!sheet.trim()||!canUse(user,'membership',membershipPermission(sheet),action==='portalMembershipNativeMutate'))return Promise.reject(Error('This Membership section is restricted for your account.'));
+        const sheet=requestData?.sheet,scope=decisionRpc?'2026 - Non Renewal':sheet;
+        if(typeof sheet!=='string'||!sheet.trim()||decisionRpc&&sheet!=='Renewal Decisions'||!canUse(user,'membership',membershipPermission(scope),action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave'))return Promise.reject(Error('This Membership section is restricted for your account.'));
       }
       const minutesUrl = document.querySelector('meta[name="bssc-minutes-service"]')?.content;
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
@@ -1808,5 +1811,29 @@
    if(note&&archiveYears.has(sheet))note.textContent='Protected historical roster. This read-only archive is loaded directly from Firebase.';
   }
   return result;
+ };
+})();
+
+/* Renewal decisions have a separate staged, authenticated authority switch. */
+(() => {
+ const oldRead=loadRenewalDecisions,oldSave=saveRenewalDecision,oldWrite=updateSheetRanges;
+ let token=null,promise=null;
+ async function bridge(){
+  const session=accessToken;if(!session)throw Error('Sign in to Membership.');
+  if(token!==session){token=session;promise=null;}
+  if(!promise)promise=import('./membership-renewal-decision-native.mjs?v=20261227-staged-v14').then(({createRenewalDecisionBridge})=>{
+   if(accessToken!==session)throw Error('Membership sign-in changed');
+   return createRenewalDecisionBridge({getSession:()=>accessToken,request:(action,data)=>window.bsscNativeMembershipRequest(action,data),legacyRead:oldRead,legacySave:oldSave});
+  }).catch(e=>{promise=null;throw e;});
+  return promise;
+ }
+ loadRenewalDecisions=async function(){return (await bridge()).read();};
+ saveRenewalDecision=async function(member,decision){return (await bridge()).save(member,decision);};
+ updateSheetRanges=async function(id,updates){
+  if(id===MEMBERSHIP_SPREADSHEET_ID&&Array.isArray(updates)&&updates.some(u=>typeof u.range==='string'&&u.range.startsWith("'Renewal Decisions'!"))){
+   if(!updates.every(u=>typeof u.range==='string'&&u.range.startsWith("'Renewal Decisions'!")))throw Error('Mixed renewal decision update scope');
+   await (await bridge()).assertLegacyWrite();
+  }
+  return oldWrite(id,updates);
  };
 })();
