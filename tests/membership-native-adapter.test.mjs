@@ -51,3 +51,39 @@ test('only exact blank gray marker is editable outside override columns',()=>{
  assert.throws(()=>membershipNativeRosterEdits(v,[{row:4,column:6,value:'x'}],original),/protected/);
  assert.throws(()=>membershipNativeRosterEdits(v,[{row:4,column:5,value:'=NOW()'}],original),/literal/);
 });
+
+test('once native authority is observed, unexpected Sheets status cannot silently downgrade reads or writes',async()=>{
+ let source='firestore',legacy=0;
+ const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>action.endsWith('Status')?{sparkOnly:true,source}:fixture(),legacyRead:()=>{legacy++;},legacyWrite:()=>{legacy++;}});
+ await b.read("'2027'!A1:C5");source='sheets';
+ await assert.rejects(b.read("'2027'!A1:C5"),/authority changed/);
+ await assert.rejects(b.update([{range:"'2027'!C2",value:'Updated'}]),/authority changed/);
+ assert.equal(legacy,0);
+});
+test('ambiguous native save invalidates the view and duplicate retry needs a verified refresh',async()=>{
+ let writes=0,reads=0;
+ const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>{if(action.endsWith('Status'))return{sparkOnly:true,source:'firestore'};if(action.endsWith('Read')){reads++;return fixture();}writes++;throw Error('network failed');},legacyRead:()=>assert.fail('No Sheets'),legacyWrite:()=>assert.fail('No Sheets')});
+ await b.read("'2027'!A1:C5");const update=[{range:"'2027'!C2",value:'Updated'}];
+ await assert.rejects(b.update(update),/network failed/);await assert.rejects(b.update(update),/Refresh Membership/);
+ assert.equal(writes,1);assert.equal(reads,1);
+ await b.read("'2027'!A1:C5");assert.equal(reads,2);
+});
+test('explicit cache clear invalidates a pending request even if session token is unchanged',async()=>{
+ let finish,started;
+ const began=new Promise(r=>started=r),pending=new Promise(r=>finish=r);
+ const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>{if(action.endsWith('Status'))return{sparkOnly:true,source:'firestore'};started();return pending;},legacyRead:()=>assert.fail('No Sheets'),legacyWrite:()=>assert.fail('No Sheets')});
+ const read=b.read("'2027'!A1:C5");await began;b.clear();finish(fixture());
+ await assert.rejects(read,/sign-in changed/);
+});
+test('inflight stale read cannot overwrite a verified native save and concurrent save is refused',async()=>{
+ let resolveRead,beginRead,resolveWrite,beginWrite,reads=0,writes=0;
+ const reading=new Promise(r=>beginRead=r),readingResult=new Promise(r=>resolveRead=r),writing=new Promise(r=>beginWrite=r),writingResult=new Promise(r=>resolveWrite=r);
+ const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>{if(action.endsWith('Status'))return{sparkOnly:true,source:'firestore'};if(action.endsWith('Read')){if(++reads===1)return fixture();beginRead();return readingResult;}writes++;beginWrite();return writingResult;},legacyRead:()=>assert.fail('No Sheets'),legacyWrite:()=>assert.fail('No Sheets')});
+ await b.read("'2027'!A1:C5");
+ const stale=b.read("'2027'!A1:C5");await reading;
+ const update=[{range:"'2027'!C2",value:'Updated'}],save=b.update(update);await writing;
+ await assert.rejects(b.update(update),/Refresh Membership|save in progress/);await assert.rejects(b.read("'2027'!A1:C5"),/save in progress/);
+ const latest=fixture();latest.revision='view-r2';latest.records[0].cells[2]='Updated';latest.records[0].revision='a2';resolveWrite({...latest,verifiedWrites:1});
+ assert.deepEqual(await save,{source:'firestore',verifiedWrites:1});
+ resolveRead(fixture());await assert.rejects(stale,/changed during read/);assert.equal(writes,1);
+});
