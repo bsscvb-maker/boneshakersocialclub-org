@@ -62,14 +62,14 @@ function orFinanceNativeLiveDispatchV36_(request,session,io){
   // Authentication and workbook token are checked by the actual broker first.
   const rights=orFinanceNativeRightsV36_(session?.identity,session?.direct,session?.verifiedEmail);
   orFinancePlanAssert_(session?.workbookTokenVerified===true&&rights.read,'Finance transaction access denied');
-  const active=io.authority()==='firebase-native-verified';
-  if(action==='portalFinanceNativeStatus')return {source:active?'firebase':'sheets',sparkOnly:true,rights};
+  const mode=io.authority(),sparkOnly=io.sparkOnly()===true,active=sparkOnly&&mode==='firebase-native-verified';
+  if(action==='portalFinanceNativeStatus')return {source:active?'firebase':sparkOnly&&mode==='sheets'?'sheets':'hold',sparkOnly,rights};
   orFinancePlanAssert_(active,'Native Finance authority not enabled');
   orFinancePlanAssert_(action!=='portalFinanceNativeMutate'||rights.write,'Finance transactions are read-only for this identity');
   // The transport must acquire the same broker lock used for all Finance writers.
   // It must check authority again inside the lock and fail closed on quota/readback.
   return io.withLock(()=>{
-    orFinancePlanAssert_(io.authority()==='firebase-native-verified','Finance authority changed; refresh');
+    orFinancePlanAssert_(io.sparkOnly()===true&&io.authority()==='firebase-native-verified','Finance authority changed; refresh');
     if(action==='portalFinanceNativeRead'){
       const s=io.readSnapshot();
       return orFinanceNativeViewV36_(orFinanceProjectLedger_(s.context,s.documents,s.calculators),rights);
