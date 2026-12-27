@@ -89,6 +89,43 @@ function orFinanceNativeTransportV36_(p,book){
    const context={authorized:true,nativeAuthority:true,source:'firebase',sheet:'Transactions-2026',ledgerRevision:ledgerRead.updateTime,dataPrefix:config.transactionCollection,workbookId:book,headers:anchor.fields.sourceHeaders.slice(0,17),nextRow:ledgerRead.data.nextRow,importEndRow:bundle.importEndRow,importManifest:manifest,importWidth:19,importHelperColumnsVerified:true,modernContract:bundle.modern,legacyContract:bundle,legacyBalanceRows:bundle.legacy.map(x=>x.row)};
    return snapshot={context,documents:docs,calculators:orFinanceNativeCalculatorsV34_(bundle)};
  }
+ function reportBinding(){
+   const b=JSON.parse(p.getProperty(pre+'REPORT_BINDING_V38')||'null'),accept=JSON.parse(p.getProperty(pre+'REPORT_ACCEPTED_V38')||'null'),authority=orFinanceCutoverAuthorityV38_(p);
+   orFinancePlanAssert_(authority.reports==='firebase'&&b?.verified===true&&b.book===book&&b.root===root&&b.generation===authority.generation&&accept?.generation===b.generation&&accept.controlDigest===b.controlDigest&&accept.controlRef===b.controlRef,'Verified private report provider binding not accepted');
+   orFinanceReportControlRefV38_(b);return b;
+ }
+ function readHistoricalForReport(){
+   const index=JSON.parse(p.getProperty(pre+'METADATA_V1_INDEX')||'null');
+   orFinancePlanAssert_(index?.count===1073&&index.project===cfg.project&&index.unresolvedSourceAnchors===0&&index.duplicateAnchors===0,'Verified historical Finance manifest required');
+   const map=ss().getSheetByName(index.sheet).getDataRange().getValues().slice(1).filter(r=>r[3]==='Transactions-2025');
+   orFinancePlanAssert_(map.length===143&&map.every(r=>r[0]==='financeTransactions'&&r[5]===book&&r[6]==='verified-source-anchor')&&new Set(map.map(r=>r[1])).size===143,'Historical Finance private source anchors changed');
+   const manifest=map.map(r=>({document:String(r[1]),row:Number(r[4])}));
+   const scope={verified:true,workbookId:book,dataPrefix:config.transactionCollection,manifest};
+   // Historical imports are immutable. Cache is only an optimization: the
+   // full scoped manifest and per-document anchor validation still run.
+   const cache=CacheService.getScriptCache(),key='orFinReportHistory-'+orPrivateSourceHash_(index.digest+orFinanceStableRequestV36_(manifest)).slice(0,32),cached=loadCached(cache,key);
+   let documents=cached;if(!Array.isArray(documents)||documents.length!==143){reserve('report-history',[144,0,0,0,2097152]);documents=query('sourceSheet','Transactions-2025',143,2097152);saveCache(cache,key,documents);}
+   return {reserved:true,scope,documents};
+ }
+ function readControlBaselineForReport(ordinals,binding){
+   orFinancePlanAssert_(orFinanceStableRequestV36_(ordinals)===orFinanceStableRequestV36_(OR_FINANCE_REPORT_CONTROL_ORDINALS_V38_),'Control scope differs from approved 34 rows');
+   const receipt=JSON.parse(p.getProperty(pre+'SUPPORT_IMPORT_V37')||'null');
+   orFinancePlanAssert_(receipt?.verified===true&&receipt.sparkOnly===true&&receipt.records===613&&receipt.matched===613&&receipt.target==='financeSupportRows'&&receipt.counts?.['Control-2026']===34,'Verified 613-record import receipt required');
+   const cache=CacheService.getScriptCache(),key='orFinReportControl-'+binding.controlDigest.slice(0,32),cached=loadCached(cache,key);
+   let documents=cached;if(!Array.isArray(documents)||documents.length!==34){reserve('report-control-original',[34,0,0,0,34*65536]);documents=ordinals.map(row=>{const d=get('/financeSupportRows/support-control-r'+String(row).padStart(4,'0'));return {document:d.name,fields:d.data};});saveCache(cache,key,documents);}
+   return {reserved:true,documents};
+ }
+ function readLiveControlForReport(binding){
+   const path=orFinanceReportControlRefV38_(binding);reserve('report-control-live',[1,0,0,0,65536]);
+   return {reserved:true,snapshot:orFinanceReportNormalizeControlDocV38_(get(path),binding)};
+ }
+ function readAggregateSource(){
+   const binding=reportBinding();
+   return orFinanceReportProviderReadV38_(binding,{status:()=>orFinanceCutoverAuthorityV38_(p),digest:orPrivateSourceHash_,stable:orFinanceStableRequestV36_,readCurrentLedger:()=>({reserved:true,snapshot:readSnapshot()}),readHistorical:readHistoricalForReport,readOriginalControls:ord=>readControlBaselineForReport(ord,binding),readLiveControls:readLiveControlForReport,verifyRevisions:(ledgerRevision,controlRevision,b)=>{
+    const path=orFinanceReportControlRefV38_(b);reserve('report-revision-readback',[2,0,0,0,131072]);const currentLedger=ledger(),currentControl=orFinanceReportNormalizeControlDocV38_(get(path),b);
+    return {reserved:true,verified:currentLedger.updateTime===ledgerRevision&&currentControl.revision===controlRevision,ledgerRevision:currentLedger.updateTime,controlRevision:currentControl.revision};
+   }});
+ }
  function readReceipt(id){
    orFinancePlanAssert_(/^[A-Za-z0-9_-]{16,80}$/.test(id),'Invalid Finance receipt reference');
    reserve('receipt',[1,0,0,0,65536]);
@@ -120,5 +157,5 @@ function orFinanceNativeTransportV36_(p,book){
    }
    return {verified:true,ledgerRevision:d.updateTime,receipt:receipt.data};
  }
- return {config,authority,sparkOnly,withLock:fn=>{const lock=LockService.getScriptLock();orFinancePlanAssert_(lock.tryLock(1000),'Finance busy; refresh before saving');try{return fn();}finally{lock.releaseLock();}},digest:orPrivateSourceHash_,readSnapshot,readReceipt,commit,verifyCommit};
+ return {config,authority,sparkOnly,withLock:fn=>{const lock=LockService.getScriptLock();orFinancePlanAssert_(lock.tryLock(1000),'Finance busy; refresh before saving');try{return fn();}finally{lock.releaseLock();}},digest:orPrivateSourceHash_,readSnapshot,readAggregateSource,reportReady:()=>{try{reportBinding();return true;}catch(error){return false;}},readReceipt,commit,verifyCommit};
 }
