@@ -2,6 +2,7 @@
 // No network requests, legacy fallback, or activation in this module.
 const kinds=Object.freeze({'Orders':'orders','Merchandise Activity':'activity','Vendor Payments':'vendorPayments'});
 const widths=Object.freeze({orders:20,activity:7,vendorPayments:11});
+const reportWidths=Object.freeze({'Dashboard':22,'Fulfillment Tracker':12,'Manufacturer Summary':6,'Order Financials':13,'Sales History':6});
 function verifyView(view){
  if(view?.source!=='firestore'||typeof view.revision!=='string'||!view.revision)throw Error('Marketplace native source not verified');
  for(const [kind,width] of Object.entries(widths)){
@@ -17,6 +18,19 @@ export function parseMarketRange(range){
  const kind=kinds[a[1]],start=col(a[2]),end=col(a[4]||a[2]),row=Number(a[3]||1),last=a[4]?Number(a[5]||1001):row;
  if(start<0||end<start||end>=widths[kind]||row<1||last<row||last>1001)throw Error('Marketplace range invalid');
  return {kind,start,end,row,last};
+}
+export function parseMarketReportRange(range){
+ const a=/^'?(Dashboard|Fulfillment Tracker|Manufacturer Summary|Order Financials|Sales History)'?!([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/.exec(String(range));
+ if(!a)return null;
+ const sheet=a[1],start=col(a[2]),end=col(a[4]||a[2]),row=Number(a[3]||1),last=a[4]?Number(a[5]||1001):row;
+ if(start<0||end<start||end>=reportWidths[sheet]||row<1||last<row||last>1001)throw Error('Marketplace derived range invalid');
+ return {sheet,start,end,row,last};
+}
+export const marketNativeReadable=range=>parseMarketRange(range)||parseMarketReportRange(range);
+export function nativeMarketReportRead(view,range){
+ verifyView(view);const p=parseMarketReportRange(range),grid=p&&view.reports?.[p.sheet];
+ if(!Array.isArray(grid)||!grid.every(r=>Array.isArray(r)&&r.every(v=>typeof v==='string')))throw Error('Native Marketplace report incomplete');
+ return grid.slice(p.row-1,p.last).map(r=>r.slice(p.start,p.end+1));
 }
 export function nativeMarketRead(view,range){
  verifyView(view);const p=parseMarketRange(range);if(!p)throw Error('Not a native Marketplace range');
@@ -42,8 +56,8 @@ export function nativeMarketAppend(view,sheet,rows,uuid){
   return {kind,op:'create',id:uuid(),row:Array.from({length:widths[kind]},(_,i)=>String(row[i]??''))};
  })};
 }
-export function nativeMarketArchiveOrder(view,rowNumber){
- verifyView(view);const key=view.sections.orders.keys[rowNumber-2];if(!key)throw Error('Order missing; refresh before archiving');
+export function nativeMarketArchiveOrder(view,rowNumber,expectedOrderId){
+ verifyView(view);const key=view.sections.orders.keys[rowNumber-2];if(!key||(expectedOrderId!=null&&view.sections.orders.rows[rowNumber-2]?.[1]!==expectedOrderId))throw Error('Order missing or changed; refresh before archiving');
  return {revision:view.revision,mutations:[{kind:'orders',op:'archive',key}]};
 }
 
@@ -62,16 +76,16 @@ export function makeMarketplaceNativeBridge({request,readLegacy,batchLegacy,writ
   lastView=v;source?.('firestore');return v;
  }
  async function read(range,...options){
-  if(!parseMarketRange(range))return readLegacy(range,...options);
+  if(!marketNativeReadable(range))return readLegacy(range,...options);
   if(await status()==='sheets'){source?.('sheets');return readLegacy(range,...options);}
-  return nativeMarketRead(await fresh(),range);
+  const v=await fresh();return parseMarketReportRange(range)?nativeMarketReportRead(v,range):nativeMarketRead(v,range);
  }
  async function batch(ranges,...options){
-  if(!Array.isArray(ranges)||!ranges.some(parseMarketRange))return batchLegacy(ranges,...options);
+  if(!Array.isArray(ranges)||!ranges.some(marketNativeReadable))return batchLegacy(ranges,...options);
   if(await status()==='sheets'){source?.('sheets');return batchLegacy(ranges,...options);}
-  const v=await fresh(),legacy=ranges.filter(r=>!parseMarketRange(r)),remaining=legacy.length?await batchLegacy(legacy,...options):[];
+  const v=await fresh(),legacy=ranges.filter(r=>!marketNativeReadable(r)),remaining=legacy.length?await batchLegacy(legacy,...options):[];
   if(remaining.length!==legacy.length)throw Error('Marketplace derived views incomplete');
-  let i=0;return ranges.map(r=>parseMarketRange(r)?nativeMarketRead(v,r):remaining[i++]);
+  let i=0;return ranges.map(r=>parseMarketRange(r)?nativeMarketRead(v,r):parseMarketReportRange(r)?nativeMarketReportRead(v,r):remaining[i++]);
  }
  async function mutate(build){
   if(!lastView)throw Error('Refresh Marketplace before saving');
@@ -81,6 +95,7 @@ export function makeMarketplaceNativeBridge({request,readLegacy,batchLegacy,writ
   return {source:'firestore',verifiedWrites:result.verifiedWrites,revision:lastView.revision};
  }
  async function updates(rows,...args){
+  if(rows.some(x=>parseMarketReportRange(x.range))){if(await status()==='firestore')throw Error('Native derived Marketplace reports are read-only');return writeLegacy('updates',rows,...args);}
   if(!rows.some(x=>parseMarketRange(x.range)))return writeLegacy('updates',rows,...args);
   if(await status()==='sheets')return writeLegacy('updates',rows,...args);
   if(rows.some(x=>!parseMarketRange(x.range)))throw Error('Mixed primary and derived Marketplace updates are not supported');
@@ -96,7 +111,7 @@ export function makeMarketplaceNativeBridge({request,readLegacy,batchLegacy,writ
  }
  async function archive(rowNumber,activityRows=[],...args){
   if(await status()==='sheets')return writeLegacy('archive',rowNumber,activityRows,...args);
-  return mutate(v=>{const a=nativeMarketArchiveOrder(v,rowNumber);if(activityRows.length)a.mutations.push(...nativeMarketAppend(v,'Merchandise Activity',activityRows,uuid).mutations);return a;});
+  return mutate(v=>{const a=nativeMarketArchiveOrder(v,rowNumber,args[1]);if(activityRows.length)a.mutations.push(...nativeMarketAppend(v,'Merchandise Activity',activityRows,uuid).mutations);return a;});
  }
  return {read,batch,updates,append,archive,status,clear(){lastView=null;mode=null;}};
 }
