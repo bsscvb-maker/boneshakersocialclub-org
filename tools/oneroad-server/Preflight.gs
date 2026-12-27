@@ -14,7 +14,29 @@ const ONEROAD_READONLY = Object.freeze({
  // Conservative bounds for one pilot mutation; not a provider observation.
  planned:[3,1,0,65536,1048576]
 });
-// Historical byte-exception rows remain in the private journal for audit only.
+// Explicit owner-authorized single 24-hour exception. The private journal
+// must contain this exact immutable approval. No caller may select a period;
+// any different/missing/corrupt row disables the exception. It never makes
+// unknown measurements zero or changes the numerical 90% limits.
+const ONEROAD_BYTE_EXCEPTION=Object.freeze({
+ tab:'Temporary Byte Exception',
+ header:['Exception ID','Project','Starts UTC','Expires UTC','Scope','Approval'],
+ row:['oneroad-byte-exception-20261225','bssc-members-portal','2026-12-26T02:03:39Z','2026-12-27T02:03:39Z','missing-storage-and-egress-only','Owner authorized 24 hours; Spark and 90% daily operation caps unchanged']
+});
+function oneRoadReadByteException_(ss){
+ const p=ONEROAD_BYTE_EXCEPTION,tab=ss.getSheetByName(p.tab);
+ if(!tab||tab.getLastRow()!==2)return null;
+ try{
+  const rows=oneRoadRead_(ss,p.tab,2,p.header);
+  return JSON.stringify(rows[1])===JSON.stringify(p.row)?rows[1]:null;
+ }catch(e){return null;}
+}
+function oneRoadByteException_(row,now){
+ const p=ONEROAD_BYTE_EXCEPTION;
+ if(!Array.isArray(row)||JSON.stringify(row)!==JSON.stringify(p.row))return null;
+ const start=oneRoadTime_(row[2]),expires=oneRoadTime_(row[3]);
+ return Number.isFinite(now)&&expires-start===24*3600000&&now>=start&&now<expires?{id:row[0],expiresAt:expires}:null;
+}
 function oneRoadServerPreflight(){
  const cfg=ONEROAD_READONLY,p=PropertiesService.getScriptProperties();
  const owner=String(p.getProperty('ONEROAD_OWNER_EMAIL')||'').trim().toLowerCase(),journal=String(p.getProperty('ONEROAD_PRIVATE_JOURNAL_ID')||'');
@@ -31,7 +53,7 @@ function oneRoadServerPreflight(){
    const manual=oneRoadRead_(ss,'Verified Usage Snapshots',3,cfg.manual);
    const ledger=ss.getSheetByName('Ledger');if(!ledger||ledger.getLastRow()<5||ledger.getLastRow()>10005)throw Error('Private reservation journal unavailable.');
    const rows=oneRoadRead_(ss,'Ledger',ledger.getLastRow()-4,cfg.ledger,5,2);
-   return oneRoadEvaluate_(relay,manual,rows,now,ONEROAD_READONLY.planned);
+   return oneRoadEvaluate_(relay,manual,rows,now,ONEROAD_READONLY.planned,oneRoadReadByteException_(ss));
  }finally{lock.releaseLock();}
 }
 function oneRoadRead_(ss,name,count,header,startRow=1,startCol=1){
@@ -89,13 +111,14 @@ function oneRoadEvaluate_(relay,manual,ledger,now,planned=ONEROAD_READONLY.plann
  }
  const missing=cfg.metrics.filter((m,i)=>values[i]===null);
  const hold=cfg.metrics.filter((m,i)=>planned[i]>0&&values[i]!==null&&values[i]+planned[i]>cfg.free[i]);
- // Owner retired the custom 90%, reservation and missing-telemetry execution
- // stops. Keep historical reservations for audit; never add them to sampled
- // provider totals. Spark itself enforces real quotas. Missing readings stay
- // unknown and never become zero. Freeze only a measured, projected breach.
+ // Full measured Spark limits; historical reservations are audit-only, not another cap.
+ const exception=oneRoadByteException_(approvedException,now);
+ const waived=exception?missing.filter(m=>m==='storage'||m==='egress'):[];
+ const requiredMissing=missing.filter(m=>!waived.includes(m));
  return {project:cfg.project,checkedAt:new Date(now).toISOString(),quotaDay:day,missing:missing,hold:hold,
+   // Evidence remains genuinely missing. Only execution gating is temporarily relaxed.
    quotaEvidenceReady:missing.length===0&&hold.length===0,
-   quotaExecutionReady:hold.length===0,
-   waivedMissing:[],exceptionExpiresAt:null,
+   quotaExecutionReady:requiredMissing.length===0&&hold.length===0,
+   waivedMissing:waived,exceptionExpiresAt:waived.length?new Date(exception.expiresAt).toISOString():null,
    productionEnabled:false,reason:'Read-only preflight; production runner, role mapping, source reconciliation, and rollback acceptance are separate gates.'};
 }
