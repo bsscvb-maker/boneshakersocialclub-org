@@ -364,11 +364,14 @@ export function needleAngle(ratio){return Number.isFinite(ratio)&&ratio>=0?-135+
 // Presentation only: reuse the official, already-transparent club artwork.
 const cockpitLogoURL=new URL('./assets/club-skull.webp',import.meta.url).href;
 let cockpitDialId=0;
-function gauge(parent,label,value,limit,valueText,dialLabel='QUOTA USED',actual=false,stale=false){
+function gauge(parent,label,value,limit,valueText,dialLabel='QUOTA USED',actual=false,stale=false,missingZeroPlaceholder=false){
  const ratio=Number.isFinite(value)&&value>=0&&limit>0?value/limit:null;
  const state=ratio===null||stale?'unknown':actual?actualLevel(value,limit):level(value,limit);
+ const placeholder=ratio===null&&missingZeroPlaceholder&&!stale;
+ const displayRatio=placeholder?0:ratio;
  const wrap=add(parent,'div','or-meter '+state);
- wrap.setAttribute('aria-label',label+(ratio===null?' usage unknown':' usage'));
+ wrap.setAttribute('aria-label',label+(placeholder?' usage unknown; 0% and 100% left are placeholders only':ratio===null?' usage unknown':' usage'));
+ if(placeholder)wrap.title='No verified reading. 0% used and 100% left are display placeholders only.';
  if(ratio!==null){wrap.setAttribute('role','meter');wrap.setAttribute('aria-valuemin','0');wrap.setAttribute('aria-valuemax',String(limit));wrap.setAttribute('aria-valuenow',String(Math.min(value,limit)));wrap.setAttribute('aria-valuetext',valueText);}
  const id='or-cockpit-'+(++cockpitDialId), svg=svgNode('svg',{viewBox:'0 0 240 240',class:'or-dial','aria-hidden':'true'});
  const defs=svgNode('defs');
@@ -405,10 +408,10 @@ function gauge(parent,label,value,limit,valueText,dialLabel='QUOTA USED',actual=
   svg.append(svgNode('line',{x1:p1[0],y1:p1[1],x2:p2[0],y2:p2[1],class:'or-cockpit-threshold '+cls}));
  }
  svg.append(svgNode('image',{x:85,y:44,width:70,height:70,href:cockpitLogoURL,preserveAspectRatio:'xMidYMid meet',class:'or-cockpit-logo'}),
-  svgNode('text',{x:120,y:148,class:'or-cockpit-percent',fill:digits,'font-size':compactPercent(ratio).length>5?30:37},compactPercent(ratio)),
+  svgNode('text',{x:120,y:148,class:'or-cockpit-percent',fill:digits,'font-size':compactPercent(displayRatio).length>5?30:37},compactPercent(displayRatio)),
   svgNode('text',{x:120,y:164,class:'or-cockpit-label'},ratio===null?'NO READING':dialLabel),
   svgNode('path',{d:'M72 187 H168 L178 198 L168 209 H72 L62 198 Z',class:'or-cockpit-plaque'}),
-  svgNode('text',{x:120,y:202,class:'or-cockpit-state'},ratio===null?'UNKNOWN':stale?'NOT CURRENT':compactPercent(Math.max(0,1-ratio))+' LEFT'));
+  svgNode('text',{x:120,y:202,class:'or-cockpit-state'},placeholder?'100% LEFT':ratio===null?'UNKNOWN':stale?'NOT CURRENT':compactPercent(Math.max(0,1-ratio))+' LEFT'));
  wrap.append(svg);
  return wrap;
 }
@@ -786,7 +789,7 @@ export function render(host,options={}) {
   const nativeLink=add(nativeActions,'a','or-native-link','Google usage gauges');
   nativeLink.href=NATIVE_MONITOR_URL;nativeLink.target='_blank';nativeLink.rel='noopener noreferrer';
   const usageLink=add(nativeActions,'a','or-native-link','Firebase usage & billing');usageLink.href=FIREBASE_USAGE_URL;usageLink.target='_blank';usageLink.rel='noopener noreferrer';
-  add(gaugeTools,'p','or-muted or-description','The private Monitoring relay is refreshed by the Windows collector; this portal polls it every five minutes while authorized. Direct browser Monitoring is disabled because Google requires billing for its quota project. Record verified console readings as a fallback. Missing and stale readings stay unknown; they do not block the live modules. Daily operations reset around midnight Pacific.');
+  add(gaugeTools,'p','or-muted or-description','The private Monitoring relay is refreshed by the Windows collector; this portal polls it every five minutes while authorized. Direct browser Monitoring is disabled because Google requires billing for its quota project. Record verified console readings as a fallback. Missing and stale readings stay unknown; a missing Deletes or Data Transfer dial displays 0% / 100% left as a visual placeholder only. They do not block the live modules. Daily operations reset around midnight Pacific.');
   let displayMode='migration',ledgerState=null,ledgerLoading=false,ledgerTimer=null,ledgerError='';
   const ledgerConfig=options.ledger;
   const modeRow=add(gaugeTools,'div','or-actions');
@@ -1065,9 +1068,10 @@ export function render(host,options={}) {
         gauge(card,name+' rehearsal budget',value,m.limit,budgetFmt(value,m)+' test reserved','TEST RESERVED');
         add(card,'div','or-value','Test reserved: '+budgetFmt(value,m));
       }else{
-        gauge(card,name+' reported Firebase usage',reading,metric.limit,reading===null?'Unknown':fmt(reading,metric),shown.stale?'LAST READING':'ACTUAL USED',true,shown.stale);
+        const zeroPlaceholder=reading===null&&['deletes','egress'].includes(m.id);
+        gauge(card,name+' reported Firebase usage',reading,metric.limit,reading===null?'Unknown':fmt(reading,metric),shown.stale?'LAST READING':'ACTUAL USED',true,shown.stale,zeroPlaceholder);
         add(card,'div','or-value',reading===null?'Actual: unavailable':(shown.stale?'Last reported: ':'Actual: ')+fmt(reading,metric));
-        add(card,'p','or-muted',reading===null?'No verified reading':shown.source+' · measured '+new Date(shown.at).toLocaleString()+(shown.stale?' · stale':'')+(shown.evidence?' · evidence: '+shown.evidence:''));
+        add(card,'p','or-muted',reading===null?(zeroPlaceholder?'No verified reading · dial is a placeholder':'No verified reading'):shown.source+' · measured '+new Date(shown.at).toLocaleString()+(shown.stale?' · stale':'')+(shown.evidence?' · evidence: '+shown.evidence:''));
         add(card,'div','or-muted','Free limit: '+fmt(metric.limit,metric)+' / '+(m.period==='persistent'?'stored':m.period==='monthly'?'month':'day'));
         const projected=outcome?.rows.find(r=>r.metric.id===m.id)?.projected;
         if(outcome)add(card,'div','or-muted',projected==null?'After batch: unknown':'After batch: '+fmt(projected,metric)+' ('+compactPercent(projected/metric.limit)+')');
