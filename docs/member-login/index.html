@@ -1425,7 +1425,8 @@ function bindMemberRidingProfile(){
 }
 function route(){const key=location.hash.slice(1);if(key==='card')return 'profile';if(key==='benefits'&&!benefitsEligible())return 'dashboard';if(['garage','club-garage'].includes(key)&&session?.garageEnabled!==true)return 'dashboard';return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
 // Display values come only from the verified metric calculation; final values remain accessible.
-const MOTO_SWEEP_MS=5000;
+const MOTO_SWEEP_MS=900;
+let dashboardMotionEpoch=null;
 function motoCounterSpec(value,percent=false,minWidth=1){
  if(typeof value!=='number'||!Number.isFinite(value)||value<0||(!percent&&!Number.isSafeInteger(value))||percent&&value>100)return null;
  const decimals=percent&&Number(value.toFixed(1))%1!==0?1:0;
@@ -1452,6 +1453,11 @@ function motoSvgCounter(value,display,percent=false){
 }
 function startMotoCounters(cockpit){
  if(!cockpit)return;
+ // Values are already rendered from the authorized session. Animate only once per sign-in epoch.
+ const firstMotion=dashboardMotionEpoch!==viewEpoch;
+ cockpit.style.setProperty('--moto-sweep',firstMotion?MOTO_SWEEP_MS+'ms':'0ms');
+ if(!firstMotion)return;
+ dashboardMotionEpoch=viewEpoch;
  const meters=[...cockpit.querySelectorAll('[data-moto-counter]')].map(el=>({el,chars:[...el.querySelectorAll('.moto-roll-character')],value:Number(el.dataset.value),decimals:Number(el.dataset.decimals),width:Number(el.dataset.width),suffix:el.dataset.suffix||'',last:null}));
  if(!meters.length)return;
  const start=performance.now();
@@ -1836,11 +1842,7 @@ function identityGate(user, message, autoSend=false){
   update();send.onclick=request;if(autoSend&&!state.last)void request();
  }
 }
-function scheduleMemberWarmup(uid,epoch){
- const connection=navigator.connection;if(connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType))return;
- const active=()=>authorizedUid===uid&&viewEpoch===epoch&&auth.currentUser?.uid===uid&&!!session&&!document.hidden;
- setTimeout(async()=>{if(!active())return;for(const read of [cachedDuesRead,()=>cachedMemberRead('directory'),()=>cachedMemberRead('finance')]){if(!active())break;await read().catch(()=>{});await delay(500);}},750);
-}
+// Private dues, directory and financial data are loaded only on their own member pages.
 // Retry only read-only membership checks. Never authorize from cached data.
 async function checkMemberAuthorization(request,current,onRetry,{timeouts=[20000,25000,25000],backoffs=[1200,3500],wait=delay}={}){
  for(let attempt=0;attempt<timeouts.length;attempt++){
@@ -1879,7 +1881,6 @@ async function refresh(ignition=null,quiet=false){
   if(!unchanged){financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;}
   session=value;authorizedUid=uid;lastPolicyCheck=Date.now();
   if(!unchanged)render();
-  if(!retain&&!value.roleOnly)scheduleMemberWarmup(uid,epoch);
  }catch(err){
   if(ignition)await ignition;
   if(current()){clearPrivate();identityGate(auth.currentUser,err?.accessDenied===true?'Membership access could not be authorized. Contact club leadership if this continues.':'Your sign-in is valid, but the club membership service could not be reached or access could not be confirmed. Please try again in a moment. You do not need to reset your password.');}

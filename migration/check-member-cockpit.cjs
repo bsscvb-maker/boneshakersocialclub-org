@@ -27,15 +27,10 @@ async function run(browser,label,options,missing=false){
  assert.ok(calls>0);assert.equal(new URL(page.url()).hash,'#dashboard');assert.equal(await page.getByRole('button',{name:'Announcements',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Private Gallery',exact:true}).count(),0);
  const settle=()=>page.waitForFunction(()=>!document.querySelector('[data-moto-state="running"]'),null,{timeout:8000});
  if(!missing){
-  const interim=await page.waitForFunction(()=>{const e=document.querySelector('.moto-attendance .moto-readouts [data-moto-counter][data-value="53"]');const dial=document.querySelector('.speed .moto-needle');return e?.dataset.motoState==='running'&&Number(e.textContent)>0&&Number(e.textContent)<53&&getComputedStyle(dial).animationDuration==='5s';},null,{timeout:5000});
-  assert.ok(interim);
-  // At ~3 seconds the slower sweep must still be underway, rather than jumping to its final value.
-  await page.waitForTimeout(2800);
-  const progress=await page.locator('.moto-attendance .moto-readouts [data-moto-counter][data-value="53"]').evaluate(e=>({state:e.dataset.motoState,value:Number(e.textContent)}));
-  assert.equal(progress.state,'running');
-  assert.ok(progress.value>0&&progress.value<53,'Odometer is still counting after the previous 2.6s duration');
-  const svgValue=await page.locator('.moto-dial.speed').getAttribute('aria-label');
-  assert.equal(svgValue,'ATTENDANCE: 81.1%','accessible result remains exact during motion');
+  // The initial animation is brief, with the exact accessible result available immediately.
+  assert.equal(await page.locator('.cockpit-v3').evaluate(el=>el.style.getPropertyValue('--moto-sweep')),'900ms');
+  assert.equal(await page.locator('.moto-dial.speed').getAttribute('aria-label'),'ATTENDANCE: 81.1%');
+  await page.waitForFunction(()=>!document.querySelector('[data-moto-state="running"]'),null,{timeout:2500});
  }
  await settle();
  assert.equal(await page.locator('.moto-instrument').count(),3);
@@ -60,7 +55,7 @@ async function run(browser,label,options,missing=false){
   assert.deepEqual(await page.locator('.moto-participation .moto-readouts .moto-roll').allTextContents(),['6','2']);
   await page.locator('#dashboard-year').selectOption(String(currentYear));
   await settle();
-  assert.notEqual(await page.locator('.moto-needle').first().evaluate(el=>getComputedStyle(el).animationName),'none');assert.equal(await page.locator('#member-motion').count(),0);
+  assert.equal(await page.locator('.cockpit-v3').evaluate(el=>el.style.getPropertyValue('--moto-sweep')),'0ms');assert.equal(await page.locator('[data-moto-state="running"]').count(),0);assert.equal(await page.locator('#member-motion').count(),0);
  }else{assert.equal(await page.locator('.moto-road').count(),0);assert.match(await page.locator('.moto-unavailable').innerText(),/No verified attendance records/);}
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
  if(options.viewport?.width<=760){
@@ -89,7 +84,7 @@ async function run(browser,label,options,missing=false){
   assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
   await page.getByRole('button',{name:'Menu',exact:true}).click();
   await page.getByRole('button',{name:'Dashboard',exact:true}).click();
-  await page.locator('.cockpit-v3').waitFor();await settle();
+  await page.locator('.cockpit-v3').waitFor();assert.equal(await page.locator('.cockpit-v3').evaluate(el=>el.style.getPropertyValue('--moto-sweep')),'0ms');assert.equal(await page.locator('[data-moto-state="running"]').count(),0);await settle();
  } else {assert.equal(await page.locator('.toggle').isVisible(),false);assert.equal(await page.locator('#member-side').isVisible(),true);}
 
  if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/'+label+'.png',fullPage:true,animations:'disabled'});}
@@ -119,7 +114,7 @@ async function run(browser,label,options,missing=false){
  assert.equal(await page.locator('#profile-form').count(),1);
  await page.evaluate(()=>location.hash='card');await dialog.waitFor();assert.equal(new URL(page.url()).hash,'#profile');
  await page.getByRole('button',{name:'Close membership card'}).click();await dialog.waitFor({state:'hidden'});
- await page.evaluate(()=>location.hash='dashboard');await page.locator('.cockpit-v3').waitFor();
+ await page.evaluate(()=>location.hash='dashboard');await page.locator('.cockpit-v3').waitFor();assert.equal(await page.locator('.cockpit-v3').evaluate(el=>el.style.getPropertyValue('--moto-sweep')),'0ms');assert.equal(await page.locator('[data-moto-state="running"]').count(),0);
  await page.locator('.moto-training-button').click();
  await page.getByRole('heading',{name:'Foundations Training',exact:true}).waitFor();
  if(!missing){const overflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
