@@ -129,6 +129,10 @@ export function createFinanceTransactionBridge({getSession,request,legacyRead,uu
     const raw=clone(await viewPending);checked(token);freeze(raw);issuedViews.add(raw);return raw;
   }
   async function view(){const token=current(),a=await authority();return nativeView(token,a);}
+  async function capture(){
+    const token=current(),a=await authority();checked(token);
+    return a.source==='firebase'?{source:a.source,rights:a.rights,snapshot:await nativeView(token,a)}:{source:a.source,rights:a.rights,snapshot:null};
+  }
   async function readRange(range,render='FORMATTED_VALUE'){
     fail(isFinanceTransactionRange(range),'Wrong Finance transaction scope.');
     const token=current(),a=await authority();checked(token);
@@ -168,5 +172,5 @@ export function createFinanceTransactionBridge({getSession,request,legacyRead,uu
     if(!response.duplicate)fail(revision(response.ledgerRevision),'Finance save revision missing; retry the same action.');
     uncertain.delete(semantic);return clone(response);
   }
-  return {authority,view,readRange,legacyWriteAllowed,mutate,hasUnconfirmed:()=>{current();return uncertain.size>0;}};
+  return {authority,view,capture,readRange,legacyWriteAllowed,mutate,hasUnconfirmed:()=>{current();return uncertain.size>0;}};
 }
