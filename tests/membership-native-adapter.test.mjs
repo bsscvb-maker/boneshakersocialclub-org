@@ -125,3 +125,32 @@ test('legacy read result cannot cross a sign-out boundary',async()=>{
  const b=createMembershipNativeBridge({getSession:()=>user,request:async()=>({sparkOnly:true,source:'sheets'}),legacyRead:()=>{begin();return pending;},legacyWrite:()=>assert.fail('No write')});
  const old=b.read("'2027'!A1:C5");await started;user='new';finish([['stale']]);await assert.rejects(old,/sign-in changed/);
 });
+
+test('portal current roster wiring follows broker authority, blocks direct writes after native cutover',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const nav=readFileSync(new URL('../docs/management/portal-navigation.js',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../docs/management/index.html',import.meta.url),'utf8');
+ const script=nav.slice(nav.indexOf('/* OneRoad Membership: archive tabs')).replace(/import\('\.\/membership-native-adapter\.mjs\?v=[^']+'\)/,'Promise.resolve({createMembershipNativeBridge})');
+ assert.ok(script.startsWith('/* OneRoad Membership: archive tabs'));assert.ok(!script.includes("import('./membership-native-adapter"));
+ assert.ok(page.includes("sheetName === '2027' && window.bsscMembershipSource?.('2027') !== 'firestore'"));
+ assert.ok(page.includes('portal-navigation.js?v=20261227-membership-current-staged-v2'));
+ let source='sheets',legacyReads=0,legacySaves=0,legacyWrites=0,nativeWrites=0;
+ const v=currentFixture(),c={accessToken:'owner',MEMBERSHIP_SPREADSHEET_ID:'mock',currentMembershipSheet:'2027',
+  createMembershipNativeBridge,window:{bsscNativeMembershipRequest:async(action,plan)=>{
+   if(action.endsWith('Status'))return{sparkOnly:true,source};
+   if(action.endsWith('Read'))return v;
+   nativeWrites++;const saved=structuredClone(v);saved.records[0].cells[38]=plan.mutations[0].cells[38];saved.records[0].revision='row-2';return {...saved,revision:'current-2',verifiedWrites:1};
+  }},
+  getSheetValues:async()=>{legacyReads++;return [['legacy']];},getSheetRanges:async()=>[[]],
+  loadMembershipSheetSource:async()=>{},updateSheetRanges:async()=>{legacyWrites++;},save2027RosterEdits:async()=>{legacySaves++;}};
+ runInNewContext(script,c);
+ const range="'2027'!1:856",edits=[{row:4,column:38,value:'2'}];
+ await c.getSheetValues(range,'mock');await c.save2027RosterEdits(edits,[]);assert.equal(legacyReads,1);assert.equal(legacySaves,1);
+ await c.updateSheetRanges('mock',[{range:"'2027'!AM4",value:'2'}]);assert.equal(legacyWrites,1);
+ source='firestore';const original=await c.getSheetValues(range,'mock','FORMULA');
+ assert.equal(c.window.bsscMembershipSource('2027'),'firestore');
+ await c.save2027RosterEdits(edits,original);assert.equal(nativeWrites,1);assert.equal(legacySaves,1);
+ await assert.rejects(c.updateSheetRanges('mock',[{range:"'2027'!AM4",value:'2'}]),/direct workbook writes/);
+ source='sheets';await assert.rejects(c.updateSheetRanges('mock',[{range:"'2027'!AM4",value:'2'}]),/direct workbook writes/);assert.equal(legacyWrites,1);
+});

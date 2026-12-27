@@ -9004,7 +9004,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         if (config.dashboard) reads.push(getSheetValues(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`,MEMBERSHIP_SPREADSHEET_ID));
         if (config.dashboard) reads.push(getSheetValues("'Officer List'!A1:D17",MEMBERSHIP_SPREADSHEET_ID));
         let [rows,formulasOrRoster = [],officerRows = []] = await Promise.all(reads);
-        if (sheetName === '2027') {
+        if (sheetName === '2027' && window.bsscMembershipSource?.('2027') !== 'firestore') {
           const [previousRows,renewalRows] = await Promise.all([getSheetValues("'2026'!A1:AK900",MEMBERSHIP_SPREADSHEET_ID),getSheetValues("'Vetting_Raw_2027'!A1:BD1000",MEMBERSHIP_SPREADSHEET_ID)]);
           rows = buildCurrentRenewalRoster(rows,previousRows,renewalRows,new Date(),formulasOrRoster);
         }
@@ -10966,7 +10966,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261226-dark-gauges2"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261226-membership-archive-v1"></script>
+<script src="portal-navigation.js?v=20261227-membership-current-staged-v2"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
