@@ -61,10 +61,13 @@
     return 2027;
   }
   function install(){
+    function refreshCopyright(){const y=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());document.querySelectorAll('.sidebar-footer').forEach(el=>{const n=el.firstChild;if(n&&n.nodeType===3&&/^© \d{4} BoneShakers Social Club$/.test(n.nodeValue))n.nodeValue='© 2005–'+y+' BoneShakers Social Club';else if(n&&n.nodeType===3&&/^© 2005–\d{4} BoneShakers Social Club$/.test(n.nodeValue))n.nodeValue='© 2005–'+y+' BoneShakers Social Club';});}
+    refreshCopyright();setInterval(refreshCopyright,60000);
+
     const style=document.createElement('style');style.textContent='.bssc-year-menu{position:relative;display:inline-block;margin-left:10px;vertical-align:middle}.bssc-year-button{min-height:44px;padding:9px 14px!important;border:1px solid #88919c!important;border-radius:7px!important;background:#fff!important;color:#171717!important;font:700 16px Arial,sans-serif!important;cursor:pointer}.bssc-year-options{position:absolute;top:calc(100% + 4px);left:0;z-index:10000;display:block;min-width:145px;max-height:280px;overflow-y:auto;padding:4px;background:#fff;color:#171717;border:1px solid #88919c;border-radius:8px;box-shadow:0 6px 20px #0004}.bssc-year-options[hidden]{display:none!important}.bssc-year-options button{display:block;width:100%;min-height:42px;text-align:left;padding:10px 14px!important;border:0!important;border-radius:4px!important;background:#fff!important;color:#171717!important;font:16px Arial,sans-serif!important;cursor:pointer}.bssc-year-options button[aria-selected=true]{background:#c8102e!important;color:white!important;font-weight:700!important}.bssc-year-options button:focus{outline:3px solid #2867ad!important;outline-offset:-3px;background:#fce8ec!important;color:#171717!important}';document.head.appendChild(style);
     document.addEventListener('pointerdown',event=>{document.querySelectorAll('.bssc-year-menu').forEach(box=>{if(!box.contains(event.target)){box.lastElementChild.hidden=true;box.firstElementChild.setAttribute('aria-expanded','false');}});});
     let queued=false;
-    const update=()=>{queued=false;document.querySelectorAll('select').forEach(select=>{normalizeYearPicker(select,latestDataYear());enhanceYearPicker(select);});};
+    const update=()=>{queued=false;refreshCopyright();document.querySelectorAll('select').forEach(select=>{normalizeYearPicker(select,latestDataYear());enhanceYearPicker(select);});};
     update();
     new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(update);}}).observe(document.body,{childList:true,subtree:true});
   }

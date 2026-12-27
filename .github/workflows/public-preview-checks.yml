@@ -16,3 +16,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check navigation, portal handoff and public services
         run: python3 migration/check-public-services.py
+      - name: Check annual rollover and financial reporting period
+        run: node --test tests/public-annual-rollover.test.cjs

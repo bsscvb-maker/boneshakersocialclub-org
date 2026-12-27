@@ -2,6 +2,9 @@
 (function(){
 "use strict";
 var d={lifetime:"$444,761.85",bicycles:"2,100+",average:"123+",since:"2005",bikeCost:"$150",buildDate:"December 5, 2026",ytd:"$53,939.65",asOf:"December 20, 2026"};
+var annual=window.BSSCAnnual||{dateISO:function(){var p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(function(x){return [x.type,x.value];}));return p.year+"-"+p.month+"-"+p.day;},year:function(){return Number(this.dateISO().slice(0,4));},givingForYear:function(data){if(!data||!Number.isFinite(data.lifetime)||data.lifetime<0)return null;var y=this.year(),report=Number.isInteger(data.year)?data.year:2026;return {lifetime:data.lifetime,ytd:report===y&&Number.isFinite(data.ytd)&&data.ytd>=0&&data.ytd<=data.lifetime?data.ytd:null,year:y};}};
+var currentYear=annual.year();
+if(currentYear!==2026)d.ytd="Not yet reported";
 var events=[
 {date:"2026-10-17",title:"YMCA Greenbrier Trunk or Treat",time:"Time: see event details",place:"Greenbrier Family YMCA · 1033 Greenbrier Parkway, Chesapeake"},
 {date:"2026-10-20",title:"BoneShakers Bike Night",time:"7–9 PM",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
@@ -12,30 +15,32 @@ var events=[
 {date:"2026-11-28",title:"PACH Stuff the Ambulance",time:"Time: see event details",place:"See the event calendar"},
 {date:"2026-12-01",title:"General Meeting",time:"6:30–8:30 PM",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
 {date:"2026-12-05",title:"Bikes for Tykes Build",time:"Time and location: see event details",place:"See the event calendar"},
-{date:"2026-12-05",title:"VB Holiday Parade",time:"3–8 PM",place:"See the event calendar"}
+{date:"2026-12-05",title:"VB Holiday Parade",time:"3–8 PM",place:"See the event calendar"},
+{date:"2027-01-05",title:"General Meeting",time:"6:30 PM · confirm details on calendar",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-04-20",title:"BoneShakers Bike Night",time:"7–9 PM",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"}
 ];
 document.querySelectorAll("[data-bssc-counter]").forEach(function(el){var v=d[el.dataset.bsscCounter];if(v)el.dataset.bsscTarget=v.replace(/[^0-9]/g,"");});
-document.querySelectorAll("[data-bssc-metric]").forEach(function(el){var v=d[el.dataset.bsscMetric];if(v)el.textContent=v;});
+document.querySelectorAll("[data-bssc-metric]").forEach(function(el){var v=d[el.dataset.bsscMetric];if(v)el.textContent=v;if(el.dataset.bsscMetric==="ytd")el.dataset.bsscGivingYear=String(currentYear);});
 /* Use the same public finance data as the homepage, keeping verified fallbacks offline. */
 (function(){
 var money=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
 function refreshGiving(){
 fetch("/management/public-giving-totals.json",{cache:"no-store",credentials:"omit"}).then(function(response){if(!response.ok)throw Error("Giving data unavailable");return response.json();}).then(function(data){
-if(!Number.isFinite(data.lifetime)||!Number.isFinite(data.ytd)||data.lifetime<0||data.ytd<0||data.ytd>data.lifetime)return;
+data=annual.givingForYear(data);if(!data)return;
 ["lifetime","ytd"].forEach(function(key){
-var value=money.format(data[key]);d[key]=value;
-document.querySelectorAll('[data-bssc-metric="'+key+'"]').forEach(function(el){el.dataset.bsscGivingFinal=value;if(el.dataset.bsscCountState!=="running")el.textContent=value;});
+var value=data[key]===null?"Not yet reported":money.format(data[key]);d[key]=value;
+document.querySelectorAll('[data-bssc-metric="'+key+'"]').forEach(function(el){el.dataset.bsscGivingFinal=value;if(key==="ytd")el.dataset.bsscGivingYear=String(data.year);if(el.dataset.bsscCountState!=="running")el.textContent=value;});
 });
 }).catch(function(){/* Retain the most recent verified value. */});
 }
 refreshGiving();setInterval(refreshGiving,300000);
 })();
-var today=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+var today=annual.dateISO();
 document.querySelectorAll("[data-bssc-events]").forEach(function(el){
 var n=Number(el.dataset.bsscEvents)||3;
 var list=events.filter(function(e){return e.date>=today;}).slice(0,n);
 if(!list.length){el.innerHTML='<p>Visit our event calendar for the latest rides and opportunities.</p>';return;}
-el.innerHTML=list.map(function(e){var dt=new Date(e.date+"T12:00:00");return '<article class="tile"><p class="event-date">'+dt.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})+'</p><h3>'+e.title+'</h3><p>'+e.time+'</p><p class="muted">'+e.place+'</p><a class="btn secondary" target="_top" href="https://boneshakerssocialclub.com/event-calendar">Event details</a></article>';}).join("");
+el.innerHTML=list.map(function(e){var dt=new Date(e.date+"T12:00:00");return '<article class="tile"><p class="event-date">'+dt.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})+'</p><h3>'+e.title+'</h3><p>'+e.time+'</p><p class="muted">'+e.place+'</p><a class="btn secondary" target="_top" href="/events.html">Event details</a></article>';}).join("");
 });
 
 var style=document.createElement("style");
