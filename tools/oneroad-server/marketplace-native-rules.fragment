@@ -1,0 +1,41 @@
+// Published Dec 26 2026; merge only Marketplace matches and helper functions.
+// Retain existing orMarketplaceService() pinned identity and all other rules.
+function orMarketCell(c,i) { return c[i] is string && c[i].size() <= 10000; }
+function orMarketCells(d,n) {
+  let c = d.nativeMarketCells;
+  return c is list && c.size() == n && d.nativeMarketArchived is bool
+    && orMarketCell(c,0) && orMarketCell(c,1) && orMarketCell(c,2) && orMarketCell(c,3) && orMarketCell(c,4) && orMarketCell(c,5) && orMarketCell(c,6)
+    && (n == 7 || (orMarketCell(c,7) && orMarketCell(c,8) && orMarketCell(c,9) && orMarketCell(c,10)))
+    && (n != 20 || (orMarketCell(c,11) && orMarketCell(c,12) && orMarketCell(c,13) && orMarketCell(c,14) && orMarketCell(c,15) && orMarketCell(c,16) && orMarketCell(c,17) && orMarketCell(c,18) && orMarketCell(c,19)));
+}
+function orMarketCreate(id,n) {
+  let d = request.resource.data;
+  return id.matches('native-market-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+    && d.keys().hasOnly(['nativeMarketCells','nativeMarketArchived','schemaVersion','migrationState','snapshotId'])
+    && d.schemaVersion == 1 && d.migrationState == 'nativeMarketplace' && d.snapshotId == id
+    && orMarketCells(d,n) && d.nativeMarketArchived == false;
+}
+function orMarketOverlay(n) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nativeMarketCells','nativeMarketArchived']) && orMarketCells(request.resource.data,n); }
+function orMarketSeed() { return resource.data.keys().hasAll(['sourceRow','sourceCells','sourceSheet']) && !resource.data.keys().hasAny(['nativeMarketCells','nativeMarketArchived']) && request.resource.data.nativeMarketArchived == false; }
+function orMarketActive() { return resource.data.keys().hasAll(['nativeMarketCells','nativeMarketArchived']) && resource.data.nativeMarketArchived == false; }
+match /marketplaceOrders/{id} {
+  allow get: if orMarketplaceService();
+  allow list: if orMarketplaceService() && request.query.limit <= 1001;
+  allow create: if orMarketplaceService() && orMarketCreate(id,20) && request.resource.data.nativeMarketCells[1].size() > 0;
+  allow update: if orMarketplaceService() && orMarketOverlay(20) && request.resource.data.nativeMarketCells[1].size() > 0 && (orMarketSeed() || (orMarketActive() && request.resource.data.nativeMarketCells[1] == resource.data.nativeMarketCells[1] && (!request.resource.data.nativeMarketArchived || request.resource.data.nativeMarketCells == resource.data.nativeMarketCells)));
+  allow delete: if false;
+}
+match /marketplaceActivity/{id} {
+  allow get: if orMarketplaceService();
+  allow list: if orMarketplaceService() && request.query.limit <= 1001;
+  allow create: if orMarketplaceService() && orMarketCreate(id,7) && request.resource.data.nativeMarketCells[0].size() > 0 && request.resource.data.nativeMarketCells[1].size() > 0 && request.resource.data.nativeMarketCells[5].size() > 0;
+  allow update: if orMarketplaceService() && orMarketOverlay(7) && orMarketSeed();
+  allow delete: if false;
+}
+match /marketplaceVendorPayments/{id} {
+  allow get: if orMarketplaceService();
+  allow list: if orMarketplaceService() && request.query.limit <= 1001;
+  allow create: if orMarketplaceService() && orMarketCreate(id,11) && request.resource.data.nativeMarketCells[0].size() > 0 && request.resource.data.nativeMarketCells[1].size() > 0 && request.resource.data.nativeMarketCells[2].size() > 0;
+  allow update: if orMarketplaceService() && orMarketOverlay(11) && request.resource.data.nativeMarketArchived == false && (orMarketSeed() || (orMarketActive() && request.resource.data.nativeMarketCells[0] == resource.data.nativeMarketCells[0] && request.resource.data.nativeMarketCells[8] == resource.data.nativeMarketCells[8]));
+  allow delete: if false;
+}
