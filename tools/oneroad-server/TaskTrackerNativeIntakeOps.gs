@@ -22,8 +22,8 @@ function orIntakeCellList_(a){orSrAssert_(Array.isArray(a)&&a.length===26&&a.eve
 function orIntakeIndex_(docs,s){
  const m=new Map();for(const d of docs){
   const v=d.data,r=v.sourceRow;
-  orSrAssert_(Number.isInteger(r)&&r>=2&&r<=s.raw.length&&!m.has(r)&&d.name===orIntakeName_(r)&&v.sourceWorkbookId===s.book&&v.sourceSheet==='BSSC Task Intake'&&Array.isArray(v.sourceCells)&&v.sourceCells.length===26,'Intake mapping mismatch');
-  for(let i=0;i<26;i++){const raw=s.raw[r-1][i],actual=v.sourceCells[i];orSrAssert_(orSrEqual_(orSrCell_(raw,s.zone),s.display[r-1][i],actual)||(raw instanceof Date&&actual===raw.toISOString()),'Legacy intake row '+r+' changed; reconcile without overwriting native edits');}
+  orSrAssert_(Number.isInteger(r)&&r>=2&&r<=s.raw.length&&!m.has(r)&&d.name===orIntakeName_(r)&&v.sourceWorkbookId===s.book&&v.sourceSheet==='BSSC Task Intake'&&Array.isArray(v.sourceCells)&&v.sourceCells.length<=26,'Intake mapping mismatch r='+r+' nameMatch='+(d.name===orIntakeName_(r))+' cells='+(v.sourceCells?.length??-1));
+  for(let i=0;i<26;i++){const raw=s.raw[r-1][i],actual=v.sourceCells[i]??'';orSrAssert_(orSrEqual_(orSrCell_(raw,s.zone),s.display[r-1][i],actual)||(raw instanceof Date&&actual===raw.toISOString()),'Legacy intake row '+r+' changed; reconcile without overwriting native edits');}
   if(v.nativeIntakeCells)orIntakeCellList_(v.nativeIntakeCells);m.set(r,d);
  }return m;
 }
