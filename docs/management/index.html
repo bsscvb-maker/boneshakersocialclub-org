@@ -7280,7 +7280,16 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       startEasternClock();
       document.getElementById('financeDashboardStatus').textContent='Executive dashboard connected to verified Firebase Finance.';
     }
+    let currentDashboardRead;
     async function loadFinanceDashboard() {
+      const token=accessToken;
+      if(!token)return;
+      if(currentDashboardRead?.token===token)return currentDashboardRead.pending;
+      const current={token};currentDashboardRead=current;
+      current.pending=readLiveFinanceDashboard(token).finally(()=>{if(currentDashboardRead===current)currentDashboardRead=null;});
+      return current.pending;
+    }
+    async function readLiveFinanceDashboard(token,attempt=0) {
       document.getElementById('financeDashboardStatus').textContent = 'Loading financial dashboard…';
       document.getElementById('financeDashboard').innerHTML='';
       loadedFinanceTabs.delete('dashboard');
@@ -7298,7 +7307,16 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         if(result.source==='firebase')renderFinanceNativeDashboard(result.view);
         else renderFinanceDashboard(result.legacy.rows,result.legacy.controlRows,result.legacy.transactions);
         loadedFinanceTabs.add('dashboard');
-      }catch(error){document.getElementById('financeDashboardStatus').textContent='Finance dashboard unavailable. Refresh to retry.';}
+      }catch(error){
+        if(accessToken!==token)return;
+        if(!attempt && /busy|temporarily unavailable|failed to fetch|timed out|timeout|not a function|networkerror/i.test(error.message||'')){
+          document.getElementById('financeDashboardStatus').textContent='Reconnecting to Finance…';
+          await new Promise(resolve=>setTimeout(resolve,1500));
+          if(accessToken===token)return readLiveFinanceDashboard(token,1);
+          return;
+        }
+        document.getElementById('financeDashboardStatus').textContent='Finance dashboard unavailable. Refresh to retry.';
+      }
     }
 
     async function readFinanceControl(refresh=false) {
@@ -8366,7 +8384,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           }));
           ['tally','transactions2026','reconciliation','dashboard','control'].forEach(tab => loadedFinanceTabs.delete(tab));
           await loadFinanceTab('tally',true);
-          refreshFinanceReconciliationCount();
+          
         } catch (error) {
           button.disabled = false;
           button.textContent = `Send to Transactions (${pending.length})`;
@@ -9768,6 +9786,9 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       });
     }
     async function loadFinanceTab(key, force = false) {
+      if(document.readyState==='loading' && !window.bsscNativeFinanceAggregateRequest)
+        await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+      if(!accessToken)return;
       if(key==='tally'){try{await loadOneRoadTally()}catch(e){document.getElementById('financeTallyStatus').textContent='Tally unavailable. '+e.message}return;}
       if (key === "budget2027") { await loadBudget2027(); return; }
       if (!key) return;
@@ -9785,7 +9806,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         if(key==='transactions2026'){
           const controller=await financeTransactionScreen();
           const [capture,list,history]=await Promise.all([controller.load(),getSheetValues("'Transaction List'!A1:G1000",FINANCE_SPREADSHEET_ID),getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID)]);
-          financeTransactionScreenCapture=capture;
+          financeTransactionScreenCapture=capture;refreshFinanceReconciliationCount(capture.rows);
           ({rows,formulas}=capture);listRows=list;historicalRows=history;canEdit=config.editable&&capture.write;
         }else{
           const reads=[getSheetValues(config.range,FINANCE_SPREADSHEET_ID)];
@@ -11007,7 +11028,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         taskGrid.innerHTML = '';
         financeWorkspace.classList.add('active');
         loadFinanceTab(document.querySelector('[data-finance-tab].active')?.dataset.financeTab || 'dashboard',true);
-        refreshFinanceReconciliationCount();
+        
       } else if (key === 'sponsors') {
         taskGrid.innerHTML = '';
         sponsorWorkspace.classList.add('active');
@@ -11176,14 +11197,9 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       tab.setAttribute('aria-label',`${baseName}, ${unclearedCount} uncleared ledger entries`);
     }
 
-    async function refreshFinanceReconciliationCount() {
-      try {
-        const rows = await getSheetValues("'Transactions-2026'!O2:O",FINANCE_SPREADSHEET_ID);
-        const count = rows.filter(row => ['no','pending at chase'].includes(String(row[0] || '').trim().toLowerCase())).length;
-        updateFinanceReconciliationCount(count);
-      } catch (error) {
-        // Keep the normal title if the workbook is temporarily unavailable.
-      }
+    function refreshFinanceReconciliationCount(rows) {
+      if(!Array.isArray(rows))return;
+      updateFinanceReconciliationCount(rows.slice(1).filter(row=>['no','pending at chase'].includes(String(row?.[14]||'').trim().toLowerCase())).length);
     }
     initializePortalSearch();
     document.getElementById('financeAdminToggle').addEventListener('click', openFinanceTabManager);
