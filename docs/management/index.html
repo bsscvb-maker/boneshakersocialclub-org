@@ -9714,7 +9714,47 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       }
     });
 
+    async function loadOneRoadTally(){
+      const call=window.bsscOneRoadTally, status=document.getElementById('financeTallyStatus'), target=document.getElementById('financeTallyTable');
+      status.textContent='Loading pending payments…';target.replaceChildren();
+      const result=await call('pending51');
+      if(!result.verified||!Array.isArray(result.pending))throw Error('Tally unavailable');
+      const rows=[['Recorded','Event','Date','Treasurer','Category','Amount','Given by','Method','Check','Reference','Time','Status']];
+      for(const e of result.pending) rows.push([e.recordedAt,e.event,e.date,e.treasurer,e.moneyType,e.amount,e.payer,e.paymentMethod,e.checkNumber,e.cardReference,e.time,'Pending']);
+      renderDataTable('financeTallyTable','financeTallyStatus',rows,0,12);
+      status.textContent='Firebase · '+result.pending.length+' pending payments';
+      if(!result.canPost)return;
+      const area=document.createElement('div');area.className='table-tool-actions';target.prepend(area);
+      result.pending.forEach((entry,index)=>{
+        const row=rows[index+1],key=entry.key,btn=document.createElement('button');btn.type='button';btn.className='primary';
+        btn.textContent='Review '+entry.payer+' · '+money(entry.amount)+' · '+entry.date;area.append(btn);
+        btn.onclick=async()=>{
+          if(area.dataset.busy)return;area.dataset.busy='yes';btn.disabled=true;
+          try{
+            const review=await call('preview51',{key});
+            if(review.sent){await loadOneRoadTally();return;}
+            const req={key,revision:review.revision};
+            if(review.matches.length){
+              const answer=prompt('Possible duplicate in Finance row(s) '+review.matches.join(', ')+'. Type LINK to link a single match or SEPARATE for a new payment. Cancel to leave pending.');
+              if(!answer)return;
+              if(answer.trim().toUpperCase()==='LINK'&&review.matches.length===1)req.link=review.matches[0];
+              else if(answer.trim().toUpperCase()==='SEPARATE')req.separate=true;
+              else return;
+            }
+            if(!req.link&&/^(credit card|paypal|chase payments)$/i.test(entry.paymentMethod)){
+              const d=await collectTallyCardDetails([{row}]);req.details=d?.get(tallyCardKey(row));if(!req.details)return;
+            }
+            if(!confirm((req.link?'Link to Finance row '+req.link:'Post to Finance')+' — '+entry.payer+' · '+money(entry.amount)+' · '+entry.event+'?'))return;
+            const saved=await call('send51',req);if(!saved.sent)throw Error('Posting unconfirmed');
+            for(const tab of ['dashboard','transactions2026','control','tally'])loadedFinanceTabs.delete(tab);
+            await loadOneRoadTally();
+          }catch(e){status.textContent='Refresh pending payments before retrying. '+e.message;}
+          finally{btn.disabled=false;delete area.dataset.busy;}
+        };
+      });
+    }
     async function loadFinanceTab(key, force = false) {
+      if(key==='tally'){try{await loadOneRoadTally()}catch(e){document.getElementById('financeTallyStatus').textContent='Tally unavailable. '+e.message}return;}
       if (key === "budget2027") { await loadBudget2027(); return; }
       if (!key) return;
       if (key === 'dashboard') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceDashboard(); return; }
@@ -11266,7 +11306,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261227-visitor-module1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261227-service48"></script>
+<script src="portal-navigation.js?v=20261227-live52"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
