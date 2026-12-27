@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseMembershipNativeRange,verifyMembershipNativeView,membershipNativeRead,membershipNativeUpdates,createMembershipNativeBridge} from '../docs/management/membership-native-adapter.mjs';
+import {parseMembershipNativeRange,verifyMembershipNativeView,membershipNativeRead,membershipNativeUpdates,membershipNativeRosterEdits,membershipManualOverride,createMembershipNativeBridge} from '../docs/management/membership-native-adapter.mjs';
 const fixture=()=>({source:'firestore',sheet:'2027',revision:'view-r1',header:['Name','Tenure','Status'],lastRow:5,records:[{key:'test-a',row:2,revision:'a',cells:['SYNTHETIC',2,'Active'],formulas:['','=YEAR(NOW())','']},{key:'test-b',row:4,revision:'b',cells:['SYNTHETIC 2',5,'Active'],formulas:['','','']}],writableColumns:[2]});
 test('preserves source row gaps and formatted values',()=>assert.deepEqual(membershipNativeRead(fixture(),"'2027'!A1:C5"),[['Name','Tenure','Status'],['SYNTHETIC','2','Active'],[],['SYNTHETIC 2','5','Active']]));
 test('formula and raw render options are preserved',()=>{assert.deepEqual(membershipNativeRead(fixture(),"'2027'!B2:B2",'FORMULA'),[['=YEAR(NOW())']]);assert.deepEqual(membershipNativeRead(fixture(),"'2027'!B2:B2",'UNFORMATTED_VALUE'),[[2]]);});
@@ -10,3 +10,35 @@ test('duplicate provider rows are rejected',()=>{const v=fixture();v.records[1].
 test('native source error never falls back to Google Sheets',async()=>{let legacy=0;const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>{if(action.endsWith('Status'))return{sparkOnly:true,source:'firestore'};throw Error('provider unavailable');},legacyRead:()=>{legacy++;return[];},legacyWrite:()=>{legacy++;}});await assert.rejects(b.read("'2027'!A1:C5"));assert.equal(legacy,0);});
 test('explicit staged Sheets mode retains existing workflow',async()=>{let legacy=0;const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async()=>({sparkOnly:true,source:'sheets'}),legacyRead:()=>{legacy++;return[['legacy']];},legacyWrite:()=>{legacy++;}});assert.deepEqual(await b.read("'2027'!A1:C5"),[['legacy']]);await b.update([{range:"'2027'!C2",value:'Updated'}]);assert.equal(legacy,2);});
 test('session changes during provider response fail closed',async()=>{let owner='old';const b=createMembershipNativeBridge({getSession:()=>owner,request:async()=>{owner='new';return{sparkOnly:true,source:'firestore'};},legacyRead:()=>{throw Error('must not fall back');},legacyWrite:()=>{throw Error('must not fall back');}});await assert.rejects(b.read("'2027'!A1:C5"),/sign-in changed/);});
+
+test('current roster row-only ranges retain the 39 columns and gaps',()=>{
+ const v=fixture();assert.deepEqual(membershipNativeRead(v,"'2027'!1:856"),membershipNativeRead(v,"'2027'!A1:C856"));assert.throws(()=>parseMembershipNativeRange("'2027'!1:2501"));
+});
+const currentFixture=()=>({source:'firestore',sheet:'2027',revision:'current-1',header:Array.from({length:39},(_,i)=>'H'+i),lastRow:856,records:[{key:'test-roster',row:4,revision:'row-1',cells:Array.from({length:39},(_,i)=>i===1?'example':i===38?'1':''),formulas:Array.from({length:39},(_,i)=>i===1?membershipManualOverride('example'):i===2?'=YEAR(NOW())':'')}],writableColumns:[1,38],overrideColumns:[1,38]});
+test('direct native roster save preserves row identity and supports column 39',()=>{
+ const v=currentFixture(),original=membershipNativeRead(v,"'2027'!1:856",'FORMULA');
+ const plan=membershipNativeRosterEdits(v,[{row:4,column:1,value:'a"b'},{row:4,column:38,value:'2'}],original);
+ assert.equal(plan.mutations.length,1);assert.equal(plan.mutations[0].expectedRevision,'row-1');assert.deepEqual(plan.mutations[0].manualOverrides,[1,38]);assert.equal(plan.mutations[0].cells[38],'2');assert.equal(membershipManualOverride('a"b'),'=IF(TRUE,"a""b","BSSC roster manual override")');
+});
+test('native roster rejects stale, duplicate, missing and protected edits',()=>{
+ const v=currentFixture(),original=membershipNativeRead(v,"'2027'!1:856",'FORMULA');
+ const u={row:4,column:1,value:'new'};
+ for(const edits of [[{...u,row:3}],[{...u,column:2}],[u,u]])assert.throws(()=>membershipNativeRosterEdits(v,edits,original));
+ original[3][1]='stale';assert.throws(()=>membershipNativeRosterEdits(v,[u],original),/changed/);
+});
+test('concurrent formatted and formula reads share one Firestore read',async()=>{
+ let statuses=0,reads=0;
+ const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>{if(action.endsWith('Status')){statuses++;return{sparkOnly:true,source:'firestore'};}reads++;return currentFixture();},legacyRead:()=>{throw Error('Unexpected Sheets read');},legacyWrite:()=>{throw Error('Unexpected Sheets write');}});
+ const [display,formula]=await Promise.all([b.read("'2027'!1:856"),b.read("'2027'!1:856",'FORMULA')]);
+ assert.equal(display[3][1],'example');assert.equal(formula[3][1],membershipManualOverride('example'));assert.equal(statuses,1);assert.equal(reads,1);
+});
+test('native roster saves use verified mutation responses, never legacy writes',async()=>{
+ let legacy=0,mutations=0;const v=currentFixture();
+ const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action,plan)=>{if(action.endsWith('Status'))return{sparkOnly:true,source:'firestore'};if(action.endsWith('Read'))return v;mutations++;assert.equal(plan.mutations[0].cells[38],'2');return {...v,revision:'current-2',verifiedWrites:1};},legacyRead:()=>{legacy++;},legacyWrite:()=>{legacy++;}});
+ const original=await b.read("'2027'!1:856",'FORMULA');
+ assert.deepEqual(await b.saveRoster([{row:4,column:38,value:'2'}],original,()=>{legacy++;}),{source:'firestore',verifiedWrites:1});assert.equal(mutations,1);assert.equal(legacy,0);
+});
+test('unverified roster write remains failed closed',async()=>{
+ const v=currentFixture();let legacy=0;const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>action.endsWith('Status')?{sparkOnly:true,source:'firestore'}:action.endsWith('Read')?v:{verifiedWrites:0},legacyRead:()=>{legacy++;},legacyWrite:()=>{legacy++;}});
+ const original=await b.read("'2027'!1:856",'FORMULA');await assert.rejects(b.saveRoster([{row:4,column:38,value:'2'}],original,()=>{legacy++;}));assert.equal(legacy,0);
+});
