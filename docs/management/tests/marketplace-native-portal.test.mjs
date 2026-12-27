@@ -37,3 +37,11 @@ test('sign-in changes clear loaded revision before mutation',async()=>{
  const {router,setMode,setSession}=fixture();setMode('firestore');await router.read("'Orders'!A1:T1000",book);setSession('another-account');
  await assert.rejects(router.cell(book,'Orders',2,12,'Paid'),/Refresh Marketplace/);
 });
+
+test('derived-only writes cannot bypass the active native report restriction',async()=>{
+ const {router,calls,setMode}=fixture();setMode('firestore');
+ await assert.rejects(router.updates(book,[{range:"'Dashboard'!A1",value:'stale'}]),/read-only/);
+ assert.equal(calls.filter(x=>x[0]==='updates'||x[0]==='portalMarketplaceNativeMutate').length,0);
+ setMode('sheets');await router.updates(book,[{range:"'Dashboard'!A1",value:'legacy'}]);
+ assert.equal(calls.filter(x=>x[0]==='updates').length,1);
+});
