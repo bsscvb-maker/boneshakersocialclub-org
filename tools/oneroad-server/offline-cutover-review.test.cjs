@@ -76,19 +76,23 @@ const tracker=fs.readFileSync(path.join(root,'docs/management/task-tracker-comma
 const persist=tracker.split('\n').find(line=>line.startsWith('async function persist(next)'));
 const signature=tracker.split('\n').find(line=>line.startsWith('function taskSignature('));
 const fixture=[{id:'synthetic',text:'Test',tier:'A',status:'ready',notes:'',owner:'original'}];
-function mockTracker(reads){
+const nativeSignature=tracker.split('\n').find(line=>line.startsWith('function nativeTaskSignature('));
+const acceptNative=tracker.split('\n').find(line=>line.startsWith('function acceptNative('));
+function mockTracker(reads,{stale=false}={}){
  const posted=[],notices=[];
- const state={ready:true,busy:false,tasks:structuredClone(fixture),baseline:JSON.stringify(fixture),ENDPOINT:'https://example.invalid',Date,URLSearchParams,AbortSignal,read:async()=>structuredClone(reads.shift()),fetch:async(...args)=>{posted.push(args);return {ok:true}},lock(){},note:(...args)=>notices.push(args),$:()=>({}),render(){}};
- vm.createContext(state);vm.runInContext(signature+'\n'+persist,state);
+ const state={ready:true,busy:false,tasks:structuredClone(fixture),baseline:JSON.stringify(fixture),nativeRevision:'rev-1',Date,read:async()=>structuredClone(reads.at(-1)||fixture),nativeRequest:async(action,data)=>{posted.push({action,data});if(stale)throw Error('Tasks changed in another session; refresh');return {source:'firestore',revision:'rev-2',tasks:structuredClone(reads.at(-1)),verifiedWrites:1}},lock(){},note:(...args)=>notices.push(args),$:()=>({}),render(){}};
+ vm.createContext(state);vm.runInContext(signature+'\n'+nativeSignature+'\n'+acceptNative+'\n'+persist,state);
  return {state,posted,notices};
 }
-test('actual task tracker refuses stale source before any write',async()=>{
- const m=mockTracker([[{...fixture[0],owner:'changed externally'}]]);
- assert.equal(await m.state.persist(fixture),false);assert.equal(m.posted.length,0);
+test('actual task tracker refuses a stale version without replaying a write',async()=>{
+ const m=mockTracker([[{...fixture[0],owner:'changed externally'}]],{stale:true});
+ assert.equal(await m.state.persist(fixture),false);assert.equal(m.posted.length,1);
+ assert.equal(m.posted[0].data.revision,'rev-1');
 });
 test('actual task tracker posts only once and verifies a changed known field',async()=>{
  const next=[{...fixture[0],text:'Updated'}];const m=mockTracker([fixture,next]);
  assert.equal(await m.state.persist(next),true);assert.equal(m.posted.length,1);
+ assert.equal(m.posted[0].action,'portalTaskNativeSave');
 });
 test('tracker readback now detects changes in additional fields',()=>{
  const m=mockTracker([]),changed=[{...fixture[0],owner:'different'}];
