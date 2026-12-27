@@ -1,8 +1,8 @@
 // Member-owned biography editor. No cloud AI calls or private local-storage persistence.
 export const questions=[
  ['roadNameStory','How did you get your road name?','The story behind your road name…'],
- ['ridingYears','How long have you been riding?','Years riding, or when you started…'],
- ['firstMotorcycle','What was your first motorcycle?','Make, model, year, if you remember…'],
+ ['ridingYears','What is your riding experience?','Years riding, as a rider or passenger…'],
+ ['firstMotorcycle','What was your first motorcycle, if applicable?','Make, model, year, if you remember…'],
  ['favoriteRide','What is your favorite ride or destination?','A road, trip, destination…'],
  ['whyJoined','What brought you to BoneShakers?','How you discovered the club…'],
  ['clubMemory','What is a favorite club memory?','A ride, event or meaningful moment…'],
@@ -30,12 +30,21 @@ function serviceMarkup(service){
  if(!Array.isArray(service))return '';
  return service.length?'<section class="bio-service"><h3>Recorded past service</h3><ul>'+service.map(x=>'<li><strong>'+escapeHtml(x.role)+'</strong> <span>'+escapeHtml((Array.isArray(x.years)?x.years:[]).join(', '))+'</span></li>').join('')+'</ul></section>':'';
 }
-export async function mountBiographyEditor(el,api,active){
+export async function mountBiographyEditor(el,api,active,getRidingPreference=()=>null){
  el.innerHTML='<h2>Behind the Road Name</h2><p>Tell other members a little about yourself. Every question is optional.</p><p role="status">Loading your biography…</p>';
  let result;try{result=await api('/member-biography',{action:'mine'});}catch{if(active())el.querySelector('[role=status]').textContent='Your biography is temporarily unavailable.';return;}if(!active())return;
  const existing=result.biography||{},answers=existing.answers||{};let updated=existing.updated||'';
- el.innerHTML='<h2>Behind the Road Name</h2><p>Answer any questions in your own words. Every question is optional. Use Help me word this only if you want suggestions; nothing is saved or shared until you choose to save.</p>'+serviceMarkup(result.pastService)+'<form class="bio-form">'+questions.map(([key,label,hint])=>'<div class="bio-question"><label for="bio-'+key+'">'+escapeHtml(label)+'</label><textarea id="bio-'+key+'" name="'+key+'" maxlength="400" rows="2" placeholder="'+escapeHtml(hint)+'">'+escapeHtml(answers[key]||'')+'</textarea><div class="bio-tools"><button type="button" data-ai="'+key+'">Help me word this</button></div><div class="bio-options" data-options="'+key+'" aria-live="polite"></div></div>').join('')+'<div class="bio-question"><label for="bio-summary">My biography</label><textarea id="bio-summary" name="summary" maxlength="900" rows="5" placeholder="Write your own short biography or build it from your answers.">'+escapeHtml(existing.summary||'')+'</textarea><button type="button" data-build>Build my biography</button></div><label class="bio-share"><input name="shared" type="checkbox" '+(existing.shared?'checked':'')+'> Share this biography with verified club members</label><button type="submit" class="primary">Save biography</button><p role="status" aria-live="polite"></p></form>';
+ el.innerHTML='<h2>Behind the Road Name</h2><p>Answer any questions in your own words. Every question is optional. Use Help me word this only if you want suggestions; nothing is saved or shared until you choose to save.</p>'+serviceMarkup(result.pastService)+'<form class="bio-form">'+questions.map(([key,label,hint])=>'<div class="bio-question" data-bio-key="'+key+'"><label for="bio-'+key+'">'+escapeHtml(label)+'</label><textarea id="bio-'+key+'" name="'+key+'" maxlength="400" rows="2" placeholder="'+escapeHtml(hint)+'">'+escapeHtml(answers[key]||'')+'</textarea><div class="bio-tools"><button type="button" data-ai="'+key+'">Help me word this</button></div><div class="bio-options" data-options="'+key+'" aria-live="polite"></div></div>').join('')+'<div class="bio-question"><label for="bio-summary">My biography</label><textarea id="bio-summary" name="summary" maxlength="900" rows="5" placeholder="Write your own short biography or build it from your answers.">'+escapeHtml(existing.summary||'')+'</textarea><button type="button" data-build>Build my biography</button></div><label class="bio-share"><input name="shared" type="checkbox" '+(existing.shared?'checked':'')+'> Share this biography with verified club members</label><button type="submit" class="primary">Save biography</button><p role="status" aria-live="polite"></p></form>';
  const form=el.querySelector('form'),status=form.querySelector('[role=status]'),field=k=>form.elements.namedItem(k);
+ function refreshRidingQuestions(){
+  const role=getRidingPreference()?.role,passenger=role==='passenger',notRiding=role==='not-riding';
+  const riding=form.querySelector('label[for="bio-ridingYears"]');
+  riding.textContent=passenger?'How long have you enjoyed riding as a passenger?':notRiding?'Have you ridden in the past?':'What is your riding experience?';
+  const first=form.querySelector('[data-bio-key="firstMotorcycle"]');
+  const hide=(passenger||notRiding)&&!field('firstMotorcycle').value.trim();
+  first.hidden=hide;first.style.display=hide?'none':'';
+ }
+ el.addEventListener('riding-preference-changed',refreshRidingQuestions);refreshRidingQuestions();
  function showOptions(key,opts,message='Choose a version or keep your original.'){
   const box=form.querySelector('[data-options="'+key+'"]');box.replaceChildren();const text=document.createElement('p');text.textContent=opts.length?message:'Enter a short answer first.';box.append(text);
   opts.forEach(opt=>{const btn=document.createElement('button');btn.type='button';btn.className='bio-choice';btn.textContent=opt;btn.onclick=()=>{const original=field(key).value;field(key).value=opt;box.replaceChildren();const undo=document.createElement('button');undo.type='button';undo.textContent='Undo suggestion';undo.onclick=()=>{field(key).value=original;box.replaceChildren();};box.append(undo);};box.append(btn);});
