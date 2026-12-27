@@ -5,6 +5,7 @@ on:
     paths:
       - 'docs/management/admin-workspace.mjs'
       - '.github/workflows/api-integrations-public-health.yml'
+      - 'tools/test-api-integrations-manager.mjs'
   schedule:
     - cron: '23 11 * * *'
 permissions:
@@ -24,6 +25,7 @@ jobs:
         shell: bash
         run: |
           node --check docs/management/admin-workspace.mjs
+          node tools/test-api-integrations-manager.mjs
           python3 - <<'PY'
           import pathlib, re, textwrap
           script=pathlib.Path('docs/management/admin-workspace.mjs').read_text()
@@ -98,3 +100,57 @@ jobs:
               raise SystemExit(1)
           print('Public endpoint and expected response verified at '+datetime.now(timezone.utc).isoformat())
           PY
+
+  public-lighthouse:
+    needs: validate
+    name: Public Lighthouse lab audit (separate from PageSpeed API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run pinned Google Lighthouse against public homepage
+        shell: bash
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
+          test -n "$CHROME_PATH"
+          npx --yes lighthouse@13.7.0 https://boneshakerssocialclub.org/ \
+            --quiet --output=json --output-path=/tmp/bssc-public-lighthouse.json \
+            --only-categories=performance,accessibility,seo \
+            --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+      - name: Validate and publish aggregate public lab scores only
+        shell: bash
+        run: |
+          python3 - <<'PYSCORE'
+          import json, os, math
+          from datetime import datetime, timezone
+          from urllib.parse import urlparse
+          with open('/tmp/bssc-public-lighthouse.json', encoding='utf-8') as f:
+              report = json.load(f)
+          assert not report.get('runtimeError'), 'Lighthouse reported a runtime error'
+          final_url = report.get('finalDisplayedUrl') or report.get('finalUrl') or ''
+          final = urlparse(final_url)
+          assert final.scheme == 'https' and final.hostname == 'boneshakerssocialclub.org', 'Unexpected audit destination'
+          scores = {}
+          for key in ('performance', 'accessibility', 'seo'):
+              score = report['categories'][key]['score']
+              assert isinstance(score, (int, float)) and not isinstance(score, bool) and math.isfinite(score) and 0 <= score <= 1, 'Invalid lab score'
+              scores[key] = round(score * 100)
+          result = {'source':'Google Lighthouse CLI (public lab audit; not PageSpeed API)', 'collectedAt':datetime.now(timezone.utc).isoformat(), 'url':'https://boneshakerssocialclub.org/', 'scores':scores}
+          with open('bssc-public-lighthouse-scores.json','w',encoding='utf-8') as f:
+              json.dump(result,f,indent=2)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
+              f.write('## Public Lighthouse mobile lab audit\n\n')
+              f.write('Separate public audit; does not mark the PageSpeed API as connected.\n\n')
+              for key, value in scores.items():
+                  f.write(f'- {key.title()}: **{value}/100**\n')
+          print('Verified public lab scores:', json.dumps(scores))
+          PYSCORE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bssc-public-lighthouse-aggregate
+          path: bssc-public-lighthouse-scores.json
+          retention-days: 7
