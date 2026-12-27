@@ -34,3 +34,10 @@ assert.equal(box.garageRecallRecipient_(rows[1].bike,[{...roster[0],status:'Pros
 assert.equal(box.garageRecallRecipient_(rows[1].bike,roster,[{uid:'a',enabled:false}],'2027'),'');
 assert.equal(box.garageRecallRecipient_({...rows[1].bike,ownerIdentity:{...a.ownerIdentity,shared:true}},roster,grants,'2027'),'');
 console.log('PASS: explicit enrollment, private projection, cross-owner denial, no VIN, eligibility, repeat/duplicate suppression, quota, ambiguous mail, failures, opt-out, model change, roster revocation.');
+
+let urls=[];const makeResponse=(status,body)=>({getResponseCode:()=>status,getContentText:()=>JSON.stringify(body)});
+box.UrlFetchApp={fetch:url=>{urls.push(url);if(url.includes('/products/vehicle/models'))return makeResponse(200,{results:[{modelYear:'2022',make:'HARLEY-DAVIDSON',model:'FLTRK'}]});if(url.includes('model=FLTRK'))return makeResponse(200,{Count:1,results:[{NHTSACampaignNumber:'22V781000'}]});return makeResponse(400,{Count:0,results:[]});}};
+const alias=box.garageRecallQuery_({year:2022,make:'Harley-Davidson',model:'Road Glide Limited',code:'FLTRK'});assert.equal(box.garageRecallLookup_(alias)[0],'22V781000');assert.equal(urls.length,3);
+assert.throws(()=>box.garageRecallLookup_(box.garageRecallQuery_({...bike,make:'Harley-Davidson',code:'NOT-VALID'})));
+assert.throws(()=>box.garageRecallLookup_(box.garageRecallQuery_(bike)));
+console.log('PASS: exact official model code fallback; HTTP 400 and unmatched model are not treated as no recalls.');

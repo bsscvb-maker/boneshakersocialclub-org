@@ -51,7 +51,8 @@ function garageRecallQuery_(b){
   const year=Number(b&&b.year),make=String(b&&b.make||'').trim(),model=String(b&&b.model||'').trim();
   const safe=v=>v.length>0&&v.length<=120&&/^[A-Za-z0-9][A-Za-z0-9 .&'()+_/-]*$/.test(v)&&!/[A-HJ-NPR-Z0-9]{17}/i.test(v);
   if(!Number.isInteger(year)||year<1885||year>new Date().getFullYear()+2||!safe(make)||!safe(model))return null;
-  return {year,make,model,key:JSON.stringify([year,make.toLowerCase(),model.toLowerCase()])};
+  const trim=String(b&&b.code||'').trim(),code=safe(trim)&&trim.length<=40&&trim.toLowerCase()!==model.toLowerCase()?trim:'';
+  return {year,make,model,...(code?{code}:{}),key:JSON.stringify([year,make.toLowerCase(),model.toLowerCase(),code.toLowerCase()])};
 }
 function garageRecallSave_(record,previous,requested,eligible,available){
   const old=previous&&previous.recallWatch,q=garageRecallQuery_(record);

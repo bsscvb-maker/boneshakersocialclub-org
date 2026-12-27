@@ -9,9 +9,21 @@ function garageRecallCampaigns_(result){
   }))].sort();
 }
 function garageRecallLookup_(q){
-  const url='https://api.nhtsa.gov/recalls/recallsByVehicle?make='+encodeURIComponent(q.make)+'&model='+encodeURIComponent(q.model)+'&modelYear='+encodeURIComponent(q.year);
-  const res=UrlFetchApp.fetch(url,{muteHttpExceptions:true,followRedirects:false});
-  if(res.getResponseCode()!==200)throw Error('NHTSA unavailable');
+  const get=model=>UrlFetchApp.fetch('https://api.nhtsa.gov/recalls/recallsByVehicle?make='+encodeURIComponent(q.make)+'&model='+encodeURIComponent(model)+'&modelYear='+encodeURIComponent(q.year),{muteHttpExceptions:true,followRedirects:false});
+  let res=get(q.model);
+  // Only use an alternate model code if the official NHTSA catalog confirms
+  // an exact match for this make/year. A failed response is never "no recalls."
+  if(res.getResponseCode()===400&&q.code){
+    const catalog=UrlFetchApp.fetch('https://api.nhtsa.gov/products/vehicle/models?modelYear='+encodeURIComponent(q.year)+'&make='+encodeURIComponent(q.make)+'&issueType=r',{muteHttpExceptions:true,followRedirects:false});
+    if(catalog.getResponseCode()===200){
+      const data=JSON.parse(catalog.getContentText()),rows=data.results;
+      if(Array.isArray(rows)&&rows.length<=1000){
+        const exact=rows.filter(r=>String(r.modelYear)===String(q.year)&&String(r.make).toLowerCase()===q.make.toLowerCase()&&String(r.model).toLowerCase()===q.code.toLowerCase());
+        if(exact.length===1)res=get(exact[0].model);
+      }
+    }
+  }
+  if(res.getResponseCode()!==200)throw Error('NHTSA unavailable (HTTP '+res.getResponseCode()+')');
   return garageRecallCampaigns_(JSON.parse(res.getContentText()));
 }
 function garageRecallRecipient_(b,roster,grants,y){
@@ -125,9 +137,11 @@ function garageRecallWeekly(){
 }
 // Editor-only, no actual member data or email delivery. Existing permission scopes only.
 function garageRecallCloudSelfTest(){
-  const q=garageRecallQuery_({year:2023,make:'Harley-Davidson',model:'Road Glide Limited'});
+  const q=garageRecallQuery_({year:2022,make:'HARLEY-DAVIDSON',model:'FLTRK'});
   const campaigns=garageRecallLookup_(q);
-  if(!Array.isArray(campaigns))throw Error('Public lookup failed');
+  if(!Array.isArray(campaigns)||campaigns.length<1)throw Error('Known motorcycle recall lookup failed');
+  const alias=garageRecallQuery_({year:2022,make:'HARLEY-DAVIDSON',model:'Road Glide Limited',code:'FLTRK'});
+  if(garageRecallLookup_(alias).join(',')!==campaigns.join(','))throw Error('Model-code lookup mismatch');
   const items=[{bike:{year:q.year,make:q.make,model:q.model,recallWatch:{enabled:true,key:q.key,attempted:[],sent:[]}}}];
   let sent=0;const mock={recipient:()=> 'fixture@example.invalid',update:(item,w)=>{item.bike.recallWatch=w;},quota:()=>1,send:()=>{sent++;}};
   garageRecallApply_(items,['23V123000'],new Date().toISOString(),mock);
@@ -135,7 +149,7 @@ function garageRecallCloudSelfTest(){
   if(sent!==1||items[0].bike.recallWatch.sent.length!==1)throw Error('Dedup failed');
   garageRecallApply_(items,null,new Date().toISOString(),mock);
   if(items[0].bike.recallWatch.state!=='unavailable')throw Error('Failure state failed');
-  console.log('RECALL_WATCH_CLOUD_PASS publicModelLookup=true syntheticDedup=true failureState=true mailQuota='+Math.max(0,MailApp.getRemainingDailyQuota()));
+  console.log('RECALL_WATCH_CLOUD_PASS publicModelLookup=true canonicalCodeFallback=true syntheticDedup=true failureState=true mailQuota='+Math.max(0,MailApp.getRemainingDailyQuota()));
 }
 // Run manually after the weekly time-driven trigger is configured and cloud self-test passes.
 function garageRecallEnable(){
