@@ -4,7 +4,7 @@
  */
 const OR_TASK_NATIVE_VIEWS_=Object.freeze({
   'Tasks':{book:'1I2fSCMY1oSQ3pdH2brVhXxO1D47VcI8mKvf2chZ-9Ug',collection:'taskTrackerHistory',width:9,expected:121,max:1000},
-  'BSSC Task Intake':{book:'1EC41NDOWTFs9kKSqtL0MrPAz4Pj8ldRcQUijmyrxHNk',collection:'taskIntakeHistory',width:16,expected:156,max:1000}
+  'BSSC Task Intake':{book:'1EC41NDOWTFs9kKSqtL0MrPAz4Pj8ldRcQUijmyrxHNk',collection:'taskIntakeHistory',width:16,expected:157,max:1000}
 });
 const OR_TASK_NATIVE_FIELDS_=Object.freeze(['id','text','tier','status','createdAt','updatedAt','snoozeUntil','completedAt','notes']);
 function orTaskNativeDisplay_(v){return v===null||v===undefined?'':typeof v==='boolean'?(v?'TRUE':'FALSE'):String(v);}
@@ -28,7 +28,7 @@ function orTaskNativeBuild_(docs,tab,source){
   }
   entries.push({name:item.name,row:r,formatting});
  }
- for(let i=1;i<source.raw.length;i++)if(!seen.has(i+1))orSrAssert_(source.raw[i].every(v=>v===''||v===null||v===false),'Unmapped task source row');
+ for(let i=1;i<source.raw.length;i++)if(!seen.has(i+1))orSrAssert_(source.raw[i].every(v=>v===''||v===null||v===false),'Unmapped task source row '+tab+' row '+(i+1)+' populated columns '+source.raw[i].map((v,j)=>v!==''&&v!==null&&v!==false?j+1:0).filter(Boolean).join(','));
  return {tab,lastRow:source.raw.length,entries:entries.sort((a,b)=>a.row-b.row)};
 }
 function orTaskNativeProject_(docs,manifest){
