@@ -63,7 +63,7 @@ test('the two page integrations load the same widget, only the authenticated das
   const member=readFileSync(new URL('../docs/member-login/index.html',import.meta.url),'utf8');
   for(const page of [home,member]){
     assert.equal((page.match(/<bssc-ride-weather><\/bssc-ride-weather>/g)||[]).length,1);
-    assert.match(page,/src="\/assets\/js\/ride-weather\.mjs\?v=20261227-ride2"/);
+    assert.match(page,/src="\/assets\/js\/ride-weather\.mjs\?v=20261227-ride3"/);
   }
   assert.match(member,/\+trainingPanel\+'<\/div><bssc-ride-weather><\/bssc-ride-weather>'\+events/);
 });
@@ -80,4 +80,12 @@ test('rating uses current hour and fails closed on missing or outdated data',()=
   for(const value of [rate({},null),rate({},[],true),rate({rain:null}),rate({end:h.start}),rate({wind:''})]) assert.equal(value,'Unavailable');
   const source=readFileSync(new URL('../docs/assets/js/ride-weather.mjs',import.meta.url),'utf8');
   assert.ok(source.includes('href="https://511.vdot.virginia.gov/"'));
+});
+
+test('weather and traffic links share one compact action row',()=>{
+ const source=readFileSync(new URL('../docs/assets/js/ride-weather.mjs',import.meta.url),'utf8');
+ const actions=source.match(/<nav class="weather-actions"[^>]*>(.*?)<\/nav>/s)?.[1]||'';
+ assert.equal((actions.match(/<a /g)||[]).length,3);
+ for(const label of ['Live Radar','Live Traffic','Full Forecast'])assert.ok(actions.includes(label));
+ for(const url of ['https://radar.weather.gov/','https://511.vdot.virginia.gov/','https://forecast.weather.gov/MapClick.php'])assert.ok(actions.includes(url));
 });

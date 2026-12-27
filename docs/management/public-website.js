@@ -45,7 +45,9 @@ document.querySelectorAll("[data-bssc-events]").forEach(function(el){
 var n=Number(el.dataset.bsscEvents)||3;
 var list=events.filter(function(e){return e.date>=today;}).slice(0,n);
 if(!list.length){el.innerHTML='<p>Visit our event calendar for the latest rides and opportunities.</p>';return;}
-el.innerHTML=list.map(function(e){var dt=new Date(e.date+"T12:00:00");return '<article class="tile"><p class="event-date">'+dt.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})+'</p><h3>'+e.title+'</h3><p>'+e.time+'</p><p class="muted">'+e.place+'</p><a class="btn secondary" target="_top" href="/events.html">Event details</a></article>';}).join("");
+el.innerHTML=list.map(function(e){var dt=new Date(e.date+"T12:00:00");var link=/bike night/i.test(e.title)?'<a class="btn secondary" target="_top" href="/bike-night.html">Bike Night details</a>':location.pathname==="/events.html"?"":'<a class="btn secondary" target="_top" href="/events.html">Event details</a>';return '<article class="tile"><p class="event-date">'+dt.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})+'</p><h3>'+e.title+'</h3><p>'+e.time+'</p><p class="muted">'+e.place+'</p>'+link+'</article>';}).join("");
+// Weather reuses these rendered public events; no extra event data retrieval.
+import("/assets/js/event-weather.mjs?v=20261227-event1").then(function(weather){Array.from(el.querySelectorAll("article.tile")).forEach(function(card,i){weather.mountEventWeather(card,list[i],card.querySelector("a"));});}).catch(function(){/* Calendar remains usable if weather cannot load. */});
 });
 
 var style=document.createElement("style");
