@@ -54,7 +54,11 @@ export function windowsRefreshOutcome(sample,requestedAt,now=Date.now(),baseline
   if(!Number.isFinite(requestedAt)||!Number.isFinite(now)||now<requestedAt)return 'waiting';
   const overlap=Number.isFinite(baselineAt)?(state==='running'?240000:state==='recent'?60000:0):0;
   const minimum=Math.floor(requestedAt/1000)*1000-overlap;
-  if(sample?.source==='cloud-monitoring'&&sample.at>=minimum&&(!Number.isFinite(baselineAt)||sample.at>baselineAt)&&DAILY_METRICS.every(m=>relayMetricFresh(sample,m,now)))return 'verified';
+  if(sample?.source==='cloud-monitoring'&&sample.at>=minimum&&(!Number.isFinite(baselineAt)||sample.at>baselineAt)){
+    const fresh=DAILY_METRICS.filter(m=>relayMetricFresh(sample,m,now));
+    if(fresh.length===DAILY_METRICS.length)return 'verified';
+    if(fresh.length>0)return 'partial';
+  }
   return now-requestedAt>=WINDOWS_REFRESH_TIMEOUT_MS?'timeout':'waiting';
 }
 export const RELAY_HEADERS=Object.freeze(['schema','source','project','quota_day','checked_at','through_at','reads','writes','deletes','storage_bytes','egress_bytes','reads_latest','writes_latest','deletes_latest','storage_latest']);
@@ -815,6 +819,10 @@ export function render(host,options={}) {
     if(!windowsRefreshState)return;
     const outcome=windowsRefreshOutcome(relaySnapshot,windowsRefreshRequestedAt,Date.now(),windowsRefreshBaselineAt,windowsRefreshState);
     if(outcome==='verified')finishWindowsRefresh('New provider snapshot verified at '+new Date(relaySnapshot.at).toLocaleTimeString()+'. Missing storage or transfer remains unknown.');
+    else if(outcome==='partial'){
+      const missing=DAILY_METRICS.filter(m=>!relayMetricFresh(relaySnapshot,m)).map(m=>metricDisplayName(m)).join(', ');
+      finishWindowsRefresh('New partial provider snapshot verified at '+new Date(relaySnapshot.at).toLocaleTimeString()+'. No provider observation for '+missing+'; shown as unknown, not zero.');
+    }
     else if(outcome==='timeout')finishWindowsRefresh('No new verified provider snapshot. Check the existing Windows scheduled task and collector log; use Force Refresh again after recovery.');
   }
   forceButton.disabled=!relayAuthorized()||!collectorWindows;
