@@ -585,7 +585,7 @@
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=UTF-8'},
       body: JSON.stringify({...data, action, token}),
-      signal: AbortSignal.timeout(20000)
+      signal: AbortSignal.timeout(action.startsWith('portalTaskNative')?45000:20000)
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw Error(result.error || 'The portal access service is unavailable.');
@@ -963,6 +963,11 @@
     const user = await identity();
     if (write ? !canUse(user,key,'',true) : !allowed(user,key)) throw Error('This portal section is restricted for your account.');
   };
+  window.bsscNativeTaskRequest = async (action,data={}) => {
+    if (!['portalTaskNativeRead','portalTaskNativeSave'].includes(action)) throw Error('Unknown Task Tracker action.');
+    await window.bsscEmbeddedPortalAccess('tracker',action==='portalTaskNativeSave');
+    return request(action,data);
+  };
   const portalDataFetch = window.fetch;
   window.fetch = function(input, options) {
     const user = sessionUser;
@@ -979,7 +984,7 @@
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
       const scopedRequest = permissionService &&
-        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action));
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }
@@ -1574,7 +1579,7 @@
  }
  const start=()=>{setTimeout(check,3500);setInterval(check,60000);window.addEventListener('focus',check);document.addEventListener('visibilitychange',check);new MutationObserver(()=>{if(!config.authorized()&&dialog?.open)dialog.close()}).observe(document.body,{attributes:true,attributeFilter:['class','data-portal-authenticated']})};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-})({name:'bssc',accent:'#a51a35',authorized:()=>typeof accessToken!=='undefined'&&!!accessToken&&document.getElementById('authGate')?.classList.contains('hidden')&&typeof window.bsscEmbeddedPortalAccess==='function',inTracker:()=>document.getElementById('trackerWorkspace')?.classList.contains('active')&&document.getElementById('detail')?.classList.contains('active'),open:()=>document.querySelector('.sidebar [data-module="tracker"]')?.click(),read:async({shared,intake})=>{await window.bsscEmbeddedPortalAccess('tracker',false);const actor=await getPortalAuditActor();if(!['bsscvb@boneshakerssocialclub.com','president@boneshakerssocialclub.com'].includes(String(actor).toLowerCase()))return [];const result=await Promise.allSettled([window.taskIntake.read(),fetch('https://script.google.com/macros/s/AKfycbyCVOwhCtWJX2X7bQE9dVNKgtVt-TBt8HTioqFf9Xk1EY-XM8joKX9GS5a0gAzvwouZgw/exec?action=getAll&_='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('Task service unavailable');return r.json()})]);return [...(result[0].status==='fulfilled'?intake(result[0].value):[]),...(result[1].status==='fulfilled'&&Array.isArray(result[1].value)?shared(result[1].value,'[BSSC_TASK_V2]'):[])]}});
+})({name:'bssc',accent:'#a51a35',authorized:()=>typeof accessToken!=='undefined'&&!!accessToken&&document.getElementById('authGate')?.classList.contains('hidden')&&typeof window.bsscEmbeddedPortalAccess==='function',inTracker:()=>document.getElementById('trackerWorkspace')?.classList.contains('active')&&document.getElementById('detail')?.classList.contains('active'),open:()=>document.querySelector('.sidebar [data-module="tracker"]')?.click(),read:async({shared,intake})=>{await window.bsscEmbeddedPortalAccess('tracker',false);const actor=await getPortalAuditActor();if(!['bsscvb@boneshakerssocialclub.com','president@boneshakerssocialclub.com'].includes(String(actor).toLowerCase()))return [];const result=await Promise.allSettled([window.taskIntake.read(),window.bsscNativeTaskRequest('portalTaskNativeRead').then(r=>{if(r.source!=='firestore'||!Array.isArray(r.tasks))throw Error('Task service unavailable');return r.tasks})]);return [...(result[0].status==='fulfilled'?intake(result[0].value):[]),...(result[1].status==='fulfilled'&&Array.isArray(result[1].value)?shared(result[1].value,'[BSSC_TASK_V2]'):[])]}});
 /* OneRoad Bikes for Tykes operational source routing. Broker authority is final. */
 (() => {
   const tabs=['DashBoard','Ticket Control Ledger','Tracking Tab','Finance Sync','Purchase Budget'];
