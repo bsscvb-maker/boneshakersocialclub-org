@@ -6574,6 +6574,15 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     financeTargetToKey.financeBftTransactionsTable = 'bft';
     const loadedFinanceTabs = new Set();
     let financeControlEditMode = false;
+    let financeControlCapture=null,financeControlReaderInstance=null,financeControlReaderPromise=null,financeControlLastRefresh=0;
+    async function financeControlReader(){
+      if(financeControlReaderInstance)return financeControlReaderInstance;
+      if(!financeControlReaderPromise)financeControlReaderPromise=import('./finance-control-native-portal.mjs?v=20261227-control-stage1').then(({createFinanceControlReader})=>{
+        financeControlReaderInstance=createFinanceControlReader({getSession:()=>accessToken,request:action=>window.bsscNativeFinanceControlRequest(action)});
+        return financeControlReaderInstance;
+      }).catch(error=>{financeControlReaderPromise=null;throw error;});
+      return financeControlReaderPromise;
+    }
     let financeControlRows = [];
     let financePriorYearRows = [];
     let financeControlTransactionRows = [];
@@ -7069,7 +7078,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         ['Status',(fund==='General Fund'?generalNeedsReconciliation:bftNeedsReconciliation)?'NEEDS RECONCILIATION':fundStatus(pending),fund==='General Fund'?generalNeedsReconciliation:bftNeedsReconciliation]
       ],tone+(hasPending(pending)?' fund-awaiting-clearance':'')); };
       document.getElementById('financeControlTable').innerHTML = `<div class="control-title"><h2>${esc(at(0,0))}</h2><span class="live-eastern-time" data-live-eastern-clock="true"></span></div>
-        <div class="control-action-bar"><button class="dashboard-edit-btn ${financeControlEditMode ? 'active' : ''}" id="financeControlEditToggle" aria-pressed="${financeControlEditMode}">${financeControlEditMode ? 'Done Editing' : 'Edit Bank Reconciliation'}</button></div>
+        <div class="control-action-bar"><button class="dashboard-edit-btn ${financeControlEditMode ? 'active' : ''}" id="financeControlEditToggle" aria-pressed="${financeControlEditMode}" ${financeControlCapture?.source==='firebase'&&!financeControlCapture.write?'disabled title="Native bank balance writer awaiting verified activation"':''}>${financeControlEditMode ? 'Done Editing' : 'Edit Bank Reconciliation'}</button></div>
         ${financeControlEditMode ? '<div class="control-edit-note">Enter Chase’s combined and per-account available balances, plus each account’s present balance. Pending at Chase means the bank has received the entry; Yes means posted. Update both bank balance types and the verified pending amounts from the same Chase snapshot. Verified pending is signed: deposits positive, payments negative. Do not include outstanding checks, cash on hand, or orders absent from that snapshot.</div>' : ''}<div class="control-grid">
         <div style="grid-column:1/-1;display:grid;gap:14px">
         ${section('FUND BALANCES',[['AVAILABLE AFTER OBLIGATIONS',money(generalAvailable+bftAvailable)],['General Fund available',money(generalAvailable)],['Bikes for Tykes available',money(bftAvailable)],['Cleared ledger total',money(generalBank+bftBank)],['Verified pending included in Chase snapshot',money(cash.generalReflectedPending+cash.bftReflectedPending)],['Expected balance including verified pending',money(cash.generalExpected+cash.bftExpected)],['Chase total present balance',money(cash.generalPresent+cash.bftPresent)],['Pending payments / bank holds',money(cash.generalHold+cash.bftHold)],['Reconciliation difference',money(generalDifference+bftDifference),needsReconciliation],['Chase total available balance',at(5,4),false,6],['Chase General Fund available balance',at(6,4),false,7],['Chase Bikes for Tykes available balance',at(7,4),false,8],['Status',status,/out of balance|needs reconciliation/i.test(status)]],'tone-cash-total '+((bankSplitMismatch||needsReconciliation)?'fund-status-error':(hasPending(generalPending)||hasPending(bftPending)?'fund-awaiting-clearance':'fund-status-balanced')))}
@@ -7092,10 +7101,14 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       });
       document.getElementById('financeControlEditToggle').addEventListener('click',saveFinanceControlEdits);
       startEasternClock();
-      document.getElementById('financeControlStatus').textContent = 'Executive financial snapshot connected to Control-2026.';
+      document.getElementById('financeControlStatus').textContent = financeControlCapture?.source==='firebase'?'Executive financial snapshot connected to verified Firebase Finance. Bank balance editing awaits the verified native writer.':'Executive financial snapshot connected to Control-2026.';
     }
 
     async function saveFinanceControlEdits() {
+      if(financeControlCapture?.source==='firebase'||!financeControlCapture){
+        document.getElementById('financeControlStatus').textContent='Finance balance editing is unavailable until its native writer is verified.';
+        return;
+      }
       const button = document.getElementById('financeControlEditToggle');
       if (!financeControlEditMode) {
         financeControlEditMode = true;
@@ -7158,30 +7171,40 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       }catch(error){document.getElementById('financeDashboardStatus').textContent='Finance dashboard unavailable. Refresh to retry.';}
     }
 
-    async function loadFinanceControl() {
-      document.getElementById('financeControlStatus').textContent = 'Loading control snapshot…';
-      try {
-        const [rows,transactions,priorYear] = await Promise.all([
+    async function readFinanceControl(refresh=false) {
+      const reader=await financeControlReader();
+      const capture=await reader.read(async()=>{
+        const [rows,transactions,priorYear]=await Promise.all([
           getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),
           getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID).catch(()=>[])
+          getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID)
         ]);
-        financePriorYearRows=priorYear;
-        if (!rows.length) throw new Error('Control-2026 returned no rows');
-        renderFinanceControl(rows,transactions);
-        loadedFinanceTabs.add('control');
-      } catch (error) { document.getElementById('financeControlStatus').textContent = 'Control-2026 could not load from Google Sheets.'; }
+        if(!rows.length)throw Error('Control snapshot missing');
+        return {rows,transactions,priorYear};
+      },{refresh});
+      financeControlCapture=capture;financeControlLastRefresh=Date.now();
+      if(capture.unchanged)return;
+      financePriorYearRows=capture.priorYear;
+      renderFinanceControl(capture.rows,capture.transactions);
+      loadedFinanceTabs.add('control');
     }
-    let financeControlRefreshInFlight = false;
-    window.setInterval(async () => {
-      if (document.getElementById('bankSyncNow')?.disabled || financeControlRefreshInFlight || financeControlEditMode || document.hidden || !document.querySelector('[data-finance-panel="control"].active')) return;
-      financeControlRefreshInFlight = true;
-      try {
-        const [rows,transactions] = await Promise.all([getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID)]);
-        if (JSON.stringify(rows) !== JSON.stringify(financeControlRows) || JSON.stringify(transactions) !== JSON.stringify(financeControlTransactionRows)) renderFinanceControl(rows,transactions);
-      } catch (error) {
-        document.getElementById('financeControlStatus').textContent = 'Could not refresh bank reconciliation. Reopen the tab to retry.';
-      } finally { financeControlRefreshInFlight = false; }
+    function clearFinanceControlUnavailable(){
+      financeControlCapture=null;financeControlEditMode=false;financeControlRows=[];financeControlTransactionRows=[];financePriorYearRows=[];
+      document.getElementById('financeControlTable').innerHTML='';
+      document.getElementById('financeControlStatus').textContent='Finance Control source could not be verified. Reopen the tab to retry.';
+      loadedFinanceTabs.delete('control');
+    }
+    async function loadFinanceControl() {
+      document.getElementById('financeControlStatus').textContent='Loading control snapshot…';
+      try{await readFinanceControl();}catch(error){clearFinanceControlUnavailable();}
+    }
+    let financeControlRefreshInFlight=false;
+    window.setInterval(async()=>{
+      if(document.getElementById('bankSyncNow')?.disabled||financeControlRefreshInFlight||financeControlEditMode||document.hidden||!document.querySelector('[data-finance-panel="control"].active'))return;
+      if(financeControlCapture?.source==='firebase'&&Date.now()-financeControlLastRefresh<300000)return;
+      financeControlRefreshInFlight=true;
+      try{await readFinanceControl(true);}catch(error){clearFinanceControlUnavailable();}
+      finally{financeControlRefreshInFlight=false;}
     },30000);
 
     function renderFinanceActivity(rows, activities, transactionRows) {
