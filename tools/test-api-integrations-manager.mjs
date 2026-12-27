@@ -70,3 +70,7 @@ assert.equal((await context.privateRead()).get('gmail').data.bounceCount,0);
 context.fetch=async()=>{context.owner=()=>false;return {ok:true,json:async()=>({values:privateRows})}};
 await assert.rejects(context.privateRead(),/Private evidence unavailable/);
 console.log('Private owner-only evidence: bounds, source validation, stale state, owner guard, fixed range, no-cache, session revocation and per-provider evidence passed.');
+
+// Verify the one-release cache bridge is identical to the canonical source. Retire both together on next admin-workspace change.
+const releaseSource=fs.readFileSync(new URL('../docs/management/admin-workspace-evidence-release-5dc9572e.mjs',import.meta.url),'utf8');assert.equal(releaseSource,src);
+const portalIndex=fs.readFileSync(new URL('../docs/management/index.html',import.meta.url),'utf8');const releaseMap=JSON.parse(portalIndex.match(/<script type="importmap" id="bssc-admin-evidence-release-map">([^<]+)<\/script>/)[1]);assert.equal(releaseMap.imports['./admin-workspace.mjs?v=20261226-api-integrations4'],'./admin-workspace-evidence-release-5dc9572e.mjs');assert.equal(releaseMap.imports['./admin-workspace.mjs?v=20261226-api-private-evidence1'],'./admin-workspace-evidence-release-5dc9572e.mjs');console.log('Release cache bridge: both observed import specifiers map to the exact tested owner-only manager.');
