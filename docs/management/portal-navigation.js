@@ -659,7 +659,7 @@
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=UTF-8'},
       body: JSON.stringify({...data, action, token}),
-      signal: AbortSignal.timeout((action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative')||action.startsWith('portalFinanceLegacyWriter'))?60000:20000)
+      signal: AbortSignal.timeout(action.startsWith('portalFinance')?120000:(action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative')||action.startsWith('portalFinanceLegacyWriter'))?60000:20000)
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw Error(result.error || 'The portal access service is unavailable.');
@@ -1076,6 +1076,7 @@
     if(!canUse(user,'membership',section,action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave')) throw Error('This Membership section is restricted for your account.');
     return request(action,data);
   };
+  window.bsscOneRoadTally=(op,data={})=>request('portalFinanceTally51',{...data,op});
   const financeAggregateActions=['portalFinanceAggregateStatus','portalFinanceAggregateRead'];
   function canFinanceAggregate(user,scope){
     return !!user&&typeof user.email==='string'&&(scope==='home'||scope==='dashboard'&&canUse(user,'finance','finance/dashboard'));
@@ -1340,7 +1341,7 @@
         openModule(key);
         document.getElementById('addPortalFollowUp').hidden=true;
         try{
-          const tracker=await import('./oneroad.mjs?v=20261227-service48');
+          const tracker=await import('./oneroad.mjs?v=20261227-live52');
           if(token!==accessToken||!window.BSSCOneRoadAllowed||moduleLoadingKey!==key)return;
           window.BSSCOneRoad=tracker;
           tracker.render(document.getElementById('detailTasks'),oneRoadOptions(user,token));
