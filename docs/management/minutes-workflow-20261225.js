@@ -2915,6 +2915,7 @@
   agendaReaderStyles.textContent += "\n.agenda-roll-summary{padding:12px 14px;background:#f1f3f6;border-radius:8px;font-weight:750}.agenda-roll-summary[data-quorum=met]{background:#e4f5e9;color:#14512a}.agenda-roll-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #e7e9ec}.agenda-roll-row span,.agenda-roll-row strong{display:block}.agenda-roll-row span{font-size:.82rem;color:#515361}.agenda-roll-taps{display:flex;gap:5px;flex-shrink:0}.agenda-roll-taps button{min-height:44px;padding-inline:10px}.agenda-roll-taps button[aria-pressed=true]{background:#941533!important;color:white!important}.agenda-roll-taps button:focus-visible{outline:2px solid #941533;outline-offset:2px}.agenda-roll-confirm{display:flex!important;align-items:flex-start;gap:8px;padding:10px 0}.agenda-roll-confirm[hidden]{display:none!important}.agenda-roll-confirm input{width:20px;height:20px;flex:none}.agenda-roll-notes{margin:8px 0 12px}.agenda-roll-notes summary{cursor:pointer;font-weight:700}@media(max-width:430px){.agenda-roll-row{flex-wrap:wrap}.agenda-roll-taps{width:100%}.agenda-roll-taps button{flex:1}}\n";
   agendaReaderStyles.textContent += ".agenda-live-finance{margin:12px 0;background:#f4f7fb;border-color:#d8e0ec}.agenda-live-finance h4{margin:0 0 .45em}.agenda-live-finance dl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:5px 12px;margin:.6em 0 0;font-size:.9rem}.agenda-live-finance dd{margin:0;font-weight:750;overflow-wrap:anywhere}.agenda-live-finance dt{color:#434958}@media(max-width:480px){.agenda-live-finance dl{grid-template-columns:1fr;gap:2px}.agenda-live-finance dd{margin-bottom:7px}}\n";
   agendaReaderStyles.textContent += ".conduct-content{padding:clamp(10px,3vw,24px);display:grid;gap:12px}.conduct-card{background:white;border:1px solid #dce0e5;border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}.conduct-card h3,.conduct-card h4{margin:.3em 0 .7em}.conduct-card label{display:block;font-weight:650;margin:.65em 0}.conduct-card input:not([type=checkbox]),.conduct-card select,.conduct-card textarea{display:block;width:100%;min-width:0;box-sizing:border-box;background:white;color:#202027;border:1px solid #aeb4bf;border-radius:7px;padding:10px;font:inherit;font-size:16px;min-height:44px}.conduct-card input[type=checkbox]{width:20px;height:20px;margin-left:8px;vertical-align:middle}.conduct-card button{min-height:44px;white-space:normal!important}.conduct-motion{border-top:1px solid #dedee1;padding-top:14px;margin-top:14px}.conduct-vote-row{padding:10px 0;border-bottom:1px solid #ddd}.conduct-votes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:5px}.conduct-votes button{padding:7px 3px;min-width:0;font-size:.82rem}.conduct-votes button[aria-pressed=true]{background:#941533!important;color:white!important}.conduct-status{font-weight:700;color:#37252c}.conduct-notice{color:#83172f;font-weight:700}.conduct-preview{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;background:#f5f6f8;border-radius:8px;padding:12px}.conduct-card details p{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:480px){.conduct-votes{grid-template-columns:repeat(2,minmax(0,1fr))}.conduct-card button.open-btn{width:100%}}";
+  agendaReaderStyles.textContent += ".conduct-agenda-item{scroll-margin-top:110px}.conduct-inline-controls{margin:10px 0 16px}.conduct-item-actions,.conduct-meta-edit,.conduct-add-item{margin-top:12px}.conduct-item-actions>summary,.conduct-meta-edit>summary,.conduct-add-item>summary{font-weight:750;cursor:pointer;padding:12px 0;min-height:44px}.conduct-recorded{padding:12px;border-radius:8px;background:#f4f7fb;margin-top:12px}.conduct-feedback{position:sticky;bottom:0;z-index:2;margin:0;padding:10px 14px;border-top:1px solid #ccd3da;background:#fff;color:#37252c;overflow-wrap:anywhere}.conduct-feedback:empty{display:none}.agenda-live-finance .finance-dashboard-hero{padding:0;background:transparent;border:0;box-shadow:none}.agenda-live-finance .finance-dashboard-section{min-width:0}.agenda-live-finance .finance-dashboard-card{min-width:0;overflow-wrap:anywhere}.agenda-finance-detail>summary{cursor:pointer;font-weight:700;padding:10px 0}.agenda-live-finance>button{margin-bottom:10px}@media(max-width:480px){.agenda-live-finance{padding:8px}.agenda-live-finance .finance-dashboard-grid{grid-template-columns:minmax(0,1fr)}.conduct-agenda-item{padding:12px}.conduct-feedback{font-size:.88rem}}";
   document.head.append(agendaReaderStyles);
 
 
@@ -3051,6 +3052,7 @@
     }
 
     function showList() {
+      loadSequence += 1;
       status.textContent = '';
       const card = element('section', '', 'workspace-card');
       const toolbar = element('div', '', 'minutes-breadcrumb');
@@ -3241,10 +3243,13 @@
       };
     }
 
-    function beginItemEdit(record, item, container) {
+    function beginItemEdit(record, item, container, options = {}) {
       if (container.querySelector('.agenda-item-editor')) return;
+      const adding=body.querySelector('.conduct-add-item[open]');
+      if(adding){adding.querySelector('input')?.focus();return;}
       for (const open of body.querySelectorAll('.agenda-item-editor')) {
-        open.querySelector('textarea').focus();
+        const details=open.closest('details');if(details)details.open=true;
+        open.querySelector('textarea,input,select')?.focus();
         return;
       }
       const content = container.querySelector('.agenda-item-content');
@@ -3253,7 +3258,9 @@
       const form = element('form', '', 'agenda-item-editor');
       const label = element('label', item.name + ' content');
       const input = element('textarea');
-      input.value = item.content;
+      const priorRoll=options.skipRoster&&/roll call/i.test(item.name)?rollRecord(item.content):null;
+      const preservedRoll=priorRoll&&priorRoll.notes!==item.content?item.content.slice(item.content.lastIndexOf(rollStart)):'';
+      input.value = priorRoll?.notes ?? item.content;
       input.rows = Math.min(24, Math.max(7, item.lines.length + 2));
       input.maxLength = 49000;
       label.append(input);
@@ -3275,7 +3282,8 @@
       form.onsubmit = async event => {
         event.preventDefault();
         if (!active() || save.disabled) return;
-        const value = input.value.replace(/(?:\r\n|\n|\r)+$/, '');
+        const editedText = input.value.replace(/(?:\r\n|\n|\r)+$/, '');
+        const value = preservedRoll ? (editedText===priorRoll.notes?item.content:[editedText,preservedRoll].filter(Boolean).join('\n\n')) : editedText;
         if (!pending && value === item.content) { cancel.click(); return; }
         if (pending && pending.value !== value) {
           note.textContent = 'Retry with the same text to confirm the previous save.';
@@ -3311,63 +3319,132 @@
           if (!current?.history.some(entry => entry.revision === pending.revision)) throw Error('Save unconfirmed');
           if (!active() || !form.isConnected) return;
           records = records.map(entry => entry.id === current.id ? current : entry);
-          showAgenda(current, current, item.number);
-          if (!current.conflict) status.textContent = 'Saved ' + item.name + '.';
+          if (options.onSaved) await options.onSaved(current, item.number);
+          else { showAgenda(current, current, item.number); if (!current.conflict) status.textContent = 'Saved ' + item.name + '.'; }
         } catch {
           if (active() && form.isConnected) note.textContent = 'Save could not be confirmed. Retry to check for the saved version.';
         } finally {
           save.disabled = cancel.disabled = input.readOnly = false;
         }
       };
-      if (/roll call/i.test(item.name)) mountRollCall(record, form, label, input, actions, save, note);
+      if (!options.skipRoster && /roll call/i.test(item.name)) mountRollCall(record, form, label, input, actions, save, note);
     }
 
-    function agendaFinancePanel() {
+    // Use the Finance tab's own renderer, calculations, and visual cards. Read only;
+    // never invoke loadFinanceDashboard, which can repair/write transfer rows.
+    function agendaFinancePanel(cache = {}) {
       const panel = element('section', '', 'agenda-overview agenda-live-finance');
-      const heading = element('h4', 'Finance snapshot');
       const info = element('p', 'Loading from the Finance tab…', 'minutes-muted');
       info.setAttribute('role', 'status');
-      const list = element('dl');
-      panel.append(heading, info, list);
-      const money = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'}).format;
-      Promise.all([
-        getSheetValues("'Control-2026'!A1:H40", FINANCE_SPREADSHEET_ID, 'FORMATTED_VALUE', false),
-        getSheetValues("'Transactions-2026'!A1:Q", FINANCE_SPREADSHEET_ID, 'FORMATTED_VALUE', false)
-      ]).then(([control, ledger]) => {
-        if (!panel.isConnected) return;
-        if (!control[5]?.[4] || !control[6]?.[4] || !control[7]?.[4] || ledger.length < 2) throw Error('Finance data incomplete');
-        const cash = financeCashSnapshot(control, ledger);
-        const general = financePeriodTotals('General Fund','ytd',ledger,control);
-        const bft = financePeriodTotals('Bikes for Tykes','ytd',ledger,control);
-        const fundraiser = bftFundraiserTotals(ledger,control);
-        const lines = [
-          ['Chase available — combined', control[5][4]],
-          ['General checking / Bikes for Tykes savings', control[6][4] + ' / ' + control[7][4]],
-          ['Available after reserves — combined', money(cash.generalAvailable + cash.bftAvailable)],
-          ['After reserves — General / Bikes for Tykes', money(cash.generalAvailable) + ' / ' + money(cash.bftAvailable)],
-          ['Pending outgoing payments in Finance', money(-(cash.generalPending.outgoing + cash.bftPending.outgoing))],
-          ['Bank reconciliation', cash.status],
-          ['Reconciliation difference — General / Bikes for Tykes', money(cash.generalDifference) + ' / ' + money(cash.bftDifference)],
-          ['2026 General Fund — income / expenses / net', [general.income,general.expenses,general.income-general.expenses].map(money).join(' / ')],
-          ['2026 Bikes for Tykes program — income / expenses / net', [bft.income,bft.expenses,bft.income-bft.expenses].map(money).join(' / ')],
-          ['Bikes for Tykes fundraiser — net receipts / costs / available', [fundraiser.income,fundraiser.expenses,fundraiser.available].map(money).join(' / ')],
-          ['2026 charitable spend', control[25]?.[4]],
-          ['Lifetime community impact', control[22]?.[4]]
-        ];
-        for (const [label,value] of lines) if (value) list.append(element('dt',label),element('dd',value));
-        info.textContent = 'Read from Finance when this agenda opens. Bank snapshot dated ' +
-          (control[0]?.[7] || 'unavailable') + '. Figures cover recorded activity.';
-      }).catch(() => {
-        if (panel.isConnected) info.textContent = 'Finance could not load under this account. The dated balances in the agenda remain available.';
-      });
+      const reportHost = element('div', '', 'agenda-finance-report');
+      const refresh = button('Refresh Finance', () => { cache.promise = null; load(); });
+      panel.append(info, refresh, reportHost);
+      const money = value => new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(value);
+      async function load() {
+        refresh.disabled = true;
+        info.textContent = 'Loading from the Finance tab…';
+        reportHost.replaceChildren();
+        try {
+          cache.promise ||= Promise.all([
+            getSheetValues("'Dashboard-2026'!A1:AF80", FINANCE_SPREADSHEET_ID, 'FORMATTED_VALUE', false),
+            getSheetValues("'Control-2026'!A1:H40", FINANCE_SPREADSHEET_ID, 'FORMATTED_VALUE', false),
+            getSheetValues("'Transactions-2026'!A1:Q", FINANCE_SPREADSHEET_ID, 'FORMATTED_VALUE', false)
+          ]).then(([dashboard,control,ledger]) => {
+            if (!accessToken || !dashboard[1]?.[1] || !control[5]?.[4] || !control[6]?.[4] || !control[7]?.[4] || ledger.length < 2) throw Error('Finance data incomplete');
+            if (!document.getElementById('financeDashboard') || !document.getElementById('financeDashboardStatus')) throw Error('Finance dashboard unavailable');
+            renderFinanceDashboard(dashboard,control,ledger);
+            const snapshot = document.getElementById('financeDashboard').firstElementChild?.cloneNode(true);
+            if (!snapshot) throw Error('Finance dashboard unavailable');
+            snapshot.querySelector('.finance-dashboard-heading')?.remove();
+            const cash = financeCashSnapshot(control,ledger);
+            const general = financePeriodTotals('General Fund','ytd',ledger,control);
+            const bft = financePeriodTotals('Bikes for Tykes','ytd',ledger,control);
+            const fundraiser = bftFundraiserTotals(ledger,control);
+            const detail = element('details','','agenda-finance-detail');
+            detail.append(element('summary','Fund income, expenses, fundraiser and reconciliation detail'));
+            const group = (title, values, tone) => {
+              const section = element('section','','finance-dashboard-section');
+              section.append(element('h3',title));
+              const grid = element('div','','finance-dashboard-grid');
+              for (const [label,value] of values) {
+                const card = element('div','','finance-dashboard-card '+tone+' '+financeAmountTone(label,value));
+                card.append(element('span',label),element('strong',value));
+                grid.append(card);
+              }
+              section.append(grid); detail.append(section);
+            };
+            group('General Fund — year to date', [['Income',money(general.income)],['Expenses',money(general.expenses)],['Reconciliation difference',money(cash.generalDifference)]], 'fund-general');
+            group('Bikes for Tykes — year to date', [['Income',money(bft.income)],['Expenses',money(bft.expenses)],['Reconciliation difference',money(cash.bftDifference)]], 'fund-bft');
+            group('Bikes for Tykes fundraiser', [['Net receipts',money(fundraiser.income)],['Costs',money(fundraiser.expenses)],['Available',money(fundraiser.available)]], 'fund-bft');
+            snapshot.append(detail);
+            return {snapshot, date:control[0]?.[7] || 'unavailable'};
+          });
+          const {snapshot,date} = await cache.promise;
+          if (!panel.isConnected || !accessToken) return;
+          reportHost.replaceChildren(snapshot.cloneNode(true));
+          info.textContent = 'Finance dashboard · Bank snapshot dated ' + date + '. Figures cover recorded activity; not a live bank feed.';
+        } catch {
+          cache.promise = null;
+          if (panel.isConnected) info.textContent = 'Finance could not load under this account. The dated balances in the agenda remain available.';
+        } finally { refresh.disabled = false; }
+      }
+      load();
       return panel;
+    }
+
+    function renderAgendaParagraphs(container, items, financeCache) {
+      for (const text of items) {
+        const line = text.trim();
+        if (!line) continue;
+        if (line === 'Portal Finance snapshot — current figures') {
+          container.append(agendaFinancePanel(financeCache));
+          continue;
+        }
+        if (appendBftAgendaArtwork(container, line)) {
+          container.append(element('p', line));
+          continue;
+        }
+        const reference = line.match(/^Original Google Form — editor reference for Todd:\s*(https:\/\/docs\.google\.com\/forms\/d\/[A-Za-z0-9_-]+\/edit)$/);
+        if (reference) {
+          const link = element('a', 'Original Google Form — editor reference');
+          link.href = reference[1];
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          const paragraph = element('p');
+          paragraph.append(link);
+          container.append(paragraph);
+          continue;
+        }
+        const signing = line.match(/^Director acknowledgment form:\s*(https:\/\/docs\.google\.com\/forms\/d\/e\/[A-Za-z0-9_-]+\/viewform)$/);
+        if (signing) {
+          const link = element('a', 'Open 2027 director acknowledgment form');
+          link.href = signing[1];
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          const paragraph = element('p');
+          paragraph.append(link);
+          container.append(paragraph);
+          continue;
+        }
+        const label = line.match(/^(Chair|Proposed motion):\s*(.*)$/i);
+        const step = line.match(/^(Step \d+)(\s+—\s+)(.*)$/i);
+        if (label || step) {
+          const block = element('div', '', 'agenda-callout' + (/^Proposed motion$/i.test(label?.[1]) ? ' agenda-motion' : ''));
+          block.append(element('strong', (label || step)[1]), element('p', label ? label[2] : step[3]));
+          container.append(block);
+        } else if (/^(?:[A-Z]\.\s+|January membership agenda script\b|Member email wording\b)/i.test(line) && line.length < 145) {
+          container.append(element('h4', line));
+        } else {
+          container.append(element('p', line, /_{3,}/.test(line) ? 'agenda-record-field' : ''));
+        }
+      }
     }
 
     function renderAgendaText(raw, title, record) {
       const [overview, ...sections] = splitAgenda(raw);
       function attachItem(container, item, visibleLines, header) {
         const panel = element('div', '', 'agenda-item-content');
-        paragraphs(panel, visibleLines);
+        renderAgendaParagraphs(panel, visibleLines);
         container.append(panel);
         if (!record) return;
         container.dataset.agendaItem = item.number || 'overview';
@@ -3378,54 +3455,6 @@
         if (header) header.append(control);
         else panel.before(control);
       }
-      function paragraphs(container, items) {
-        for (const text of items) {
-          const line = text.trim();
-          if (!line) continue;
-          if (line === 'Portal Finance snapshot — current figures') {
-            container.append(agendaFinancePanel());
-            continue;
-          }
-          if (appendBftAgendaArtwork(container, line)) {
-            container.append(element('p', line));
-            continue;
-          }
-          const reference = line.match(/^Original Google Form — editor reference for Todd:\s*(https:\/\/docs\.google\.com\/forms\/d\/[A-Za-z0-9_-]+\/edit)$/);
-          if (reference) {
-            const link = element('a', 'Original Google Form — editor reference');
-            link.href = reference[1];
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            const paragraph = element('p');
-            paragraph.append(link);
-            container.append(paragraph);
-            continue;
-          }
-          const signing = line.match(/^Director acknowledgment form:\s*(https:\/\/docs\.google\.com\/forms\/d\/e\/[A-Za-z0-9_-]+\/viewform)$/);
-          if (signing) {
-            const link = element('a', 'Open 2027 director acknowledgment form');
-            link.href = signing[1];
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            const paragraph = element('p');
-            paragraph.append(link);
-            container.append(paragraph);
-            continue;
-          }
-          const label = line.match(/^(Chair|Proposed motion):\s*(.*)$/i);
-          const step = line.match(/^(Step \d+)(\s+—\s+)(.*)$/i);
-          if (label || step) {
-            const block = element('div', '', 'agenda-callout' + (/^Proposed motion$/i.test(label?.[1]) ? ' agenda-motion' : ''));
-            block.append(element('strong', (label || step)[1]), element('p', label ? label[2] : step[3]));
-            container.append(block);
-          } else if (/^(?:[A-Z]\.\s+|January membership agenda script\b|Member email wording\b)/i.test(line) && line.length < 145) {
-            container.append(element('h4', line));
-          } else {
-            container.append(element('p', line, /_{3,}/.test(line) ? 'agenda-record-field' : ''));
-          }
-        }
-      }
-
       const layout = element('div', '', 'agenda-reading-layout');
       const documentBody = element('div', '', 'agenda-document-body');
       const details = overview.lines.filter(line => line.trim());
@@ -3533,31 +3562,49 @@
       lines.push('Adjourned: '+(state.end||'Not yet adjourned'));
       return lines.join('\n');
     }
-    async function openConduct(record,rehearsal) {
+    async function openConduct(record,rehearsal,focusItem) {
       if(!active()) return;
+      if(record.conflict){showAgenda(record,record,undefined,true);return;}
+      const request=++loadSequence;
+      const isOpen=()=>active()&&request===loadSequence;
       status.textContent='Loading meeting workspace…';
       try {
         const officerRows=await getSheetValues("'Officer List'!A1:D17", MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false);
         const roster=boardSeats(officerRows, rollColumn(record));
         if(!roster.length) throw Error('Seated Board roster unavailable.');
         let current=await loadRun(record.id,rehearsal);
-        if(!active()) return;
+        if(!isOpen()) return;
         let parent=current?.[1]||'';
         const fresh=()=>({rehearsal,agendaRevision:record.revision,seats:roster.map(p=>({...p,status:'Not marked'})),confirmed:false,start:'',end:'',chair:'',secretary:'',entries:[],attendance:[],draftId:crypto.randomUUID(),draftSaved:false});
         let state=current?JSON.parse(current[6]):fresh();
         if(Boolean(state.rehearsal)!==rehearsal) throw Error('Invalid meeting journal mode.');
-        const agenda=record.history.find(v=>v.revision===state.agendaRevision)||record;
-        const items=splitAgenda(agenda.body).slice(1);
+        const pinned=record.history.find(v=>v.revision===state.agendaRevision)||record;
+        const oldItems=splitAgenda(pinned.body).slice(1), latestItems=splitAgenda(record.body).slice(1);
+        const stable=oldItems.every((item,i)=>latestItems[i]?.name===item.name&&latestItems[i]?.number===item.number);
+        let agenda=state.end||rehearsal||!stable?pinned:record;
+        let items=splitAgenda(agenda.body).slice(1);
+        if(!rehearsal&&!state.end&&stable) state.agendaRevision=agenda.revision;
+        const financeCache={};
+        const writableRun=()=>rehearsal||runDate()===record.date;
+        const editableAgenda=()=>!rehearsal&&!state.end&&!record.conflict&&agenda.revision===record.revision;
         const shell=element('section','','agenda-reader conduct-shell');
         const top=element('header','','agenda-reader-top');
-        const exit=button('Back to agenda',()=>showAgenda(record));
-        const notice=element('p',rehearsal?'REHEARSAL — practice actions save to a separate cloud journal. No official records are changed.':'Live meeting — each confirmed action saves to the restricted meeting journal. Draft minutes are never automatically published.','conduct-notice');
+        const exit=button('← '+category+' agendas',showList);
+        const notice=element('p',rehearsal?'REHEARSAL — practice actions save to a separate cloud journal. No official records are changed.':writableRun()?'Live meeting — confirmed actions save to the restricted journal. Draft minutes are never automatically published.':'Edit the agenda now. Live roll call and meeting actions unlock on '+record.date+'; use Rehearsal to practice.','conduct-notice');
         const statusLine=element('p','','conduct-status');statusLine.setAttribute('role','status');
         if(current) statusLine.textContent='Restored saved '+(rehearsal?'rehearsal':'meeting')+' · '+new Date(current[5]).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET';
-        top.append(exit,element('h2',record.session+' Board — '+(rehearsal?'Rehearsal':'Conduct meeting')),notice,statusLine);
+        const toolbar=element('div','','agenda-reader-actions');
+        toolbar.append(exit,button(rehearsal?'Conduct Meeting':'Rehearsal',()=>openConduct(record,!rehearsal)));
+        if(record.history.length>1) toolbar.append(button('Saved versions',()=>showAgenda(record,record,undefined,true)));
+        const heading=element('h2',record.session+' Board — '+(rehearsal?'Rehearsal':'Conduct Meeting'));heading.tabIndex=-1;
+        top.append(toolbar,heading,element('p',record.date,'agenda-reader-date'));
+        const sibling=records.find(other=>other.id!==record.id&&other.date===record.date&&other.type===record.type&&((record.session==='Outgoing'&&other.session==='Incoming')||(record.session==='Incoming'&&other.session==='Outgoing')));
+        if(sibling){const sessions=element('nav','','agenda-session-nav');sessions.setAttribute('aria-label','Board sessions');const selectedSession=element('strong',record.session+' Board','agenda-active-session');selectedSession.setAttribute('aria-current','true');const alternate=button(sibling.session+' Board',()=>openConduct(sibling,rehearsal));sessions.append(...(record.session==='Outgoing'?[selectedSession,alternate]:[alternate,selectedSession]));top.append(sessions);}
+        if(!stable&&!rehearsal&&!state.end) top.append(element('p','Agenda section numbering changed since this journal began. The journal retains its original agenda; review the saved versions before editing.','conduct-notice'));
+        top.append(notice);statusLine.classList.add('conduct-feedback');
         const content=element('div','','conduct-content');
-        shell.append(top,content);body.replaceChildren(shell);status.textContent='';
-        let selected=state.lastItem||items[0]?.number||'1',busy=false;
+        shell.append(top,content,statusLine);body.replaceChildren(shell);status.textContent='';
+        let selected=focusItem||state.lastItem||items[0]?.number||'1',busy=false;
         if(rehearsal) top.append(button('Start a new rehearsal',()=>{if(busy||!window.confirm('Start a new practice run? The prior rehearsal remains in the practice journal history. Official records are unchanged.'))return;selected=items[0]?.number||'1';commit(fresh(),'New rehearsal ready.');}));
         const thresholdOptions={majorityCast:'Majority of votes cast',majorityPresent:'Majority of directors present',twoThirdsPresent:'Two-thirds of directors present',twoThirdsCast:'Two-thirds of votes cast',unanimousPresent:'Unanimous directors present'};
         const makeField=(label, control)=>{const l=element('label',label);l.append(control);return l;};
@@ -3569,104 +3616,225 @@
         const quorum=()=>state.confirmed&&present().length>=need();
         const clone=o=>JSON.parse(JSON.stringify(o));
         async function commit(next,message) {
-          if(busy)return;busy=true;
+          if(busy||!isOpen())return;
+          if(record.conflict){statusLine.textContent='Review conflicting agenda versions before continuing.';return;}
+          if(content.querySelector('.conduct-agenda-item .agenda-item-editor')||content.querySelector('.conduct-add-item[open]')){statusLine.textContent='Save or cancel the open agenda edit before recording a meeting action.';return;}
+          busy=true;
           statusLine.textContent='Saving to cloud… Keep the portal open until saved.';
           try {
             if(!rehearsal && runDate()!==record.date) throw Error('Live changes are only allowed on the scheduled meeting date. Use Rehearsal today.');
             next.lastItem=selected;parent=await saveRun(record,next,parent,rehearsal);
-            state=next;statusLine.textContent=(rehearsal?'Rehearsal — saved to cloud · ':'Saved to cloud · ')+message;draw();
+            if(!isOpen())return;
+            state=next;agenda=record.history.find(v=>v.revision===state.agendaRevision)||record;items=splitAgenda(agenda.body).slice(1);
+            statusLine.textContent=(rehearsal?'Rehearsal — saved to cloud · ':'Saved to cloud · ')+message;draw(selected);
           } catch(e){statusLine.textContent=e.message; }
           finally{busy=false;}
         }
-        function draw() {
+        function focusSection(itemNumber){
+          if(itemNumber===undefined||itemNumber===null)return;
+          const key=itemNumber||'overview';
+          requestAnimationFrame(()=>{
+            if(!isOpen())return;
+            const target=[...content.querySelectorAll('[data-agenda-item]')].find(e=>e.dataset.agendaItem===key);
+            if(target){target.scrollIntoView({block:'start'});target.querySelector('h3')?.focus({preventScroll:true});}
+          });
+        }
+        function itemSaved(current,itemNumber){
+          record=current;
+          if(!current.conflict){agenda=current;items=splitAgenda(agenda.body).slice(1);if(!rehearsal&&!state.end)state.agendaRevision=current.revision;}
+          if(itemNumber)selected=itemNumber;
+          statusLine.textContent=current.conflict?'Concurrent agenda edits detected. Review saved versions before continuing.':'Agenda item saved.';
+          draw(itemNumber);
+        }
+        function addAgendaItem(){
+          const panel=element('details','','conduct-card conduct-add-item');
+          panel.append(element('summary','+ Add agenda item'));
+          const form=element('form','','agenda-add-editor');
+          const title=makeInput();title.required=true;title.maxLength=180;
+          const description=makeText();description.maxLength=49000;
+          const save=element('button','Save new item','open-btn');save.type='submit';
+          const note=element('p','','minutes-muted');note.setAttribute('role','status');
+          form.append(makeField('Item title',title),makeField('Instructions, discussion or proposed motion',description),save,note);
+          panel.append(form);
+          let pending;
+          form.onsubmit=async event=>{
+            event.preventDefault();if(!isOpen()||save.disabled||!editableAgenda())return;
+            if(content.querySelector('.conduct-agenda-item .agenda-item-editor')){note.textContent='Save or cancel the open agenda edit first.';return;}
+            const name=title.value.trim(),text=description.value.trim();
+            if(!name||/[\r\n]/.test(name)){note.textContent='Enter a single-line title.';return;}
+            const fingerprint=JSON.stringify([name,text]);
+            if(pending&&pending.fingerprint!==fingerprint){note.textContent='Retry with the same text to confirm the previous save.';return;}
+            pending||={fingerprint,revision:crypto.randomUUID(),at:new Date().toISOString()};
+            save.disabled=title.readOnly=description.readOnly=true;
+            try{
+              let current=(await read(record.sheet)).find(e=>e.id===record.id);
+              if(!isOpen()||!form.isConnected)return;
+              if(!current||current.conflict)throw Error('Agenda unavailable or has competing versions.');
+              if(!current.history.some(e=>e.revision===pending.revision)){
+                if(current.revision!==record.revision){pending=undefined;throw Error('Agenda changed elsewhere. Reopen the latest version before adding an item.');}
+                const prior=splitAgenda(current.body),number=prior.length;
+                if(number>99){pending=undefined;throw Error('The agenda cannot exceed 99 numbered items.');}
+                const newline=current.body.includes('\r\n')?'\r\n':'\n';
+                const amended=current.body.replace(/(?:\r\n|\n|\r)+$/,'')+newline+newline+number+'. '+name+newline+text.replace(/\r\n|\n|\r/g,newline);
+                const next=splitAgenda(amended);
+                if(amended.length>49000||next.length!==prior.length+1||prior.some((item,i)=>next[i]?.name!==item.name||next[i]?.content!==item.content)){
+                  pending=undefined;throw Error('Keep additional numbered section headings outside the item text and the agenda under 49,000 characters.');
+                }
+                await append(record.sheet,[record.id,pending.revision,current.revision,current.type,current.date,current.session,current.title,amended,current.source||'',pending.at]);
+                current=(await read(record.sheet)).find(e=>e.id===record.id);
+              }
+              if(!current?.history.some(e=>e.revision===pending.revision))throw Error('Save could not be confirmed. Retry to check for the saved version.');
+              if(!isOpen()||!form.isConnected)return;
+              records=records.map(e=>e.id===current.id?current:e);
+              itemSaved(current,splitAgenda(current.body).at(-1).number);
+            }catch(e){if(form.isConnected)note.textContent=e.message||'Save could not be confirmed.';}
+            finally{save.disabled=title.readOnly=description.readOnly=false;}
+          };
+          return panel;
+        }
+        function draw(scrollItem) {
           content.replaceChildren();
-          const summary=element('section','','conduct-card');
-          summary.append(element('h3','Meeting status'),
-            element('p',(state.start?'Opened '+state.start:'Not called to order')+(state.end?' · Adjourned '+state.end:'')+' · '+(quorum()?'Quorum met':'Quorum not established')+' ('+present().length+'/'+need()+')'));
-          const rosterCard=element('section','','conduct-card');rosterCard.append(element('h3','Roll call & quorum'));
+          const summary=element('div','','conduct-inline-controls');
+          summary.append(element('p',(state.start?'Opened '+state.start:'Not called to order')+(state.end?' · Adjourned '+state.end:'')+' · '+(quorum()?'Quorum met':'Quorum not established')+' ('+present().length+'/'+need()+')'));
+          const rosterCard=element('div','','conduct-inline-controls agenda-roll-panel');
           let seats=clone(state.seats), confirmed=state.confirmed;
-          const rollStatus=element('p','','conduct-status');rollStatus.setAttribute('role','status');
-          const rollRefresh=()=>{let n=seats.filter(p=>p.status==='Present').length;rollStatus.textContent=(confirmed?n>=need()?'Quorum met':'Quorum not met':'Confirm seated roster')+' · '+n+' present / '+need()+' needed';};
+          const rollStatus=element('p','','agenda-roll-summary');rollStatus.setAttribute('role','status');
+          const rollRefresh=()=>{const n=seats.filter(p=>p.status==='Present').length,a=seats.filter(p=>p.status==='Absent').length;rollStatus.textContent=(confirmed?n>=need()?'Quorum met':'Quorum not met':'Confirm seated roster')+' · '+n+' present, '+a+' absent, '+(seats.length-n-a)+' not marked · '+need()+' of '+seats.length+' needed';rollStatus.dataset.quorum=confirmed&&n>=need()?'met':'';};
           rosterCard.append(rollStatus);
           for(const p of seats) {
-            const row=element('div','','agenda-roll-row');row.append(element('strong',p.name));
+            const row=element('div','','agenda-roll-row');const identity=element('div');identity.append(element('strong',p.name),element('span',p.role));row.append(identity);
             const taps=element('div','','agenda-roll-taps');
-            for(const v of ['Present','Absent']){const b=button(v,()=>{p.status=p.status===v?'Not marked':v;for(const x of taps.children)x.setAttribute('aria-pressed',String(x.textContent===p.status));rollRefresh();});b.setAttribute('aria-label',p.name+': '+v);b.setAttribute('aria-pressed',String(p.status===v));b.disabled=!!state.end;taps.append(b);}
+            for(const v of ['Present','Absent']){const b=button(v,()=>{p.status=p.status===v?'Not marked':v;for(const x of taps.children)x.setAttribute('aria-pressed',String(x.textContent===p.status));rollRefresh();});b.setAttribute('aria-label',p.name+': '+v);b.setAttribute('aria-pressed',String(p.status===v));b.disabled=!!state.end||!writableRun();taps.append(b);}
             row.append(taps);rosterCard.append(row);
           }
-          const confirm=makeInput('','checkbox');confirm.checked=confirmed;confirm.disabled=!!state.end;confirm.onchange=()=>{confirmed=confirm.checked;rollRefresh();};
-          rosterCard.append(makeField('Confirm seated voting directors',confirm));rollRefresh();
-          if(!state.end) rosterCard.append(button('Save roll call',()=>{if(!confirmed){statusLine.textContent='Confirm the seated roster first.';return;}if(seats.some(p=>p.status==='Not marked')){statusLine.textContent='Mark all directors present or absent before saving.';return;}const next=clone(state);next.seats=seats;next.confirmed=confirmed;if(state.start&&!state.initialSeats)next.initialSeats=clone(seats);else if(state.start)next.attendance.push({at:runTime(),seats:clone(seats)});commit(next,'Roll call recorded.');},true));
+          const confirm=makeInput('','checkbox');confirm.checked=confirmed;confirm.disabled=!!state.end||!writableRun();confirm.onchange=()=>{confirmed=confirm.checked;rollRefresh();};
+          const confirmLabel=element('label','','agenda-roll-confirm');confirmLabel.append(confirm,document.createTextNode(' Confirm these are the seated voting directors for this session.'));rosterCard.append(confirmLabel);rollRefresh();
+          if(!state.end&&writableRun()) rosterCard.append(button('Save roll call',()=>{selected=items.find(i=>/roll call/i.test(i.name))?.number||selected;if(!confirmed){statusLine.textContent='Confirm the seated roster first.';return;}if(seats.some(p=>p.status==='Not marked')){statusLine.textContent='Mark all directors present or absent before saving.';return;}const next=clone(state);next.seats=seats;next.confirmed=confirmed;if(state.start&&!state.initialSeats)next.initialSeats=clone(seats);else if(state.start)next.attendance.push({at:runTime(),seats:clone(seats)});commit(next,'Roll call recorded.');},true));
           const chair=makeInput(state.chair||'Todd Humphrey'),secretary=makeInput(state.secretary||'Amy Melfy');
           if(!state.start) {
-            summary.append(makeField('Chair',chair),makeField('Recording secretary',secretary),button('Call to order',async()=>{
+            summary.append(makeField('Chair',chair),makeField('Recording secretary',secretary),button('Call to order',async()=>{selected=items.find(i=>/call to order/i.test(i.name))?.number||selected;
               if(!chair.value.trim()||!secretary.value.trim()){statusLine.textContent='Enter chair and recording secretary.';return;}
               if(!rehearsal&&runDate()!==record.date){statusLine.textContent='Live meeting start is only available on its scheduled date. Use Rehearsal today.';return;}
               if(!rehearsal&&record.session==='Incoming'){try{const sibling=records.find(r=>r.date===record.date&&r.session==='Outgoing');const outgoing=sibling?await loadRun(sibling.id):null;if(!outgoing||!JSON.parse(outgoing[6]).end){statusLine.textContent='Record outgoing adjournment before calling the incoming Board to order.';return;}}catch(e){statusLine.textContent='Could not verify outgoing adjournment. '+e.message;return;}}
               const next=clone(state);next.start=runTime();next.chair=chair.value.trim();next.secretary=secretary.value.trim();if(state.confirmed&&state.seats.every(p=>p.status!=='Not marked'))next.initialSeats=clone(state.seats);commit(next,'Called to order.');
             },true));
+            if(!writableRun()) summary.lastElementChild.disabled=true;
           }
-          content.append(summary,rosterCard);
-          if(!state.start)return;
-          const itemCard=element('section','','conduct-card');itemCard.append(element('h3','Agenda item'));
-          const itemSelect=makeSelect(Object.fromEntries(items.map(i=>[i.number,i.number+'. '+i.name])),selected);
-          itemSelect.onchange=()=>{selected=itemSelect.value;draw();};
-          itemCard.append(makeField('Jump to item',itemSelect));
-          const item=items.find(i=>i.number===selected)||items[0];
-          const details=element('details');details.append(element('summary','Read agenda instructions'),element('p',item.content));itemCard.append(details);
-          appendBftAgendaArtwork(itemCard,item.content);
-          const recorded=state.entries.filter(e=>e.item===item.number);
-          if(recorded.length) {itemCard.append(element('h4','Recorded actions'));for(const e of recorded)itemCard.append(element('p',e.kind==='motion'?e.motion+' — '+(e.result.passed?'Adopted':'Not adopted'):e.kind+': '+e.note));}
-          if(!state.end) {
-            const motionPanel=element('section','','conduct-motion');
-            motionPanel.append(element('h4','Record motion and roll-call vote'));
-            const proposals=[...item.content.matchAll(/^Proposed motion(?: [A-Z]| if ready)?:\s*(.+)$/gm)].map(m=>m[1]);
-            const draft=makeText(proposals[0]?.replace(/^“|”$/g,'')||'');
-            if(proposals.length>1){const choice=makeSelect(Object.fromEntries(proposals.map((m,i)=>[i,'Proposed motion '+(i+1)])),'0');choice.onchange=()=>draft.value=proposals[Number(choice.value)].replace(/^“|”$/g,'');motionPanel.append(makeField('Choose proposal',choice));}
-            const rosterOptions=Object.fromEntries(present().map(p=>[p.name,p.name]));
-            const mover=makeSelect({'':'Choose director',...rosterOptions});
-            const second=makeSelect({'':'Choose director','Not required':'No second required',...rosterOptions});
-            const threshold=makeSelect(thresholdOptions,'majorityCast');
-            motionPanel.append(makeField('Final motion wording (include amendments)',draft),makeField('Moved by',mover),makeField('Seconded by',second),makeField('Vote threshold',threshold));
-            let votes={};const tally=element('p','','conduct-status');tally.setAttribute('role','status');
-            function refreshVotes(){const r=voteResult(votes,threshold.value,present().length);tally.textContent=r.yes+' aye · '+r.no+' nay · '+r.abst+' abstain · '+r.recused+' recused · '+(present().length-Object.keys(votes).length)+' unmarked · needs '+r.needed+' aye';}
-            threshold.onchange=refreshVotes;
-            for(const p of present()) {
-              const row=element('div','','conduct-vote-row');row.append(element('strong',p.name));
-              const taps=element('div','','conduct-votes');
-              for(const v of ['Aye','Nay','Abstain','Recused']) {
-                const b=button(v,()=>{if(votes[p.name]===v)delete votes[p.name];else votes[p.name]=v;for(const x of taps.children)x.setAttribute('aria-pressed',String(x.textContent===votes[p.name]));refreshVotes();});
-                b.setAttribute('aria-label',p.name+': '+v);b.setAttribute('aria-pressed','false');taps.append(b);
-              }row.append(taps);motionPanel.append(row);
+          function itemHeader(card,item) {
+            const header=element('div','','agenda-section-heading');
+            if(item.number){const number=element('span',item.number,'agenda-section-number');number.setAttribute('aria-hidden','true');header.append(number);}
+            const title=element('h3',item.name);title.tabIndex=-1;header.append(title);
+            if(item.time)header.append(element('span',item.time,'agenda-section-time'));
+            card.dataset.agendaItem=item.number||'overview';
+            if(editableAgenda()){
+              const edit=button(item.number?'Edit item':'Edit overview',()=>beginItemEdit(record,item,card,{skipRoster:true,onSaved:itemSaved}));
+              edit.classList.add('agenda-item-edit');
+              edit.setAttribute('aria-label',item.number?'Edit item '+item.number+': '+item.name:'Edit meeting overview');
+              header.append(edit);
             }
-            const owner=makeInput(),due=makeInput('','date'),restricted=makeInput('','checkbox');
-            restricted.checked=/restricted|confidential|janine/i.test(item.name);restricted.disabled=restricted.checked;
-            const verify=makeInput('','checkbox');
-            motionPanel.append(tally,makeField('Follow-up owner (optional)',owner),makeField('Due date (optional)',due),makeField('Restrict this action to confidential journal',restricted),makeField('Chair has announced the result; threshold and vote verified',verify));
-            const voteSave=button('Record motion & result',()=>{
-              if(!quorum()){statusLine.textContent='No quorum — substantive votes cannot be recorded.';return;}
-              if(!draft.value.trim()||!mover.value||!second.value||!verify.checked||second.value===mover.value||Object.keys(votes).length!==present().length){statusLine.textContent='Complete motion wording, distinct mover/second (or no second required), all votes, and chair confirmation.';return;}
-              if(!rehearsal&&runDate()!==record.date){statusLine.textContent='Only record live votes on the scheduled meeting date.';return;}
-              const result=voteResult(votes,threshold.value,present().length);
-              if(!result.yes&&!result.no){statusLine.textContent='No affirmative or negative votes were cast. Verify and record the actual disposition as a procedural note.';return;}
-              const next=clone(state);next.entries.push({kind:'motion',item:item.number,title:item.name,motion:draft.value.trim(),mover:mover.value,second:second.value,threshold:threshold.value,thresholdLabel:thresholdOptions[threshold.value],votes,result,restricted:restricted.checked,owner:owner.value,due:due.value,at:runTime()});
-              commit(next,'Motion recorded — '+(result.passed?'adopted':'not adopted')+'.');
-            },true);voteSave.disabled=!quorum();
-            motionPanel.append(voteSave);refreshVotes();itemCard.append(motionPanel);
-            const other=element('section','','conduct-motion');other.append(element('h4','Record report, consent, or deferral'));
-            const kind=makeSelect({Report:'Report received',Consent:'Unanimous consent (no objection)',Deferred:'Deferred / postponed',Note:'Procedural note'},'Report');
-            const note=makeText(),otherOwner=makeInput(),otherDue=makeInput('','date'),otherRestricted=makeInput('','checkbox');
-            otherRestricted.checked=/restricted|confidential|janine/i.test(item.name);otherRestricted.disabled=otherRestricted.checked;
-            other.append(makeField('Action type',kind),makeField('Exact action or note',note),makeField('Owner (optional)',otherOwner),makeField('Due date (optional)',otherDue),makeField('Confidential journal only',otherRestricted),button('Record action',()=>{
-              if(!note.value.trim()){statusLine.textContent='Enter the exact action or note.';return;}
-              if(!quorum()&&kind.value==='Consent'){statusLine.textContent='No quorum — substantive consent cannot be recorded.';return;}
-              const next=clone(state);next.entries.push({kind:kind.value,item:item.number,title:item.name,note:note.value.trim(),owner:otherOwner.value,due:otherDue.value,restricted:otherRestricted.checked,at:runTime()});commit(next,'Action recorded.');
-            },true));itemCard.append(other);
+            card.append(header);
           }
-          content.append(itemCard);
+          function textPanel(card,lines){
+            const panel=element('div','','agenda-item-content');
+            renderAgendaParagraphs(panel,lines,financeCache);card.append(panel);
+          }
+          const overview=splitAgenda(agenda.body)[0];
+          const overviewCard=element('section','','conduct-card agenda-overview conduct-agenda-item');
+          itemHeader(overviewCard,overview);
+          const overviewLines=overview.lines.filter(line=>line.trim());
+          if(overviewLines.length>1&&(/^(?:Incoming|Outgoing) Board of Directors Meeting Agenda$/i.test(overviewLines[0].trim())||overviewLines[0].trim()===record.title))overviewLines.shift();
+          textPanel(overviewCard,overviewLines);
+          if(editableAgenda()&&!state.start){
+            const meta=element('details','','conduct-meta-edit');meta.append(element('summary','Edit title, date or session'));
+            const mount=element('div');meta.append(mount);
+            meta.addEventListener('toggle',()=>{if(meta.open&&!mount.firstElementChild)editAgenda(record,record,{inlineHost:mount,onSaved:current=>showAgenda(current)});});
+            overviewCard.append(meta);
+          }
+          content.append(overviewCard);
+          let placedRoll=false,placedStart=false;
+          for(const item of items){
+            const itemCard=element('section','','conduct-card agenda-section conduct-agenda-item');
+            itemHeader(itemCard,item);
+            if(/roll call/i.test(item.name)&&!placedRoll){itemCard.append(rosterCard);placedRoll=true;}
+            if(/call to order/i.test(item.name)&&!placedStart){itemCard.append(summary);placedStart=true;}
+            // The journal is the sole live attendance authority. Old agenda
+            // roll-call annotations remain in history but are not shown twice.
+            const lines=/roll call/i.test(item.name)?rollRecord(item.content).notes.split(/\r?\n/):item.lines;
+            textPanel(itemCard,lines);
+            const recorded=state.entries.filter(e=>e.item===item.number);
+            if(recorded.length){
+              const results=element('div','','conduct-recorded');
+              results.append(element('h4','Recorded actions'));
+              for(const e of recorded)results.append(element('p',e.kind==='motion'?e.motion+' — '+(e.result.passed?'Adopted':'Not adopted'):e.kind+': '+e.note));
+              itemCard.append(results);
+            }
+            if(state.start&&!state.end&&writableRun()){
+              const details=element('details','','conduct-item-actions');
+              details.append(element('summary','Record motion, vote or action'));
+              const actionHost=element('div');
+              details.append(actionHost);itemCard.append(details);
+              let mounted=false;
+              function mountActions(){
+                if(mounted)return;mounted=true;
+                const motionPanel=element('section','','conduct-motion');
+                motionPanel.append(element('h4','Record motion and roll-call vote'));
+                const proposals=[...item.content.matchAll(/^Proposed motion(?: [A-Z]| if ready)?:\s*(.+)$/gm)].map(m=>m[1]);
+                const draft=makeText(proposals[0]?.replace(/^“|”$/g,'')||'');
+                if(proposals.length>1){const choice=makeSelect(Object.fromEntries(proposals.map((m,i)=>[i,'Proposed motion '+(i+1)])),'0');choice.onchange=()=>draft.value=proposals[Number(choice.value)].replace(/^“|”$/g,'');motionPanel.append(makeField('Choose proposal',choice));}
+                const rosterOptions=Object.fromEntries(present().map(p=>[p.name,p.name]));
+                const mover=makeSelect({'':'Choose director',...rosterOptions});
+                const second=makeSelect({'':'Choose director','Not required':'No second required',...rosterOptions});
+                const threshold=makeSelect(thresholdOptions,'majorityCast');
+                motionPanel.append(makeField('Final motion wording (include amendments)',draft),makeField('Moved by',mover),makeField('Seconded by',second),makeField('Vote threshold',threshold));
+                let votes={};const tally=element('p','','conduct-status');tally.setAttribute('role','status');
+                function refreshVotes(){const r=voteResult(votes,threshold.value,present().length);tally.textContent=r.yes+' aye · '+r.no+' nay · '+r.abst+' abstain · '+r.recused+' recused · '+(present().length-Object.keys(votes).length)+' unmarked · needs '+r.needed+' aye';}
+                threshold.onchange=refreshVotes;
+                for(const p of present()) {
+                  const row=element('div','','conduct-vote-row');row.append(element('strong',p.name));
+                  const taps=element('div','','conduct-votes');
+                  for(const v of ['Aye','Nay','Abstain','Recused']) {
+                    const b=button(v,()=>{if(votes[p.name]===v)delete votes[p.name];else votes[p.name]=v;for(const x of taps.children)x.setAttribute('aria-pressed',String(x.textContent===votes[p.name]));refreshVotes();});
+                    b.setAttribute('aria-label',p.name+': '+v);b.setAttribute('aria-pressed','false');taps.append(b);
+                  }row.append(taps);motionPanel.append(row);
+                }
+                const owner=makeInput(),due=makeInput('','date'),restricted=makeInput('','checkbox');
+                restricted.checked=/restricted|confidential|janine/i.test(item.name);restricted.disabled=restricted.checked;
+                const verify=makeInput('','checkbox');
+                motionPanel.append(tally,makeField('Follow-up owner (optional)',owner),makeField('Due date (optional)',due),makeField('Restrict this action to confidential journal',restricted),makeField('Chair has announced the result; threshold and vote verified',verify));
+                const voteSave=button('Record motion & result',()=>{
+                  selected=item.number;
+                  if(!quorum()){statusLine.textContent='No quorum — substantive votes cannot be recorded.';return;}
+                  if(!draft.value.trim()||!mover.value||!second.value||!verify.checked||second.value===mover.value||Object.keys(votes).length!==present().length){statusLine.textContent='Complete motion wording, distinct mover/second (or no second required), all votes, and chair confirmation.';return;}
+                  if(!rehearsal&&runDate()!==record.date){statusLine.textContent='Only record live votes on the scheduled meeting date.';return;}
+                  const result=voteResult(votes,threshold.value,present().length);
+                  if(!result.yes&&!result.no){statusLine.textContent='No affirmative or negative votes were cast. Verify and record the actual disposition as a procedural note.';return;}
+                  const next=clone(state);next.entries.push({kind:'motion',item:item.number,title:item.name,motion:draft.value.trim(),mover:mover.value,second:second.value,threshold:threshold.value,thresholdLabel:thresholdOptions[threshold.value],votes,result,restricted:restricted.checked,owner:owner.value,due:due.value,at:runTime()});
+                  commit(next,'Motion recorded — '+(result.passed?'adopted':'not adopted')+'.');
+                },true);voteSave.disabled=!quorum();
+                motionPanel.append(voteSave);refreshVotes();actionHost.append(motionPanel);
+                const other=element('section','','conduct-motion');other.append(element('h4','Record report, consent, or deferral'));
+                const kind=makeSelect({Report:'Report received',Consent:'Unanimous consent (no objection)',Deferred:'Deferred / postponed',Note:'Procedural note'},'Report');
+                const note=makeText(),otherOwner=makeInput(),otherDue=makeInput('','date'),otherRestricted=makeInput('','checkbox');
+                otherRestricted.checked=/restricted|confidential|janine/i.test(item.name);otherRestricted.disabled=otherRestricted.checked;
+                other.append(makeField('Action type',kind),makeField('Exact action or note',note),makeField('Owner (optional)',otherOwner),makeField('Due date (optional)',otherDue),makeField('Confidential journal only',otherRestricted),button('Record action',()=>{
+                  selected=item.number;
+                  if(!note.value.trim()){statusLine.textContent='Enter the exact action or note.';return;}
+                  if(!quorum()&&kind.value==='Consent'){statusLine.textContent='No quorum — substantive consent cannot be recorded.';return;}
+                  const next=clone(state);next.entries.push({kind:kind.value,item:item.number,title:item.name,note:note.value.trim(),owner:otherOwner.value,due:otherDue.value,restricted:otherRestricted.checked,at:runTime()});commit(next,'Action recorded.');
+                },true));actionHost.append(other);
+              }
+              details.addEventListener('toggle',()=>{if(details.open){selected=item.number;mountActions();}});
+              if(item.number===selected){details.open=true;mountActions();}
+            }
+            content.append(itemCard);
+          }
+          if(!placedStart)content.prepend(summary);
+          if(!placedRoll)content.prepend(rosterCard);
+          if(editableAgenda())content.append(addAgendaItem());
+          if(!state.start){focusSection(scrollItem);return;}
           const mins=element('section','','conduct-card');mins.append(element('h3','Automatically generated draft minutes'));
           const preview=element('pre',state.rehearsal&&state.finalMinutes?state.finalMinutes:runMinutes(record,state),'conduct-preview');mins.append(preview);
-          if(!state.end) mins.append(button('Record adjournment',()=>{if(!window.confirm('Record the actual adjournment now?'))return;const next=clone(state);next.end=runTime();commit(next,'Adjournment recorded.');}));
+          if(!state.end&&writableRun()) mins.append(button('Record adjournment',()=>{if(!window.confirm('Record the actual adjournment now?'))return;const next=clone(state);next.end=runTime();commit(next,'Adjournment recorded.');}));
           if(state.end&&!rehearsal&&!state.draftSaved) mins.append(button('Save draft to Minutes review',async()=>{
             if(busy)return;if(!window.confirm('Save this draft to the existing Minutes review queue? Confidential actions stay in the restricted journal. Nothing will be published.'))return;
             busy=true;statusLine.textContent='Creating minutes draft…';
@@ -3680,19 +3848,23 @@
           if(rehearsal&&state.end&&!state.draftSaved)mins.append(button('Save final rehearsal minutes',()=>{if(busy)return;const next=clone(state);next.finalMinutes=runMinutes(record,state);next.draftSaved=true;commit(next,'Final rehearsal minutes saved.');},true));
           if(state.draftSaved)mins.append(element('p',rehearsal?'Final rehearsal minutes saved to the separate cloud journal. Reopen Rehearsal to view them.':'Draft saved to Minutes review. Awaiting review and approval.'));
           if(rehearsal)mins.append(element('p','Rehearsal only — official agendas and minutes are unchanged.'));
-          content.append(mins);
+          content.append(mins);focusSection(scrollItem);
         }
-        draw();
-      } catch(e){status.textContent=e.message||'Meeting workspace could not load.';}
+        draw(focusItem);heading.focus({preventScroll:true});
+      } catch(e){if(isOpen()){status.textContent=e.message||'Meeting workspace could not load.';body.replaceChildren(button('Retry Conduct Meeting',()=>openConduct(record,rehearsal),true),button('View saved agenda',()=>showAgenda(record,record,undefined,true)));}}
     }
 
-    function showAgenda(record, version = record, focusItem) {
+    function showAgenda(record, version = record, focusItem, archive = false) {
+      if(!archive&&version.revision===record.revision&&rollColumn(record)&&!record.conflict){openConduct(record,false,focusItem);return;}
+      loadSequence += 1;
       status.textContent = record.conflict ? 'Two edits were saved at the same time. Review the versions before making another edit.' : '';
       const card = element('article', '', 'agenda-reader');
       const nav = element('div', '', 'agenda-reader-actions');
       nav.append(button('← ' + category + ' agendas', showList));
       const isCurrent = version.revision === record.revision;
-      if (isCurrent) {
+      if (isCurrent && rollColumn(record) && archive) {
+        if(!record.conflict) nav.append(button('Conduct Meeting',()=>openConduct(record,false),true));
+      } else if (isCurrent && !record.conflict) {
         const hasRoll = splitAgenda(record.body).some(item => /roll call/i.test(item.name));
         if (hasRoll) nav.append(button('Update roll call', () => card.querySelector('[aria-label="Edit roll call"]')?.click(), true));
         nav.append(button('Edit meeting details', () => editAgenda(record)));
@@ -3731,7 +3903,7 @@
           option.selected = item.revision === version.revision;
           select.append(option);
         }
-        select.onchange = () => showAgenda(record, record.history.find(item => item.revision === select.value));
+        select.onchange = () => showAgenda(record, record.history.find(item => item.revision === select.value),undefined,archive);
         label.append(select);
         metadata.append(label);
       }
@@ -3743,15 +3915,16 @@
         metadata.append(link);
       }
       if (metadata.childElementCount) top.append(metadata);
-      card.append(top, renderAgendaText(version.body, version.title, isCurrent ? record : null));
+      card.append(top, renderAgendaText(version.body, version.title, isCurrent&&!archive&&!record.conflict ? record : null));
       body.replaceChildren(card);
       const target = focusItem !== undefined ? card.querySelector('[data-agenda-item="' + (focusItem || 'overview') + '"] .agenda-item-edit') : null;
       (target || heading).focus();
     }
 
-    function editAgenda(record, version = record) {
-      const form = element('form', '', 'workspace-card');
-      form.append(element('h3', record ? 'Edit meeting details' : 'New ' + category.toLowerCase() + ' agenda'));
+    function editAgenda(record, version = record, options = {}) {
+      const form = element('form', '', options.inlineHost?'agenda-item-editor':'workspace-card');
+      const editStatus=options.inlineHost?element('p','','minutes-muted'):status;editStatus.setAttribute('role','status');
+      if(!options.inlineHost)form.append(element('h3', record ? 'Edit meeting details' : 'New ' + category.toLowerCase() + ' agenda'));
       function field(label, kind, value, maxLength) {
         const wrapper = element('label', label);
         wrapper.style.cssText = 'display:block;margin:.8rem 0';
@@ -3772,10 +3945,10 @@
       if (content) content.rows = 10;
       const save = element('button', 'Save agenda', 'open-btn');
       save.type = 'submit';
-      const cancel = button('Cancel', () => record ? showAgenda(record) : showList());
+      const cancel = button('Cancel', () => {if(options.inlineHost){form.remove();options.inlineHost.parentElement.open=false;}else if(record)showAgenda(record);else showList();});
       form.append(save, cancel);
-      body.replaceChildren(form);
-      status.textContent = '';
+      if(options.inlineHost){form.append(editStatus);options.inlineHost.replaceChildren(form);}else body.replaceChildren(form);
+      editStatus.textContent = '';
       title.focus();
       const id = record?.id || crypto.randomUUID();
       let pending;
@@ -3784,32 +3957,37 @@
         if (save.disabled || !active()) return;
         const fields = [record?.type || category, date.value, session.value.trim(), title.value.trim(), record ? record.body : content.value.trim()];
         if (!fields[3] || !fields[4]) {
-          status.textContent = 'Enter a title and agenda text.';
+          editStatus.textContent = 'Enter a title and agenda text.';
           return;
         }
         const sheet = record?.sheet || workbook;
         const fingerprint = JSON.stringify(fields);
         if (pending && pending.fingerprint !== fingerprint) {
-          status.textContent = 'Retry the previous save with the same text, or reopen the agenda to confirm whether it was saved.';
+          editStatus.textContent = 'Retry the previous save with the same text, or reopen the agenda to confirm whether it was saved.';
           return;
         }
         if (!pending) pending = {fingerprint, revision: crypto.randomUUID(), at: new Date().toISOString()};
         save.disabled = cancel.disabled = true;
-        status.textContent = 'Saving agenda…';
+        editStatus.textContent = 'Saving agenda…';
         try {
           const current = (await read(sheet)).find(item => item.id === id);
           if (!active()) return;
           if (!current?.history.some(item => item.revision === pending.revision)) {
             if (record && current?.revision !== record.revision) {
               pending = undefined;
-              status.textContent = 'Someone saved a newer version. Copy your changes before cancelling, then reopen the agenda.';
+              editStatus.textContent = 'Someone saved a newer version. Copy your changes before cancelling, then reopen the agenda.';
               return;
             }
             await append(sheet, [id, pending.revision, record?.revision || '', ...fields, record?.source || '', pending.at]);
           }
-          if (active()) await loadCollection(fields[0], id);
+          if (active()&&options.inlineHost) {
+            const confirmed=(await read(sheet)).find(item=>item.id===id);
+            if(!confirmed?.history.some(item=>item.revision===pending.revision)) throw Error('Save unconfirmed');
+            records=records.map(item=>item.id===confirmed.id?confirmed:item);
+            await options.onSaved(confirmed);
+          } else if (active()) await loadCollection(fields[0], id);
         } catch {
-          if (active()) status.textContent = 'Save could not be confirmed. Check your Google edit access or retry to check for the saved version.';
+          if (active()) editStatus.textContent = 'Save could not be confirmed. Check your Google edit access or retry to check for the saved version.';
         } finally {
           save.disabled = cancel.disabled = false;
         }
