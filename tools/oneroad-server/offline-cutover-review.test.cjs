@@ -119,14 +119,15 @@ test('sponsorship review disables partial exports and supports real refresh',()=
  vm.runInNewContext(fn+';exportDonors()',context);
  assert.equal(exports,1);assert.match(src,/refresh:\(\)=>load\(true\)/);
 });
-test('all three task tracker variants check additional fields and ignore object property ordering',()=>{
- for(const file of ['task-tracker-command.html','task-tracker-visible-edit.html','task-tracker.html']){
-  const src=fs.readFileSync(path.join(root,'docs/management',file),'utf8');
-  const fn=src.split('\n').find(l=>l.startsWith('function taskSignature('));
-  const ctx={};vm.runInNewContext(fn,ctx);
-  assert.equal(ctx.taskSignature(fixture),ctx.taskSignature([{owner:'original',notes:'',status:'ready',tier:'A',text:'Test',id:'synthetic'}]));
-  assert.notEqual(ctx.taskSignature(fixture),ctx.taskSignature([{...fixture[0],owner:'different'}]));
-  assert.notEqual(ctx.taskSignature(fixture),ctx.taskSignature([fixture[0],fixture[0]]));
+test('native tracker checks additional fields and legacy bookmarks redirect without Sheets writes',()=>{
+ const src=fs.readFileSync(path.join(root,'docs/management/task-tracker-command.html'),'utf8');
+ const fn=src.split('\n').find(l=>l.startsWith('function taskSignature('));const ctx={};vm.runInNewContext(fn,ctx);
+ assert.equal(ctx.taskSignature(fixture),ctx.taskSignature([{owner:'original',notes:'',status:'ready',tier:'A',text:'Test',id:'synthetic'}]));
+ assert.notEqual(ctx.taskSignature(fixture),ctx.taskSignature([{...fixture[0],owner:'different'}]));
+ assert.notEqual(ctx.taskSignature(fixture),ctx.taskSignature([fixture[0],fixture[0]]));
+ for(const file of ['task-tracker-visible-edit.html','task-tracker.html']){
+  const legacy=fs.readFileSync(path.join(root,'docs/management',file),'utf8');
+  assert.match(legacy,/location\.replace/);assert.match(legacy,/#tracker/);assert.doesNotMatch(legacy,/saveAll|script\.google\.com/);
  }
 });
 test('task tracker mismatching additional field is not reported saved',async()=>{
