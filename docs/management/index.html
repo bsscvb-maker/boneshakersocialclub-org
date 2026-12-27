@@ -5693,7 +5693,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           getSheetValues("'Purchase Budget'!A1:E46", BFT_SPREADSHEET_ID),
           (await financeTransactionScreen()).load().then(c=>c.rows),
           getSheetValues("'Control-2026'!A1:H40", FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Transactions-2025'!A1:P1000", FINANCE_SPREADSHEET_ID)
+          window.bsscFinanceHistory()
       ]);
       const [dashboardResult, ticketResult, donationResult, financeResult, budgetResult, cashResult, controlResult] = results;
       bftHistoricalLedger = results[7].status === 'fulfilled' ? results[7].value : null;
@@ -7325,7 +7325,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         const [rows,transactions,priorYear]=await Promise.all([
           getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),
           getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID)
+          window.bsscFinanceHistory()
         ]);
         if(!rows.length)throw Error('Control snapshot missing');
         return {rows,transactions,priorYear};
@@ -9805,11 +9805,11 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         let rows,formulas=[],listRows=[],historicalRows=[],canEdit=config.editable;
         if(key==='transactions2026'){
           const controller=await financeTransactionScreen();
-          const [capture,list,history]=await Promise.all([controller.load(),getSheetValues("'Transaction List'!A1:G1000",FINANCE_SPREADSHEET_ID),getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID)]);
+          const [capture,list,history]=await Promise.all([controller.load(),getSheetValues("'Transaction List'!A1:G1000",FINANCE_SPREADSHEET_ID),window.bsscFinanceHistory(true)]);
           financeTransactionScreenCapture=capture;refreshFinanceReconciliationCount(capture.rows);
           ({rows,formulas}=capture);listRows=list;historicalRows=history;canEdit=config.editable&&capture.write;
         }else{
-          const reads=[getSheetValues(config.range,FINANCE_SPREADSHEET_ID)];
+          const reads=[key==='transactions2025'?window.bsscFinanceHistory():getSheetValues(config.range,FINANCE_SPREADSHEET_ID)];
           if(config.editable)reads.push(getSheetValues(config.range,FINANCE_SPREADSHEET_ID,'FORMULA'));
           [rows,formulas=[]]=await Promise.all(reads);
         }
@@ -11336,7 +11336,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261227-visitor-module1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261227-live53"></script>
+<script src="portal-navigation.js?v=20261227-history65"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>

@@ -1060,6 +1060,19 @@
     const p=user?.permissions||{},levels=write?['write']:['read','write'];
     return levels.includes(p.finance)&&levels.includes(p[financeTransactionScope]);
   }
+  window.bsscFinanceHistory=async(optional=false)=>{
+    const token=accessToken,user=await identity();
+    if(!token||token!==accessToken)throw Error('Sign in again to view Finance history.');
+    if(user?.isAdmin!==true&&!['finance','finance/transactions2025'].every(key=>['read','write'].includes(user?.permissions?.[key]))){
+      if(optional)return [];
+      throw Error('This Finance history is restricted for your account.');
+    }
+    const data=await request('portalFinanceNativeRead',{sheet:'Transactions-2025'});
+    if(data.source!=='firebase'||data.sheet!=='Transactions-2025'||data.write!==false||
+       !Array.isArray(data.rows)||data.rows.length<144||!data.rows.every(row=>Array.isArray(row)&&row.length===16))
+      throw Error('Could not verify Finance history.');
+    return data.rows;
+  };
   const financeTransactionRpcActions=['portalFinanceNativeStatus','portalFinanceNativeRead','portalFinanceNativeMutate'];
   window.bsscNativeFinanceTransactionRequest=async(action,data={})=>{
     if(!financeTransactionRpcActions.includes(action)||data.sheet!=='Transactions-2026')throw Error('Invalid Finance transaction scope.');
