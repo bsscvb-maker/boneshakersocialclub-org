@@ -716,7 +716,7 @@ function updateBudgetTable(ui,trackerRows,reserved,actual,authorized){
   ui.reveal.textContent=(showCompletedModules?'Hide':'Show')+' completed modules ('+(copied+count)+')';
   ui.reveal.disabled=!trackerRows||copied+count===0;
   ui.reveal.setAttribute('aria-pressed',String(showCompletedModules));
-  ui.reveal.title=trackerRows?'Toggle verified copies and operational modules in this table':'Migration tracker unavailable';
+  ui.reveal.title=trackerRows?'Toggle verified copies and operational modules in this table':'Verification history unavailable';
   ui.stages.replaceChildren();
   for(const [label,color,n] of [['Pending','yellow',pending],['Data copied & verified','copied',copied],['Fully operational','verified',count]])add(ui.stages,'span','or-status '+color,label+': '+(trackerRows?n:'—'));
   ui.body.replaceChildren();ui.foot.replaceChildren();ui.reservations.replaceChildren();
@@ -757,20 +757,20 @@ export function clearSession(){closeMonitoring();clearRetiredNavigation();snapsh
 export function render(host,options={}) {
   closeMonitoring();
   host.replaceChildren();
-  const root=add(host,'section','oneroad');root.setAttribute('aria-label','BSSC OneRoad migration tracker');
+  const root=add(host,'section','oneroad');root.setAttribute('aria-label','BSSC OneRoad operations dashboard');
   const style=add(root,'style');style.textContent=CSS+DASHBOARD_CSS+COCKPIT_CSS;
   const top=add(root,'div','or-heading');
   const brand=add(top,'div','or-cockpit-brand');
   const clubLogo=add(brand,'img');clubLogo.src=cockpitLogoURL;clubLogo.alt='Boneshakers Social Club';clubLogo.width=64;clubLogo.height=64;
   const wordmark=add(brand,'div');const title=add(wordmark,'h2','','BSSC ');add(title,'span','','ONE');title.append(document.createTextNode('ROAD'));
-  add(wordmark,'p','','Migration dashboard');
+  add(wordmark,'p','','System health & operations');
   add(top,'span','or-status verified','Spark plan · $0/month');
   let closeTracker=()=>{},trackerRows=null,budgetUI=null;
   const trackerAllowed=()=>root.isConnected&&options.tracker?.authorized?.()===true;
   if(!trackerAllowed())clearRetiredNavigation();
   if(trackerAllowed()){const liveTracker=add(root,'section','or-section or-panel');closeTracker=mountMigrationTracker(liveTracker,{...options.tracker,read:async()=>{try{const raw=await options.tracker.read();if(trackerAllowed()){trackerRows=parseMigrationTracker(raw);refreshModuleBudget();}return raw;}catch(e){trackerRows=null;clearRetiredNavigation();refreshModuleBudget();throw e;}}});}
   const quota=add(root,'section','or-section');
-  const quotaHead=add(quota,'div','or-row');add(quotaHead,'h2','','Actual Firebase usage');add(quotaHead,'span','or-status verified','Spark free limits · no custom cap');
+  const quotaHead=add(quota,'div','or-row');add(quotaHead,'h2','','Actual Firebase usage');add(quotaHead,'span','or-status verified','Spark free limits');
   const status=add(quota,'div','or-notice red','Usage readings loading.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const quotaActions=add(quota,'div','or-row or-quota-actions');
   const actualActions=add(quotaActions,'div','or-actions');
@@ -791,7 +791,7 @@ export function render(host,options={}) {
   const ledgerConfig=options.ledger;
   const modeRow=add(gaugeTools,'div','or-actions');
   const meterLabel=add(modeRow,'label','','Tools');const modeSelect=add(meterLabel,'select');modeSelect.setAttribute('aria-label','Gauge mode');
-  for(const [value,label] of [['migration','Migration overview'],['actual','Record usage & assess batch'],['rehearsal','Test gauges']]){const opt=add(modeSelect,'option','',label);opt.value=value;}modeSelect.value=displayMode;
+  for(const [value,label] of [['migration','Verification history'],['actual','Record usage & assess batch'],['rehearsal','Test gauges']]){const opt=add(modeSelect,'option','',label);opt.value=value;}modeSelect.value=displayMode;
   const refreshBudget=add(modeRow,'button','or-secondary','Refresh meter');refreshBudget.type='button';
   const testBudget=add(modeRow,'button','or-secondary','Run gauge rehearsal');testBudget.type='button';testBudget.hidden=true;
   const ledgerNote=add(gaugeTools,'p','or-muted or-compact-status','Loading journal…');ledgerNote.setAttribute('role','status');
@@ -1121,7 +1121,7 @@ export function render(host,options={}) {
       else if(monitored.some(v=>v===null)&&outcome.status!=='hold'){status.className='or-notice red';status.textContent='Monitoring has missing or delayed readings.';}
     }
     stamp.textContent=monitorSession?'Actual readings: Google Cloud Monitoring estimates. Batch assessment uses separately verified manual readings.':fresh?'Reported provider and verified manual readings; verify live quotas before migrating.':'Some readings missing or stale. Check the verified snapshot panel before assessing.';
-    if(!connected){status.className='or-notice red';status.textContent='Migration planning journal unavailable.';}
+    if(!connected){status.className='or-notice red';status.textContent='Verification journal unavailable.';}
     renderGaugeCards(results,outcome);
   }
   form.onsubmit=e=>{e.preventDefault();for(const m of METRICS)plan[m.id]=plannedInputs[m.id].value;const values=Object.fromEntries(DAILY_METRICS.map(m=>[m.id,parseMetric(inputs[m.id].value,m)]));
@@ -1150,7 +1150,7 @@ export function render(host,options={}) {
   // Refresh freshness while the page remains visible; never poll a paid service.
   const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);stopMonitor();stopRelay();return;}pollRelay();if(monitorSession&&!authorized()){stopMonitor();if(monitorButton){monitorButton.textContent='Connect Firebase monitoring';monitorNote.textContent='Monitoring disconnected.';}renderHistory();}redraw();},30000);
   add(gaugeTools,'p','or-muted or-description','Bike Nights and Events & Volunteers now use the live Firestore broker. Historic preview comparisons are retired; their source spreadsheets and private checkpoints remain preserved.');
-  if(!options.tracker?.authorized?.()){const notice=add(root,'section','or-section');add(notice,'p','or-notice red','Private migration tracker unavailable. Sign in as the club administrator to view current status.');}
+  if(!options.tracker?.authorized?.()){const notice=add(root,'section','or-section');add(notice,'p','or-notice red','Private verification history unavailable. Sign in as the club administrator to view current status.');}
   if(trackerAllowed()){const budgetPanel=add(root,'section','or-section or-panel');budgetUI=makeBudgetTable(budgetPanel);budgetUI.reveal.onclick=()=>{showCompletedModules=!showCompletedModules;refreshModuleBudget();};refreshModuleBudget();}
   const sources=add(gaugeTools,'p','or-muted or-section');const doc=add(sources,'a','','Firestore limits reference');doc.href='https://firebase.google.com/docs/firestore/quotas';doc.target='_blank';doc.rel='noopener noreferrer';
 }

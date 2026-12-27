@@ -14,7 +14,7 @@
     const h=document.createElement('div');h.className='nav-group-label';h.textContent=label;h.setAttribute('aria-hidden','true');
     buttons[0].before(group);group.append(h,...buttons);
   }
-  modules.oneroad={title:'BSSC OneRoad',description:'Migration roadmap and Firebase quota guard',tasks:[]};
+  modules.oneroad={title:'BSSC OneRoad',description:'Live system health, Firebase usage and verification history',tasks:[]};
   const admin=sidebar.querySelector('[data-module="admin"]');
   if(admin&&!sidebar.querySelector('[data-module="oneroad"]')){
     const b=document.createElement('button');b.type='button';b.dataset.module='oneroad';
@@ -1209,7 +1209,7 @@
           console.error('OneRoad preview unavailable',error.message);
         }
         renderModuleLoading();
-        document.getElementById('moduleLoading')?.querySelector('small')?.replaceChildren('Firebase quota guard · review only');
+        document.getElementById('moduleLoading')?.querySelector('small')?.replaceChildren('System health & operations');
         return;
       }
       openModule(key);

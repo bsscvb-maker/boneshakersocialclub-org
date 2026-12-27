@@ -49,8 +49,8 @@ const when=v=>new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'sho
 export function mountMigrationTracker(host,config){
   let disposed=false,loading=false,rows=[],filter='All',interval=null;
   const authorized=()=>!disposed&&host.isConnected&&config.authorized()===true;
-  const heading=el(host,'div','','or-row');el(heading,'h2','Migration progress');
-  const refresh=el(heading,'button','Refresh','or-secondary');refresh.type='button';refresh.setAttribute('aria-label','Refresh migration tracker');
+  const heading=el(host,'div','','or-row');el(heading,'h2','Migration history & verification');
+  const refresh=el(heading,'button','Refresh','or-secondary');refresh.type='button';refresh.setAttribute('aria-label','Refresh OneRoad verification history');
   const summary=el(host,'div','','or-kpis');
   const details=el(host,'details','','or-details or-milestone-drilldown');details.id='oneroad-milestone-details';
   details.hidden=true;
@@ -133,4 +133,3 @@ export function mountMigrationTracker(host,config){
   interval=setInterval(()=>void load(),60000);
   return close;
 }
-
