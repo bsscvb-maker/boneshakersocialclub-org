@@ -22,10 +22,22 @@
     label.classList.remove('error');
     button.classList.add('success');label.classList.add('success');
   }
+  async function bankRead74(action) {
+    const token=accessToken;
+    if(!token||!admin.classList.contains('visible')||!['status74','feed74'].includes(action))throw Error('Bank view unavailable.');
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,token}),redirect:'follow',cache:'no-store',signal:AbortSignal.timeout(30000)});
+    if(!response.ok)throw Error('Bank service unavailable.');
+    const data=await response.json();
+    if(!data.ok||data.action!==action||token!==accessToken||!admin.classList.contains('visible'))throw Error('Bank session changed.');
+    if(action==='status74'&&data.lastSuccess&&!Number.isFinite(Date.parse(data.lastSuccess)))throw Error('Invalid bank timestamp.');
+    if(action==='feed74'&&(!Array.isArray(data.rows)||!data.rows.every(r=>Array.isArray(r)&&r.length===6&&typeof r[0]==='string'&&Number.isFinite(Date.parse(r[0]))&&typeof r[1]==='string'&&/^\d{4}$/.test(r[1])&&typeof r[2]==='string'&&Number.isFinite(r[3])&&['Posted','Pending'].includes(r[4])&&/^[A-Z]{3}$/.test(r[5]))))throw Error('Invalid bank feed.');
+    return data;
+  }
   async function readStatus() {
     if(!accessToken)return;
-    try{const rows=await getSheetValues("'Bank Sync Status'!A2:B8",FINANCE_SPREADSHEET_ID);lastSuccess=rows.find(row=>row[0]==='Last successful sync')?.[1]||'';if(!busy)showTimestamp();}
-    catch(error){if(!busy){button.classList.remove('success');label.classList.remove('success');label.textContent='Last sync unavailable';label.classList.add('error');}}
+    const session=accessToken;
+    try{const data=await bankRead74('status74');if(!busy){lastSuccess=data.lastSuccess||'';showTimestamp();}}
+    catch(error){if(!busy&&session===accessToken){button.classList.remove('success');label.classList.remove('success');label.textContent='Last sync unavailable';label.classList.add('error');}}
   }
   function visibility(){const visible=admin.classList.contains('visible');bar.classList.toggle('visible',visible);if(visible)readStatus();}
   new MutationObserver(visibility).observe(admin,{attributes:true,attributeFilter:['class']});
@@ -40,26 +52,12 @@
       const result=await response.json();
       if(!result.ok)throw new Error(result.error||'Bank sync did not complete.');
       lastSuccess=result.lastSuccess;
-      label.textContent='Chase import complete. Refreshing Reconciliation and Control 2026…';
+      label.textContent='Chase import complete. Refreshing Finance…';
       loadedFinanceTabs.clear();
-      // One batch provides a consistent ledger and control snapshot and avoids
-      // repeating the full ledger read for each dependent view after bank import.
-      const [transactions,control,dashboard,priorYear]=await getSheetRanges([
-        "'Transactions-2026'!A1:Q",
-        "'Control-2026'!A1:H40",
-        "'Dashboard-2026'!A1:AF80",
-        "'Transactions-2025'!A1:P1000"
-      ],FINANCE_SPREADSHEET_ID);
-      if(!transactions?.length || !control?.length || !dashboard?.length)throw new Error('Chase imported, but the finance refresh returned incomplete data.');
-      financePriorYearRows=priorYear||[];
-      renderFinanceReconciliation(transactions);
-      renderFinanceControl(control,transactions);
-      renderFinanceDashboard(dashboard,control,transactions);
-      ['reconciliation','control','dashboard'].forEach(key=>loadedFinanceTabs.add(key));
       const active=document.querySelector('[data-finance-tab].active')?.dataset.financeTab;
-      if(active && !['reconciliation','control','dashboard'].includes(active))await loadFinanceTab(active,true);
+      if(active)await loadFinanceTab(active,true);
       showTimestamp();
-      const details=document.createElement('span');details.style.display='block';details.textContent='Reconciliation, Control 2026 and Dashboard refreshed. '+(result.ledgerAdded||0)+' new ledger entries; '+(result.ledgerMatched||0)+' linked. Posted entries await reconciliation review. '+(result.refreshStatus||'');label.append(details);
+      const details=document.createElement('span');details.style.display='block';details.textContent='Chase import complete. '+(result.ledgerAdded||0)+' new ledger entries; '+(result.ledgerMatched||0)+' linked. Posted entries await reconciliation review. '+(result.refreshStatus||'');label.append(details);
     }catch(error){button.classList.remove('success');label.classList.remove('success');label.textContent='Sync incomplete: '+error.message+(lastSuccess?' Last success: '+new Date(lastSuccess).toLocaleString('en-US',{timeZone:'America/New_York'}):'');label.classList.add('error');}
     finally{busy=false;button.disabled=false;button.textContent='Sync';}
   });
@@ -69,9 +67,9 @@
     document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();
     const body=dialog.querySelector('.bank-feed-content');
     try{
-      const rows=await getSheetValues("'Chase Bank Feed'!A1:K",FINANCE_SPREADSHEET_ID);
-      const active=rows.slice(1).filter(row=>row[5]!=='Removed').sort((a,b)=>Date.parse(b[2])-Date.parse(a[2]));
-      body.innerHTML='<div style="overflow:auto;max-height:60vh"><table style="width:100%;border-collapse:collapse"><thead><tr>'+['Date','Account','Description','Amount','Status'].map(x=>'<th style="padding:10px;text-align:left;border-bottom:1px solid #555">'+x+'</th>').join('')+'</tr></thead><tbody>'+active.map(row=>'<tr>'+[row[2],'…'+row[1],row[3],Number(row[4]).toLocaleString('en-US',{style:'currency',currency:row[8]||'USD'}),row[5]].map(x=>'<td style="padding:10px;border-bottom:1px solid #333">'+esc(String(x||''))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+      const {rows}=await bankRead74('feed74');
+      const active=rows.slice().sort((a,b)=>Date.parse(b[0])-Date.parse(a[0]));
+      body.innerHTML='<div style="overflow:auto;max-height:60vh"><table style="width:100%;border-collapse:collapse"><thead><tr>'+['Date','Account','Description','Amount','Status'].map(x=>'<th style="padding:10px;text-align:left;border-bottom:1px solid #555">'+x+'</th>').join('')+'</tr></thead><tbody>'+active.map(row=>'<tr>'+[row[0],'…'+row[1],row[2],row[3].toLocaleString('en-US',{style:'currency',currency:row[5]}),row[4]].map(x=>'<td style="padding:10px;border-bottom:1px solid #333">'+esc(String(x||''))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
     }catch(error){body.textContent='Chase activity could not load. Try refreshing the portal.';}
   });
 })();
