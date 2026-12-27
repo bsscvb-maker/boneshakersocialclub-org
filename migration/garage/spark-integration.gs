@@ -4,6 +4,7 @@ function sparkGarageContext_(actor,allowed,currentRosterRows,grantRows,y) {
   if(!actor||!allowed||actor.uid!==allowed.uid||nameKey(allowed.profile.status)!=='active')throw Error('Unavailable');
   const name=p=>[p.firstName,p.lastName].filter(Boolean).join(' ');
   return {
+    recallEligible:nameKey(allowed.profile.status)==='active'&&nameKey(allowed.profile.membershipType)!=='prospect'&&actor.shared!==true&&actor.email_verified===true,
     uid:allowed.uid,activeMembers:{[allowed.uid]:name(allowed.profile)},
     ownerIdentity:{email:normalizeEmail(actor.email),shared:actor.shared===true},
     // Only used to decide visibility of opted-in bikes from a previously authorized writer.
