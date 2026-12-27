@@ -2783,7 +2783,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       p.setAttribute('aria-busy',String(s.pending>0));
       p.querySelector('strong').textContent=s.pending?'Loading…':s.error?'Load error':s.loaded?'Ready':'Not synced';
       const provider=window.BSSCOperationalSources?.[moduleLoadingKey];
-      const operational=['bikenights','volunteers'].includes(moduleLoadingKey);
+      const operational=['bikenights','volunteers','storage'].includes(moduleLoadingKey);
       const source=provider==='firestore'?'Cloud Firestore':provider==='sheets'?'Google Sheets':provider==='unavailable'?'Source unavailable':operational?'Checking source…':'Google Sheets';
       p.querySelector('small').textContent=moduleLoadingKey==='merchandiseCatalog'?'Catalog · Live review':(modules[moduleLoadingKey]?.title||'Module')+' · '+source;
     }
@@ -10237,6 +10237,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
     function acceptStorageNative(result){
       if(result?.source!=='firestore'||JSON.stringify(result.headers)!==JSON.stringify(storageHeaders)||!Array.isArray(result.rows)||!Array.isArray(result.keys)||result.keys.length!==result.rows.length||new Set(result.keys).size!==result.keys.length||!result.rows.every(r=>Array.isArray(r)&&r.length===11)||!Array.isArray(result.sections)||typeof result.revision!=='string')throw Error('Native inventory response could not be verified.');
       storageRows=result.rows.map(row=>row.slice());storageNativeKeys=result.keys.slice();storageSections=result.sections.slice();storageNativeRevision=result.revision;
+      window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='firestore';renderModuleLoading();
     }
     async function verifyStorageWriteSource(expected){
       if(await getStorageMode()!==expected)throw Error('Inventory source changed. Refresh before saving.');
@@ -10302,8 +10303,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         if(JSON.stringify(rows[0])!==JSON.stringify(storageHeaders))throw new Error('Storage Inventory columns do not match. Existing data was preserved.');
         // Loading is read-only. Display normalization happens in the existing
         // render helpers; inventory changes require an explicit edit.
-        storageRows=rows.slice(1).map(row=>row.slice());storageShared=true;storageLoading=false;renderStorage();
-      }catch(error){storageLoading=false;renderStorage();document.getElementById('storageMessage').textContent=error.message+' Showing '+(storageRows===storageSeed?'':'the last available ')+'inventory; editing is disabled until shared records load.';}
+        storageRows=rows.slice(1).map(row=>row.slice());window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='sheets';storageShared=true;storageLoading=false;renderModuleLoading();renderStorage();
+      }catch(error){storageLoading=false;window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='unavailable';renderModuleLoading();renderStorage();document.getElementById('storageMessage').textContent=error.message+' Showing '+(storageRows===storageSeed?'':'the last available ')+'inventory; editing is disabled until shared records load.';}
     }
 
     function buildStorageCatalog(rows,generatedAt) {
