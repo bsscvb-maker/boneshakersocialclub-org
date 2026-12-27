@@ -1396,7 +1396,8 @@ const attendancePercent=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100
 const attendanceMetricCount=v=>Number.isInteger(v)&&v>=0?v:'N/A';
 function route(){const key=location.hash.slice(1);if(key==='card')return 'profile';if(key==='benefits'&&!benefitsEligible())return 'dashboard';if(['garage','club-garage'].includes(key)&&session?.garageEnabled!==true)return 'dashboard';return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
 // Display values come only from the verified metric calculation; final values remain accessible.
-const MOTO_SWEEP_MS=5000;
+const MOTO_SWEEP_MS=900;
+let dashboardMotionEpoch=null;
 function motoCounterSpec(value,percent=false,minWidth=1){
  if(typeof value!=='number'||!Number.isFinite(value)||value<0||(!percent&&!Number.isSafeInteger(value))||percent&&value>100)return null;
  const decimals=percent&&Number(value.toFixed(1))%1!==0?1:0;
@@ -1423,6 +1424,11 @@ function motoSvgCounter(value,display,percent=false){
 }
 function startMotoCounters(cockpit){
  if(!cockpit)return;
+ // Values are already rendered from the authorized session. Animate only once per sign-in epoch.
+ const firstMotion=dashboardMotionEpoch!==viewEpoch;
+ cockpit.style.setProperty('--moto-sweep',firstMotion?MOTO_SWEEP_MS+'ms':'0ms');
+ if(!firstMotion)return;
+ dashboardMotionEpoch=viewEpoch;
  const meters=[...cockpit.querySelectorAll('[data-moto-counter]')].map(el=>({el,chars:[...el.querySelectorAll('.moto-roll-character')],value:Number(el.dataset.value),decimals:Number(el.dataset.decimals),width:Number(el.dataset.width),suffix:el.dataset.suffix||'',last:null}));
  if(!meters.length)return;
  const start=performance.now();
