@@ -585,7 +585,7 @@
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=UTF-8'},
       body: JSON.stringify({...data, action, token}),
-      signal: AbortSignal.timeout((action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative'))?60000:20000)
+      signal: AbortSignal.timeout((action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative')||action.startsWith('portalFinanceLegacyWriter'))?60000:20000)
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw Error(result.error || 'The portal access service is unavailable.');
@@ -1002,6 +1002,46 @@
     if(!canUse(user,'membership',section,action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave')) throw Error('This Membership section is restricted for your account.');
     return request(action,data);
   };
+  const financeAggregateActions=['portalFinanceAggregateStatus','portalFinanceAggregateRead'];
+  function canFinanceAggregate(user,scope){
+    return !!user&&typeof user.email==='string'&&(scope==='home'||scope==='dashboard'&&canUse(user,'finance','finance/dashboard'));
+  }
+  window.bsscNativeFinanceAggregateRequest=async(action,data={})=>{
+    if(!financeAggregateActions.includes(action)||!['home','dashboard'].includes(data.scope))throw Error('Invalid Finance report scope.');
+    const user=await identity();
+    if(!canFinanceAggregate(user,data.scope))throw Error('This Finance report is restricted for your account.');
+    return request(action,{scope:data.scope});
+  };
+  const financeLegacyWriterActions=['portalFinanceLegacyWriterPermit','portalFinanceLegacyWriterResolve'];
+  const financeLegacyScopes=['transactions2026','reconciliation','control','tally','dashboard'];
+  function financeLegacyScopeAllowed(user,scope){
+    return financeLegacyScopes.includes(scope)&&canUse(user,'finance','finance/'+scope,true)&&(scope!=='dashboard'||canNativeFinanceTransaction(user,true));
+  }
+  async function financeLegacyWriterRequest(action,data={}){
+    if(!financeLegacyWriterActions.includes(action))throw Error('Unknown Finance legacy writer operation.');
+    const user=await identity();
+    if(!financeLegacyScopeAllowed(user,data.scope))throw Error('Finance legacy writer role restricted.');
+    return request(action,data);
+  }
+  let financeLegacyFencePromise=null;
+  function financeLegacyWriteFetch(input,options,send){
+    const method=String(options?.method||input?.method||'GET').toUpperCase();
+    if(['GET','HEAD','OPTIONS'].includes(method))return send(input,options);
+    let url;try{url=new URL(typeof input==='string'?input:input?.url||input,location.href);}catch{return send(input,options);}
+    const prefix=url.origin==='https://sheets.googleapis.com'?'/v4/spreadsheets/':url.origin==='https://www.googleapis.com'?'/sheets/v4/spreadsheets/':null;
+    if(!prefix)return send(input,options);
+    const base=prefix+encodeURIComponent(FINANCE_SPREADSHEET_ID);
+    if(!(url.pathname===base||url.pathname.startsWith(base+'/')||url.pathname.startsWith(base+':')))return send(input,options);
+    if(!financeLegacyFencePromise)financeLegacyFencePromise=import('./finance-legacy-writer-fence.mjs?v=20261227-writer-stage1').then(({createFinanceLegacyWriterFence})=>createFinanceLegacyWriterFence({
+      workbookId:FINANCE_SPREADSHEET_ID,
+      protectedSheetIds:{772518726:'Transactions-2026'}, // existing append-date formatting target
+      getSession:()=>accessToken,
+      getScope:()=>moduleLoadingKey==='finance'?tabKey('finance',activeTab('finance')).split('/')[1]||'':'',
+      request:financeLegacyWriterRequest,
+      uuid:()=>crypto.randomUUID()
+    })).catch(error=>{financeLegacyFencePromise=null;throw error;});
+    return financeLegacyFencePromise.then(guard=>guard(input,options,send));
+  }
   const portalDataFetch = window.fetch;
   window.fetch = function(input, options) {
     const user = sessionUser;
@@ -1028,13 +1068,17 @@
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
       const financeTransactionRpc=permissionService&&financeTransactionRpcActions.includes(action);
       if(financeTransactionRpc&&(requestData?.sheet!=='Transactions-2026'||!canNativeFinanceTransaction(user,action==='portalFinanceNativeMutate')))return Promise.reject(Error('This Finance transaction section is restricted for your account.'));
-      const scopedRequest = membershipRpc || financeTransactionRpc || (permissionService &&
+      const financeAggregateRpc=permissionService&&financeAggregateActions.includes(action);
+      if(financeAggregateRpc&&!canFinanceAggregate(user,requestData?.scope))return Promise.reject(Error('This Finance report is restricted for your account.'));
+      const financeLegacyWriterRpc=permissionService&&financeLegacyWriterActions.includes(action);
+      if(financeLegacyWriterRpc&&!financeLegacyScopeAllowed(user,requestData?.scope))return Promise.reject(Error('Finance legacy writer role restricted.'));
+      const scopedRequest = membershipRpc || financeTransactionRpc || financeAggregateRpc || financeLegacyWriterRpc || (permissionService &&
         (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }
     }
-    return portalDataFetch.call(this,input,options);
+    return financeLegacyWriteFetch(input,options,(i,o)=>portalDataFetch.call(this,i,o));
   };
   function allowed(user, key) {
     if (key === 'home') return true;
