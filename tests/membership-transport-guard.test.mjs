@@ -6,6 +6,11 @@ import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../docs/management/portal-navigation.js',import.meta.url),'utf8');
 const gate=source.slice(source.indexOf('  const portalDataFetch = window.fetch;'),source.indexOf('  function allowed(user, key)'));
 assert.ok(gate.startsWith('  const portalDataFetch')&&gate.includes('const scopedRequest'));
+// Use the actual production action registry and forwarding fence in the isolated fixture.
+const registries=source.split('\n').filter(line=>/^\s*const finance(?:TransactionRpcActions|AggregateActions|ControlActions|LegacyWriterActions)=/.test(line));
+assert.equal(registries.length,4);
+const fence=source.slice(source.indexOf('function financeLegacyWriteFetch('),source.indexOf('  const portalDataFetch = window.fetch;'));
+assert.ok(fence.startsWith('function financeLegacyWriteFetch('));
 const endpoint='https://example.test/verified-broker';
 function run(permission){
  const calls=[];
@@ -15,7 +20,7 @@ function run(permission){
  moduleLoadingKey:'membership',tabKey:()=> 'membership/other',activeTab:()=>null,
  membershipPermission:sheet=>'membership/'+sheet,
  canUse:(u,key,section,write)=>{const module=u.permissions[key],level=u.permissions[section];return write?module==='write'&&level==='write':['read','write'].includes(module)&&['read','write'].includes(level);}};
- vm.runInNewContext(gate,context);
+ vm.runInNewContext(registries.join('\n')+'\n'+fence+'\n'+gate,context);
  return {calls,request:(action,sheet,url=endpoint)=>context.window.fetch(url,{method:'POST',body:JSON.stringify({action,sheet})})};
 }
 test('authorized read-only Membership archive status and read are not blocked as writes',async()=>{
