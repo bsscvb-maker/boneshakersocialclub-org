@@ -10224,6 +10224,20 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
     }
     storageSeed.forEach(row=>{row[7]=storageCleanNotes(row[7]);row[5]=storageLocation(row[5]);});
     let storageRows=storageSeed.map(r=>r.slice()),storageShared=false,storageLoading=false;
+    let storageNativeMode='unknown',storageNativeRevision='',storageNativeKeys=[];
+    async function getStorageMode(){
+      if(typeof window.bsscNativeStorageRequest!=='function')throw Error('Refresh to connect Inventory.');
+      const status=await window.bsscNativeStorageRequest('portalStorageNativeStatus');
+      if(status?.sparkOnly!==true||!['sheets','firestore'].includes(status.source))throw Error('Inventory source could not be verified.');
+      return status.source;
+    }
+    function acceptStorageNative(result){
+      if(result?.source!=='firestore'||JSON.stringify(result.headers)!==JSON.stringify(storageHeaders)||!Array.isArray(result.rows)||!Array.isArray(result.keys)||result.keys.length!==result.rows.length||new Set(result.keys).size!==result.keys.length||!result.rows.every(r=>Array.isArray(r)&&r.length===11)||!Array.isArray(result.sections)||typeof result.revision!=='string')throw Error('Native inventory response could not be verified.');
+      storageRows=result.rows.map(row=>row.slice());storageNativeKeys=result.keys.slice();storageSections=result.sections.slice();storageNativeRevision=result.revision;
+    }
+    async function verifyStorageWriteSource(expected){
+      if(await getStorageMode()!==expected)throw Error('Inventory source changed. Refresh before saving.');
+    }
     const storageState={query:'',category:'',status:'',color:''};
     let storageBrowseAll=true;
     function storageTokens(q){return q.toLowerCase().replace(/[^a-z0-9 -]/g,' ').split(/\s+/).filter(w=>w&&!['do','i','we','have','a','an','the','of','how','many','what','about','are','they','is','there','any','set','me','show','our','and','in','stock','rolls'].includes(w)).map(w=>w==='tickets'?'ticket':w.endsWith('s')?w.slice(0,-1):w);}
@@ -10250,6 +10264,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       if(existing){storageState.category=existing;renderStorage();return;}
       const button=document.getElementById('storageAddSection');button.disabled=true;
       try{
+        await verifyStorageWriteSource(storageNativeMode);
+        if(storageNativeMode==='firestore'){const r=await window.bsscNativeStorageRequest('portalStorageNativeAddSection',{section:name,revision:storageNativeRevision});if(![0,1].includes(r?.verifiedWrites))throw Error('Section save was not verified.');acceptStorageNative(r);Object.keys(storageState).forEach(key=>storageState[key]='');storageState.category=name;renderStorage();return;}
         const base='https://sheets.googleapis.com/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID;
         const response=await fetch(base+'?fields=sheets.properties.title',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(15000)});
         if(!response.ok)throw new Error('Could not load storage sections.');
@@ -10270,6 +10286,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       if(storageLoading)return;storageLoading=true;storageShared=false;renderStorage();
       try{
         if(!accessToken)throw new Error('Sign in with Google to load and update shared inventory.');
+        storageNativeMode=await getStorageMode();
+        if(storageNativeMode==='firestore'){acceptStorageNative(await window.bsscNativeStorageRequest('portalStorageNativeRead'));storageShared=true;storageLoading=false;renderStorage();return;}
         const base='https://sheets.googleapis.com/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID;
         const metaResponse=await fetch(base+'?fields=sheets.properties.title',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(15000)});
         if(!metaResponse.ok)throw new Error('Unable to check shared inventory ('+metaResponse.status+').');
@@ -10422,9 +10440,11 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
     async function deleteStorage(rowNumber,button){
       const original=storageRows[rowNumber-2]?.slice();
       if(!storageShared||!accessToken||!original?.[0])return;
-      if(!confirm('Delete "'+original[1]+'" completely from shared inventory? This cannot be undone.'))return;
+      if(!confirm(storageNativeMode==='firestore'?'Archive "'+original[1]+'" from active inventory? History will be preserved.':'Delete "'+original[1]+'" completely from shared inventory? This cannot be undone.'))return;
       button.disabled=true;
       try{
+        await verifyStorageWriteSource(storageNativeMode);
+        if(storageNativeMode==='firestore'){const result=await window.bsscNativeStorageRequest('portalStorageNativeArchive',{key:storageNativeKeys[rowNumber-2],revision:storageNativeRevision});if(result?.verifiedWrites!==1)throw Error('Archive was not verified.');acceptStorageNative(result);document.querySelector('#storageEditor dialog')?.close();renderStorage();return;}
         const range="'Storage Inventory'!A"+rowNumber+':K'+rowNumber;
         const live=await getSheetValues(range,MEMBERSHIP_SPREADSHEET_ID);
         if(!storageRowsEqual(live[0],original))throw new Error('Someone changed this item. Refresh and try again.');
@@ -10436,6 +10456,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
     }
     function editStorage(rowNumber){
       const original=rowNumber?storageRows[rowNumber-2].slice():[],editor=document.getElementById('storageEditor');
+      const editSource=storageNativeMode,editKey=rowNumber?storageNativeKeys[rowNumber-2]:null,editRevision=storageNativeRevision;
       const choices={2:storageCategoryNames(),4:['Black','Blue','Brown','Clear','Gold','Gray','Green','Orange','Pink','Purple','Red','Silver','White','Yellow','Black, Red','Blue, White','Multicolor','Not recorded'],5:[...new Set([STORAGE_DEFAULT_LOCATION,...storageRows.filter(r=>r[0]).map(r=>r[5])])].filter(Boolean).sort(),6:['Listed','Needs checking','Out of stock','Remove / trash','Removed']};
       const fields=storageHeaders.map((h,i)=>{
         if(i===0||i===9||i===10)return '';
@@ -10464,6 +10485,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       };
       form.onsubmit=async event=>{event.preventDefault();if(photoLoading)return;const button=form.querySelector('[type=submit]');button.disabled=true;
         try{if(!storageShared||!accessToken)throw new Error('Sign in and refresh shared inventory first.');const data=new FormData(form),row=storageHeaders.map((h,i)=>i===0?(original[0]||crypto.randomUUID()):i===9?new Date().toISOString():String(i===5?(data.get('newLocation')||data.get('c5')||STORAGE_DEFAULT_LOCATION):data.get('c'+i)||'').trim());
+          await verifyStorageWriteSource(editSource);
+          if(editSource==='firestore'){const result=await window.bsscNativeStorageRequest('portalStorageNativeSave',{key:editKey,row,revision:editRevision});if(![0,1].includes(result?.verifiedWrites))throw Error('Inventory save was not verified.');acceptStorageNative(result);dialog.close();renderStorage();return;}
           if(rowNumber){const live=await getSheetValues("'Storage Inventory'!A"+rowNumber+':K'+rowNumber,MEMBERSHIP_SPREADSHEET_ID);if(!storageRowsEqual(live[0],original))throw new Error('Someone updated this item. Cancel, refresh, and reopen it.');}
           const range=rowNumber?"'Storage Inventory'!A"+rowNumber+':K'+rowNumber:"'Storage Inventory'!A:K";
           await writePortalSheetRequest('https://sheets.googleapis.com/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID+'/values/'+encodeURIComponent(range)+(rowNumber?'?valueInputOption=RAW':':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS'),{method:rowNumber?'PUT':'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({values:[row]}),signal:AbortSignal.timeout(15000)},'Saved storage item',row[1],1);dialog.close();await loadStorage();
@@ -10939,7 +10962,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261226-dark-gauges2"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261226-task-native19"></script>
+<script src="portal-navigation.js?v=20261226-storage-stage20"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
