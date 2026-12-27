@@ -4,7 +4,7 @@
 import {makeMarketplaceNativeBridge,parseMarketRange,marketNativeReadable} from './marketplace-native-adapter.mjs';
 const primarySheets=new Set(['Orders','Merchandise Activity','Vendor Payments']);
 function col(n){let out='';for(;n>0;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out;}
-export function createMarketplacePortalRouting({book,legacy,request,getSession,uuid,source,stockReturns,onAudit}){
+export function createMarketplacePortalRouting({book,legacy,request,getSession,uuid,source,stockReturns,onAudit,getWriteTab}){
  let session,bridge;
  function connection(){
   const current=getSession();
@@ -14,7 +14,7 @@ export function createMarketplacePortalRouting({book,legacy,request,getSession,u
    bridge=makeMarketplaceNativeBridge({
     request:async(action,data)=>{
      if(getSession()!==current)throw Error('Sign-in changed; refresh Marketplace');
-     const result=await request(action,data);
+     const result=await request(action,action==='portalMarketplaceNativeMutate'&&getWriteTab?{...data,tab:getWriteTab()}:data);
      if(getSession()!==current)throw Error('Sign-in changed; refresh Marketplace');
      return result;
     },
