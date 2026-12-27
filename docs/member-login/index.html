@@ -1813,11 +1813,7 @@ function identityGate(user, message, autoSend=false){
   update();send.onclick=request;if(autoSend&&!state.last)void request();
  }
 }
-function scheduleMemberWarmup(uid,epoch){
- const connection=navigator.connection;if(connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType))return;
- const active=()=>authorizedUid===uid&&viewEpoch===epoch&&auth.currentUser?.uid===uid&&!!session&&!document.hidden;
- setTimeout(async()=>{if(!active())return;for(const read of [cachedDuesRead,()=>cachedMemberRead('directory'),()=>cachedMemberRead('finance')]){if(!active())break;await read().catch(()=>{});await delay(500);}},750);
-}
+// Private dues, directory and financial data are loaded only on their own member pages.
 // Retry only read-only membership checks. Never authorize from cached data.
 async function checkMemberAuthorization(request,current,onRetry,{timeouts=[20000,25000,25000],backoffs=[1200,3500],wait=delay}={}){
  for(let attempt=0;attempt<timeouts.length;attempt++){
@@ -1856,7 +1852,6 @@ async function refresh(ignition=null,quiet=false){
   if(!unchanged){financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;}
   session=value;authorizedUid=uid;lastPolicyCheck=Date.now();
   if(!unchanged)render();
-  if(!retain&&!value.roleOnly)scheduleMemberWarmup(uid,epoch);
  }catch(err){
   if(ignition)await ignition;
   if(current()){clearPrivate();identityGate(auth.currentUser,err?.accessDenied===true?'Membership access could not be authorized. Contact club leadership if this continues.':'Your sign-in is valid, but the club membership service could not be reached or access could not be confirmed. Please try again in a moment. You do not need to reset your password.');}
