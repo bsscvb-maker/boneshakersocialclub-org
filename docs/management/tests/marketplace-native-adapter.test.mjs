@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {nativeMarketRead,nativeMarketUpdates,nativeMarketAppend,nativeMarketArchiveOrder,parseMarketRange} from '../marketplace-native-adapter.mjs';
+const section=(width,key)=>({headers:Array.from({length:width},(_,i)=>'Header '+i),rows:[Array(width).fill('one'),Array(width).fill('two')],keys:[key+'1',key+'2']});
+const view={source:'firestore',revision:'verified',sections:{orders:section(20,'o'),activity:section(7,'a'),vendorPayments:section(11,'v')}};
+test('read primary tabs only and preserve positional rows',()=>{assert.equal(nativeMarketRead(view,"'Orders'!A1:T1000").length,3);assert.deepEqual(nativeMarketRead(view,"'Orders'!B3:B3"),[['two']]);assert.equal(parseMarketRange("'Dashboard'!A1:V22"),null);});
+test('group multi-cell order edit by exact document key and revision',()=>{let p=nativeMarketUpdates(view,[{range:"'Orders'!O3",value:true},{range:"'Orders'!Q3",value:'2026-12-26'}]);assert.equal(p.mutations.length,1);assert.equal(p.mutations[0].key,'o2');assert.equal(p.mutations[0].row[14],'true');assert.equal(p.mutations[0].row[16],'2026-12-26');assert.equal(view.sections.orders.rows[1][14],'two');});
+test('reject missing rows, activity edits and unverified data',()=>{assert.throws(()=>nativeMarketUpdates(view,[{range:"'Orders'!A9",value:'x'}]),/missing/);assert.throws(()=>nativeMarketUpdates(view,[{range:"'Merchandise Activity'!A2",value:'x'}]),/Unapproved/);assert.throws(()=>nativeMarketRead({...view,source:'sheets'},"'Orders'!A1:T9"),/not verified/);});
+test('append builds stable create request and archive never deletes',()=>{const p=nativeMarketAppend(view,'Merchandise Activity',[['time','Received','order','item',1,'actor','']],()=> 'uuid');assert.equal(p.mutations[0].op,'create');assert.equal(p.mutations[0].id,'uuid');assert.equal(p.mutations[0].row[4],'1');assert.deepEqual(nativeMarketArchiveOrder(view,3).mutations,[{kind:'orders',op:'archive',key:'o2'}]);});
