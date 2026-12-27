@@ -77,6 +77,17 @@ context.fetch=async()=>{context.owner=()=>false;return {ok:true,json:async()=>({
 await assert.rejects(context.privateRead(),/Private evidence unavailable/);
 console.log('Private owner-only evidence: bounds, source validation, stale state, owner guard, fixed range, no-cache, session revocation and per-provider evidence passed.');
 
-// Verify the one-release cache bridge is identical to the canonical source. Retire both together on next admin-workspace change.
-const releaseSource=fs.readFileSync(new URL('../docs/management/admin-workspace-evidence-release-lighthouse1.mjs',import.meta.url),'utf8');assert.equal(releaseSource,src);
-const portalIndex=fs.readFileSync(new URL('../docs/management/index.html',import.meta.url),'utf8');const releaseMap=JSON.parse(portalIndex.match(/<script type="importmap" id="bssc-admin-evidence-release-map">([^<]+)<\/script>/)[1]);assert.equal(releaseMap.imports['./admin-workspace.mjs?v=20261226-api-integrations4'],'./admin-workspace-evidence-release-lighthouse1.mjs');assert.equal(releaseMap.imports['./admin-workspace.mjs?v=20261226-api-private-evidence1'],'./admin-workspace-evidence-release-lighthouse1.mjs');console.log('Release cache bridge: both observed import specifiers map to the exact tested owner-only manager.');
+// Verify both cached navigation imports resolve to the same versioned release bridge.
+// Compare the exact resolved file with the tested canonical source; never bypass a mismatch.
+const portalIndex=fs.readFileSync(new URL('../docs/management/index.html',import.meta.url),'utf8');
+const mapMatch=portalIndex.match(/<script type="importmap" id="bssc-admin-evidence-release-map">([^<]+)<\/script>/);
+assert.ok(mapMatch,'Missing owner-only manager release map');
+const releaseMap=JSON.parse(mapMatch[1]);
+const specifiers=['./admin-workspace.mjs?v=20261226-api-integrations4','./admin-workspace.mjs?v=20261226-api-private-evidence1'];
+const targetPath=releaseMap.imports[specifiers[0]];
+assert.equal(releaseMap.imports[specifiers[1]],targetPath);
+assert.match(targetPath,/^\.\/admin-workspace-evidence-release-lighthouse1\.mjs(?:\?v=[A-Za-z0-9._-]+)?$/);
+const releaseURL=new URL(targetPath,new URL('../docs/management/',import.meta.url));
+releaseURL.search='';
+assert.equal(fs.readFileSync(releaseURL,'utf8'),src);
+console.log('Release cache bridge: both observed import specifiers resolve to the exact tested owner-only manager.');
