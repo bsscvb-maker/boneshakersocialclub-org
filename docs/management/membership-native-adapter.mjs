@@ -71,7 +71,9 @@ export function membershipNativeRosterEdits(view,edits,originalRows){
   const old=byRow.get(row),cell=row+':'+column;
   if(!old||!Number.isSafeInteger(column)||!allowed.has(column)||typeof value!=='string'||value.length>10000||seen.has(cell))throw Error('Invalid or duplicate native roster edit');
   if(JSON.stringify(current[row-1])!==JSON.stringify(originalRows[row-1]))throw Error('Roster changed, reopen it before editing');
-  if(old.formulas?.[column]&&!override.has(column))throw Error('Roster formula is protected');
+  if(value.startsWith('='))throw Error('Roster value must be literal');
+  const priorFormula=old.formulas?.[column];
+  if(priorFormula&&!override.has(column)&&priorFormula!=='=IF(TRUE,"","BSSC roster gray")')throw Error('Roster formula is protected');
   seen.add(cell);
   const change=changed.get(old.key)||{key:old.key,row,expectedRevision:old.revision,cells:old.cells.slice(),editColumns:[],manualOverrides:[]};
   change.cells[column]=value;change.editColumns.push(column);
