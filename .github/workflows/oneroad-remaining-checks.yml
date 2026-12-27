@@ -16,6 +16,11 @@ on:
       - 'tests/membership-current-render.test.mjs'
       - 'tests/membership-transport-guard.test.mjs'
       - 'tests/finance-native-balances.test.mjs'
+      - 'tests/oneroad-performance.test.cjs'
+      - 'docs/index.html'
+      - 'docs/member-login/index.html'
+      - 'docs/management/public-website.js'
+      - 'docs/management/home-refresh.js'
       - '.github/workflows/oneroad-remaining-checks.yml'
   pull_request:
     paths:
@@ -32,6 +37,11 @@ on:
       - 'tests/membership-current-render.test.mjs'
       - 'tests/membership-transport-guard.test.mjs'
       - 'tests/finance-native-balances.test.mjs'
+      - 'tests/oneroad-performance.test.cjs'
+      - 'docs/index.html'
+      - 'docs/member-login/index.html'
+      - 'docs/management/public-website.js'
+      - 'docs/management/home-refresh.js'
       - '.github/workflows/oneroad-remaining-checks.yml'
 permissions:
   contents: read
@@ -50,3 +60,5 @@ jobs:
         run: node --test tools/oneroad-server/preflight.test.cjs tools/oneroad-server/sponsor-native-request-read.test.cjs tools/oneroad-server/sponsor-native-history-read.test.cjs tools/oneroad-server/sponsor-native-intake.test.cjs tools/oneroad-server/task-native-read.test.cjs tools/oneroad-server/task-native-ops.test.cjs tools/oneroad-server/storage-native-ops.test.cjs tools/oneroad-server/RemainingModuleConnections.test.cjs tools/oneroad-server/VerifiedSnapshotAdapter.test.cjs tools/oneroad-server/offline-cutover-review.test.cjs tools/oneroad-server/PrivateSourceReconcile.test.cjs tools/oneroad-server/RemainingSyncPlan.test.cjs tools/oneroad-server/RemainingSourceMatch.test.cjs docs/management/tests/oneroad-*.test.*
       - name: Test Membership and Finance adapters, roster derivation, role guard and balance parity
         run: node --test tests/membership-native-adapter.test.mjs tests/membership-renewal-projection.test.mjs tests/membership-current-render.test.mjs tests/membership-transport-guard.test.mjs tests/finance-native-balances.test.mjs
+      - name: Test performance and navigation safeguards
+        run: node --test tests/oneroad-performance.test.cjs
