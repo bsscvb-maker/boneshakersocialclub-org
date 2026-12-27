@@ -1,0 +1,76 @@
+diff --git a/tools/oneroad-server/FinanceNativeMutationPlan.gs b/tools/oneroad-server/FinanceNativeMutationPlan.gs
+index d6e41b2..7ed0594 100644
+--- a/tools/oneroad-server/FinanceNativeMutationPlan.gs
++++ b/tools/oneroad-server/FinanceNativeMutationPlan.gs
+@@ -18,15 +18,32 @@ function orFinancePlanCells_(cells, newRow) {
+   if(newRow) for(const col of OR_FINANCE_BALANCE_COLUMNS_) orFinancePlanAssert_(copy[col]==='', 'Calculated balance may not be submitted');
+   return copy;
+ }
+-function orFinancePlanAmount_(value) {
++function orFinancePlanAmount_(value,allowZero=false) {
+   const s=String(value).trim();
+   orFinancePlanAssert_(/^-?\d+(?:\.\d{1,2})?$/.test(s), 'Enter a valid exact-cent transaction amount');
+   const neg=s.startsWith('-'), parts=s.replace(/^-/,'').split('.');
+   const cents=Number(parts[0])*100+Number((parts[1]||'').padEnd(2,'0'));
+-  orFinancePlanAssert_(Number.isSafeInteger(cents) && cents>0, 'Nonzero exact-cent transaction amount required');
++  orFinancePlanAssert_(Number.isSafeInteger(cents) && (cents>0||allowZero===true&&cents===0), 'Nonzero exact-cent transaction amount required');
+   return neg?-cents:cents;
+ }
+-function orFinancePlanValidateTransaction_(cells, headers) {
++// The existing PayPal form deliberately produces a three-row gross/fee/deposit
++// group even when the fee is zero. Allow zero only for that exact matched group,
++// not for arbitrary standalone expenses, income, transfers, or Tally amounts.
++function orFinancePlanZeroFeeBundle_(rows,index,headers) {
++  const gross=rows[index-1],fee=rows[index],deposit=rows[index+1];
++  if(!gross||!fee||!deposit)return false;
++  const at=label=>headers.findIndex(h=>String(h).trim().toLowerCase()===label);
++  const val=(row,label)=>String(row[at(label)]??'').trim();
++  const low=(row,label)=>val(row,label).toLowerCase();
++  const customer=val(fee,'description').match(/^PayPal Processing Fee – (.+)$/);
++  if(!customer||!customer[1].trim())return false;
++  if(!val(gross,'description').endsWith(' – '+customer[1])||val(deposit,'description')!=='PayPal to Bank Transfer – '+customer[1])return false;
++  if(low(gross,'type')!=='income'||low(fee,'type')!=='expense'||low(deposit,'type')!=='transfer in')return false;
++  if(low(fee,'category')!=='bank fees'||low(fee,'subcategory')!=='processing fee'||low(deposit,'category')!=='transfer'||low(deposit,'subcategory')!=='internal transfer')return false;
++  if(![gross,fee,deposit].every(r=>low(r,'payee/payer')==='paypal'&&low(r,'payment method')==='paypal'&&val(r,'date')===val(gross,'date')&&val(r,'fund')===val(gross,'fund')&&val(r,'cleared')===val(gross,'cleared')))return false;
++  try{return orFinancePlanAmount_(fee[at('amount')],true)===0&&orFinancePlanAmount_(gross[at('amount')])>0&&orFinancePlanAmount_(gross[at('amount')])===orFinancePlanAmount_(deposit[at('amount')]);}catch{return false;}
++}
++function orFinancePlanValidateTransaction_(cells, headers, allowZeroFee=false) {
+   const at = label => headers.findIndex(h=>String(h).trim().toLowerCase()===label);
+   const date=at('date'), amount=at('amount'), type=at('type');
+   orFinancePlanAssert_(date===0&&amount===9&&type===12, 'Unexpected verified transaction header layout');
+@@ -35,9 +52,9 @@ function orFinancePlanValidateTransaction_(cells, headers) {
+   const y=Number(iso?iso[1]:us[3]), m=Number(iso?iso[2]:us[1]), day=Number(iso?iso[3]:us[2]);
+   const parsed=new Date(Date.UTC(y,m-1,day));
+   orFinancePlanAssert_(y>=1900&&y<=2200&&parsed.getUTCFullYear()===y&&parsed.getUTCMonth()===m-1&&parsed.getUTCDate()===day,'Invalid calendar date');
+-  const cents=orFinancePlanAmount_(cells[amount]), t=String(cells[type]).trim().toLowerCase();
++  const cents=orFinancePlanAmount_(cells[amount],allowZeroFee), t=String(cells[type]).trim().toLowerCase();
+   if(t==='income'||t==='transfer in')orFinancePlanAssert_(cents>0,'Income and transfers in must be positive');
+-  if(t==='expense'||t==='transfer out')orFinancePlanAssert_(cents<0,'Expenses and transfers out must be negative');
++  if(t==='expense'||t==='transfer out')orFinancePlanAssert_(cents<0||t==='expense'&&allowZeroFee&&cents===0,'Expenses and transfers out must be negative');
+   orFinancePlanAssert_(t.length>0,'Transaction type is required');
+   for(const label of ['description','fund','payee/payer','payment method','cleared']){const i=at(label);orFinancePlanAssert_(i>=0&&String(cells[i]).trim()!=='','Missing required Finance field: '+label);}
+   return cents;
+@@ -60,7 +77,8 @@ function orFinanceNativeMutationPlan_(context, request) {
+   const intents=[];let nextRow=context.nextRow;
+   if(action==='append'){
+     orFinancePlanAssert_(Array.isArray(request.rows)&&request.rows.length>=1&&request.rows.length<=12,'Expected bounded transaction batch');
+-    request.rows.forEach((row,i)=>{const cells=orFinancePlanCells_(row,true);orFinancePlanValidateTransaction_(cells,context.headers);const document=context.dataPrefix+'native-'+request.operationId+'-'+i;orFinancePlanAssert_(!byId.has(document)&&nextRow<=10000,'Operation already exists or ledger full; reconcile before retry');intents.push({kind:'create',document,precondition:{exists:false},sourceRow:nextRow++,sourceSheet:context.sheet,sourceCells:cells,archived:false});});
++    const normalized=request.rows.map(row=>orFinancePlanCells_(row,true));
++    normalized.forEach((cells,i)=>{const zeroFee=orFinancePlanAmount_(cells[9],true)===0&&orFinancePlanZeroFeeBundle_(normalized,i,context.headers);orFinancePlanValidateTransaction_(cells,context.headers,zeroFee);const document=context.dataPrefix+'native-'+request.operationId+'-'+i;orFinancePlanAssert_(!byId.has(document)&&nextRow<=10000,'Operation already exists or ledger full; reconcile before retry');intents.push({kind:'create',document,precondition:{exists:false},sourceRow:nextRow++,sourceSheet:context.sheet,sourceCells:cells,archived:false});});
+   }else{
+     orFinancePlanAssert_(Array.isArray(request.targets)&&request.targets.length>=1&&request.targets.length<=12,'Expected bounded transaction targets');
+     const used=new Set();
+diff --git a/tools/oneroad-server/FinanceNativeMutationPlan.test.cjs b/tools/oneroad-server/FinanceNativeMutationPlan.test.cjs
+index b0937cb..66bb941 100644
+--- a/tools/oneroad-server/FinanceNativeMutationPlan.test.cjs
++++ b/tools/oneroad-server/FinanceNativeMutationPlan.test.cjs
+@@ -16,3 +16,9 @@ test('archive and restore retain cells, never hard-delete',()=>{const a=plan(exi
+ test('archive retry and duplicate targets fail closed',()=>{assert.throws(()=>plan({...existing,records:[{...record,archived:true}]},{...req,action:'archive',targets:[target]}));assert.throws(()=>plan(existing,{...req,action:'archive',targets:[target,target]}));});
+ test('source path escape and duplicated source ordinal fail closed',()=>{assert.throws(()=>plan({...existing,records:[{...record,document:prefix+'a/b'}]},req));assert.throws(()=>plan({...existing,records:[record,{...record,document:prefix+'other'}]},req));});
+ test('batch failure emits no valid partial plan',()=>{const bad=[...row];bad[9]=1.234;assert.throws(()=>plan(base,{...req,rows:[row,bad]}));});
++const ppGross=[...row];ppGross[3]='Sales';ppGross[4]='Sale – Example';ppGross[8]='PayPal';ppGross[9]=25;ppGross[13]='PayPal';
++const ppFee=[...ppGross];ppFee[3]='Bank Fees';ppFee[4]='PayPal Processing Fee – Example';ppFee[5]='Processing Fee';ppFee[7]='Online';ppFee[9]=0;ppFee[12]='Expense';
++const ppDeposit=[...ppGross];ppDeposit[3]='Transfer';ppDeposit[4]='PayPal to Bank Transfer – Example';ppDeposit[5]='Internal Transfer';ppDeposit[7]='Online';ppDeposit[12]='Transfer In';
++test('zero-fee PayPal form preserves its exact three-row atomic group and balance contract',()=>{const a=plan(base,{...req,rows:[ppGross,ppFee,ppDeposit]});assert.deepEqual(a.intents.map(i=>i.sourceCells[9]),[25,0,25]);assert.equal(a.intents.length,3);assert.equal(a.atomicRequired,true);});
++test('zero fee does not authorize arbitrary zero amount, isolated fee or malformed group',()=>{const zero=[...row];zero[9]=0;for(const rows of [[zero],[ppFee],[ppGross,ppFee],[ppGross,ppFee,[...ppDeposit.slice(0,9),24,...ppDeposit.slice(10)]],[ppGross,ppFee,[...ppDeposit.slice(0,8),'Other',...ppDeposit.slice(9)]]])assert.throws(()=>plan(base,{...req,rows}),/Nonzero/);});
++test('zero-fee exception does not relax default exact-cent validation used by Tally',()=>{assert.throws(()=>sandbox.orFinancePlanAmount_(0),/Nonzero/);assert.equal(sandbox.orFinancePlanAmount_(12.35),1235);});
