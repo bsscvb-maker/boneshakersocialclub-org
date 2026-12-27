@@ -15,13 +15,8 @@ function orFinanceNativeBrokerDispatchV36_(request,email){
 function orFinanceNativeTransportV36_(p,book){
  const pre='ONEROAD_FINANCE_',root=OR_QUICK_PREFIX_,cfg=ONEROAD_READONLY;
  const config={documentsRoot:root,ledgerDocument:root+'financeNativeLedgerState/transactions-2026',receiptCollection:root+'financeNativeOperationReceipts/',transactionCollection:root+'financeTransactions/'};
- const authority=()=>{
-   if(p.getProperty('ONEROAD_PLAN_POLICY')!=='spark-only-20261226'||p.getProperty(pre+'MODE')!=='firestore-native-verified-v36')return 'sheets';
-   const r=JSON.parse(p.getProperty(pre+'CUTOVER_ACCEPTED_V36')||'null');
-   // No function in this stage writes this acceptance. Cutover is orchestrated only
-   // after all live legacy Finance writers and control/bank/tally dependencies are addressed.
-   return r?.schema===1&&r.transactionsVerified===true&&r.legacyWritersFenced===true&&r.controlsVerified===true&&r.bankAndTallyVerified===true&&r.livePortalVerified===true&&r.sparkOnly===true?'firebase-native-verified':'sheets';
- };
+ const authority=()=>orFinanceCutoverAuthorityV38_(p).transactionAuthority;
+ const sparkOnly=()=>p.getProperty('ONEROAD_PLAN_POLICY')==='spark-only-20261226';
  let journal,token,snapshot,ledgerRead;
  function ss(){return journal||(journal=SpreadsheetApp.openById(p.getProperty('ONEROAD_PRIVATE_JOURNAL_ID')));}
  function reserve(label,bound){
@@ -125,5 +120,5 @@ function orFinanceNativeTransportV36_(p,book){
    }
    return {verified:true,ledgerRevision:d.updateTime,receipt:receipt.data};
  }
- return {config,authority,withLock:fn=>{const lock=LockService.getScriptLock();orFinancePlanAssert_(lock.tryLock(1000),'Finance busy; refresh before saving');try{return fn();}finally{lock.releaseLock();}},digest:orPrivateSourceHash_,readSnapshot,readReceipt,commit,verifyCommit};
+ return {config,authority,sparkOnly,withLock:fn=>{const lock=LockService.getScriptLock();orFinancePlanAssert_(lock.tryLock(1000),'Finance busy; refresh before saving');try{return fn();}finally{lock.releaseLock();}},digest:orPrivateSourceHash_,readSnapshot,readReceipt,commit,verifyCommit};
 }
