@@ -1,0 +1,28 @@
+// Published Dec 26 2026: replace only storageInventoryHistory match; preserve existing orStorageInventoryService() pinned identity and all other rules.
+function orStorageNativeCellsValid(d) {
+  let c=d.nativeStorageCells;
+  return c is list && c.size()==11 && d.nativeArchived is bool
+    && c[0] is string && c[0].size()>0 && c[0].size()<=200
+    && c[1] is string && c[1].size()>0 && c[1].size()<=3000
+    && c[2] is string && c[2].size()<=10000 && c[3] is string && c[3].size()<=10000
+    && c[4] is string && c[4].size()<=10000 && c[5] is string && c[5].size()<=10000
+    && c[6] is string && c[6].size()<=10000 && c[7] is string && c[7].size()<=10000
+    && c[8] is string && c[8].size()<=10000 && c[9] is string && c[9].size()<=10000
+    && c[10] is string && c[10].size()<=45000
+    && (c[10]=='' || c[10].matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+'));
+}
+function orStorageNativeSectionsValid(d) { return d.nativeSections is list && d.nativeSections.size()<=200; }
+match /storageInventoryHistory/{id} {
+  allow get: if orStorageInventoryService();
+  allow list: if orStorageInventoryService() && request.query.limit<=1001;
+  allow create: if orStorageInventoryService() && request.resource.data.schemaVersion==1
+    && request.resource.data.snapshotId==id && (
+      (id=='native-storage-sections' && request.resource.data.keys().hasOnly(['nativeSections','schemaVersion','migrationState','snapshotId']) && request.resource.data.migrationState=='nativeStorageSections' && orStorageNativeSectionsValid(request.resource.data))
+      || (id.matches('native-storage-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}') && request.resource.data.keys().hasOnly(['nativeStorageCells','nativeArchived','schemaVersion','migrationState','snapshotId']) && request.resource.data.migrationState=='nativeStorage' && orStorageNativeCellsValid(request.resource.data) && id=='native-storage-'+request.resource.data.nativeStorageCells[0] && request.resource.data.nativeArchived==false));
+  allow update: if orStorageInventoryService() && (
+    (id=='native-storage-sections' && resource.data.migrationState=='nativeStorageSections' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nativeSections']) && orStorageNativeSectionsValid(request.resource.data))
+    || (id!='native-storage-sections' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nativeStorageCells','nativeArchived']) && orStorageNativeCellsValid(request.resource.data)
+      && ((resource.data.keys().hasAll(['sourceRow','sourceCells']) && !resource.data.keys().hasAny(['nativeStorageCells','nativeArchived']) && request.resource.data.nativeArchived==false)
+        || (resource.data.keys().hasAll(['nativeStorageCells','nativeArchived']) && resource.data.nativeArchived==false && request.resource.data.nativeStorageCells[0]==resource.data.nativeStorageCells[0]))));
+  allow delete: if false;
+}
