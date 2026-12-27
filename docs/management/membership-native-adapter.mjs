@@ -50,9 +50,10 @@ export function membershipNativeRead(view,range,render='FORMATTED_VALUE'){
 export function membershipNativeUpdates(view,updates){
  const sheet=view?.sheet;verifyMembershipNativeView(view,sheet);
  if(!editable.has(sheet)||!Array.isArray(updates)||!updates.length||updates.length>100)throw Error('Membership section is read-only or updates invalid');
- const byRow=new Map(view.records.map(r=>[r.row,r])),changed=new Map(),allowed=new Set(view.writableColumns||[]);
+ const byRow=new Map(view.records.map(r=>[r.row,r])),changed=new Map(),allowed=new Set(view.writableColumns||[]),seen=new Set();
  for(const u of updates){
   const p=parseMembershipNativeRange(u.range);if(!p||p.sheet!==sheet||p.first<2||p.first!==p.last||p.start!==p.end||!allowed.has(p.start)||!safeCell(u.value))throw Error('Membership update outside approved columns');
+  const cell=p.first+':'+p.start;if(seen.has(cell))throw Error('Duplicate Membership update');seen.add(cell);
   const old=byRow.get(p.first);if(!old||old.formulas?.[p.start])throw Error('Membership row missing or formula protected');
   const m=changed.get(old.key)||{key:old.key,row:old.row,expectedRevision:old.revision,cells:old.cells.slice()};m.cells[p.start]=u.value??'';changed.set(old.key,m);
  }
@@ -113,14 +114,19 @@ export function createMembershipNativeBridge({request,legacyRead,legacyWrite,get
   inflight.set(key,pending);
   try{return await pending;}finally{if(inflight.get(key)===pending)inflight.delete(key);}
  }
- async function mutate(sheet,plan,ctx){
+ async function mutate(sheet,plan,ctx,editedColumns){
   checkSession(ctx);
   if(mutating.has(sheet))throw Error('Membership save in progress; refresh after confirmation');
   mutating.add(sheet);sheetEpoch.set(sheet,epoch(sheet)+1);views.delete(sheet);inflight.delete(sheet);
   try{
    const result=await call('portalMembershipNativeMutate',plan,ctx);checkSession(ctx);
    if(!Number.isSafeInteger(result?.verifiedWrites)||result.verifiedWrites!==plan.mutations.length)throw Error('Membership write not verified; refresh before retry');
-   const verified=verifyMembershipNativeView(result,sheet);views.set(sheet,verified);
+   const verified=verifyMembershipNativeView(result,sheet),returned=new Map(verified.records.map(r=>[r.key,r]));
+   for(const m of plan.mutations){
+    const row=returned.get(m.key),columns=editedColumns.get(m.row);
+    if(!row||row.row!==m.row||!columns?.length||columns.some(i=>String(row.cells[i]??'')!==String(m.cells[i]??'')))throw Error('Membership write readback mismatch; refresh before retry');
+   }
+   views.set(sheet,verified);
    return {source:'firestore',verifiedWrites:result.verifiedWrites};
   }finally{
    // Never leave a possibly stale view available after an uncertain write.
@@ -131,7 +137,8 @@ export function createMembershipNativeBridge({request,legacyRead,legacyWrite,get
  return {
   async read(range,render='FORMATTED_VALUE'){
    const p=parseMembershipNativeRange(range);if(!p)return legacyRead(range,render);
-   const ctx=session(),view=await readView(p.sheet,ctx);checkSession(ctx);if(!view)return legacyRead(range,render);
+   const ctx=session(),version=epoch(p.sheet),view=await readView(p.sheet,ctx);checkRead(p.sheet,ctx,version);
+   if(!view){const result=await legacyRead(range,render);checkRead(p.sheet,ctx,version);if(nativeAuthority.has(p.sheet))throw Error('Membership authority changed during read; refresh');return result;}
    return membershipNativeRead(view,range,render);
   },
   async update(updates){
@@ -142,12 +149,15 @@ export function createMembershipNativeBridge({request,legacyRead,legacyWrite,get
    const sheet=parsed[0].sheet,ctx=session();
    const authority=await status(sheet,ctx);checkSession(ctx);if(authority==='sheets')return legacyWrite(updates);
    const view=views.get(sheet);if(!view)throw Error('Refresh Membership before saving');
-   return mutate(sheet,membershipNativeUpdates(view,updates),ctx);
+   const plan=membershipNativeUpdates(view,updates),columns=new Map();
+   for(const p of parsed){if(!columns.has(p.first))columns.set(p.first,[]);columns.get(p.first).push(p.start);}
+   return mutate(sheet,plan,ctx,columns);
   },
   async saveRoster(edits,originalRows,legacySave){
    const ctx=session(),authority=await status('2027',ctx);checkSession(ctx);if(authority==='sheets')return legacySave(edits,originalRows);
    const view=views.get('2027');if(!view)throw Error('Refresh Membership before saving');
-   return mutate('2027',membershipNativeRosterEdits(view,edits,originalRows),ctx);
+   const plan=membershipNativeRosterEdits(view,edits,originalRows);
+   return mutate('2027',plan,ctx,new Map(plan.mutations.map(m=>[m.row,m.editColumns])));
   },
   clear(){reset();}
  };
