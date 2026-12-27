@@ -1684,8 +1684,19 @@
   const nativeTabs=['Orders','Merchandise Activity','Vendor Payments','Dashboard','Fulfillment Tracker','Manufacturer Summary','Order Financials','Sales History'];
   const matches=range=>typeof range==='string'&&nativeTabs.some(tab=>range.startsWith("'"+tab+"'!")||range.startsWith(tab+'!'));
   const legacy={read:getSheetValues,batch:getSheetRanges,updates:updateSheetRanges,cell:updateSheetCell,appendRow:appendSheetRow,appendRows:appendSheetRows,archive:removeMarketplaceOrderRows};
-  const oldLoad=loadMarketplaceData,oldHealth=window.BSSCOperationalSourceHealth;
+  const oldLoad=loadMarketplaceData,oldHealth=window.BSSCOperationalSourceHealth,oldRender=renderDataTable;
   let session=null,pending=null,source=null;
+  const nativeStatusIds=new Set(['marketDashboardStatus','marketFulfillmentStatus','marketManufacturerStatus','marketFinancialsStatus','marketOrdersStatus','marketHistoryStatus']);
+  function labelNativeMarketplaceStatus(id){
+    if(source!=='firestore'||!nativeStatusIds.has(id))return;
+    const el=document.getElementById(id);
+    if(el&&!/could not|unavailable/i.test(el.textContent||''))el.textContent=(el.textContent||'').replace(/Google Sheets/gi,'Firebase').replace(/(?:\s*[·|]\s*)?Source:\s*(?:Firebase|Google Sheets)/gi,'').trim()+' · Source: Firebase';
+  }
+  renderDataTable=function(targetId,statusId,...args){
+    const result=oldRender(targetId,statusId,...args);
+    labelNativeMarketplaceStatus(statusId);
+    return result;
+  };
   function recordSource(value){source=value;if(window.BSSCOperationalSources)window.BSSCOperationalSources.marketplace=value;renderModuleLoading();}
   async function wiring(){
     const token=accessToken;if(!token)throw Error('Sign in to the BSSC portal.');
@@ -1715,9 +1726,7 @@
   loadMarketplaceData=async function(...args){
     source=null;
     try{return await oldLoad(...args);}finally{
-      if(source==='firestore')for(const id of ['marketDashboardStatus','marketFulfillmentStatus','marketManufacturerStatus','marketFinancialsStatus','marketOrdersStatus','marketHistoryStatus']){
-        const el=document.getElementById(id);if(el&&!/could not|unavailable/i.test(el.textContent||''))el.textContent=(el.textContent||'').replace(/Google Sheets/gi,'Firebase')+' · Source: Firebase';
-      }
+      for(const id of nativeStatusIds)labelNativeMarketplaceStatus(id);
     }
   };
   window.BSSCOperationalSourceHealth=async function(key){
