@@ -585,7 +585,7 @@
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=UTF-8'},
       body: JSON.stringify({...data, action, token}),
-      signal: AbortSignal.timeout((action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace'))?60000:20000)
+      signal: AbortSignal.timeout((action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative'))?60000:20000)
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw Error(result.error || 'The portal access service is unavailable.');
@@ -979,6 +979,20 @@
     await window.bsscEmbeddedPortalAccess('marketplace',action==='portalMarketplaceNativeMutate');
     return request(action,data);
   };
+  // Match the private v36 broker's exact parent/child transaction rights.
+  const financeTransactionScope='finance/transactions2026';
+  function canNativeFinanceTransaction(user,write=false){
+    if(user?.isAdmin===true)return true;
+    const p=user?.permissions||{},levels=write?['write']:['read','write'];
+    return levels.includes(p.finance)&&levels.includes(p[financeTransactionScope]);
+  }
+  const financeTransactionRpcActions=['portalFinanceNativeStatus','portalFinanceNativeRead','portalFinanceNativeMutate'];
+  window.bsscNativeFinanceTransactionRequest=async(action,data={})=>{
+    if(!financeTransactionRpcActions.includes(action)||data.sheet!=='Transactions-2026')throw Error('Invalid Finance transaction scope.');
+    const user=await identity();
+    if(!canNativeFinanceTransaction(user,action==='portalFinanceNativeMutate'))throw Error('This Finance section is restricted for your account.');
+    return request(action,data);
+  };
   window.bsscNativeMembershipRequest = async (action,data={}) => {
     const decisionActions=['portalMembershipRenewalDecisionStatus','portalMembershipRenewalDecisionRead','portalMembershipRenewalDecisionSave'],isDecision=decisionActions.includes(action);
     if (!isDecision&&!['portalMembershipNativeStatus','portalMembershipNativeRead','portalMembershipNativeMutate'].includes(action)) throw Error('Unknown Membership action.');
@@ -1012,7 +1026,9 @@
       const minutesUrl = document.querySelector('meta[name="bssc-minutes-service"]')?.content;
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
-      const scopedRequest = membershipRpc || (permissionService &&
+      const financeTransactionRpc=permissionService&&financeTransactionRpcActions.includes(action);
+      if(financeTransactionRpc&&(requestData?.sheet!=='Transactions-2026'||!canNativeFinanceTransaction(user,action==='portalFinanceNativeMutate')))return Promise.reject(Error('This Finance transaction section is restricted for your account.'));
+      const scopedRequest = membershipRpc || financeTransactionRpc || (permissionService &&
         (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
