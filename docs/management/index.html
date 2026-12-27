@@ -2767,7 +2767,8 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
  const original=window.fetch;
  window.fetch=async function(input,options){
   const done=begin();
-  try{const response=await original.call(this,input,options);await response.clone().arrayBuffer();return response}finally{done()}
+  // Do not buffer a second copy of every response before callers can read it.
+  try{return await original.call(this,input,options)}finally{done()}
  };
  document.addEventListener('click',e=>{
   if(!e.target.closest('button,a[href]')||e.target.closest('#authGate,.bod-mail-footer'))return;
@@ -3333,13 +3334,13 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       operationsOverviewLoading = true;
       try {
         const results = await Promise.allSettled([
-          getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Dashboard 2026'!A1:Z80",MEMBERSHIP_SPREADSHEET_ID),
-          getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID),
-          getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID),
-          getSheetValues("'2026'!A1:AH855",MEMBERSHIP_SPREADSHEET_ID),
-          getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Transactions-2026'!A1:Q2500",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE')
+          getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+          getSheetValues("'Dashboard 2026'!A1:Z80",MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+          getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+          getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+          getSheetValues("'2026'!A1:AH855",MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+          getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+          getSheetValues("'Transactions-2026'!A1:Q2500",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE',false)
         ]);
         renderOperationsOverview(results);
       } catch (error) {
