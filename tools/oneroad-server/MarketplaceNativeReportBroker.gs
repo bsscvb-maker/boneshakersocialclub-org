@@ -161,3 +161,16 @@ function oneRoadPreviewMarketplaceNativeReports(){
   console.log('MARKETPLACE_NATIVE_REPORT_PREVIEW_PASS orders=36 salesLines=75 derivedCells='+cells+' dashboardMetrics=13 providerWrites=0');
  }finally{lock.releaseLock();}
 }
+function orMarketNativeOperationalView_(p,docs,report){
+ const view=orMarketNativeView_(docs),id=p.getProperty('ONEROAD_MARKET_NATIVE_CANARY_ID'),a=view.sections.activity;
+ if(id){
+  const keep=a.rows.map((r,i)=>r[1]==='[ONEROAD TEST] Native verification'&&r[2]==='ONEROAD-TEST-'+id&&r[5]==='Controlled owner migration test'? -1:i).filter(i=>i>=0);
+  a.rows=keep.map(i=>a.rows[i]);a.keys=keep.map(i=>a.keys[i]);a.sourceRows=keep.map(i=>a.sourceRows[i]);
+ }
+ view.reports=report||orMarketNativeReportData_(docs,view);return view;
+}
+function orMarketNativeProjectedDocs_(docs,plans){
+ const map=new Map(docs.map(d=>[d.name,d]));
+ for(const p of plans){const old=map.get(p.name);map.set(p.name,{name:p.name,updateTime:old?.updateTime||'staged-preview',data:{...old?.data,...p.fields}});}
+ return [...map.values()];
+}
