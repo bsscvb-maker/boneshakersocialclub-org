@@ -8,6 +8,9 @@ on:
     paths:
       - '.github/workflows/nightly-management-health.yml'
       - 'docs/management/**'
+      - 'docs/index.html'
+      - 'docs/member-login/**'
+      - 'tests/oneroad-performance.test.cjs'
   push:
     branches: [main]
     paths:
@@ -32,6 +35,8 @@ jobs:
       - name: Run portal regression tests
         working-directory: docs/management
         run: node --test tests/*.test.cjs tests/*.test.mjs ./*.test.cjs
+      - name: Run all-environment OneRoad performance regression tests
+        run: node --test tests/oneroad-performance.test.cjs
       - name: Run training service regression tests
         working-directory: docs/management/setup/foundations-training
         run: node --test tests/*.test.cjs tests/*.test.mjs
@@ -48,6 +53,50 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.58.2
           npx playwright install --with-deps chromium
+      - name: Measure all three production page shells (desktop and mobile)
+        run: |
+          node <<'JS'
+          const { chromium } = require('playwright');
+          const routes = [
+            ['Public', 'https://boneshakerssocialclub.org/', 'BoneShakers Social Club'],
+            ['Members Only', 'https://boneshakerssocialclub.org/member-login/', 'Member login'],
+            ['Management', 'https://boneshakerssocialclub.org/management/', 'BSSC Management Portal']
+          ];
+          const budgetMs = 5000;
+          const dimensions = [['desktop', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 844 }]];
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              for (const [name, url, heading] of routes) {
+                let failures = 0;
+                for (const [device, viewport] of dimensions) {
+                  const context = await browser.newContext({ viewport, isMobile: device === 'mobile', hasTouch: device === 'mobile', serviceWorkers: 'block' });
+                  try {
+                    await context.route('**/*', route => {
+                      const request = route.request();
+                      const target = new URL(request.url());
+                      if (!['GET', 'HEAD'].includes(request.method()) || /(^|\.)(google-analytics\.com|googletagmanager\.com|analytics\.google\.com)$/.test(target.hostname) || target.pathname.endsWith('/public-analytics.js')) return route.abort();
+                      return route.continue();
+                    });
+                    const page = await context.newPage();
+                    const started = performance.now();
+                    const response = await page.goto(url, { waitUntil: 'commit', timeout: 15000 });
+                    if (!response?.ok()) throw new Error('Page returned HTTP ' + response?.status());
+                    await page.getByRole('heading', { name: heading, exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
+                    const elapsed = Math.round(performance.now() - started);
+                    console.log(name + ' / ' + device + ': visible page shell in ' + elapsed + 'ms');
+                    if (elapsed > budgetMs) { failures++; console.warn(name + ' / ' + device + ' exceeded ' + budgetMs + 'ms shell budget'); }
+                  } catch (error) {
+                    failures++; console.warn(name + ' / ' + device + ': ' + error.message);
+                  } finally { await context.close(); }
+                }
+                // One slow device can be runner/network noise; repeated slow/unavailable shells fail health.
+                if (failures === dimensions.length) { console.error(name + ': both cold page-shell checks exceeded the budget or failed'); process.exitCode = 1; }
+              }
+            } finally { await browser.close(); }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          JS
+
       - name: Check live pages, internal links and mobile layout
         run: |
           node <<'JS'

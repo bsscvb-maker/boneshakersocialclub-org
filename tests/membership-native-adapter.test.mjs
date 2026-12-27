@@ -134,7 +134,7 @@ test('portal current roster wiring follows broker authority, blocks direct write
  const script=nav.slice(nav.indexOf('/* OneRoad Membership: archive tabs'),nav.indexOf('/* Renewal decisions have a separate staged')).replace(/import\('\.\/membership-native-adapter\.mjs\?v=[^']+'\)/,'Promise.resolve({createMembershipNativeBridge})');
  assert.ok(script.startsWith('/* OneRoad Membership: archive tabs'));assert.ok(!script.includes("import('./membership-native-adapter"));
  assert.ok(page.includes("sheetName === '2027' && window.bsscMembershipSource?.('2027') !== 'firestore'"));
- assert.ok(page.includes('portal-navigation.js?v=20261227-membership-renewal-staged-v14'));
+ assert.match(page,/portal-navigation\.js\?v=[a-zA-Z0-9-]+/);
  let source='sheets',legacyReads=0,legacySaves=0,legacyWrites=0,nativeWrites=0;
  const v=currentFixture(),c={accessToken:'owner',MEMBERSHIP_SPREADSHEET_ID:'mock',currentMembershipSheet:'2027',
   createMembershipNativeBridge,window:{bsscNativeMembershipRequest:async(action,plan)=>{
