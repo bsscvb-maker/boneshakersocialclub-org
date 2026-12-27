@@ -4186,11 +4186,12 @@
     return result;
   };
   addDashboardUpcoming();
-  // The dashboard's Meeting Agendas collection opens the nearest active agenda.
+  // The dashboard's Meeting Agendas collection opens the same current-meeting landing view.
   // Earlier agendas remain available through the archive and creation tools.
   renderRecordCollection = function (...args) {
     if (recordsCategory === 'Meeting Agendas' && gate.classList.contains('hidden') && accessToken) {
-      return openAgendas(true,false,true);
+      minutesView.year='';
+      return openMinutes();
     }
     return originalAgendaDocuments.apply(this,args);
   };
