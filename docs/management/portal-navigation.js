@@ -992,17 +992,25 @@
     const method = String(options?.method || input?.method || 'GET').toUpperCase();
     if (user && !user.isAdmin && isLimited(user) && !['GET','HEAD','OPTIONS'].includes(method)) {
       const url = new URL(typeof input === 'string' ? input : input?.url || input,location.href);
-      let action;
+      let action, requestData;
       if (typeof options?.body === 'string') {
-        try { action = JSON.parse(options.body).action; } catch {}
+        try { requestData = JSON.parse(options.body); action = requestData?.action; } catch {}
       }
       const target = url.origin + url.pathname;
       const permissionService = target === new URL(endpoint).origin + new URL(endpoint).pathname;
+      // Membership read/status RPCs are POSTs but are not writes. Check their
+      // exact section and intended operation rather than the active UI tab.
+      // The authenticated broker independently enforces section/field rights.
+      const membershipRpc = permissionService && ['portalMembershipNativeStatus','portalMembershipNativeRead','portalMembershipNativeMutate'].includes(action);
+      if(membershipRpc){
+        const sheet=requestData?.sheet;
+        if(typeof sheet!=='string'||!sheet.trim()||!canUse(user,'membership',membershipPermission(sheet),action==='portalMembershipNativeMutate'))return Promise.reject(Error('This Membership section is restricted for your account.'));
+      }
       const minutesUrl = document.querySelector('meta[name="bssc-minutes-service"]')?.content;
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
-      const scopedRequest = permissionService &&
-        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action));
+      const scopedRequest = membershipRpc || (permissionService &&
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }
