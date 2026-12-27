@@ -2592,8 +2592,9 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
 
     async function startPortalSession() {
       // Let all module definitions initialize before starting workbook loads.
+      const startupToken=accessToken;
       await new Promise(resolve => setTimeout(resolve, 0));
-      if (!accessToken) return;
+      if (!startupToken || accessToken!==startupToken) return;
       await Promise.allSettled([
         loadAdminSystemStatus(),
         !document.getElementById('dashboard').classList.contains('hidden') ? loadOperationsOverview() : Promise.resolve()
@@ -2602,9 +2603,9 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
       const deadline=Date.now()+45000;
       do {
         await new Promise(resolve => setTimeout(resolve, 100));
-        if(!accessToken) return;
+        if(accessToken!==startupToken) return;
       } while(Date.now()<deadline && (activeSheetReads || sheetReadQueue.length || sheetReadsInFlight.size));
-      setTimeout(() => { if (accessToken) loadSharedPortalAudit(); }, 1500);
+      setTimeout(() => { if (accessToken===startupToken) loadSharedPortalAudit(); }, 1500);
     }
 
     function returnToManagementTool(){const q=new URLSearchParams(location.search),page=q.get('returnTo');if(!['members-audit.html','profile-requests.html'].includes(page))return false;const target=new URL(page,location.href),request=q.get('request');if(page==='profile-requests.html'&&/^[a-f0-9-]{36}$/i.test(request||''))target.searchParams.set('request',request);location.replace(target.href);return true;}
@@ -2616,9 +2617,12 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if(returnToManagementTool())return;
         await showModule('home');
-        await startPortalSession();
-        if(!accessToken)throw new Error('Your session ended. Sign in again to continue.');
+        const loginToken=accessToken;
+        if(!loginToken)throw new Error('Your session ended. Sign in again to continue.');
+        // The OAuth session is already established; workbook refreshes are background work.
+        void startPortalSession().catch(error=>console.warn('Background portal refresh could not finish.',error));
         await new Promise(resolve => requestAnimationFrame(resolve));
+        if(accessToken!==loginToken)throw new Error('Your session ended. Sign in again to continue.');
         gate.classList.add('hidden');
         setAuthLoading(false);
         // After an explicit successful login, ordinary reloads may resume the new session.
@@ -10903,7 +10907,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
 <link rel="stylesheet" href="event-center.css?v=20261011-1">
 <script src="event-center.js?v=20261226-nws1"></script>
 <script src="club-receipts.js?v=20261220-modal-safety"></script>
-<script src="home-refresh.js?v=20261214-catalog-photo"></script>
+<script src="home-refresh.js?v=20261227-performance1"></script>
 <script src="sponsorships-new.js?v=20261226-native-workbook-v16"></script>
 <script src="bft-results.js?v=20261226-bft-authority"></script>
 <link rel="stylesheet" href="forms-tools-working.css?v=20261019-5">
