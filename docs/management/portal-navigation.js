@@ -1002,6 +1002,16 @@
     if(!canUse(user,'membership',section,action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave')) throw Error('This Membership section is restricted for your account.');
     return request(action,data);
   };
+  const financeAggregateActions=['portalFinanceAggregateStatus','portalFinanceAggregateRead'];
+  function canFinanceAggregate(user,scope){
+    return !!user&&typeof user.email==='string'&&(scope==='home'||scope==='dashboard'&&canUse(user,'finance','finance/dashboard'));
+  }
+  window.bsscNativeFinanceAggregateRequest=async(action,data={})=>{
+    if(!financeAggregateActions.includes(action)||!['home','dashboard'].includes(data.scope))throw Error('Invalid Finance report scope.');
+    const user=await identity();
+    if(!canFinanceAggregate(user,data.scope))throw Error('This Finance report is restricted for your account.');
+    return request(action,{scope:data.scope});
+  };
   const financeLegacyWriterActions=['portalFinanceLegacyWriterPermit','portalFinanceLegacyWriterResolve'];
   const financeLegacyScopes=['transactions2026','reconciliation','control','tally','dashboard'];
   function financeLegacyScopeAllowed(user,scope){
@@ -1058,9 +1068,11 @@
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
       const financeTransactionRpc=permissionService&&financeTransactionRpcActions.includes(action);
       if(financeTransactionRpc&&(requestData?.sheet!=='Transactions-2026'||!canNativeFinanceTransaction(user,action==='portalFinanceNativeMutate')))return Promise.reject(Error('This Finance transaction section is restricted for your account.'));
+      const financeAggregateRpc=permissionService&&financeAggregateActions.includes(action);
+      if(financeAggregateRpc&&!canFinanceAggregate(user,requestData?.scope))return Promise.reject(Error('This Finance report is restricted for your account.'));
       const financeLegacyWriterRpc=permissionService&&financeLegacyWriterActions.includes(action);
       if(financeLegacyWriterRpc&&!financeLegacyScopeAllowed(user,requestData?.scope))return Promise.reject(Error('Finance legacy writer role restricted.'));
-      const scopedRequest = membershipRpc || financeTransactionRpc || financeLegacyWriterRpc || (permissionService &&
+      const scopedRequest = membershipRpc || financeTransactionRpc || financeAggregateRpc || financeLegacyWriterRpc || (permissionService &&
         (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
