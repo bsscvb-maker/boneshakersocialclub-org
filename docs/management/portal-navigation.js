@@ -1175,7 +1175,16 @@
       const presidentEmailRequest = user.email === presidentEmail && target === minutesUrl &&
         (action === 'senderStatus' || typeof action === 'string' && action.startsWith('clubEmail'));
       const financeTransactionRpc=permissionService&&financeTransactionRpcActions.includes(action);
-      if(financeTransactionRpc&&(requestData?.sheet!=='Transactions-2026'||!canNativeFinanceTransaction(user,action==='portalFinanceNativeMutate')))return Promise.reject(Error('This Finance transaction section is restricted for your account.'));
+      if(financeTransactionRpc){
+        const sheet=requestData?.sheet,scope=requestData?.scope,mutate=action==='portalFinanceNativeMutate';
+        const levels=mutate?['write']:['read','write'];
+        const grant=key=>user?.isAdmin===true||['finance','finance/'+key].every(k=>levels.includes(user?.permissions?.[k]));
+        const allowed=sheet==='Transactions-2026'?canNativeFinanceTransaction(user,mutate):
+          sheet==='Transactions-2025'?action==='portalFinanceNativeRead'&&grant('transactions2025'):
+          sheet==='Transaction List'&&(mutate||action==='portalFinanceNativeRead')&&
+          ['transactionlist','transactions2026','reconciliation'].includes(scope)&&grant(scope);
+        if(!allowed)return Promise.reject(Error('This Finance transaction section is restricted for your account.'));
+      }
       const financeAggregateRpc=permissionService&&financeAggregateActions.includes(action);
       if(financeAggregateRpc&&!canFinanceAggregate(user,requestData?.scope))return Promise.reject(Error('This Finance report is restricted for your account.'));
       const financeControlRpc=permissionService&&financeControlActions.includes(action);
