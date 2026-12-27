@@ -146,8 +146,8 @@ if(typeof HTMLElement!=='undefined'&&typeof customElements!=='undefined'&&!custo
   customElements.define(tag,class extends HTMLElement{
     static get observedAttributes(){return attrs;}
     constructor(){
-      super();this.attachShadow({mode:'open'}).innerHTML='<style>:host{display:block;grid-column:1/-1;min-width:0;margin:6px 0;color:#c9d9e1;font:12px/1.4 system-ui,sans-serif;text-align:left;overflow-wrap:anywhere}:host([hidden]){display:none} .strip{border:1px solid #424950;border-radius:7px;background:#171e24;padding:6px 9px} .main{color:#f0f4f6;font-weight:600} small{display:block;color:#adbec7;font-size:10px;margin-top:2px} a{color:#b5d9f3;white-space:nowrap;text-decoration:underline} </style><div class="strip" role="status" aria-live="polite"><span class="main"></span><small></small></div>';
-      this.main=this.shadowRoot.querySelector('.main');this.note=this.shadowRoot.querySelector('small');this.version=0;this.visible=false;
+      super();this.attachShadow({mode:'open'}).innerHTML='<style>:host{display:block;grid-column:1/-1;min-width:0;margin:6px 0;color:#c9d9e1;font:12px/1.4 system-ui,sans-serif;text-align:left;overflow-wrap:anywhere}:host([hidden]){display:none} .event-weather-strip{border:1px solid #424950;border-radius:7px;background:#171e24;padding:6px 9px} .event-weather-main{color:#f0f4f6;font-weight:600} small{display:block;color:#adbec7;font-size:10px;margin-top:2px} a{color:#b5d9f3;white-space:nowrap;text-decoration:underline} </style><div class="event-weather-strip" role="status" aria-live="polite"><span class="event-weather-main"></span><small></small></div>';
+      this.main=this.shadowRoot.querySelector('.event-weather-main');this.note=this.shadowRoot.querySelector('small');this.version=0;this.visible=false;
     }
     connectedCallback(){
       this.show('Event weather · Checking schedule…');
