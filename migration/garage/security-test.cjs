@@ -14,6 +14,35 @@ assert.throws(()=>run('garageSave',{bike:{year:2023,make:'X',model:'Y',shared:tr
 assert.equal(run('garageDecode',{vin:'1HD1KED11PB123456'}).bike.year,2023);assert.equal(decoded,1);assert.ok(!JSON.stringify(rows).includes('NOT-STORED'));assert.equal(run('garageCatalog',{year:2023,make:'Harley'}).options.length,1);
 assert.throws(()=>run('garageSave',{id:one.id,bike:{...one,shared:false}}));assert.equal(run('garageClub',{},b).bikes.length,1);assert.equal(run('garagePhoto',{id:one.id},b).photo,'/9j/abcd');assert.throws(()=>run('garageSave',{bike:{year:2026,make:'Test',model:'Private',shared:false}}));run('garageSave',{id:two.id,bike:{...two,shared:true}});assert.equal(run('garageClub',{},b).bikes.length,2);
 run('garageSave',{id:one.id,bike:{...one,shared:true}});assert.equal(run('garageClub',{}, {...b,activeMembers:{beta:'Other Rider'}}).bikes.length,0);
+
+// Explicit private VIN storage: owner-only, optional, validated, never in the public projection,
+// never overwritten by photo-only/legacy saves. Synthetic data only.
+store.privateVinEnabled=true;
+const individual={...a,recallEligible:true,ownerIdentity:{shared:false}};
+const shared={...a,recallEligible:false,ownerIdentity:{shared:true}};
+const vin='1HD1KED11PB123456';
+const privateSaved=run('garageSave',{id:one.id,bike:{...one,shared:true},privateVin:vin.toLowerCase()},individual).bike;
+assert.equal(privateSaved.vin,vin);
+assert.equal(run('garageMine',{},individual).bikes[0].vin,vin);
+assert.equal(run('garageMine',{},individual).privateVinAvailable,true);
+assert.ok(!JSON.stringify(run('garageClub',{},individual)).includes(vin));
+assert.ok(!JSON.stringify(run('garageClub',{},b)).includes(vin));
+assert.ok(!JSON.stringify(run('garageMine',{},shared)).includes(vin));
+assert.equal(run('garageMine',{},shared).privateVinAvailable,false);
+assert.throws(()=>run('garageSave',{id:one.id,bike:{...one,shared:true},privateVin:vin},b));
+assert.throws(()=>run('garageSave',{id:one.id,bike:{...one,shared:true},privateVin:vin},shared));
+assert.throws(()=>run('garageSave',{id:one.id,bike:{...one,shared:true},privateVin:'bad'},individual));
+run('garageSave',{id:one.id,bike:{...one,shared:true}},individual);
+assert.equal(run('garageMine',{},individual).bikes[0].vin,vin);
+store.privateVinEnabled=false;
+assert.ok(!JSON.stringify(run('garageMine',{},individual)).includes(vin));
+assert.throws(()=>run('garageSave',{id:one.id,bike:{...one,shared:true},privateVin:vin},individual));
+store.privateVinEnabled=true;
+run('garageSave',{id:one.id,bike:{...one,shared:true},privateVin:''},individual);
+assert.equal(run('garageMine',{},individual).bikes[0].vin,'');
+delete store.privateVinEnabled;
+console.log('PASS private VIN capability, owner-only storage/read, no public VIN, validation, retention, removal');
+
 run('garageDelete',{id:two.id});assert.equal(run('garageMine').bikes.length,1);console.log('PASS ownership, sharing, inactive membership, VIN, photo validation, delete, two-bike fixture');
 // Confirm a real owner name cannot be supplied by the requesting browser.
 vm.runInContext(fs.readFileSync(__dirname+'/spark-integration.gs','utf8'),box);
