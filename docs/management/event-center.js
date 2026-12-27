@@ -60,6 +60,13 @@ function yearEvents(){
  const pink=list.filter(e=>e.kind==='pink');merged.push({id:pink[0]?.id||'PINK-'+hub.year,name:'Pink Ride',kind:'pink',v:pink[0]?.v,ids:pink.map(e=>e.id)});
  return merged.sort((a,b)=>a.name.localeCompare(b.name));
 }
+// Public waypoint weather only; do not read or transmit private event records.
+function mountEventRideWeather(){
+ const host=H();if(!accessToken||!host||host.querySelector('[data-bssc-ride-weather]'))return;
+ const parent=host.querySelector('.bft-hq');if(!parent)return;
+ const mount=document.createElement('div');mount.setAttribute('data-bssc-ride-weather','');parent.append(mount);
+ import('./ride-weather.mjs?v=20261226-nws1').then(mod=>{if(accessToken&&mount.isConnected)mod.mountRideWeather(mount);}).catch(()=>{if(accessToken&&mount.isConnected){const p=document.createElement('p');p.textContent='Ride weather unavailable. Verify directly at weather.gov.';mount.append(p);}});
+}
 async function loadHub(){
  const generation=++hub.generation;
  if(!accessToken){H().innerHTML='<div class="bft-hq"><p>Sign in with Google to view events and volunteers.</p></div>';return;}
@@ -70,7 +77,7 @@ async function loadHub(){
   if(generation!==hub.generation)return;
   tabs.forEach((t,i)=>clubCache[t]=data[i]||[]);
   [hub.events,hub.assignments,hub.checklist,hub.documents]=data.map(rs=>(rs||[]).slice(1).filter(r=>r[0]));hub.current=null;hub.page='years';renderHub();
- }catch(e){H().innerHTML='<div class="bft-hq"><p role="alert">'+html(error(e))+'</p>'+btn('Retry','data-hub-retry')+'</div>';H().querySelector('[data-hub-retry]').onclick=loadHub;}
+ }catch(e){H().innerHTML='<div class="bft-hq"><p role="alert">'+html(error(e))+'</p>'+btn('Retry','data-hub-retry')+'</div>';H().querySelector('[data-hub-retry]').onclick=loadHub;mountEventRideWeather();}
 }
 function renderHub(){
  const years=[...new Set(['2026','2027','2028',...hub.events.map(yearOf).filter(Boolean)])].sort();
@@ -79,12 +86,13 @@ function renderHub(){
  if(hub.page==='years'){
   H().innerHTML='<div class="bft-hq hq-daymode"><header class="hq-day-header"><h2>Events & Volunteers</h2></header><div class="hq-grid">'+years.map((y,i)=>'<button class="hq-picture-card hq-year-card" data-event-year="'+y+'" style="--card-accent:'+accents[i%3]+'"><img src="'+yearArt[i%3]+'" alt="" loading="lazy"><span class="hq-picture-shade"></span><span class="hq-picture-name">'+y+'</span></button>').join('')+'</div></div>';
   H().querySelectorAll('[data-event-year]').forEach(b=>b.onclick=()=>{hub.year=b.dataset.eventYear;hub.page='events';renderHub();});
-  return;
+  mountEventRideWeather();return;
  }
  H().innerHTML='<div class="bft-hq hq-daymode"><header class="hq-day-header"><div>'+btn('← Years','data-hub-years')+'<h2>'+html(hub.year)+'</h2></div><div class="hq-header-tools">'+btn('+ Add event','data-hub-add')+'</div></header><div class="hq-grid">'+yearEvents().map((e,i)=>'<button class="hq-picture-card hq-event-card '+(e.kind==='pink'?'hq-pink-card':'')+'" data-hub-event="'+i+'" style="--card-accent:'+(e.kind==='pink'?'#f04c9f':e.kind==='bft'?'#e9394e':'#28b5d3')+'"><img src="'+(e.kind==='pink'?'assets/portal-bikenights.webp':e.kind==='bft'?'assets/portal-bft.webp':'assets/portal-volunteers.webp')+'" alt="" loading="lazy"><span class="hq-picture-shade"></span><span class="hq-picture-name">'+html(e.name)+'</span></button>').join('')+'</div></div>';
  H().querySelector('[data-hub-years]').onclick=()=>{hub.page='years';renderHub();};
  H().querySelectorAll('[data-hub-event]').forEach(b=>b.onclick=()=>{const e=yearEvents()[Number(b.dataset.hubEvent)];hub.current=e;if(e.kind==='bft'&&hub.year==='2026'){state.tab='Overview';state.query='';state.filter='';load();}else renderEventDetails(e);});
  H().querySelector('[data-hub-add]').onclick=()=>{clubFramework.volunteers.active='Club Events';H().insertAdjacentHTML('beforeend','<div data-club-editor></div>');editClubRecord('volunteers');requireEventDate();};
+ mountEventRideWeather();
 }
 function requireEventDate(){const field=H().querySelector('dialog [name=c2]');if(field){field.required=true;field.min=hub.year+'-01-01';field.max=hub.year+'-12-31';}}
 function matchingEventRows(rows,e){const ids=new Set(e.ids||[e.id]);ids.add(e.id);return rows.map((v,i)=>({v,row:i+2})).filter(r=>ids.has(r.v[1]));}
@@ -104,6 +112,7 @@ function renderEventDetails(e){
  H().querySelector('[data-event-create]')?.addEventListener('click',()=>{editGeneric('Club Events');const form=H().querySelector('dialog form');if(form?.elements.c1)form.elements.c1.value=e.name;requireEventDate();});
  H().querySelectorAll('[data-event-assignment]').forEach(b=>b.onclick=()=>editGeneric('Volunteer Assignments',Number(b.dataset.eventAssignment)));
  H().querySelectorAll('[data-event-task]').forEach(b=>b.onclick=()=>editGeneric('Event Checklist',Number(b.dataset.eventTask)));
+ mountEventRideWeather();
 }
 
 async function load(){
