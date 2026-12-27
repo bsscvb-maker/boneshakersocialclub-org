@@ -4007,7 +4007,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       button.disabled = true;
       button.textContent = 'Loading expense details…';
       try {
-        const ledger = await getSheetValues("'Transactions-2026'!A1:Q", FINANCE_SPREADSHEET_ID);
+        const ledger = await (await financeTransactionScreen()).load().then(c=>c.rows);
         const eventName = 'Bikes For Tykes Fundraiser 2026';
         const expenses = ledger.slice(1).filter(row => {
           const activity = String(row[7] || '').trim();
@@ -5691,7 +5691,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           getSheetValues("'Tracking Tab'!A1:V1000", BFT_SPREADSHEET_ID),
           getSheetValues("'Finance Sync'!A1:J250", BFT_SPREADSHEET_ID),
           getSheetValues("'Purchase Budget'!A1:E46", BFT_SPREADSHEET_ID),
-          getSheetValues("'Transactions-2026'!A1:Q", FINANCE_SPREADSHEET_ID),
+          (await financeTransactionScreen()).load().then(c=>c.rows),
           getSheetValues("'Control-2026'!A1:H40", FINANCE_SPREADSHEET_ID),
           getSheetValues("'Transactions-2025'!A1:P1000", FINANCE_SPREADSHEET_ID)
       ]);
@@ -6721,7 +6721,19 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       }).catch(error=>{financeTransactionScreenLoad=null;throw error;});
       return financeTransactionScreenLoad;
     }
+    let reconciliationCapture=null;
+    async function liveReconciliationRows(){
+      const captured=await (await financeTransactionScreen()).load();
+      if(captured.source!=='firebase')throw Error('Finance source unavailable.');
+      reconciliationCapture=captured;
+      return captured.rows;
+    }
+    function reconciliationSource(rows){
+      if(!rows||rows!==reconciliationCapture?.rows||!reconciliationCapture.write)throw Error('Refresh reconciliation and check Finance write access.');
+      return reconciliationCapture;
+    }
     function captureTransactionScreen(targetId){
+      if(targetId==='financeReconciliationTable')return reconciliationSource(reconciliationCapture?.rows);
       if(targetId!=='financeTransactions2026Table')return null;
       if(financeTransactionScreenInstance?.hasPending()||financeTransactionScreenInstance?.isSaving())throw Error('Finish or reconcile the previous Finance save before editing.');
       const captured=financeTransactionScreenCapture;
@@ -7596,7 +7608,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           getSheetValues("'Bikes for Tykes (BFT)'!A1:I21",FINANCE_SPREADSHEET_ID),
           getSheetValues("'Bikes for Tykes (BFT)'!A1:I21",FINANCE_SPREADSHEET_ID,'FORMULA'),
           getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID)
+          (await financeTransactionScreen()).load().then(c=>c.rows)
         ]);
         renderFinanceBft(budgetRows,budgetFormulas,controlRows,transactionRows);
         loadedFinanceTabs.add('bft');
@@ -7809,12 +7821,12 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         button.disabled=true;button.dataset.state='saving';button.textContent='Adding…';
         let appended=false;
         try {
-          const current=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
+          const capture=reconciliationSource(rows),current=capture.rows;
           const existing=current.slice(1).filter(r=>bankCents(r[9])===item.cents && r[6]===row[6] && (item.pending || Math.abs(bankDay(r[0])-bankDay(row[0]))<=14) && (String(r[3]).toLowerCase()===String(row[3]).toLowerCase() || String(r[16] || '').includes(item.description)));
           if(existing.length)throw new Error('A matching entry already exists. Refresh and review it instead of adding a duplicate.');
-          const result=await appendSheetRow(FINANCE_SPREADSHEET_ID,'Transactions-2026',row);appended=true;
-          await restoreAppendedTransactionBalances(result);
-          const latest=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
+          row[15]=false;
+          await (await financeTransactionScreen()).submit(capture,'append',[row]);appended=true;
+          const latest=await liveReconciliationRows();
           if(!latest.some(r=>r[3]===row[3] && bankCents(r[9])===item.cents && r[14]==='No'))throw new Error('Entry saved but readback could not verify it. Refresh before proceeding.');
           ['transactions2026','control','dashboard'].forEach(tab=>loadedFinanceTabs.delete(tab));renderFinanceReconciliation(latest);
         }catch(error){status.textContent=(appended?'Entry was added. Do not add it again. ':'')+error.message;button.dataset.state='ready';button.textContent=appended?'Added — refresh to review':'Add reviewed entry';button.disabled=appended;}
@@ -7880,7 +7892,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           {
             const lists=await getSheetValues("'Transaction List'!A1:G",FINANCE_SPREADSHEET_ID);
             buildFinanceTransactionOptions(lists,rows);
-            openTransactionEditForm('financeReconciliationTable',rows[0],rows[n-1],n,button.closest('tr'));
+            reconciliationSource(rows);openTransactionEditForm('financeReconciliationTable',rows[0],rows[n-1],n,button.closest('tr'));
           }
         }catch(error){status.textContent=error.message || 'Could not open this transaction.';}
       };
@@ -7942,7 +7954,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         target.querySelectorAll('[data-clear-row],[data-pending-row],[data-reconciliation-edit],.bank-review-panel button,.bank-review-panel input,.bank-review-panel select,.bank-review-panel textarea').forEach(control => control.disabled = true);
         status.textContent = `Saving ${changes.length} row status changes…`;
         try {
-          const latest = await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
+          const capture=reconciliationSource(rows),latest=capture.rows;
           const identity = row => JSON.stringify((row || []).filter((value,index) => ![10,11,14].includes(index)));
           for (const change of changes) {
             const original = rows[change.sourceRow-1];
@@ -7952,8 +7964,10 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
               throw new Error('An entry changed since this page loaded. Refresh and review your selections before submitting.');
             }
           }
-          await updateSheetRanges(FINANCE_SPREADSHEET_ID,changes.map(change => ({range:`'Transactions-2026'!O${change.sourceRow}`,value:change.value})));
-          const verified = await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
+          const edits=changes.filter(c=>String(rows[c.sourceRow-1][14])!==c.value).map(c=>({rowNumber:c.sourceRow,original:rows[c.sourceRow-1],changes:[{column:14,value:c.value}]}));
+          if(edits.length>12)throw Error('Select up to 12 ledger rows per submission, including linked payments.');
+          if(edits.length)await (await financeTransactionScreen()).submit(capture,'edit',edits);
+          const verified = await liveReconciliationRows();
           if (!changes.every(change => String(verified[change.sourceRow-1]?.[14] || '') === change.value)) {
             throw new Error('Could not verify every saved status. Refresh to check the entries before retrying.');
           }
@@ -7977,10 +7991,10 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     async function loadFinanceReconciliation() {
       document.getElementById('financeReconciliationStatus').textContent = 'Loading uncleared ledger entries…';
       try {
-        const rows = await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
+        const rows=await liveReconciliationRows();
         renderFinanceReconciliation(rows);
         loadedFinanceTabs.add('reconciliation');
-      } catch (error) { document.getElementById('financeReconciliationStatus').textContent = 'Uncleared transactions could not load from Google Sheets.'; }
+      } catch (error) { document.getElementById('financeReconciliationStatus').textContent = 'Uncleared transactions could not load from Firebase. Refresh to retry.'; }
     }
 
     function tallyTransactionFromRow(row) {
