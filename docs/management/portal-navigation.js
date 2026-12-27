@@ -1751,28 +1751,28 @@
   };
 })();
 
-/* OneRoad Membership: verified historical roster tabs only. Current-year
- * writes and other active workflows remain on their existing source until
- * their dedicated acceptance checks pass. Never label the whole module native
- * merely because an archive read passed. */
+/* OneRoad Membership: archive tabs and the staged 2027 roster contract.
+ * The broker is the sole source selector; current-year authority stays on
+ * Sheets until separately enabled after acceptance. No fallback on errors. */
 (() => {
  const archiveYears=new Set(['2005','2012','2013','2014','2015','2016','2019','2021','2022','2023','2024']);
  const sheetOf=range=>typeof range==='string'?/^'([^']+)'!/.exec(range)?.[1]:null;
- const match=range=>archiveYears.has(sheetOf(range));
- const oldRead=getSheetValues,oldBatch=getSheetRanges,oldLoad=loadMembershipSheetSource;
+ const nativeYear=sheet=>archiveYears.has(sheet)||sheet==='2027';
+ const match=range=>nativeYear(sheetOf(range));
+ const oldRead=getSheetValues,oldBatch=getSheetRanges,oldLoad=loadMembershipSheetSource,oldWrite=updateSheetRanges,oldRosterSave=save2027RosterEdits;
  let token=null,bridgePromise=null;
- const sources=new Map();
+ const sources=new Map(),nativeSeen=new Set();
  async function bridge(){
   const current=accessToken;if(!current)throw Error('Sign in to Membership.');
-  if(token!==current){token=current;bridgePromise=null;sources.clear();}
-  if(!bridgePromise)bridgePromise=import('./membership-native-adapter.mjs?v=20261226-archive-v1').then(({createMembershipNativeBridge})=>{
+  if(token!==current){token=current;bridgePromise=null;sources.clear();nativeSeen.clear();}
+  if(!bridgePromise)bridgePromise=import('./membership-native-adapter.mjs?v=20261227-current-staged-v2').then(({createMembershipNativeBridge})=>{
    if(accessToken!==current)throw Error('Membership sign-in changed.');
    return createMembershipNativeBridge({getSession:()=>accessToken,request:async(action,data)=>{
     const result=await window.bsscNativeMembershipRequest(action,data);
-    if(action==='portalMembershipNativeStatus')sources.set(data.sheet,result?.source);
+    if(action==='portalMembershipNativeStatus'){sources.set(data.sheet,result?.source);if(result?.source==='firestore')nativeSeen.add(data.sheet);}
     return result;
    },legacyRead:(range,render)=>oldRead(range,MEMBERSHIP_SPREADSHEET_ID,render),
-    legacyWrite:()=>{throw Error('Historical Membership archives are read-only.');}});
+    legacyWrite:updates=>oldWrite(MEMBERSHIP_SPREADSHEET_ID,updates)});
   }).catch(error=>{bridgePromise=null;throw error;});
   return bridgePromise;
  }
@@ -1786,14 +1786,26 @@
   if(remaining.length!==other.length)throw Error('Incomplete Membership legacy ranges.');
   let i=0;return Promise.all(ranges.map(range=>match(range)?native.read(range):remaining[i++]));
  };
+ window.bsscMembershipSource=sheet=>token===accessToken&&accessToken?sources.get(sheet):undefined;
+ save2027RosterEdits=async function(edits,originalRows){
+  if(!Array.isArray(edits)||!edits.length)return;
+  return (await bridge()).saveRoster(edits,originalRows,oldRosterSave);
+ };
+ updateSheetRanges=async function(id,updates){
+  if(id!==MEMBERSHIP_SPREADSHEET_ID||!Array.isArray(updates)||!updates.some(u=>match(u.range)))return oldWrite(id,updates);
+  if(updates.some(u=>sheetOf(u.range)!=='2027'))throw Error('Mixed or protected Membership write scope.');
+  const session=accessToken,authority=await window.bsscNativeMembershipRequest('portalMembershipNativeStatus',{sheet:'2027'});
+  if(session!==accessToken||authority?.sparkOnly!==true||authority.source!=='sheets'||token===session&&nativeSeen.has('2027'))throw Error('Use the verified 2027 roster editor; direct workbook writes are disabled when Firebase is authoritative.');
+  return oldWrite(id,updates);
+ };
  loadMembershipSheetSource=async function(sheet,...args){
-  if(archiveYears.has(sheet))sources.delete(sheet);
+  if(nativeYear(sheet))sources.delete(sheet);
   const result=await oldLoad(sheet,...args);
-  if(archiveYears.has(sheet)&&sources.get(sheet)==='firestore'&&currentMembershipSheet===sheet){
+  if(nativeYear(sheet)&&sources.get(sheet)==='firestore'&&currentMembershipSheet===sheet){
    const status=document.getElementById('membershipStatus');
    if(status&&!/could not|unavailable|failed/i.test(status.textContent||''))status.textContent=(status.textContent||'').replace(/Google Sheets/gi,'Firebase').replace(/(?:\s*[·|]\s*)?Source:\s*(?:Firebase|Google Sheets)/gi,'').trim()+' · Source: Firebase';
    const note=document.querySelector('#membershipContent .membership-system-note');
-   if(note)note.textContent='Protected historical roster. This read-only archive is loaded directly from Firebase.';
+   if(note&&archiveYears.has(sheet))note.textContent='Protected historical roster. This read-only archive is loaded directly from Firebase.';
   }
   return result;
  };
