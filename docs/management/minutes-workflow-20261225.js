@@ -2919,6 +2919,7 @@
   agendaReaderStyles.textContent += ".agenda-workspace:has(.conduct-shell)>.minutes-breadcrumb{display:none}@media(max-width:480px){.conduct-agenda-item .agenda-section-heading:has(>.agenda-section-number){display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:start}.conduct-agenda-item .agenda-section-heading:has(>.agenda-section-number) h3{grid-column:2/-1;min-width:0;overflow-wrap:break-word;word-break:normal}.conduct-agenda-item .agenda-section-heading:has(>.agenda-section-number) .agenda-section-time{grid-column:2;grid-row:2;justify-self:start;margin-left:0;align-self:center}.conduct-agenda-item .agenda-section-heading:has(>.agenda-section-number) .agenda-item-edit{grid-column:3;grid-row:2;justify-self:end;align-self:center}}";
   agendaReaderStyles.textContent += "\n/* BSSC agenda dark theme — scoped to the existing meeting reader/workspace. */\n.detail-shell:has(#recordsWorkspace.active .agenda-reader){background:#141517!important;color:#e9eaed!important;border-color:#35383e!important}\n.detail-shell:has(#recordsWorkspace.active .agenda-reader)>.detail-body{color:#e9eaed}\n.agenda-workspace:has(.agenda-reader){color:#e9eaed}\n.agenda-workspace:has(.agenda-reader)>.minutes-breadcrumb{background:#1c1e22!important;border-color:#383b42!important;color:#e9eaed!important}\n.agenda-reader{color-scheme:dark;--agenda-ink:#e9eaed;--agenda-muted:#b8bdc5;--agenda-surface:#1d1f23;--agenda-line:#41454d;--agenda-input:#16181b;--agenda-accent:#ed8da2;background:#121315;color:var(--agenda-ink);border-color:#393c43}\n.agenda-reader .agenda-reader-top,.agenda-reader :is(.agenda-overview,.agenda-section,.conduct-card,.agenda-jump){background:var(--agenda-surface);color:var(--agenda-ink);border-color:var(--agenda-line)}\n.agenda-reader .agenda-reader-top{border-top-color:#c8102e}\n.agenda-reader :is(h2,h3,h4,h5,label,summary){color:var(--agenda-ink)}\n.agenda-reader .agenda-reader-meta,.agenda-reader .agenda-section-heading,.agenda-reader .agenda-roll-row,.agenda-reader .conduct-motion,.agenda-reader .conduct-vote-row{border-color:var(--agenda-line)}\n.agenda-reader :is(.agenda-reader-date,.minutes-muted,.agenda-roll-row span,.agenda-live-finance dt){color:var(--agenda-muted)}\n.agenda-reader a{color:#f4a4b4;text-decoration-color:#f4a4b4}\n.agenda-reader a:hover{color:#ffd1db}\n.agenda-reader .agenda-active-session{background:#40202b;color:#ffb1bf;border:1px solid #93394e}\n.agenda-reader .agenda-section-time{background:#2d3036;color:#d1d5dc}\n.agenda-reader .agenda-section-number{background:#a51c38;color:#fff}\n.agenda-reader :is(.agenda-callout,.agenda-record-field,.conduct-preview,.conduct-recorded,.agenda-roll-summary){background:#272a30;color:var(--agenda-ink);border-color:#6a7486}\n.agenda-reader .agenda-motion{background:#372029;border-color:#c64b67}\n.agenda-reader .agenda-roll-summary[data-quorum=met]{background:#203b2c;color:#a8ecc1}\n.agenda-reader .conduct-notice{color:#ffc1ce}\n.agenda-reader :is(.conduct-status,.conduct-feedback){color:#e3d8dd}\n.agenda-reader .conduct-feedback{background:#25272c;border-color:#4d5059}\n.agenda-reader :is(.agenda-item-editor textarea,.agenda-reader-meta select,.conduct-card input:not([type=checkbox]),.conduct-card select,.conduct-card textarea){background:var(--agenda-input)!important;color:var(--agenda-ink)!important;border-color:#6b717c!important;caret-color:var(--agenda-ink)}\n.agenda-reader :is(input,textarea)::placeholder{color:#b2b7c0!important;opacity:1}\n.agenda-reader select option{background:#202226;color:#e9eaed}\n.agenda-reader input[type=checkbox]{accent-color:#c8102e}\n.agenda-reader :is(button.sponsor-tab,button.open-btn),.agenda-workspace:has(.agenda-reader)>.minutes-breadcrumb button{background:#30333a!important;background-image:none!important;color:#e9eaed!important;border:1px solid #626872!important;box-shadow:none}\n.agenda-reader .agenda-jump .sponsor-tab{background:transparent!important;border-color:transparent!important}\n.agenda-reader :is(button.sponsor-tab,button.open-btn):hover:not(:disabled){background:#3c4048!important;border-color:#9ca2ac!important}\n.agenda-reader button.open-btn:not(:disabled){background:#a71d38!important;border-color:#dc6b82!important;color:#fff!important}\n.agenda-reader :is(button.sponsor-tab,button.open-btn):disabled{background:#24262b!important;color:#b1b6bf!important;border-color:#444851!important;opacity:1;cursor:not-allowed}\n.agenda-reader :is(.agenda-roll-taps,.conduct-votes) button[aria-pressed=true]{background:#a71d38!important;border-color:#ef8fa3!important;color:#fff!important}\n.agenda-reader :is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid #f4a4b4!important;outline-offset:2px}\n.agenda-reader .agenda-live-finance{background:#181a1e;color:var(--agenda-ink);border-color:#41454d}\n.agenda-reader .agenda-live-finance .finance-dashboard-section{color:var(--agenda-ink);border-color:#41454d}\n.agenda-reader .agenda-live-finance .finance-dashboard-section h3{color:#e9eaed!important}\n.agenda-reader .agenda-live-finance .finance-dashboard-section p{color:#b8bdc5!important}\n.agenda-reader .agenda-live-finance .finance-dashboard-card{background:#272a30!important;background-image:none!important;color:#e9eaed!important;border-top-color:#c8102e}\n.agenda-reader .agenda-live-finance .finance-dashboard-card span{color:#cbd0d8!important}\n.agenda-reader .agenda-live-finance .finance-dashboard-card strong{color:#f1f2f4!important}\n.agenda-reader .agenda-live-finance .finance-dashboard-card.finance-amount-positive strong{color:#a4e4b7!important}\n.agenda-reader .agenda-live-finance .finance-dashboard-card.finance-amount-expense strong{color:#ffabb7!important}\n.agenda-reader .agenda-live-finance .finance-dashboard-card.pending{background:#342c1b!important;border-top-color:#d5b24f}\n.agenda-reader .agenda-live-finance .finance-dashboard-card.pending :is(span,strong){color:#f4d994!important}\n.agenda-reader .agenda-live-finance .finance-dashboard-card.good{background:#20382a!important;border-top-color:#58bf86}\n.agenda-reader .agenda-live-finance .finance-dashboard-card.good :is(span,strong){color:#b1edc5!important}\n.agenda-reader :is(table,thead,tbody,tr,td,th){border-color:#41454d}\n.agenda-reader :is(td,th){background:#23262b;color:#e9eaed}\n";
   agendaReaderStyles.textContent += "\n/* Dark meeting hub: action cards, collection cards, search, and creation forms. */\n.detail-shell:has(#recordsWorkspace.active :is(.minutes-create-grid,.agenda-workspace)){background:#141517!important;color:#e9eaed!important;border-color:#35383e!important}\n#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader)){color-scheme:dark;color:#e9eaed}\n.minutes-create-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:0 0 16px}\n.minutes-create-card{--create-accent:#a5c9ff;--create-bg:#1e2b40;min-width:0;display:flex;flex-direction:column;background:var(--create-bg);color:#e9eaed;border:1px solid #48576a;border-top:4px solid var(--create-accent);border-radius:14px;overflow:hidden}\n.minutes-create-card.minutes-create-card--minutes{--create-accent:#e0b8f1;--create-bg:#32243d;border-color:#66516f;border-top-color:var(--create-accent)}\n#recordsWorkspace .minutes-create-main{font:inherit;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:7px;flex:1;min-width:0;width:100%;min-height:156px;padding:20px;border:0;background:transparent!important;color:#e9eaed!important;cursor:pointer;box-shadow:none}\n#recordsWorkspace .minutes-create-main:hover{background:#ffffff0b!important}\n#recordsWorkspace .minutes-create-main:focus-visible{outline:3px solid var(--create-accent);outline-offset:-4px}\n.minutes-create-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#0c101b66;color:var(--create-accent);margin-bottom:2px}\n.minutes-create-icon svg{width:27px;height:27px}\n.minutes-create-title{font-size:clamp(1.15rem,2vw,1.4rem);font-weight:800;color:var(--create-accent)}\n.minutes-create-description{font-size:.85rem;color:#ccd0d8;line-height:1.4}\n.minutes-create-card .minutes-create-footer{padding:0 20px 16px;display:flex;gap:8px;flex-wrap:wrap}\n#recordsWorkspace .minutes-create-secondary{background:#10131a66!important;color:#e9eaed!important;border:1px solid #6a7382!important;min-height:40px}\n#recordsWorkspace .minutes-create-secondary:hover{background:#ffffff12!important}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(.minutes-breadcrumb,.records-hero,.workspace-card,dialog.club-dialog){background:#202226!important;background-image:none!important;color:#e9eaed!important;border-color:#41454d!important;box-shadow:none}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(h2,h3,h4,label,summary,strong){color:#e9eaed}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(.minutes-muted,.records-hero p,small,.workspace-card p){color:#b8bdc5!important}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(input:not([type=checkbox]),textarea,select){color-scheme:dark;background:#141619!important;color:#e9eaed!important;border:1px solid #636976!important;caret-color:#e9eaed}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(input,textarea)::placeholder{color:#b8bdc5!important;opacity:1}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) option{background:#202226;color:#e9eaed}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(.sponsor-tab,.open-btn):not(.minutes-create-secondary){background:#30333a!important;background-image:none!important;color:#e9eaed!important;border:1px solid #626872!important}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(.sponsor-tab.active,.open-btn):not(:disabled){background:#a71d38!important;color:#fff!important;border-color:#df7b91!important}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(button.sponsor-tab,button.open-btn):disabled{background:#24262b!important;color:#b1b6bf!important;border-color:#444851!important;opacity:1}\n:is(#recordsWorkspace.active:has(.minutes-create-grid),#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader))) :is(button,input,textarea,select,a):focus-visible{outline:2px solid #f4a4b4!important;outline-offset:2px}\n#recordsWorkspace.active:has(.minutes-create-grid) .meeting-collection[data-minutes-type=\"board\"]{--hub-accent:#a8c7ff;--hub-bg:#202d42}\n#recordsWorkspace.active:has(.minutes-create-grid) .meeting-collection[data-minutes-type=\"general\"]{--hub-accent:#9ce2cb;--hub-bg:#193b36}\n#recordsWorkspace.active:has(.minutes-create-grid) .meeting-collection[data-minutes-type=\"bft\"]{--hub-accent:#f5c38b;--hub-bg:#3c2b1b}\n#recordsWorkspace.active:has(.minutes-create-grid) .meeting-collection[data-minutes-type=\"jr\"]{--hub-accent:#ddc1f7;--hub-bg:#34243e}\n#recordsWorkspace.active:has(.minutes-create-grid) .meeting-collection{background:var(--hub-bg,#24262b)!important;background-image:none!important;border:1px solid #4d535d!important;border-top:4px solid var(--hub-accent,#d4d8e0)!important;color:var(--hub-accent,#e9eaed)!important;box-shadow:none;min-height:160px}\n#recordsWorkspace.active:has(.minutes-create-grid) .meeting-collection h3{color:var(--hub-accent,#e9eaed)!important}\n#recordsWorkspace.active:has(.minutes-create-grid) .meeting-collection>span:not(.collection-icon){color:#cbd0d8!important}\n#recordsWorkspace.active:has(.minutes-create-grid) .meeting-collection .collection-icon{background:#0b101c55!important;color:var(--hub-accent,#e9eaed)!important}\n#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader)) .collection-card{background:#213047!important;background-image:none!important;color:#b8d3ff!important;border:1px solid #526681!important;min-height:100px}\n#recordsWorkspace.active .agenda-workspace:not(:has(.agenda-reader)) .collection-card:nth-child(2){background:#203c35!important;color:#b5ebd8!important;border-color:#4e7c6d!important}\n@media(max-width:650px){.minutes-create-grid{grid-template-columns:minmax(0,1fr);gap:12px}.minutes-create-main{min-height:130px!important;padding:16px!important}.minutes-create-card .minutes-create-footer{padding-inline:16px}}\n";
+  agendaReaderStyles.textContent += "\n/* Shared Club Records contrast repairs and one-click upcoming agenda. */\n@media screen {\n#recordsWorkspace#recordsWorkspace.active .upcoming-meeting-card{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:20px;margin:0 0 16px;background:#202226;color:#f2f3f5;border:1px solid #41464e;border-left:5px solid #f24e66;border-radius:12px}\n#recordsWorkspace#recordsWorkspace.active .upcoming-meeting-card h2{margin:0 0 5px;font-size:1.28rem;color:#f7f8fa!important}\n#recordsWorkspace#recordsWorkspace.active .upcoming-meeting-card p{margin:0;color:#c4c9d2!important;font-size:.94rem}\n#recordsWorkspace#recordsWorkspace.active .upcoming-meeting-card .open-btn{flex:none;min-height:46px;background:#ae203a!important;color:#fff!important;border:1px solid #e35069!important}\n#recordsWorkspace#recordsWorkspace.active :is(.strategy-cash>span,.strategy-funds,.strategy-funds>div,.gc-search span,.receipt-collection-copy span){color:#c4c9d2!important}\n#recordsWorkspace#recordsWorkspace.active :is(.governance-export,.rx-secondary,.rx-edit){background:#2b2e34!important;color:#f2f3f5!important;border-color:#656c78!important}\n#recordsWorkspace#recordsWorkspace.active :is(.rx-card,.rx-card-body,.rx-toolbar,.rx-manage-actions,.receipt-collection-copy,.receipt-collection-card){background:#202226!important;background-image:none!important;color:#f2f3f5!important;border-color:#41464e!important}\n#recordsWorkspace#recordsWorkspace.active :is(.rx-primary,.upcoming-meeting-card .open-btn){background:#ae203a!important;color:#fff!important;border-color:#e35069!important}\n#recordsWorkspace#recordsWorkspace.active .rx-title-open{color:#f2f3f5!important}\n#recordsWorkspace#recordsWorkspace.active :is(.rx-card details,.rx-card summary){background:#202226!important;color:#f2f3f5!important;border-color:#41464e!important}\n#recordsWorkspace#recordsWorkspace.active .rx-file-badge{background:#30343b!important;color:#f2f3f5!important}\n@media(max-width:650px){#recordsWorkspace#recordsWorkspace.active .upcoming-meeting-card{flex-direction:column;align-items:stretch;padding:16px;gap:14px}#recordsWorkspace#recordsWorkspace.active .upcoming-meeting-card .open-btn{width:100%}}\n}\n";
   document.head.append(agendaReaderStyles);
 
 
@@ -2990,21 +2991,21 @@
     return true;
   }
 
-  function openAgendas(fromCatalog = false, createMode = false) {
+  function openAgendas(fromCatalog = false, createMode = false, upcomingMode = false) {
     if (!accessToken || !gate.classList.contains('hidden')) return;
     const root = element('div', '', 'agenda-workspace');
     const status = element('p', '', 'minutes-muted');
     status.setAttribute('role', 'status');
     const body = element('div');
     const nav = element('nav', '', 'minutes-breadcrumb');
-    const heading = element('h2', createMode ? 'Create Meeting Agenda' : 'Meeting Agendas');
+    const heading = element('h2', upcomingMode ? 'Upcoming Meeting' : createMode ? 'Create Meeting Agenda' : 'Meeting Agendas');
     heading.tabIndex = -1;
     nav.append(button(fromCatalog ? '← Club Records' : 'Meeting hub',
       () => fromCatalog ? recordsHome() : renderMinutesScreen()));
     if (fromCatalog) nav.append(button('Archived agenda documents', () => originalAgendaDocuments()));
     const hero = element('section', '', 'records-hero');
     const intro = element('div');
-    const introText = element('p', createMode ? 'Choose the meeting type to create an agenda.' : 'Find, create, and update Board and General meeting agendas.');
+    const introText = element('p', upcomingMode ? 'Open the next saved agenda and conduct the meeting.' : createMode ? 'Choose the meeting type to create an agenda.' : 'Find, create, and update Board and General meeting agendas.');
     intro.append(heading, introText);
     hero.append(intro);
     root.append(nav, hero, status, body);
@@ -3057,6 +3058,54 @@
       const selected = records.find(record => record.id === selectedId);
       if (selected) showAgenda(selected);
       else showList();
+    }
+
+    async function loadUpcoming() {
+      const request = ++loadSequence;
+      heading.textContent = 'Upcoming Meeting';
+      introText.textContent = 'Open the next saved agenda and conduct the meeting.';
+      status.textContent = 'Finding the next saved meeting agenda…';
+      body.replaceChildren();
+      const results = await Promise.allSettled([workbook, confidential].map(read));
+      if (!active() || request !== loadSequence) return;
+      if (results[0].status === 'rejected') {
+        status.textContent = 'The agenda archive could not be opened with this Google account.';
+        body.append(button('Try again', loadUpcoming), button('All agendas', showCollections));
+        return;
+      }
+      const all = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+      const today = runDate();
+      const upcoming = all.filter(record => /^\d{4}-\d{2}-\d{2}$/.test(String(record.date)) && record.date >= today)
+        .sort((a,b)=>String(a.date).localeCompare(String(b.date)) ||
+          Number(b.type==='Board')-Number(a.type==='Board') ||
+          Number(b.session==='Outgoing')-Number(a.session==='Outgoing') ||
+          a.title.localeCompare(b.title));
+      const first = upcoming[0];
+      if (!first) {
+        status.textContent = 'No upcoming saved agenda was found.';
+        body.append(button('View all agendas', showCollections), button('Create Meeting Agenda', () => openAgendas(fromCatalog,true), true));
+        return;
+      }
+      category = first.type;
+      records = all.filter(record => record.type === category)
+        .sort((a,b)=>String(b.date).localeCompare(String(a.date)) ||
+          Number(b.session==='Outgoing')-Number(a.session==='Outgoing') || a.title.localeCompare(b.title));
+      // Board transition sessions retain their existing sibling switch; the outgoing session opens first.
+      const sameDay = upcoming.filter(record => record.date === first.date);
+      const differentTypes = sameDay.some(record=>record.type!==first.type);
+      status.textContent = '';
+      if (!differentTypes) { showAgenda(first); return; }
+      const card = element('section','','workspace-card');
+      card.append(element('h3', 'Choose the meeting on '+first.date));
+      for (const record of sameDay) {
+        card.append(button(record.title, () => {
+          category=record.type;
+          records=all.filter(item=>item.type===category)
+            .sort((a,b)=>String(b.date).localeCompare(String(a.date)) || a.title.localeCompare(b.title));
+          showAgenda(record);
+        },true));
+      }
+      body.replaceChildren(card);
     }
 
     function showList() {
@@ -4002,7 +4051,22 @@
       };
     }
 
-    showCollections();
+    if (upcomingMode) loadUpcoming(); else showCollections();
+  }
+
+  function upcomingEntry(fromCatalog = false) {
+    const card = element('section', '', 'upcoming-meeting-card');
+    const copy = element('div');
+    copy.append(element('h2','Upcoming Meeting'), element('p','Open the next saved meeting agenda. No need to create a new one.'));
+    const open = button('Open Upcoming Agenda', () => openAgendas(fromCatalog, false, true), true);
+    card.append(copy,open);
+    return {card,open};
+  }
+
+  function addDashboardUpcoming() {
+    if (!gate.classList.contains('hidden') || !host.querySelector('.records-dashboard-cards') || host.querySelector('.upcoming-meeting-card')) return;
+    const collections = host.querySelector('.records-dashboard-cards');
+    collections.before(upcomingEntry(true).card);
   }
 
   function addEntry() {
@@ -4037,14 +4101,15 @@
     };
     grid.append(tile('agenda',agendaCreate,'Create Meeting Agenda','Prepare a Board or General meeting.','board',agendaBrowse),
       tile('minutes',addMinutes,'Create Meeting Minutes','Record a meeting and attach its minutes.','general',refreshMinutes));
-    hero.replaceWith(grid);
+    const upcoming = upcomingEntry();
+    hero.replaceWith(upcoming.card,grid);
     requestAnimationFrame(()=>{
       if(!grid.isConnected)return;
       const headerHeight=document.querySelector('.topbar')?.getBoundingClientRect().height||0;
       const navHeight=host.querySelector('.minutes-breadcrumb')?.getBoundingClientRect().height||0;
-      grid.style.scrollMarginTop=Math.ceil(headerHeight+navHeight+12)+'px';
-      agendaCreate.focus({preventScroll:true});
-      grid.scrollIntoView({block:'start',behavior:'auto'});
+      upcoming.card.style.scrollMarginTop=Math.ceil(headerHeight+navHeight+12)+'px';
+      upcoming.open.focus({preventScroll:true});
+      upcoming.card.scrollIntoView({block:'start',behavior:'auto'});
     });
   }
 
@@ -4052,6 +4117,13 @@
     originalRender();
     addEntry();
   };
+  const recordsDashboardRender = renderRecordsDashboard;
+  renderRecordsDashboard = function (...args) {
+    const result = recordsDashboardRender.apply(this,args);
+    addDashboardUpcoming();
+    return result;
+  };
+  addDashboardUpcoming();
   // The dashboard's Meeting Agendas collection should open the live editable archive.
   // Keep archived Drive documents available from its separate button.
   renderRecordCollection = function (...args) {
