@@ -1,5 +1,5 @@
 import {mountMigrationTracker,parseMigrationTracker} from './migration-status.mjs?v=20261225-compact1';
-import { BUDGET_METRICS, budgetDay, parseLedger, budgetForDay, budgetRemaining, budgetState, reserveBeforeRun, REHEARSAL_RESERVATION, GIB, MAX_FREE_USAGE, ACTUAL_CAUTION_RATIO } from './oneroad-budget.mjs?v=20261226-restore-cap90-v1';
+import { BUDGET_METRICS, budgetDay, parseLedger, budgetForDay, budgetRemaining, budgetState, reserveBeforeRun, REHEARSAL_RESERVATION, GIB, MAX_FREE_USAGE, ACTUAL_CAUTION_RATIO } from './oneroad-budget.mjs?v=20261226-spark-full21';
 // BSSC OneRoad: read-only monitoring and migration planning. No cloud data writes or stored monitoring credentials.
 export const METRICS = Object.freeze([
   {id:'reads',label:'Document reads',limit:50000,period:'daily',unit:'',integer:true},
@@ -8,7 +8,7 @@ export const METRICS = Object.freeze([
   {id:'storage',label:'Database storage',limit:1,period:'persistent',unit:' GiB',integer:false},
   {id:'egress',label:'Outbound data transfer',limit:10,period:'monthly',unit:' GiB',integer:false}
 ]);
-export const CAUTION = .60, HOLD = .80, ACTUAL_CAUTION = ACTUAL_CAUTION_RATIO, ACTUAL_HOLD = MAX_FREE_USAGE, MAX_AGE_MS = 15*60*1000;
+export const CAUTION = .80, HOLD = 1, ACTUAL_CAUTION = ACTUAL_CAUTION_RATIO, ACTUAL_HOLD = MAX_FREE_USAGE, MAX_AGE_MS = 15*60*1000;
 const moneyless = new Intl.NumberFormat('en-US',{maximumFractionDigits:4});
 const fmt = (v,m) => moneyless.format(v)+m.unit;
 const percentFmt = new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
@@ -90,13 +90,13 @@ export function assess(snapshot,plan,now=Date.now()) {
     const projected=fresh&&used!==null&&added!==null?used+added:null;
     return {metric,used,added,projected,level:fresh?actualLevel(used,metric.limit):'unknown',projectedLevel:actualLevel(projected,metric.limit)};
   });
-  if(!snapshot) return {status:'blocked',reason:'HOLD: No observed usage. Verify all five metrics before migration.',rows};
-  if(!fresh) return {status:'blocked',reason:'HOLD: Some usage readings are missing or stale; verify all five before migration.',rows};
+  if(!snapshot) return {status:'blocked',reason:'No observed usage. Batch estimate unavailable; Spark enforces its own free limits.',rows};
+  if(!fresh) return {status:'blocked',reason:'Some usage readings are missing or stale; this estimate is incomplete. No custom migration cap applies.',rows};
   if(rows.some(r=>r.added===null)) return {status:'blocked',reason:'Enter an estimate for all five metrics; use an explicit zero if no usage is expected.',rows};
-  if(rows.some(r=>r.projectedLevel==='red')) return {status:'hold',reason:'HOLD: Projected usage reaches the approved 90% Spark migration ceiling.',rows};
+  if(rows.some(r=>r.projectedLevel==='red')) return {status:'hold',reason:'Projected usage reaches the full Spark allowance. Firebase may reject further operations.',rows};
   if(!rows.some(r=>r.added>0)) return {status:'blocked',reason:'Enter a positive batch estimate to assess the transfer.',rows};
-  if(rows.some(r=>r.projectedLevel==='yellow')) return {status:'caution',reason:'CAUTION: Projected usage reaches 80% of the free allowance.',rows};
-  return {status:'low',reason:'Within estimated 90% migration ceiling. Verify actual usage before running a batch.',rows};
+  if(rows.some(r=>r.projectedLevel==='yellow')) return {status:'caution',reason:'Projected usage reaches 80% of the free allowance. Informational warning only.',rows};
+  return {status:'low',reason:'Within estimated free-plan headroom. Actual usage can differ; Spark enforces its own limits.',rows};
 }
 // Usage is cumulative within a Pacific quota day; keep the latest observed sample,
 // not a sum of samples. A missing day is not a zero-usage day.
@@ -634,7 +634,7 @@ export function migrationHeadroom(reserved,actual={}){
   return Object.fromEntries(BUDGET_METRICS.map(m=>{
     // Provider actuals take precedence. Reservations are only a planning estimate.
     const measured=actual[m.id];
-    return [m.id,Math.max(0,m.limit-(Number.isFinite(measured)?measured:reserved[m.id]))];
+    return [m.id,Math.max(0,m.freeLimit-(Number.isFinite(measured)?measured:reserved[m.id]))];
   }));
 }
 export function forecastDays(rows,headroom){
@@ -643,7 +643,7 @@ export function forecastDays(rows,headroom){
   if(total.storage>headroom.storage)return {days:null,block:'Storage headroom insufficient; review data scope'};
   if(total.egress>headroom.egress)return {days:null,block:'Monthly transfer headroom insufficient; review scope or wait for reset'};
   const days=Math.max(...BUDGET_METRICS.filter(m=>m.period==='daily').map(m=>{
-    const quota=m.limit;
+    const quota=m.freeLimit;
     return total[m.id]===0?0:total[m.id]<=headroom[m.id]?1:1+Math.ceil((total[m.id]-headroom[m.id])/quota);
   }));
   return {days,block:''};
@@ -658,7 +658,7 @@ function syncRetiredNavigation(rows,authorized){
 function forecastNumber(n,m){return m.bytes?moneyless.format(n/1048576)+' MiB':countFmt.format(n);}
 function makeBudgetTable(host){
   add(host,'h2','','Module migration budget');
-  add(host,'p','or-muted or-description','Estimated remaining work · percentage of estimated 90% Spark migration headroom. No deletes planned; existing documents and media links stay intact.');
+  add(host,'p','or-muted or-description','Estimated remaining work · percentage of estimated full Spark headroom. No deletes planned; existing documents and media links stay intact.');
   const info=add(host,'p','or-muted or-compact-status','Loading live tracker and allowance…');info.setAttribute('role','status');
   const reservationSummary=add(host,'div','or-panel or-section');add(reservationSummary,'h3','','Migration reservations (planning only)');const reservations=add(reservationSummary,'div','or-grid or-current-gauges');
   const controls=add(host,'div','or-actions');
@@ -740,7 +740,7 @@ export function render(host,options={}) {
   if(!trackerAllowed())clearRetiredNavigation();
   if(trackerAllowed()){const liveTracker=add(root,'section','or-section or-panel');closeTracker=mountMigrationTracker(liveTracker,{...options.tracker,read:async()=>{try{const raw=await options.tracker.read();if(trackerAllowed()){trackerRows=parseMigrationTracker(raw);refreshModuleBudget();}return raw;}catch(e){trackerRows=null;clearRetiredNavigation();refreshModuleBudget();throw e;}}});}
   const quota=add(root,'section','or-section');
-  const quotaHead=add(quota,'div','or-row');add(quotaHead,'h2','','Actual Firebase usage');add(quotaHead,'span','or-status verified','Spark plan · 90% migration ceiling');
+  const quotaHead=add(quota,'div','or-row');add(quotaHead,'h2','','Actual Firebase usage');add(quotaHead,'span','or-status verified','Spark free limits · no custom cap');
   const status=add(quota,'div','or-notice red','Usage readings loading.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const quotaActions=add(quota,'div','or-row or-quota-actions');
   const actualActions=add(quotaActions,'div','or-actions');
@@ -753,7 +753,7 @@ export function render(host,options={}) {
   const nativeLink=add(nativeActions,'a','or-native-link','Google usage gauges');
   nativeLink.href=NATIVE_MONITOR_URL;nativeLink.target='_blank';nativeLink.rel='noopener noreferrer';
   const usageLink=add(nativeActions,'a','or-native-link','Firebase usage & billing');usageLink.href=FIREBASE_USAGE_URL;usageLink.target='_blank';usageLink.rel='noopener noreferrer';
-  add(gaugeTools,'p','or-muted or-description','The private Monitoring relay is refreshed by the Windows collector; this portal polls it every five minutes while authorized. Direct browser Monitoring is disabled because Google requires billing for its quota project. Record verified console readings as a fallback. Missing and stale readings stay unknown; they block new migration batches, not existing live modules. Daily operations reset around midnight Pacific.');
+  add(gaugeTools,'p','or-muted or-description','The private Monitoring relay is refreshed by the Windows collector; this portal polls it every five minutes while authorized. Direct browser Monitoring is disabled because Google requires billing for its quota project. Record verified console readings as a fallback. Missing and stale readings stay unknown; they do not block the live modules. Daily operations reset around midnight Pacific.');
   let displayMode='migration',ledgerState=null,ledgerLoading=false,ledgerTimer=null,ledgerError='';
   const ledgerConfig=options.ledger;
   const modeRow=add(gaugeTools,'div','or-actions');
@@ -1015,13 +1015,13 @@ export function render(host,options={}) {
     status.hidden=false;
     ledgerNote.textContent=ledgerLoading?'Refreshing…':connected?'Journal connected · '+new Date(ledgerState.checkedAt).toLocaleTimeString():ledgerError||'Loading journal…';
     if(displayMode!=='actual'){
-      status.className='or-notice '+(displayMode==='rehearsal'&&peak>=.8?'red':!connected||peak>=.6?'':'green');
-      status.textContent=!connected?'Planning journal unavailable; live modules are unaffected.':displayMode==='rehearsal'?(peak>=.8?'TEST — reservation stop reached.':'TEST — no Firebase operations.'):'';
-      if(displayMode==='migration'&&measuredLevels.includes('red')){status.className='or-notice red';status.textContent='HOLD: 90% Spark migration ceiling reached.';}
-      else if(displayMode==='migration'&&measuredLevels.includes('yellow')){status.className='or-notice';status.textContent='CAUTION: Usage is at least 80% of the free allowance.';}
-      if(displayMode==='migration'&&measured.some(v=>v===null)&&!status.className.includes(' red')){status.className='or-notice';status.textContent='HOLD: Some Firebase readings are unavailable or stale. New migration batches are blocked.';}
+      status.className='or-notice '+(displayMode==='rehearsal'&&peak>=1?'red':!connected||peak>=.8?'':'green');
+      status.textContent=!connected?'Planning journal unavailable; live modules are unaffected.':displayMode==='rehearsal'?(peak>=1?'TEST — full allowance reached.':'TEST — no Firebase operations.'):'';
+      if(displayMode==='migration'&&measuredLevels.includes('red')){status.className='or-notice red';status.textContent='Spark allowance reached; Firebase may reject operations.';}
+      else if(displayMode==='migration'&&measuredLevels.includes('yellow')){status.className='or-notice';status.textContent='Usage is at least 80% of the free allowance (informational).';}
+      if(displayMode==='migration'&&measured.some(v=>v===null)&&!status.className.includes(' red')){status.className='or-notice';status.textContent='Some Firebase readings are unavailable or stale. No custom cap applies.';}
       status.hidden=displayMode==='migration'&&connected&&!status.textContent;
-      stamp.textContent=displayMode==='rehearsal'?'Rehearsal only; no Firebase operations.':measured.every(v=>v!==null)?'Reported usage recorded; verify the 90% ceiling before migrating.':'Some actual readings are unavailable or stale. New migration batches are blocked; existing live modules are unaffected.';
+      stamp.textContent=displayMode==='rehearsal'?'Rehearsal only; no Firebase operations.':measured.every(v=>v!==null)?'Reported usage recorded; Spark enforces its own free limits.':'Some actual readings are unavailable or stale. They do not block the live modules.';
       renderGaugeCards(results);
       return;
     }
@@ -1031,12 +1031,12 @@ export function render(host,options={}) {
     status.className='or-notice '+(outcome.status==='low'?'green':outcome.status==='caution'?'':'red');
     status.textContent=outcome.reason;
     if(!monitorSession&&snapshot){const known=METRICS.filter(m=>metricFresh(snapshot,m)).map(m=>actualLevel(parseMetric(snapshot.values[m.id],m),m.limit));
-      if(known.includes('red')){status.className='or-notice red';status.textContent='HOLD: A recorded reading reached the 90% Spark migration ceiling.';}
+      if(known.includes('red')){status.className='or-notice red';status.textContent='A recorded reading reached the full Spark allowance.';}
       else if(!fresh&&known.includes('yellow')){status.className='or-notice red';status.textContent='A recorded reading reached 80%; other readings are unavailable. Informational only.';}
     }
     if(monitorSession){
       const monitored=METRICS.map(m=>monitoredValue(monitorCurrent,m.id));
-      if(monitored.some((v,i)=>v!==null&&actualLevel(v,METRICS[i].limit)==='red')){status.className='or-notice red';status.textContent='HOLD: Measured usage reached the 90% Spark migration ceiling.';}
+      if(monitored.some((v,i)=>v!==null&&actualLevel(v,METRICS[i].limit)==='red')){status.className='or-notice red';status.textContent='Measured usage reached the full Spark allowance.';}
       else if(monitored.some((v,i)=>v!==null&&actualLevel(v,METRICS[i].limit)==='yellow')&&outcome.status!=='hold'){status.className='or-notice red';status.textContent='Monitored usage reached 80% of free quota (informational).';}
       else if(monitored.some(v=>v===null)&&outcome.status!=='hold'){status.className='or-notice red';status.textContent='Monitoring has missing or delayed readings.';}
     }
@@ -1063,7 +1063,7 @@ export function render(host,options={}) {
     if(displayMode!=='rehearsal'||!ledgerConfig?.authorized?.()||!navigator.locks||!crypto.randomUUID){ledgerNote.textContent='Rehearsal requires the signed-in administrator and browser lock support.';return;}
     testBudget.disabled=true;
     try{await reserveBeforeRun({read:ledgerConfig.read,append:ledgerConfig.appendTest,exclusive:fn=>navigator.locks.request('bssc-oneroad-rehearsal-journal',fn),mode:'rehearsal',id:crypto.randomUUID(),values:REHEARSAL_RESERVATION,run:async()=>true});await refreshLedger();}
-    catch(e){await refreshLedger();if(root.isConnected)ledgerNote.textContent=e?.message?.startsWith('HOLD:')?'Rehearsal reached the reservation stop. No test was recorded.':'Rehearsal could not be verified; no Firebase operation ran.';}
+    catch(e){await refreshLedger();if(root.isConnected)ledgerNote.textContent=e?.message?.startsWith('HOLD:')?'Rehearsal reached the full Spark allowance. No test was recorded.':'Rehearsal could not be verified; no Firebase operation ran.';}
     finally{testBudget.disabled=false;}
   };
   redraw();pollRelay();void refreshLedger();ledgerTimer=setInterval(()=>{if(!root.isConnected||!ledgerConfig?.authorized?.()){clearInterval(ledgerTimer);ledgerTimer=null;ledgerState=null;if(root.isConnected){redraw();renderHistory();}return;}void refreshLedger();},60000);
