@@ -43,7 +43,7 @@ const privateRows=[['provider','status','checkedAt','source','dataJson'],
 ['gmail','ok',now,'Gmail API',JSON.stringify({bounceCount:0,windowDays:7})],
 ['drive','ok',now,'Google Drive API',JSON.stringify({verifiedConfigBackup:true,sha256Verified:true,backupSizeBytes:54406,clubDataBackup:false,migrationBackupsVerified:10,ownerOnlyMigrationBackups:6,nonPublicMigrationBackups:10,migrationBackupDate:'2026-12-25'})],
 ['dmarc-dns','ok',now,'DMARC aggregate report',JSON.stringify({reportMessages:0,windowDays:30,parsedReports:0})],
-['vdot','pending','','VDOT SmarterRoads'],['facebook','pending','','Facebook professional insights']];
+['vdot','pending','','VDOT SmarterRoads'],['facebook','pending','','Facebook professional insights'],['pagespeed-lab','ok',now,'Google Lighthouse CLI',JSON.stringify({performance:98,accessibility:95,seo:45,runId:'52034374978',auditUrl:'https://boneshakerssocialclub.org/'})]];
 const p=context.parse({values:privateRows});
 context.render(target,{collectedAt:now,byId:new Map(rows.map(x=>[x.id,x]))},false,p);
 assert.match(target.innerHTML,/STATUS:API disabled:red/);
@@ -56,6 +56,12 @@ assert.match(target.innerHTML,/10 dated source migration backups found; 10 non-p
 assert.match(target.innerHTML,/No DMARC record returned/);
 assert.match(target.innerHTML,/0 matching DMARC report messages/);
 assert.match(target.innerHTML,/GAUGE:5:Private pending · 1 held/);
+assert.match(target.innerHTML,/STATUS:Rate limited:amber/);
+assert.match(target.innerHTML,/Separate Google Lighthouse mobile lab audit \(not the PageSpeed API\): Performance 98 \/ 100 · Accessibility 95 \/ 100 · SEO 45 \/ 100/);
+assert.match(target.innerHTML,/actions\/runs\/52034374978/);
+const badLab=structuredClone(privateRows);badLab[8][4]=JSON.stringify({performance:101,accessibility:95,seo:45,runId:'52034374978',auditUrl:'https://boneshakerssocialclub.org/'});const badLabResult=context.parse({values:badLab});assert.equal(badLabResult.get('pagespeed-lab').status,'invalid');assert.equal(badLabResult.get('gmail').data.bounceCount,0);
+const oldSchema=context.parse({values:privateRows.slice(0,8)});assert.equal(oldSchema.get('gmail').data.bounceCount,0);assert.equal(oldSchema.has('pagespeed-lab'),false);
+const oldLab=structuredClone(privateRows);oldLab[8][2]='2025-01-01T00:00:00.000Z';context.render(target,{collectedAt:now,byId:new Map(rows.map(x=>[x.id,x]))},false,context.parse({values:oldLab}));assert.match(target.innerHTML,/Separate Google Lighthouse mobile lab audit \(not the PageSpeed API\): stale result/);
 const malformed=structuredClone(privateRows);malformed[3][4]='{"bounceCount":-1,"windowDays":7}';
 assert.throws(()=>context.parse({values:malformed}),/Unverified private metrics/);
 const wrong=structuredClone(privateRows);wrong[4][3]='Other';
@@ -65,12 +71,12 @@ context.render(target,null,false,context.parse({values:stale}));assert.match(tar
 let fetches=0;context.owner=()=>false;context.fetch=async()=>{fetches++;throw Error('should not fetch')};
 await assert.rejects(context.privateRead(),/Owner required/);assert.equal(fetches,0);
 context.owner=()=>true;context.getToken=()=> 'test-token';context.AbortSignal=AbortSignal;
-context.fetch=async(url,options)=>{fetches++;assert.match(url,/^https:\/\/sheets\.googleapis\.com\/v4\/spreadsheets\/[^/]+\/values\/Evidence%21A1%3AE8/);assert.equal(options.headers.Authorization,'Bearer test-token');assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');return {ok:true,json:async()=>({values:privateRows})}};
+context.fetch=async(url,options)=>{fetches++;assert.match(url,/^https:\/\/sheets\.googleapis\.com\/v4\/spreadsheets\/[^/]+\/values\/Evidence%21A1%3AE9/);assert.equal(options.headers.Authorization,'Bearer test-token');assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');return {ok:true,json:async()=>({values:privateRows})}};
 assert.equal((await context.privateRead()).get('gmail').data.bounceCount,0);
 context.fetch=async()=>{context.owner=()=>false;return {ok:true,json:async()=>({values:privateRows})}};
 await assert.rejects(context.privateRead(),/Private evidence unavailable/);
 console.log('Private owner-only evidence: bounds, source validation, stale state, owner guard, fixed range, no-cache, session revocation and per-provider evidence passed.');
 
 // Verify the one-release cache bridge is identical to the canonical source. Retire both together on next admin-workspace change.
-const releaseSource=fs.readFileSync(new URL('../docs/management/admin-workspace-evidence-release-5dc9572e.mjs',import.meta.url),'utf8');assert.equal(releaseSource,src);
-const portalIndex=fs.readFileSync(new URL('../docs/management/index.html',import.meta.url),'utf8');const releaseMap=JSON.parse(portalIndex.match(/<script type="importmap" id="bssc-admin-evidence-release-map">([^<]+)<\/script>/)[1]);assert.equal(releaseMap.imports['./admin-workspace.mjs?v=20261226-api-integrations4'],'./admin-workspace-evidence-release-5dc9572e.mjs');assert.equal(releaseMap.imports['./admin-workspace.mjs?v=20261226-api-private-evidence1'],'./admin-workspace-evidence-release-5dc9572e.mjs');console.log('Release cache bridge: both observed import specifiers map to the exact tested owner-only manager.');
+const releaseSource=fs.readFileSync(new URL('../docs/management/admin-workspace-evidence-release-lighthouse1.mjs',import.meta.url),'utf8');assert.equal(releaseSource,src);
+const portalIndex=fs.readFileSync(new URL('../docs/management/index.html',import.meta.url),'utf8');const releaseMap=JSON.parse(portalIndex.match(/<script type="importmap" id="bssc-admin-evidence-release-map">([^<]+)<\/script>/)[1]);assert.equal(releaseMap.imports['./admin-workspace.mjs?v=20261226-api-integrations4'],'./admin-workspace-evidence-release-lighthouse1.mjs');assert.equal(releaseMap.imports['./admin-workspace.mjs?v=20261226-api-private-evidence1'],'./admin-workspace-evidence-release-lighthouse1.mjs');console.log('Release cache bridge: both observed import specifiers map to the exact tested owner-only manager.');
