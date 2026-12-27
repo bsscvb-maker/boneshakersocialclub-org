@@ -27,12 +27,12 @@ function fixture(options={}){
 }
 test('Owner identity is server-derived; missing/wrong identity cannot open journal',()=>{for(const cfg of [{active:''},{active:'member@club.example'},{effective:'other@club.example'}]){const f=fixture(cfg);assert.throws(f.call,/Owner-only/);assert.equal(f.audit.opened,0);assert.equal(f.audit.locked,0)}});
 test('Read-only preflight uses owner, lock, private source, all five metrics; production remains false',()=>{const f=fixture(),r=f.call();assert.equal(r.quotaEvidenceReady,true);assert.deepEqual(r.missing,[]);assert.deepEqual(r.hold,[]);assert.equal(r.productionEnabled,false);assert.deepEqual(f.audit,{opened:1,locked:1,released:1,read:3})});
-test('Missing actual storage and egress remain unknown but do not create a custom hold',()=>{const f=fixture({mutate:s=>{s['Firebase Usage Relay'][1][9]='';s['Verified Usage Snapshots'][2]=['egress']}}),r=f.call();assert.deepEqual(r.missing,['storage','egress']);assert.equal(r.quotaEvidenceReady,false);assert.equal(r.quotaExecutionReady,true);assert.equal(r.productionEnabled,false)});
+test('Missing actual storage and egress cannot become zero or authorize a cutover',()=>{const f=fixture({mutate:s=>{s['Firebase Usage Relay'][1][9]='';s['Verified Usage Snapshots'][2]=['egress']}}),r=f.call();assert.deepEqual(r.missing,['storage','egress']);assert.equal(r.quotaEvidenceReady,false);assert.equal(r.productionEnabled,false)});
 test('Unsupported outbound value from relay is rejected even when manual evidence exists',()=>{const f=fixture({mutate:s=>s['Firebase Usage Relay'][1][10]=42});assert.throws(f.call,/Unsupported provider transfer/);assert.equal(f.audit.released,1)});
 test('Stale or future snapshot and month mismatch refuse quota evidence',()=>{const f=fixture({mutate:s=>{s['Firebase Usage Relay'][1][5]=iso(now-60*60000);s['Verified Usage Snapshots'][2][2]=iso(now+1000)}}),r=f.call();assert.equal(r.quotaEvidenceReady,false);assert.deepEqual(r.missing,['reads','writes','deletes','storage','egress'])});
 test('Exact manual storage evidence can fill absent provider sample but unverified evidence cannot',()=>{const make=source=>fixture({mutate:s=>{s['Firebase Usage Relay'][1][9]='';s['Verified Usage Snapshots'][1]=['storage',3000,iso(now-1000),iso(now-500),source,'synthetic evidence']}}).call();assert.equal(make('Google Cloud console').quotaEvidenceReady,true);assert.deepEqual(make('Estimated from file sizes').missing,['storage'])});
-test('Historical 90 percent and reservation threshold does not hold actual usage',()=>{const f=fixture({mutate:s=>{s['Firebase Usage Relay'][1][6]=45000;s.Ledger.push(['reserve-001',iso(now-1000),'migration',36000,0,0,0,0,'reserved'])}}),r=f.call();assert.deepEqual(r.hold,[]);assert.equal(r.quotaExecutionReady,true)});
-test('Historical reservations remain audit only, including storage and egress',()=>{const f=fixture({mutate:s=>{s.Ledger.push(['reserve-001',iso(now-86400000),'migration',40000,20000,0,800000000,0,'reserved'],['reserve-002',iso(now-86400000),'rehearsal',100000,0,0,0,10000000000,'reserved'])}}),r=f.call();assert.deepEqual(r.hold,[]);assert.equal(r.productionEnabled,false)});
+test('No custom percentage or independent reservation stop remains',()=>{const f=fixture({mutate:s=>{s['Firebase Usage Relay'][1][6]=45000;s.Ledger.push(['reserve-001',iso(now-1000),'migration',36000,0,0,0,0,'reserved'])}}),r=f.call();assert.deepEqual(r.hold,[]);assert.equal(r.quotaEvidenceReady,true)});
+test('Historical reservations are audit only, including storage and egress',()=>{const f=fixture({mutate:s=>{s.Ledger.push(['reserve-001',iso(now-86400000),'migration',40000,20000,0,800000000,0,'reserved'],['reserve-002',iso(now-86400000),'rehearsal',100000,0,0,0,10000000000,'reserved'])}}),r=f.call();assert.deepEqual(r.hold,[]);assert.equal(r.productionEnabled,false)});
 test('Malformed or duplicate durable journal refuses; lock is released',()=>{const f=fixture({mutate:s=>{const row=['reserve-001',iso(now-500),'migration',1,0,0,0,0,'reserved'];s.Ledger.push(row,row)}});assert.throws(f.call,/Invalid or duplicate/);assert.equal(f.audit.released,1)});
 test('Concurrent lock refusal performs no read; wrong journal name fails closed',()=>{const f=fixture({busy:true});assert.throws(f.call,/busy/);assert.equal(f.audit.opened,0);const g=fixture({name:'Other'});assert.throws(g.call,/identity mismatch/);assert.equal(g.audit.released,1)});
 
@@ -47,15 +47,39 @@ test('Current journal schema and project cannot be replaced by caller',()=>{
  const g=fixture({mutate:s=>s.Ledger[0][0]='wrong-header'});assert.throws(g.call,/schema changed/);
 });
 
-test('Measured published Spark limits hold only the planned operation that would exceed them',()=>{
- for(const [col,value,metric] of [[6,50000,'reads'],[7,20000,'writes'],[9,1073741824,'storage']]){
-  const r=fixture({mutate:s=>{s['Firebase Usage Relay'][1][col]=value;}}).call();assert.equal(r.quotaExecutionReady,false);assert(r.hold.includes(metric));
+const exceptionStart=Date.parse('2026-12-26T02:03:39Z'),exceptionEnd=exceptionStart+86400000;
+const exceptionRows=()=>[
+ ['Exception ID','Project','Starts UTC','Expires UTC','Scope','Approval'],
+ ['oneroad-byte-exception-20261225','bssc-members-portal','2026-12-26T02:03:39Z','2026-12-27T02:03:39Z','missing-storage-and-egress-only','Owner authorized 24 hours; Spark and 90% daily operation caps unchanged']
+];
+const missingBytes=s=>{s['Firebase Usage Relay'][1][9]='';s['Verified Usage Snapshots'][2]=['egress'];s['Temporary Byte Exception']=exceptionRows();};
+test('owner exception permits only missing bytes during exact 24-hour window, never claims measured evidence',()=>{
+ for(const clock of [exceptionStart,exceptionStart+1000,exceptionEnd-1]){
+  const r=fixture({clock,mutate:missingBytes}).call();
+  assert.equal(r.quotaExecutionReady,true);assert.equal(r.quotaEvidenceReady,false);assert.deepEqual(r.waivedMissing,['storage','egress']);assert.deepEqual(r.missing,['storage','egress']);assert.equal(r.exceptionExpiresAt,iso(exceptionEnd));assert.equal(r.productionEnabled,false);
  }
- const exact=fixture({mutate:s=>s['Firebase Usage Relay'][1][6]=49997}).call();assert.equal(exact.quotaExecutionReady,true);
- const unrelated=fixture({mutate:s=>s['Firebase Usage Relay'][1][8]=20000}).call();assert.equal(unrelated.quotaExecutionReady,true);
- const egress=fixture({mutate:s=>s['Verified Usage Snapshots'][2][1]=10737418240}).call();assert(egress.hold.includes('egress'));assert.equal(egress.quotaExecutionReady,false);
+ for(const clock of [exceptionStart-1,exceptionEnd,exceptionEnd+1]){
+  const r=fixture({clock,mutate:missingBytes}).call();assert.equal(r.quotaExecutionReady,false);assert.deepEqual(r.waivedMissing,[]);
+ }
 });
-test('Missing or stale monitoring does not invent usage or reinstate expired byte exception',()=>{
- const f=fixture({mutate:s=>{s['Firebase Usage Relay'][1][5]=iso(now-60*60000);s['Verified Usage Snapshots'][2]=['egress']}}).call();
- assert.equal(f.quotaEvidenceReady,false);assert.equal(f.quotaExecutionReady,true);assert.equal(f.missing.length,5);assert.deepEqual(f.waivedMissing,[]);assert.equal(f.exceptionExpiresAt,null);
+test('altered/missing/duplicated approval row or altered duration never grants exception',()=>{
+ for(const alter of [s=>delete s['Temporary Byte Exception'],s=>s['Temporary Byte Exception'][1][3]=iso(exceptionEnd+1),s=>s['Temporary Byte Exception'][1][1]='other-project',s=>s['Temporary Byte Exception'][1][4]='all-metrics',s=>s['Temporary Byte Exception'].push(s['Temporary Byte Exception'][1])]){
+  const r=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);alter(s)}}).call();assert.equal(r.quotaExecutionReady,false);assert.deepEqual(r.waivedMissing,[]);
+ }
 });
+test('active exception does not waive stale daily ops or full measured Spark limits',()=>{
+ const daily=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);s['Firebase Usage Relay'][1][6]='';}}).call();assert.equal(daily.quotaExecutionReady,false);assert(daily.missing.includes('reads'));
+ for(const [col,value,metric] of [[6,50000,'reads'],[7,20000,'writes'],[9,1073741824,'storage']]){
+  const r=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);s['Firebase Usage Relay'][1][col]=value;}}).call();assert.equal(r.quotaExecutionReady,false);assert(r.hold.includes(metric));assert(!r.waivedMissing.includes(metric));
+ }
+ const x=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);s.Ledger.push(['reserve-bytes',iso(exceptionStart),'migration',0,0,0,900000000,0,'reserved']);}}).call();assert.equal(x.quotaExecutionReady,true);assert(!x.hold.includes('storage'));
+});
+
+test('Owner retired historical estimated egress stop only; measured cap and missing evidence remain',()=>{
+ const ledger=s=>s.Ledger.push(['reserve-egress',iso(now-1000),'migration',0,0,0,0,9000000000,'reserved']);
+ const low=fixture({mutate:ledger}).call();assert(!low.hold.includes('egress'));assert.equal(low.quotaEvidenceReady,true);
+ const high=fixture({mutate:s=>{ledger(s);s['Verified Usage Snapshots'][2][1]=10*1073741824;}}).call();assert(high.hold.includes('egress'));assert.equal(high.quotaExecutionReady,false);
+ const unknown=fixture({mutate:s=>{ledger(s);s['Verified Usage Snapshots'][2]=['egress'];}}).call();assert(unknown.missing.includes('egress'));assert(!unknown.hold.includes('egress'));assert.equal(unknown.quotaExecutionReady,false);
+});
+
+test('Exact published free limit allowed, projected overflow held, unrelated exhausted metric never blocks operation',()=>{let x=fixture({mutate:s=>s['Firebase Usage Relay'][1][6]=49997}).call();assert.equal(x.quotaExecutionReady,true);x=fixture({mutate:s=>s['Firebase Usage Relay'][1][6]=49998}).call();assert(x.hold.includes('reads'));assert.equal(x.quotaExecutionReady,false);x=fixture({mutate:s=>s['Firebase Usage Relay'][1][8]=20000}).call();assert.equal(x.quotaExecutionReady,true);});
