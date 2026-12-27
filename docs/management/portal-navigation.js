@@ -585,7 +585,7 @@
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=UTF-8'},
       body: JSON.stringify({...data, action, token}),
-      signal: AbortSignal.timeout((action.startsWith('portalTask')||action.startsWith('portalStorage'))?60000:20000)
+      signal: AbortSignal.timeout((action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace'))?60000:20000)
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw Error(result.error || 'The portal access service is unavailable.');
@@ -1675,5 +1675,54 @@
       if(!['firestore','sheets'].includes(status.source)||!readable)throw Error('Operational source is not available.');
       recordSource(key,status.source);return status.source;
     }catch(e){recordSource(key,'unavailable');throw e;}
+  };
+})();
+
+/* OneRoad Marketplace operational routing. The authenticated broker controls authority. */
+(() => {
+  const book=MARKETPLACE_SPREADSHEET_ID;
+  const nativeTabs=['Orders','Merchandise Activity','Vendor Payments','Dashboard','Fulfillment Tracker','Manufacturer Summary','Order Financials','Sales History'];
+  const matches=range=>typeof range==='string'&&nativeTabs.some(tab=>range.startsWith("'"+tab+"'!")||range.startsWith(tab+'!'));
+  const legacy={read:getSheetValues,batch:getSheetRanges,updates:updateSheetRanges,cell:updateSheetCell,appendRow:appendSheetRow,appendRows:appendSheetRows,archive:removeMarketplaceOrderRows};
+  const oldLoad=loadMarketplaceData,oldHealth=window.BSSCOperationalSourceHealth;
+  let session=null,pending=null,source=null;
+  function recordSource(value){source=value;if(window.BSSCOperationalSources)window.BSSCOperationalSources.marketplace=value;renderModuleLoading();}
+  async function wiring(){
+    const token=accessToken;if(!token)throw Error('Sign in to the BSSC portal.');
+    if(session!==token){session=token;pending=null;source=null;}
+    if(!pending)pending=import('./marketplace-native-portal.mjs?v=20261226-native-v2').then(({createMarketplacePortalRouting})=>{
+      if(accessToken!==token)throw Error('Your sign-in changed.');
+      return createMarketplacePortalRouting({book,legacy,request:window.bsscNativeMarketplaceRequest,getSession:()=>accessToken,uuid:()=>crypto.randomUUID(),source:recordSource,
+        getWriteTab:()=>document.querySelector('[data-market-tab].active')?.getAttribute('data-market-tab')||'',
+        stockReturns:(index,id,reason,actor)=>{
+          const order=merchandiseOrders[index];
+          if(!order||String(order[1])!==String(id))throw Error('Order changed; refresh Marketplace.');
+          const stamp=new Date().toISOString();
+          return merchandiseState(order,merchandiseLines,merchandiseEvents).items.filter(line=>line.received>0).map(line=>[stamp,'Stock Received','',line.item,String(line.received),actor,'Returned to stock after order removal']);
+        },
+        onAudit:(action,location,count)=>{portalSearchCache=null;portalSearchCacheAt=0;recordPortalAudit(action,location,count);}
+      });
+    }).catch(e=>{pending=null;throw e;});
+    return pending;
+  }
+  getSheetValues=async function(range,id,...options){if(id!==book||!matches(range))return legacy.read(range,id,...options);return (await wiring()).read(range,id,...options);};
+  getSheetRanges=async function(ranges,id){if(id!==book||!ranges.some(matches))return legacy.batch(ranges,id);return (await wiring()).batch(ranges,id);};
+  updateSheetRanges=async function(id,updates){if(id!==book||!updates.some(x=>matches(x.range)))return legacy.updates(id,updates);return (await wiring()).updates(id,updates);};
+  updateSheetCell=async function(id,sheet,row,index,value){if(id!==book||!nativeTabs.includes(sheet))return legacy.cell(id,sheet,row,index,value);return (await wiring()).cell(id,sheet,row,index,value);};
+  appendSheetRow=async function(id,sheet,row){if(id!==book||!nativeTabs.includes(sheet))return legacy.appendRow(id,sheet,row);return (await wiring()).appendRow(id,sheet,row);};
+  appendSheetRows=async function(id,sheet,rows){if(id!==book||!nativeTabs.includes(sheet))return legacy.appendRows(id,sheet,rows);return (await wiring()).appendRows(id,sheet,rows);};
+  removeMarketplaceOrderRows=async function(index,id,reason,actor){return (await wiring()).archive(index,id,reason,actor);};
+  loadMarketplaceData=async function(...args){
+    source=null;
+    try{return await oldLoad(...args);}finally{
+      if(source==='firestore')for(const id of ['marketDashboardStatus','marketFulfillmentStatus','marketManufacturerStatus','marketFinancialsStatus','marketOrdersStatus','marketHistoryStatus']){
+        const el=document.getElementById(id);if(el&&!/could not|unavailable/i.test(el.textContent||''))el.textContent=(el.textContent||'').replace(/Google Sheets/gi,'Firebase')+' · Source: Firebase';
+      }
+    }
+  };
+  window.BSSCOperationalSourceHealth=async function(key){
+    if(key!=='marketplace')return oldHealth(key);
+    try{const status=await window.bsscNativeMarketplaceRequest('portalMarketplaceNativeStatus');if(status.sparkOnly!==true||!['firestore','sheets'].includes(status.source))throw Error('Marketplace authority unavailable');recordSource(status.source);return status.source;}
+    catch(e){recordSource('unavailable');throw e;}
   };
 })();
