@@ -28,6 +28,7 @@ assert.match(target.innerHTML,/professional_dashboard/);
 assert.match(target.innerHTML,/No DMARC record returned/);
 assert.match(target.innerHTML,/STATUS:Bounce check verified/);
 assert.match(target.innerHTML,/STATUS:Meeting series synced:amber/);
+assert.match(target.innerHTML,/STATUS:Read-only API verified:amber/);
 assert.ok(!target.innerHTML.includes('100% complete'));
 assert.match(context.result('pagespeed',{status:'ok',data:{performance:87,accessibility:93,seo:100}}),/Performance 87 \/ 100 · Accessibility 93 \/ 100 · SEO 100 \/ 100/);
 assert.match(context.result('pagespeed',{status:'ok',data:{performance:101,accessibility:-1,seo:null}}),/Performance Unavailable · Accessibility Unavailable · SEO Unavailable/);
