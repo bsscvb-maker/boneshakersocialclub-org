@@ -573,7 +573,7 @@
     const checkedToken=accessToken;
     adminWorkspaceToken=checkedToken&&user?.isAdmin===true&&user.email===administrator?checkedToken:null;
     if(!adminWorkspaceToken){window.BSSCAdminWorkspace?.sync();return Promise.resolve();}
-    if(!adminWorkspaceLoad)adminWorkspaceLoad=import('./admin-workspace.mjs?v=20261226-api-integrations4').then(({installAdminWorkspace})=>{
+    if(!adminWorkspaceLoad)adminWorkspaceLoad=import('./admin-workspace.mjs?v=20261226-api-private-evidence1').then(({installAdminWorkspace})=>{
       installAdminWorkspace({isOwner:()=>Boolean(adminWorkspaceToken&&adminWorkspaceToken===accessToken&&gate.classList.contains('hidden')),getToken:()=>accessToken,openModule:key=>showModule(key),getCurrentModule:()=>moduleLoadingKey,getAccessAudit:async()=>{const checked=accessToken;if(!checked||adminWorkspaceToken!==checked||!gate.classList.contains('hidden'))throw Error('Authorization required');const snapshot=await request('portalAdminSnapshot');if(checked!==accessToken||adminWorkspaceToken!==checked||!gate.classList.contains('hidden'))throw Error('Authorization required');return {accounts:snapshot.accounts,audit:snapshot.audit};}});
     }).catch(error=>{adminWorkspaceLoad=null;console.error('Administration workspace unavailable',error.message);});
     return adminWorkspaceLoad;

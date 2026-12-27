@@ -7,7 +7,7 @@ const start=src.indexOf('const apiProviders=['), end=src.indexOf('async function
 assert.ok(start>0 && end>start);
 const context={ Date, Map, Set, Number, JSON, esc:x=>String(x).replace(/[&<>"']/g,' '),date:x=>String(x),exStatus:(label,tone)=>'STATUS:'+label+':'+tone,exGauge:(value,label)=>'GAUGE:'+value+':'+label,exCard:(label,html)=>label+html,exButton:()=>'',exExternal:()=>'' };
 vm.createContext(context);
-vm.runInContext(src.slice(start,end)+'\nthis.render=drawApiManager; this.result=apiResult;',context);
+vm.runInContext(src.slice(start,end)+'\nthis.render=drawApiManager; this.result=apiResult; this.parse=parsePrivateEvidence; this.privateRead=apiPrivateEvidence;',context);
 const now=new Date().toISOString();
 const rows=[
 {id:'github',status:'ok',checkedAt:now,data:{state:'completed',conclusion:'success'}},
@@ -36,3 +36,37 @@ context.render(target,null,true);
 assert.match(target.innerHTML,/STATUS:Status unavailable:amber/);
 assert.match(target.innerHTML,/STATUS:On hold:neutral/);
 console.log('API Manager rendering: hold, profile-only, quota warning, private pending, public-only scores, and unavailable evidence passed.');
+
+const privateRows=[['provider','status','checkedAt','source','dataJson'],
+['search-console','error',now,'Search Console API',JSON.stringify({reason:'HTTP 403 API_DISABLED'})],
+['calendar','ok',now,'Google Calendar API',JSON.stringify({next31Count:1,recurringGeneralMeetingVerified:true,verifiedOccurrences:17,bikeNightOccurrences:7,nextMeetingDate:'2027-01-05',calendarTimeZone:'America/New_York',fullySynced:false})],
+['gmail','ok',now,'Gmail API',JSON.stringify({bounceCount:0,windowDays:7})],
+['drive','ok',now,'Google Drive API',JSON.stringify({verifiedConfigBackup:true,sha256Verified:true,backupSizeBytes:54406,clubDataBackup:false,migrationBackupsVerified:10,ownerOnlyMigrationBackups:6,nonPublicMigrationBackups:10,migrationBackupDate:'2026-12-25'})],
+['dmarc-dns','ok',now,'DMARC aggregate report',JSON.stringify({reportMessages:0,windowDays:30,parsedReports:0})],
+['vdot','pending','','VDOT SmarterRoads'],['facebook','pending','','Facebook professional insights']];
+const p=context.parse({values:privateRows});
+context.render(target,{collectedAt:now,byId:new Map(rows.map(x=>[x.id,x]))},false,p);
+assert.match(target.innerHTML,/STATUS:API disabled:red/);
+assert.match(target.innerHTML,/HTTP 403 API_DISABLED/);
+assert.match(target.innerHTML,/STATUS:Bounce check verified:green/);
+assert.match(target.innerHTML,/STATUS:Meeting sync verified:amber/);
+assert.match(target.innerHTML,/7 Bike Nights verified/);
+assert.match(target.innerHTML,/STATUS:Configuration backup verified:amber/);
+assert.match(target.innerHTML,/10 dated source migration backups found; 10 non-public, 6 owner-only/);
+assert.match(target.innerHTML,/No DMARC record returned/);
+assert.match(target.innerHTML,/0 matching DMARC report messages/);
+assert.match(target.innerHTML,/GAUGE:5:Private pending · 1 held/);
+const malformed=structuredClone(privateRows);malformed[3][4]='{"bounceCount":-1,"windowDays":7}';
+assert.throws(()=>context.parse({values:malformed}),/Unverified private metrics/);
+const wrong=structuredClone(privateRows);wrong[4][3]='Other';
+assert.throws(()=>context.parse({values:wrong}),/Invalid private evidence source/);
+const stale=structuredClone(privateRows);stale[3][2]='2025-01-01T00:00:00.000Z';
+context.render(target,null,false,context.parse({values:stale}));assert.match(target.innerHTML,/STATUS:Private result stale:amber/);
+let fetches=0;context.owner=()=>false;context.fetch=async()=>{fetches++;throw Error('should not fetch')};
+await assert.rejects(context.privateRead(),/Owner required/);assert.equal(fetches,0);
+context.owner=()=>true;context.getToken=()=> 'test-token';context.AbortSignal=AbortSignal;
+context.fetch=async(url,options)=>{fetches++;assert.match(url,/^https:\/\/sheets\.googleapis\.com\/v4\/spreadsheets\/[^/]+\/values\/Evidence%21A1%3AE8/);assert.equal(options.headers.Authorization,'Bearer test-token');assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');return {ok:true,json:async()=>({values:privateRows})}};
+assert.equal((await context.privateRead()).get('gmail').data.bounceCount,0);
+context.fetch=async()=>{context.owner=()=>false;return {ok:true,json:async()=>({values:privateRows})}};
+await assert.rejects(context.privateRead(),/Private evidence unavailable/);
+console.log('Private owner-only evidence: bounds, source validation, stale state, owner guard, fixed range, no-cache, session revocation and per-provider evidence passed.');
