@@ -2905,6 +2905,7 @@
   const confidential = '1uOlfk2Ub9tRciW5LRrbWE_kOxlOOv-AzoM50Rv1Ojqo';
   const range = 'Agendas!A:J';
   const originalRender = renderMinutesScreen;
+  const originalAgendaDocuments = renderRecordCollection;
   const gate = document.getElementById('authGate');
   const host = document.getElementById('recordsWorkspace');
   if (!gate || !host) return;
@@ -2959,7 +2960,33 @@
     }, 'Saved a meeting agenda', 'Club Records / Agendas', 1);
   }
 
-  function openAgendas() {
+  function appendBftAgendaArtwork(container, text) {
+    // Only the explicit approved-artwork reference selects a fixed, public club asset.
+    // Do not interpret arbitrary agenda content as HTML or as an image URL.
+    if (!String(text || '').split(/\r?\n/).some(line =>
+      /^Artwork for Board review:\s*Bikes For Tykes Logo-2026\.12\.20(?:\s|$|\()/i.test(line.trim()))) return false;
+    const figure = element('figure', '', 'agenda-bft-artwork');
+    figure.style.cssText = 'margin:12px 0;max-width:660px';
+    const image = element('img');
+    image.src = '../assets/bft-pocket-artwork.webp';
+    image.alt = 'Bikes for Tykes logo — boy and girl on bicycles, established 2010, Virginia Beach, VA';
+    image.width = 1792;
+    image.height = 896;
+    image.style.cssText = 'display:block;width:100%;max-width:660px;height:auto;object-fit:contain;background:#000;border-radius:8px';
+    const caption = element('figcaption', 'Bikes for Tykes — artwork for patch production review');
+    caption.style.cssText = 'margin-top:6px;font-weight:650';
+    image.onerror = () => {
+      const fallback = element('a','Open the Bikes for Tykes artwork');
+      fallback.href = '../assets/bft-pocket-artwork.webp';
+      fallback.target = '_blank'; fallback.rel = 'noopener noreferrer';
+      image.replaceWith(fallback);
+    };
+    figure.append(image,caption);
+    container.append(figure);
+    return true;
+  }
+
+  function openAgendas(fromCatalog = false) {
     if (!accessToken || !gate.classList.contains('hidden')) return;
     const root = element('div', '', 'agenda-workspace');
     const status = element('p', '', 'minutes-muted');
@@ -2968,7 +2995,9 @@
     const nav = element('nav', '', 'minutes-breadcrumb');
     const heading = element('h2', 'Meeting Agendas');
     heading.tabIndex = -1;
-    nav.append(button('← Meeting Minutes', () => renderMinutesScreen()));
+    nav.append(button(fromCatalog ? '← Club Records' : '← Meeting Minutes',
+      () => fromCatalog ? recordsHome() : renderMinutesScreen()));
+    if (fromCatalog) nav.append(button('Archived agenda documents', () => originalAgendaDocuments()));
     const hero = element('section', '', 'records-hero');
     const intro = element('div');
     intro.append(heading, element('p', 'Find, create, and update Board and General meeting agendas.'));
@@ -3357,6 +3386,10 @@
             container.append(agendaFinancePanel());
             continue;
           }
+          if (appendBftAgendaArtwork(container, line)) {
+            container.append(element('p', line));
+            continue;
+          }
           const reference = line.match(/^Original Google Form — editor reference for Todd:\s*(https:\/\/docs\.google\.com\/forms\/d\/[A-Za-z0-9_-]+\/edit)$/);
           if (reference) {
             const link = element('a', 'Original Google Form — editor reference');
@@ -3581,6 +3614,7 @@
           itemCard.append(makeField('Jump to item',itemSelect));
           const item=items.find(i=>i.number===selected)||items[0];
           const details=element('details');details.append(element('summary','Read agenda instructions'),element('p',item.content));itemCard.append(details);
+          appendBftAgendaArtwork(itemCard,item.content);
           const recorded=state.entries.filter(e=>e.item===item.number);
           if(recorded.length) {itemCard.append(element('h4','Recorded actions'));for(const e of recorded)itemCard.append(element('p',e.kind==='motion'?e.motion+' — '+(e.result.passed?'Adopted':'Not adopted'):e.kind+': '+e.note));}
           if(!state.end) {
@@ -3801,6 +3835,14 @@
   renderMinutesScreen = function () {
     originalRender();
     addEntry();
+  };
+  // The dashboard's Meeting Agendas collection should open the live editable archive.
+  // Keep archived Drive documents available from its separate button.
+  renderRecordCollection = function (...args) {
+    if (recordsCategory === 'Meeting Agendas' && gate.classList.contains('hidden') && accessToken) {
+      return openAgendas(true);
+    }
+    return originalAgendaDocuments.apply(this,args);
   };
 
   new MutationObserver(() => {
