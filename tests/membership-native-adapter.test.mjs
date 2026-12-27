@@ -34,7 +34,7 @@ test('concurrent formatted and formula reads share one Firestore read',async()=>
 });
 test('native roster saves use verified mutation responses, never legacy writes',async()=>{
  let legacy=0,mutations=0;const v=currentFixture();
- const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action,plan)=>{if(action.endsWith('Status'))return{sparkOnly:true,source:'firestore'};if(action.endsWith('Read'))return v;mutations++;assert.equal(plan.mutations[0].cells[38],'2');return {...v,revision:'current-2',verifiedWrites:1};},legacyRead:()=>{legacy++;},legacyWrite:()=>{legacy++;}});
+ const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action,plan)=>{if(action.endsWith('Status'))return{sparkOnly:true,source:'firestore'};if(action.endsWith('Read'))return v;mutations++;assert.equal(plan.mutations[0].cells[38],'2');const saved=structuredClone(v);saved.records[0].cells[38]='2';saved.records[0].revision='row-2';return {...saved,revision:'current-2',verifiedWrites:1};},legacyRead:()=>{legacy++;},legacyWrite:()=>{legacy++;}});
  const original=await b.read("'2027'!1:856",'FORMULA');
  assert.deepEqual(await b.saveRoster([{row:4,column:38,value:'2'}],original,()=>{legacy++;}),{source:'firestore',verifiedWrites:1});assert.equal(mutations,1);assert.equal(legacy,0);
 });
@@ -86,4 +86,42 @@ test('inflight stale read cannot overwrite a verified native save and concurrent
  const latest=fixture();latest.revision='view-r2';latest.records[0].cells[2]='Updated';latest.records[0].revision='a2';resolveWrite({...latest,verifiedWrites:1});
  assert.deepEqual(await save,{source:'firestore',verifiedWrites:1});
  resolveRead(fixture());await assert.rejects(stale,/changed during read/);assert.equal(writes,1);
+});
+
+
+test('duplicate generic updates are refused before provider save',()=>{
+ const u={range:"'2027'!C4",value:'Inactive'};
+ assert.throws(()=>membershipNativeUpdates(fixture(),[u,{...u,range:"'2027'!C4:C4"}]),/Duplicate Membership update/);
+});
+test('incorrect native save readback fails closed on wrong value, key or row',async()=>{
+ for(const kind of ['value','key','row']){
+  const v=currentFixture();let writes=0,legacy=0;
+  const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>{
+   if(action.endsWith('Status'))return{sparkOnly:true,source:'firestore'};
+   if(action.endsWith('Read'))return v;
+   writes++;const result=structuredClone(v);result.revision='current-2';result.records[0].revision='row-2';
+   if(kind!=='value')result.records[0].cells[38]='2';
+   if(kind==='key')result.records[0].key='wrong';
+   if(kind==='row')result.records[0].row=5;
+   return {...result,verifiedWrites:1};
+  },legacyRead:()=>{legacy++;},legacyWrite:()=>{legacy++;}});
+  const original=await b.read("'2027'!1:856",'FORMULA'),edits=[{row:4,column:38,value:'2'}];
+  await assert.rejects(b.saveRoster(edits,original,()=>{legacy++;}),/readback mismatch/);
+  await assert.rejects(b.saveRoster(edits,original,()=>{legacy++;}),/Refresh Membership/);
+  assert.equal(writes,1);assert.equal(legacy,0);
+ }
+});
+test('in-flight Sheets read cannot publish stale data after native authority is observed',async()=>{
+ let source='sheets',begin,finish;
+ const started=new Promise(r=>begin=r),pending=new Promise(r=>finish=r);
+ const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>action.endsWith('Status')?{sparkOnly:true,source}:fixture(),legacyRead:()=>{begin();return pending;},legacyWrite:()=>assert.fail('No write')});
+ const old=b.read("'2027'!A1:C5");await started;
+ source='firestore';assert.deepEqual(await b.read("'2027'!A1:C5"),membershipNativeRead(fixture(),"'2027'!A1:C5"));
+ finish([['stale']]);await assert.rejects(old,/authority changed during read/);
+});
+test('legacy read result cannot cross a sign-out boundary',async()=>{
+ let user='old',begin,finish;
+ const started=new Promise(r=>begin=r),pending=new Promise(r=>finish=r);
+ const b=createMembershipNativeBridge({getSession:()=>user,request:async()=>({sparkOnly:true,source:'sheets'}),legacyRead:()=>{begin();return pending;},legacyWrite:()=>assert.fail('No write')});
+ const old=b.read("'2027'!A1:C5");await started;user='new';finish([['stale']]);await assert.rejects(old,/sign-in changed/);
 });
