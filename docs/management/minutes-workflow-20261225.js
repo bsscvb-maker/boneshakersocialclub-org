@@ -3024,6 +3024,10 @@
     return true;
   }
 
+  const standardBoardAgenda = "BoneShakers Social Club\nBoard of Directors Meeting Agenda\nTime: 7:00 PM\nLocation: Courthouse Horizons\n\n1. Call to Order\nCall the meeting to order and record the actual time.\n\n2. Roll Call and Establishment of Quorum\nConfirm the seated Board roster, record attendance and establish quorum.\n\n3. Approval of Prior Board Meeting Minutes\nReview the prior minutes, note corrections and record the Board’s decision.\n\n4. Treasurer’s Report\nReview the current financial report, balances, pending transactions and reconciliation. Record questions or actions.\n\n5. Bikes for Tykes\nReview program, fundraising, purchasing and distribution updates as applicable.\n\n6. Membership Renewal and Attendance\nReview current membership, renewals, attendance and any matters requiring Board action.\n\n7. Prospect Enrollment and General Membership Consideration\nReview eligible prospects and membership recommendations. Add current names and discussion as needed.\n\n8. Foundations Training\nReview training progress and any follow-up items.\n\n9. Officer and Committee Reports\nRecord updates and any action items from officers and committees.\n\n10. Membership Conduct and Disciplinary Matters\nAdd any appropriate agenda items. Keep confidential information and actions in the restricted journal.\n\n11. Upcoming Club Events and Community Activities\nReview the upcoming club calendar, rides, events and volunteer needs.\n\n12. President’s Report — State of the Club\nAdd current updates and priorities.\n\n13. Old Business\nReview outstanding decisions, follow-ups and action items.\n\n14. New Business\nAdd new topics for discussion or Board action.\n\n15. Next General Membership Meeting\nConfirm date, time and location.\n\n16. Next Board Meeting\nConfirm date, time and location.\n\n17. Adjournment\nRecord actual adjournment time.";
+
+  agendaReaderStyles.textContent += "@media screen {#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser>.records-hero{display:none!important}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser>.minutes-breadcrumb{display:flex;width:fit-content;margin:0 0 16px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card.meeting-collection{--picker-accent:#e5be59;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:14px;min-height:160px;padding:20px;background:#202226!important;border:1px solid #4a5059!important;border-top:4px solid var(--picker-accent)!important;color:#f2f3f5!important;text-align:left;border-radius:14px}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card[data-agenda-kind=general]{--picker-accent:#27c2d0}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card .collection-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:12px;background:#30333a!important;color:var(--picker-accent)!important}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card .collection-icon svg{width:30px;height:30px}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card h3{font-size:1.2rem;font-weight:800;color:#f2f3f5!important;margin:0}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card:hover{background:#292c31!important}#recordsWorkspace#recordsWorkspace.active .minutes-hub-search{margin:0 0 16px}}";
+
   function openAgendas(fromCatalog = false, createMode = false, upcomingMode = false, upcomingSelection = '') {
     if (!accessToken || !gate.classList.contains('hidden')) return;
     const root = element('div', '', 'agenda-workspace');
@@ -3051,6 +3055,7 @@
     let loadSequence = 0;
 
     function showCollections() {
+      root.classList.add('agenda-chooser');
       loadSequence += 1;
       category = '';
       query = '';
@@ -3060,14 +3065,20 @@
       introText.textContent='Choose Board or General agendas to create or view saved agendas.';
       const collections = element('div', '', 'records-collections minutes-collection-grid');
       for (const type of ['Board', 'General']) {
-        const card = button(createMode ? 'Create ' + type + ' Agenda' : type + ' Meeting Agendas', () => loadCollection(type));
-        card.className = 'collection-card';
+        const label=createMode?'Create '+type+' Agenda':type+' Meeting Agendas';
+        const card=button('',()=>loadCollection(type));
+        card.className='collection-card meeting-collection';
+        card.dataset.agendaKind=type.toLowerCase();
+        card.setAttribute('aria-label',label);
+        const icon=element('span','','collection-icon');icon.innerHTML=meetingIcon(type.toLowerCase());
+        card.append(icon,element('h3',label));
         collections.append(card);
       }
       body.replaceChildren(collections);
     }
 
     async function loadCollection(type, selectedId = '') {
+      root.classList.remove('agenda-chooser');
       heading.textContent=type+' Meeting Agendas';
       introText.textContent='Create a new agenda or open a saved agenda.';
       category = type;
@@ -3094,6 +3105,7 @@
     }
 
     async function loadUpcoming(selection = upcomingSelection, force = false) {
+      root.classList.remove('agenda-chooser');
       const request = ++loadSequence;
       heading.textContent = 'Upcoming Meeting';
       introText.textContent = 'Open the current saved agenda and conduct the meeting.';
@@ -3128,6 +3140,7 @@
     }
 
     function showList() {
+      root.classList.remove('agenda-chooser');
       loadSequence += 1;
       status.textContent = '';
       const card = element('section', '', 'workspace-card');
@@ -3205,9 +3218,15 @@
 
     const rollStart = '— Recorded roll call —';
     const rollEnd = '— End recorded roll call —';
-    function rollColumn(record) {
-      if (record.type !== 'Board' || record.date !== '2026-12-29') return '';
-      return {Outgoing:'2026-Update#1', Incoming:'2027-Voted*'}[record.session] || '';
+    function rollColumn(record, rows) {
+      if(record.type!=='Board')return '';
+      if(record.date==='2026-12-29')return {Outgoing:'2026-Update#1',Incoming:'2027-Voted*'}[record.session]||'';
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(String(record.date))||record.date<'2027-01-01'||!['','Regular'].includes(record.session||''))return '';
+      const year=record.date.slice(0,4);
+      if(!rows)return year;
+      const matches=(rows[0]||[]).map(String).filter(label=>label===year||label.startsWith(year+'-')&&/-(?:Voted\*?|Update#\d+)$/.test(label));
+      const rank=label=>label.includes('-Update#')?1000+Number(label.split('#').at(-1)):label.includes('-Voted')?1:0;
+      return matches.sort((a,b)=>rank(b)-rank(a))[0]||'';
     }
 
     function boardSeats(rows, column) {
@@ -3276,9 +3295,9 @@
       }
 
       confirm.onchange = refresh;
-      getSheetValues("'Officer List'!A1:D17", MEMBERSHIP_SPREADSHEET_ID, 'FORMATTED_VALUE', false).then(rows => {
+      getSheetValues("'Officer List'!A1:AI17", MEMBERSHIP_SPREADSHEET_ID, 'FORMATTED_VALUE', false).then(rows => {
         if (!form.isConnected) return;
-        const roster = boardSeats(rows,column);
+        const roster = boardSeats(rows,rollColumn(record,rows));
         if (!roster.length && !prior.seats.length) throw Error('Roster unavailable');
         seats = prior.seats.length ? prior.seats : roster.map(person => ({...person,status:'Not marked'}));
         confirm.checked = prior.confirmed;
@@ -3667,8 +3686,8 @@
       const isOpen=()=>active()&&request===loadSequence;
       status.textContent='Loading meeting workspace…';
       try {
-        const officerRows=await getSheetValues("'Officer List'!A1:D17", MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false);
-        const roster=boardSeats(officerRows, rollColumn(record));
+        const officerRows=await getSheetValues("'Officer List'!A1:AI17", MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false);
+        const roster=boardSeats(officerRows, rollColumn(record,officerRows));
         if(!roster.length) throw Error('Seated Board roster unavailable.');
         let current=await loadRun(record.id,rehearsal);
         if(!isOpen()) return;
@@ -3949,11 +3968,11 @@
           content.append(mins);focusSection(scrollItem);
         }
         draw(focusItem);heading.focus({preventScroll:true});
-      } catch(e){if(isOpen()){status.textContent=e.message||'Meeting workspace could not load.';body.replaceChildren(button('Retry Conduct Meeting',()=>openConduct(record,rehearsal),true),button('View saved agenda',()=>showAgenda(record,record,undefined,true)));}}
+      } catch(e){if(isOpen()){status.textContent=e.message||'Meeting workspace could not load.';body.replaceChildren(button('Retry Conduct Meeting',()=>openConduct(record,rehearsal),true),button('Edit saved agenda',()=>showAgenda(record,record,undefined,false,true)));}}
     }
 
-    function showAgenda(record, version = record, focusItem, archive = false) {
-      if(!archive&&version.revision===record.revision&&rollColumn(record)&&!record.conflict){openConduct(record,false,focusItem);return;}
+    function showAgenda(record, version = record, focusItem, archive = false, plainReader = false) {
+      if(!archive&&!plainReader&&version.revision===record.revision&&rollColumn(record)&&!record.conflict){openConduct(record,false,focusItem);return;}
       loadSequence += 1;
       status.textContent = record.conflict ? 'Two edits were saved at the same time. Review the versions before making another edit.' : '';
       const card = element('article', '', 'agenda-reader');
@@ -4036,10 +4055,11 @@
         form.append(wrapper);
         return input;
       }
-      const title = field('Title', 'text', version?.title, 240);
+      const isNewBoard=!record&&category==='Board';
+      const title = field('Title', 'text', version?.title||(isNewBoard?'Board Meeting Agenda':''), 240);
       const date = field('Meeting date', 'date', version?.date);
-      const session = field('Session', 'text', version?.session, 80);
-      const content = record ? null : field('Agenda text', 'textarea', '1. Call to Order\n', 49000);
+      const session = field('Session', 'text', version?.session||(isNewBoard?'Regular':''), 80);
+      const content = record ? null : field('Agenda text', 'textarea', isNewBoard?standardBoardAgenda:'1. Call to Order\n', 49000);
       if (content) content.rows = 10;
       const save = element('button', 'Save agenda', 'open-btn');
       save.type = 'submit';
@@ -4128,21 +4148,19 @@
     };
     grid.append(tile('agenda',agendaCreate,'Create Meeting Agenda','Create or open a Board or General agenda.','board'),
       tile('minutes',addMinutes,'Create Meeting Minutes','Record a meeting and attach its minutes.','general',refreshMinutes));
-    const history=element('details','','meeting-history-tools');
-    history.append(element('summary','Meeting archives & published minutes'));
-    hero.replaceWith(grid,history);
-    // Keep the existing search and four minute collections together under one secondary control.
+    hero.replaceWith(grid);
+    // Search is the first control in the hub; the four saved-minute collections stay visible.
     const collectionGrid=host.querySelector('.minutes-collection-grid');
     const search=collectionGrid?.previousElementSibling;
-    if(search?.classList.contains('workspace-card')&&search.querySelector('input[type=search]'))history.append(search);
-    if(collectionGrid)history.append(collectionGrid);
+    const searchCard=search?.classList.contains('workspace-card')&&search.querySelector('input[type=search]')?search:null;
+    if(searchCard){searchCard.classList.add('minutes-hub-search');grid.before(searchCard);}
     requestAnimationFrame(()=>{
       if(!grid.isConnected)return;
       const headerHeight=document.querySelector('.topbar')?.getBoundingClientRect().height||0;
       const navHeight=host.querySelector('.minutes-breadcrumb')?.getBoundingClientRect().height||0;
-      grid.style.scrollMarginTop=Math.ceil(headerHeight+navHeight+12)+'px';
-      agendaCreate.focus({preventScroll:true});
-      grid.scrollIntoView({block:'start',behavior:'auto'});
+      const first=searchCard||grid;
+      first.style.scrollMarginTop=Math.ceil(headerHeight+navHeight+12)+'px';
+      first.scrollIntoView({block:'start',behavior:'auto'});
     });
   }
 
