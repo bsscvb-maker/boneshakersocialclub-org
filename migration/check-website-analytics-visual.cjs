@@ -31,7 +31,7 @@ const script=path.join(__dirname,'../docs/management/website-analytics.js');
    assert.deepEqual(await page.locator('.wa-gauge-value strong').allTextContents(),['3','12','15','0']);
    assert.equal(await page.locator('.wa-card').count(),9);
    assert.equal(await page.locator('[data-totals] .wa-card strong').first().textContent(),'142');
-   assert.equal(await page.locator('select').inputValue(),'7');
+   assert.equal(await page.getByLabel(/^Date range/).inputValue(),'7');
    assert.equal(await page.locator('[data-pages] tr').count(),2);
    const layout=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,gauges:[...document.querySelectorAll('.wa-gauge')].map(g=>({g:g.getBoundingClientRect().toJSON(),v:g.querySelector('.wa-gauge-value').getBoundingClientRect().toJSON(),c:g.querySelector('.wa-gauge-value span').getBoundingClientRect().toJSON()})),dashboard:document.querySelector('.website-analytics').getBoundingClientRect().toJSON()}));
    assert.ok(layout.document<=layout.viewport+1,'Page overflows at '+width+'px: '+layout.document);
