@@ -757,13 +757,13 @@ export function clearSession(){closeMonitoring();clearRetiredNavigation();snapsh
 export function render(host,options={}) {
   closeMonitoring();
   host.replaceChildren();
-  const root=add(host,'section','oneroad');root.setAttribute('aria-label','BSSC OneRoad migration tracker');
+  const root=add(host,'section','oneroad');root.setAttribute('aria-label','BSSC OneRoad service dashboard');
   const style=add(root,'style');style.textContent=CSS+DASHBOARD_CSS+COCKPIT_CSS;
   const top=add(root,'div','or-heading');
   const brand=add(top,'div','or-cockpit-brand');
   const clubLogo=add(brand,'img');clubLogo.src=cockpitLogoURL;clubLogo.alt='Boneshakers Social Club';clubLogo.width=64;clubLogo.height=64;
   const wordmark=add(brand,'div');const title=add(wordmark,'h2','','BSSC ');add(title,'span','','ONE');title.append(document.createTextNode('ROAD'));
-  add(wordmark,'p','','Migration dashboard');
+  add(wordmark,'p','','Service status and Firebase usage');
   add(top,'span','or-status verified','Spark plan · $0/month');
   let closeTracker=()=>{},trackerRows=null,budgetUI=null;
   const trackerAllowed=()=>root.isConnected&&options.tracker?.authorized?.()===true;
@@ -1149,8 +1149,9 @@ export function render(host,options={}) {
   redraw();pollRelay();void refreshLedger();ledgerTimer=setInterval(()=>{if(!root.isConnected||!ledgerConfig?.authorized?.()){clearInterval(ledgerTimer);ledgerTimer=null;ledgerState=null;if(root.isConnected){redraw();renderHistory();}return;}void refreshLedger();},60000);
   // Refresh freshness while the page remains visible; never poll a paid service.
   const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);stopMonitor();stopRelay();return;}pollRelay();if(monitorSession&&!authorized()){stopMonitor();if(monitorButton){monitorButton.textContent='Connect Firebase monitoring';monitorNote.textContent='Monitoring disconnected.';}renderHistory();}redraw();},30000);
-  add(gaugeTools,'p','or-muted or-description','Bike Nights and Events & Volunteers now use the live Firestore broker. Historic preview comparisons are retired; their source spreadsheets and private checkpoints remain preserved.');
+  add(gaugeTools,'p','or-muted or-description','Membership uses Firebase for the 2027 roster, renewals and application intake. Finance continues to use its existing ledger until all transaction sources switch together.');
   if(!options.tracker?.authorized?.()){const notice=add(root,'section','or-section');add(notice,'p','or-notice red','Private migration tracker unavailable. Sign in as the club administrator to view current status.');}
   if(trackerAllowed()){const budgetPanel=add(root,'section','or-section or-panel');budgetUI=makeBudgetTable(budgetPanel);budgetUI.reveal.onclick=()=>{showCompletedModules=!showCompletedModules;refreshModuleBudget();};refreshModuleBudget();}
   const sources=add(gaugeTools,'p','or-muted or-section');const doc=add(sources,'a','','Firestore limits reference');doc.href='https://firebase.google.com/docs/firestore/quotas';doc.target='_blank';doc.rel='noopener noreferrer';
 }
+

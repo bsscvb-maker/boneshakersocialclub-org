@@ -3374,7 +3374,16 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       return '';
     }
 
-    function renderOperationsOverview(results) {
+    let financeAggregateReaderInstance=null,financeAggregateReaderLoad=null;
+    async function financeAggregateReader(){
+      if(financeAggregateReaderInstance)return financeAggregateReaderInstance;
+      if(!financeAggregateReaderLoad)financeAggregateReaderLoad=import('./finance-aggregate-native-portal.mjs?v=20261227-aggregate-stage1').then(({createFinanceAggregateReader})=>{
+        financeAggregateReaderInstance=createFinanceAggregateReader({getSession:()=>accessToken,request:(action,data)=>window.bsscNativeFinanceAggregateRequest(action,data)});
+        return financeAggregateReaderInstance;
+      }).catch(error=>{financeAggregateReaderLoad=null;throw error;});
+      return financeAggregateReaderLoad;
+    }
+    function renderOperationsOverview(results,nativeFinance=null,financeUnavailable=false) {
       const target = document.getElementById('operationsOverviewCards');
       const freshness = document.getElementById('operationsOverviewFreshness');
       if (!target) return;
@@ -3398,7 +3407,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       // Use the same after-fee fundraising proceeds as the BFT program pages.
       // The separate BFT workbook dashboard deducts event costs and uses a narrower filter.
       const bftLedgerRows = ledger ? rowsOrEmpty(ledger) : [];
-      const bftTotals = bftLedgerRows.length > 1 ? bftFundraiserTotals(bftLedgerRows,impactRows) : null;
+      const bftTotals = nativeFinance ? nativeFinance.fundraiser : bftLedgerRows.length > 1 ? bftFundraiserTotals(bftLedgerRows,impactRows) : null;
       const bftRaised = bftTotals ? money(bftTotals.income) : '';
       const bftGoal = findCommandValue(bftRows,'Goal Amount');
       const bftGoalNumber = Number(String(bftGoal).replace(/[$,]/g,''));
@@ -3418,8 +3427,8 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       const statsCard = (label,value,lines) => `<article class="operations-kpi"><span>${esc(label)}</span><strong>${esc(value || '—')}</strong><div class="operations-fund-breakdown">${lines.map(([name,amount,positive]) => `<div>${esc(name)} <b${positive ? ' class="command-positive"' : ''}>${esc(amount)}</b></div>`).join('')}</div></article>`;
       const cards = [
         membershipCard,
-        `<article class="operations-kpi"><span>Cash on Hand</span><strong>${esc(String(financeRows[6]?.[1] || '—'))}</strong><div class="operations-fund-breakdown"><div>Bikes for Tykes <b>${esc(fundBalance(financeRows[11]?.[5]))}</b></div><div>General Fund <b>${esc(fundBalance(financeRows[11]?.[1]))}</b></div></div></article>`,
-        `<article class="operations-kpi"><span>Lifetime Community Impact</span><strong>${esc(String(financeRows[6]?.[5] || '—'))}</strong><div class="operations-fund-breakdown"><div>2025 Full Year <b>${esc(fundBalance(impactRows[25]?.[4]))}</b></div><div>2026 Year to Date <b>${esc(fundBalance(impactRows[27]?.[1]))}</b></div></div></article>`,
+        `<article class="operations-kpi"><span>Cash on Hand</span><strong>${esc(nativeFinance ? nativeFinance.cash : String(financeRows[6]?.[1] || '—'))}</strong><div class="operations-fund-breakdown"><div>Bikes for Tykes <b>${esc(nativeFinance ? nativeFinance.bft : fundBalance(financeRows[11]?.[5]))}</b></div><div>General Fund <b>${esc(nativeFinance ? nativeFinance.general : fundBalance(financeRows[11]?.[1]))}</b></div></div></article>`,
+        `<article class="operations-kpi"><span>Lifetime Community Impact</span><strong>${esc(nativeFinance ? nativeFinance.lifetime : String(financeRows[6]?.[5] || '—'))}</strong><div class="operations-fund-breakdown"><div>2025 Full Year <b>${esc(nativeFinance ? nativeFinance.impact2025 : fundBalance(impactRows[25]?.[4]))}</b></div><div>2026 Year to Date <b>${esc(nativeFinance ? nativeFinance.impact2026 : fundBalance(impactRows[27]?.[1]))}</b></div></div></article>`,
         statsCard('Bikes for Tykes Raised to Date',bftRaised,[['Fundraising costs',bftTotals ? money(bftTotals.expenses) : '—',false],['Net raised',bftTotals ? money(bftTotals.available) : '—',!!bftTotals && bftTotals.available > 0]]),
         statsCard('Marketplace Cash to Collect',marketplaceDue ? money(marketplaceDue) : 'Unavailable',[['Net profit',marketplaceProfit !== null ? money(marketplaceProfit) : '—',marketplaceProfit > 0],['Profit margin',marketplaceMargin,marketplaceProfit > 0]])
       ];
@@ -3443,7 +3452,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           goalPanel.innerHTML = `<div class="command-goal-top"><h3>2026 FUNDRAISING GOAL</h3><div><strong>${esc(bftRaised)}</strong> raised</div><div><strong>${esc(money(bftGoalNumber))}</strong> goal</div><div class="command-goal-percent"><strong>${percent}%</strong> of goal</div></div><div class="command-goal-bottom"><div class="command-goal-track" role="progressbar" aria-label="2026 fundraising goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,percent))}" aria-valuetext="${percent}% of goal${achieved?', goal exceeded':''}"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span></div><span class="command-goal-state">${achieved?'Goal exceeded!':esc(money(bftGoalNumber-bftTotals.income))+' to go'}</span></div>`;
         }
       }
-      if (freshness) freshness.textContent = `Last refreshed ${new Date().toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}.`;
+      if (freshness) freshness.textContent = financeUnavailable ? 'Finance summary unavailable; use refresh to retry. Other summaries refreshed.' : `Last refreshed ${new Date().toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}.`;
       operationsOverviewLoadedAt = Date.now();
     }
 
@@ -3452,16 +3461,23 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       if (!force && Date.now() - operationsOverviewLoadedAt < 300000) return;
       operationsOverviewLoading = true;
       try {
-        const results = await Promise.allSettled([
-          getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+        const session=accessToken;
+        const results=await Promise.allSettled([
+          (async()=> (await financeAggregateReader()).read('home',()=>Promise.allSettled([
+            getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+            getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
+            getSheetValues("'Transactions-2026'!A1:Q2500",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE',false)
+          ])))(),
           getSheetValues("'Dashboard 2026'!A1:Z80",MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false),
           getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false),
           getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-          getSheetValues("'2026'!A1:AH855",MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-          getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-          getSheetValues("'Transactions-2026'!A1:Q2500",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE',false)
+          getSheetValues("'2026'!A1:AH855",MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false)
         ]);
-        renderOperationsOverview(results);
+        if(accessToken!==session)return;
+        const [finance,membership,bft,marketplace,roster]=results,unavailable={status:'rejected'};
+        const legacy=finance.status==='fulfilled'&&finance.value.source==='sheets'?finance.value.legacy:null;
+        const native=finance.status==='fulfilled'&&finance.value.source==='firebase'?finance.value.view:null;
+        renderOperationsOverview([legacy?.[0]||unavailable,membership,bft,marketplace,roster,legacy?.[1]||unavailable,legacy?.[2]||unavailable],native,!native&&(!legacy||legacy.some(r=>r.status!=='fulfilled')));
       } catch (error) {
         const freshness = document.getElementById('operationsOverviewFreshness');
         if (freshness) freshness.textContent = 'Could not refresh workbook summaries. Use the top refresh control to retry.';
@@ -4164,7 +4180,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           );
         }
       }
-      const provider=['bikeRawTable','bikeScorecardTable'].includes(targetId)&&window.BSSCOperationalSources?.bikenights==='firestore'?'Cloud Firestore':'Google Sheets';
+      const provider=(targetId==='financeTransactions2026Table'&&financeTransactionScreenCapture?.source==='firebase')||(['bikeRawTable','bikeScorecardTable'].includes(targetId)&&window.BSSCOperationalSources?.bikenights==='firestore')?'Cloud Firestore':'Google Sheets';
       tableRenderCache[targetId] = {targetId, statusId, rows, headerRowIndex, maxColumns, editOptions};
       if (!rows.length || !rows[headerRowIndex]) {
         target.innerHTML = '<div class="empty-state">No records found.</div>';
@@ -4218,7 +4234,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       const editButton = editOptions ? `<button class="dashboard-edit-btn ${editMode ? 'active' : ''}" data-toggle-edit="${targetId}" aria-pressed="${editMode}">${editMode ? (isTransaction2026 || isBftTracking || isHonorary || isRoster2027 ? 'Close Editor' : 'Done Editing') : 'Edit Data'}</button>` : '';
       const exportButton = `<button class="export-data-btn" type="button" data-export-table="${targetId}">Export Data</button>`;
       const namesOnlyButton = targetId === 'membershipContent' && currentMembershipSheet === '2026 - Non Renewal' ? '<button class="export-data-btn" type="button" data-download-non-renewal-names>Download Names Only</button>' : '';
-      const newTransactionButton = targetId === 'financeTransactions2026Table' ? `<button class="new-transaction-btn" data-new-transaction="true">＋ New Transaction</button>` : (isBftTracking ? `<button class="new-transaction-btn" data-new-bft-donation="true">＋ New Donation</button>` : '');
+      const newTransactionButton = targetId === 'financeTransactions2026Table' && editOptions ? `<button class="new-transaction-btn" data-new-transaction="true">＋ New Transaction</button>` : (isBftTracking ? `<button class="new-transaction-btn" data-new-bft-donation="true">＋ New Donation</button>` : '');
       const honoraryAddButton = isHonorary && editMode ? '<button class="new-transaction-btn" type="button" data-add-honorary>＋ Add Person</button>' : '';
       const detailButton = isTransaction2026 ? '<button class="dashboard-edit-btn" type="button" data-transaction-details>Show month, year & notes</button>' : '';
       const nonRenewalCount = targetId === 'membershipContent' && currentMembershipSheet === '2026 - Non Renewal' ? '<span class="non-renewal-people-count" data-non-renewal-count role="status" aria-live="polite">'+indexedData.length+' people</span>' : '';
@@ -4326,7 +4342,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         }));
       }
       const newTransaction = target.querySelector('[data-new-transaction="true"]');
-      if (newTransaction) newTransaction.addEventListener('click', () => openNewTransactionForm(targetId, finalHeaders));
+      if (newTransaction) newTransaction.addEventListener('click', () => {try{openNewTransactionForm(targetId,finalHeaders);}catch(error){showPendingFinanceSave();alert(error.message);}});
       const newDonation = target.querySelector('[data-new-bft-donation]');
       if (newDonation) newDonation.addEventListener('click', () => openNewBftDonationForm(targetId, headers, rows));
       if (isTransaction2026 && editMode) target.querySelectorAll('[data-pick-transaction]').forEach(checkbox => checkbox.addEventListener('change', () => {
@@ -4338,7 +4354,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         }
         target.querySelectorAll('[data-pick-transaction]').forEach(other => { if (other !== checkbox) other.checked = false; });
         const item = indexedData.find(candidate => candidate.sourceIndex === Number(row.dataset.sourceIndex));
-        if (item) openTransactionEditForm(targetId,finalHeaders,item.row,Number(row.dataset.transactionRow),row);
+        if (item) {try{openTransactionEditForm(targetId,finalHeaders,item.row,Number(row.dataset.transactionRow),row);}catch(error){showPendingFinanceSave();alert(error.message);}}
       }));
       if (isBftTracking && editMode) target.querySelectorAll('[data-pick-bft-row]').forEach(checkbox => checkbox.addEventListener('change', () => {
         const row = checkbox.closest('[data-transaction-row]');
@@ -4824,6 +4840,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     function openNewTransactionForm(targetId, headers) {
       const target = document.getElementById(targetId);
       if (!target) return;
+      const capturedFinance=captureTransactionScreen(targetId);
       const editPanel = target.querySelector('.transaction-edit-entry');
       if (editPanel) editPanel.remove();
       const existing = target.querySelector('.transaction-entry:not(.transaction-edit-entry)');
@@ -5110,6 +5127,11 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         try {
           const rowsToAppend = reimbursementRows || values._paypalRows || [values];
           delete values._paypalRows;
+          const controller=await financeTransactionScreen();
+          if(capturedFinance?.source==='firebase'){
+            await controller.submit(capturedFinance,'append',rowsToAppend);
+          }else{
+          await controller.legacyWrite(capturedFinance);
           const appendResult = rowsToAppend.length > 1 ? await appendSheetRows(FINANCE_SPREADSHEET_ID, 'Transactions-2026', rowsToAppend) : await appendSheetRow(FINANCE_SPREADSHEET_ID, 'Transactions-2026', values);
           const updatedRange = String((appendResult.updates && appendResult.updates.updatedRange) || '');
           const rowMatch = updatedRange.match(/![A-Z]+(\d+):[A-Z]+(\d+)$/i);
@@ -5127,6 +5149,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
             }
             await updateSheetRanges(FINANCE_SPREADSHEET_ID,formulaUpdates);
           }
+          }
           panel.remove();
           loadedFinanceTabs.delete('control');
           loadedFinanceTabs.delete('dashboard');
@@ -5135,7 +5158,8 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         } catch (error) {
           saveButton.disabled = false;
           saveButton.textContent = 'Add Transaction';
-          alert('The transaction could not be added. Your entries are still here so you can try again.');
+          showPendingFinanceSave();
+          alert(error.message||'The transaction could not be confirmed. Your entries are still here.');
         }
       });
       const firstEditable = panel.querySelector('input:not([type="date"])') || panel.querySelector('input');
@@ -5251,8 +5275,9 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     function financeTransactionIdentity(row) {
       return JSON.stringify(Array.from({length:17},(_,i)=>[10,11].includes(i)?'':String(row?.[i] ?? '').trim()));
     }
-    async function deleteFinanceTransaction(targetId,rowNumber,original) {
-      const latest=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
+    async function deleteFinanceTransaction(targetId,rowNumber,original,capturedFinance=null) {
+      const native=capturedFinance?.source==='firebase';
+      const latest=native?capturedFinance.snapshot.rows:await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
       if(financeTransactionIdentity(latest[rowNumber-1])!==financeTransactionIdentity(original))throw new Error('This row changed. Refresh before deleting.');
       let numbers=[rowNumber];
       for(let i=Math.max(2,rowNumber-1);i<=Math.min(latest.length-1,rowNumber+1);i++){
@@ -5262,6 +5287,11 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       const details=numbers.map(n=>`Row ${n}: ${latest[n-1][3]} — ${latest[n-1][8]} — ${latest[n-1][9]}`).join('\n');
       if(!confirm(`Delete this ${numbers.length===3?'linked payment, fee and deposit':'transaction'}?\n${details}\nYou can Undo immediately after deletion.`))return;
       const saved=numbers.map(n=>({n,row:latest[n-1]}));
+      if(native){
+        const controller=await financeTransactionScreen(),receipt=await controller.submit(capturedFinance,'archive',numbers);
+        await refreshFinanceTransactionScreen();showNativeFinanceUndo(receipt);return;
+      }
+      if(capturedFinance)await (await financeTransactionScreen()).legacyWrite(capturedFinance);
       const updates=saved.flatMap(({n})=>Array.from({length:17},(_,i)=>i).filter(i=>![10,11].includes(i)).map(i=>({range:`'Transactions-2026'!${columnNumberToLetters(i+1)}${n}`,value:''})));
       // Clear transaction inputs while retaining balance formulas and stable row references.
       const recheck=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
@@ -5278,6 +5308,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       undo.addEventListener('click',async()=>{
         undo.disabled=true;
         try{
+          if(capturedFinance)await (await financeTransactionScreen()).legacyWrite(capturedFinance);
           const current=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
           if(saved.some(({n})=>financeTransactionIdentity(current[n-1])!==financeTransactionIdentity([])))throw new Error('A deleted row was reused. Restore it through Google Sheets version history.');
           await updateSheetRanges(FINANCE_SPREADSHEET_ID,saved.flatMap(({n,row})=>Array.from({length:17},(_,i)=>i).filter(i=>![10,11].includes(i)).map(i=>({range:`'Transactions-2026'!${columnNumberToLetters(i+1)}${n}`,value:row[i] ?? ''}))));
@@ -5292,6 +5323,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     function openTransactionEditForm(targetId,headers,rowValues,rowNumber,selectedRow) {
       const target = document.getElementById(targetId);
       if (!target) return;
+      const capturedFinance=captureTransactionScreen(targetId);
       const newPanel = target.querySelector('.transaction-entry:not(.transaction-edit-entry)');
       if (newPanel) newPanel.remove();
       target.querySelectorAll('.transaction-selected').forEach(row => row.classList.remove('transaction-selected'));
@@ -5335,8 +5367,8 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       panel.querySelector('.transaction-entry-close').addEventListener('click',close);
       panel.querySelector('.transaction-cancel').addEventListener('click',close);
       panel.querySelector('[data-delete-transaction]').addEventListener('click',async () => {
-        try { await deleteFinanceTransaction(targetId,rowNumber,rowValues); }
-        catch(error) { alert(error.message || 'Could not delete the transaction.'); }
+        try { await deleteFinanceTransaction(targetId,rowNumber,rowValues,capturedFinance); }
+        catch(error) { showPendingFinanceSave();alert(error.message || 'Could not delete the transaction.'); }
       });
       panel.querySelector('form').addEventListener('submit',async event => {
         event.preventDefault();
@@ -5366,11 +5398,27 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         saveButton.classList.add('saving');
         saveButton.textContent = 'Saving…';
         try {
+          if(capturedFinance?.source==='firebase'){
+            const changes=updates.map(update=>{
+              const match=/!([A-Q])[0-9]+$/.exec(update.range);
+              if(!match)throw Error('Invalid Finance transaction field.');
+              return {column:match[1].charCodeAt(0)-65,value:update.value};
+            });
+            const dateChange=changes.find(change=>change.column===0);
+            if(dateChange){
+              const date=new Date(dateChange.value+'T00:00:00');
+              if(!Number.isFinite(date.getTime()))throw Error('Enter a valid date.');
+              changes.push({column:1,value:date.toLocaleString('en-US',{month:'long'})},{column:2,value:date.getFullYear()});
+            }
+            await (await financeTransactionScreen()).submit(capturedFinance,'edit',[{rowNumber,original:rowValues,changes}]);
+          }else{
+          if(capturedFinance)await (await financeTransactionScreen()).legacyWrite(capturedFinance);
           const latest = await getSheetValues(`'Transactions-2026'!A${rowNumber}:Q${rowNumber}`,FINANCE_SPREADSHEET_ID);
           if (financeTransactionIdentity(latest[0]) !== financeTransactionIdentity(rowValues)) throw new Error('This row changed. Reopen the editor before saving.');
           const saveResult = await updateSheetRanges(FINANCE_SPREADSHEET_ID,updates);
           if (Number(saveResult?.totalUpdatedCells || 0) < updates.length) {
             throw new Error('Google Sheets did not confirm every changed cell. Refresh the transaction list before trying again.');
+          }
           }
           saveButton.classList.remove('saving');
           saveButton.classList.add('saved');
@@ -5386,6 +5434,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           saveButton.disabled = false;
           saveButton.classList.remove('saving');
           saveButton.textContent = 'Save Changes';
+          showPendingFinanceSave();
           alert(`This transaction could not be confirmed. Your changes are still in the form. ${error.message || 'Please try again.'}`);
         }
       });
@@ -6621,10 +6670,79 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     financeTargetToKey.financeBftTransactionsTable = 'bft';
     const loadedFinanceTabs = new Set();
     let financeControlEditMode = false;
+    let financeControlCapture=null,financeControlReaderInstance=null,financeControlReaderPromise=null,financeControlLastRefresh=0;
+    async function financeControlReader(){
+      if(financeControlReaderInstance)return financeControlReaderInstance;
+      if(!financeControlReaderPromise)financeControlReaderPromise=import('./finance-control-native-portal.mjs?v=20261227-control-stage1').then(({createFinanceControlReader})=>{
+        financeControlReaderInstance=createFinanceControlReader({getSession:()=>accessToken,request:action=>window.bsscNativeFinanceControlRequest(action)});
+        return financeControlReaderInstance;
+      }).catch(error=>{financeControlReaderPromise=null;throw error;});
+      return financeControlReaderPromise;
+    }
     let financeControlRows = [];
     let financePriorYearRows = [];
     let financeControlTransactionRows = [];
     let financePayPalRestorePromise = null;
+    // Only the Transactions-2026 screen uses this bridge. Do not globally route
+    // report-only users to the raw ledger or enable native source prematurely.
+    let financeTransactionScreenInstance=null,financeTransactionScreenLoad=null,financeTransactionScreenCapture=null;
+    async function financeTransactionScreen(){
+      if(financeTransactionScreenInstance)return financeTransactionScreenInstance;
+      if(!financeTransactionScreenLoad)financeTransactionScreenLoad=import('./finance-transaction-screen.mjs?v=20261227-transaction-stage1').then(({createFinanceTransactionScreen})=>{
+        financeTransactionScreenInstance=createFinanceTransactionScreen({
+          getSession:()=>accessToken,
+          request:(action,data)=>window.bsscNativeFinanceTransactionRequest(action,data),
+          legacyRead:(range,render)=>getSheetValues(range,FINANCE_SPREADSHEET_ID,render),
+          uuid:()=>crypto.randomUUID()
+        });
+        return financeTransactionScreenInstance;
+      }).catch(error=>{financeTransactionScreenLoad=null;throw error;});
+      return financeTransactionScreenLoad;
+    }
+    function captureTransactionScreen(targetId){
+      if(targetId!=='financeTransactions2026Table')return null;
+      if(financeTransactionScreenInstance?.hasPending()||financeTransactionScreenInstance?.isSaving())throw Error('Finish or reconcile the previous Finance save before editing.');
+      const captured=financeTransactionScreenCapture;
+      if(!captured?.write)throw Error('Load the writable transaction screen before editing.');
+      return captured;
+    }
+    async function refreshFinanceTransactionScreen(){
+      ['transactions2026','reconciliation','control','dashboard','bft'].forEach(key=>loadedFinanceTabs.delete(key));
+      await loadFinanceTab('transactions2026',true);
+    }
+    function showPendingFinanceSave(){
+      const controller=financeTransactionScreenInstance;
+      if(!controller?.hasPending())return;
+      const status=document.getElementById('financeTransactions2026Status');
+      if(!status)return;
+      status.textContent='Finance save not confirmed. Do not resubmit or change the previous transaction. ';
+      const retry=document.createElement('button');retry.type='button';retry.className='dashboard-edit-btn';retry.textContent='Retry Previous Save';status.appendChild(retry);
+      retry.onclick=async()=>{
+        retry.disabled=true;
+        const kind=controller.pendingKind();
+        try{
+          const receipt=await controller.retryPending();
+          await refreshFinanceTransactionScreen();
+          if(kind==='archive')showNativeFinanceUndo(receipt);
+        }catch(error){retry.disabled=false;alert(error.message||'Finance save remains unconfirmed.');}
+      };
+    }
+    function showNativeFinanceUndo(receipt){
+      const status=document.getElementById('financeTransactions2026Status');
+      status.textContent='Archived '+receipt.rowOrdinals.length+' transaction row(s). Original records preserved. ';
+      const undo=document.createElement('button');undo.type='button';undo.className='dashboard-edit-btn';undo.textContent='Undo Archive';status.appendChild(undo);
+      undo.onclick=async()=>{
+        undo.disabled=true;
+        try{
+          const controller=await financeTransactionScreen(),captured=await controller.captureRestore(receipt);
+          await controller.submit(captured,'restore',receipt.rowOrdinals);
+          await refreshFinanceTransactionScreen();
+        }catch(error){undo.disabled=false;showPendingFinanceSave();alert(error.message||'Restore not confirmed.');}
+      };
+    }
+    window.addEventListener('beforeunload',event=>{
+      if(financeTransactionScreenInstance?.hasPending()){event.preventDefault();event.returnValue='';}
+    });
 
     async function restorePayPalTransferRows(rows) {
       if (!rows || rows.length < 2) return 0;
@@ -7056,7 +7174,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         ['Status',(fund==='General Fund'?generalNeedsReconciliation:bftNeedsReconciliation)?'NEEDS RECONCILIATION':fundStatus(pending),fund==='General Fund'?generalNeedsReconciliation:bftNeedsReconciliation]
       ],tone+(hasPending(pending)?' fund-awaiting-clearance':'')); };
       document.getElementById('financeControlTable').innerHTML = `<div class="control-title"><h2>${esc(at(0,0))}</h2><span class="live-eastern-time" data-live-eastern-clock="true"></span></div>
-        <div class="control-action-bar"><button class="dashboard-edit-btn ${financeControlEditMode ? 'active' : ''}" id="financeControlEditToggle" aria-pressed="${financeControlEditMode}">${financeControlEditMode ? 'Done Editing' : 'Edit Bank Reconciliation'}</button></div>
+        <div class="control-action-bar"><button class="dashboard-edit-btn ${financeControlEditMode ? 'active' : ''}" id="financeControlEditToggle" aria-pressed="${financeControlEditMode}" ${financeControlCapture?.source==='firebase'&&!financeControlCapture.write?'disabled title="Native bank balance writer awaiting verified activation"':''}>${financeControlEditMode ? 'Done Editing' : 'Edit Bank Reconciliation'}</button></div>
         ${financeControlEditMode ? '<div class="control-edit-note">Enter Chase’s combined and per-account available balances, plus each account’s present balance. Pending at Chase means the bank has received the entry; Yes means posted. Update both bank balance types and the verified pending amounts from the same Chase snapshot. Verified pending is signed: deposits positive, payments negative. Do not include outstanding checks, cash on hand, or orders absent from that snapshot.</div>' : ''}<div class="control-grid">
         <div style="grid-column:1/-1;display:grid;gap:14px">
         ${section('FUND BALANCES',[['AVAILABLE AFTER OBLIGATIONS',money(generalAvailable+bftAvailable)],['General Fund available',money(generalAvailable)],['Bikes for Tykes available',money(bftAvailable)],['Cleared ledger total',money(generalBank+bftBank)],['Verified pending included in Chase snapshot',money(cash.generalReflectedPending+cash.bftReflectedPending)],['Expected balance including verified pending',money(cash.generalExpected+cash.bftExpected)],['Chase total present balance',money(cash.generalPresent+cash.bftPresent)],['Pending payments / bank holds',money(cash.generalHold+cash.bftHold)],['Reconciliation difference',money(generalDifference+bftDifference),needsReconciliation],['Chase total available balance',at(5,4),false,6],['Chase General Fund available balance',at(6,4),false,7],['Chase Bikes for Tykes available balance',at(7,4),false,8],['Status',status,/out of balance|needs reconciliation/i.test(status)]],'tone-cash-total '+((bankSplitMismatch||needsReconciliation)?'fund-status-error':(hasPending(generalPending)||hasPending(bftPending)?'fund-awaiting-clearance':'fund-status-balanced')))}
@@ -7079,10 +7197,14 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       });
       document.getElementById('financeControlEditToggle').addEventListener('click',saveFinanceControlEdits);
       startEasternClock();
-      document.getElementById('financeControlStatus').textContent = 'Executive financial snapshot connected to Control-2026.';
+      document.getElementById('financeControlStatus').textContent = financeControlCapture?.source==='firebase'?'Executive financial snapshot connected to verified Firebase Finance. Bank balance editing awaits the verified native writer.':'Executive financial snapshot connected to Control-2026.';
     }
 
     async function saveFinanceControlEdits() {
+      if(financeControlCapture?.source==='firebase'||!financeControlCapture){
+        document.getElementById('financeControlStatus').textContent='Finance balance editing is unavailable until its native writer is verified.';
+        return;
+      }
       const button = document.getElementById('financeControlEditToggle');
       if (!financeControlEditMode) {
         financeControlEditMode = true;
@@ -7110,49 +7232,75 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       }
     }
 
+    function renderFinanceNativeDashboard(v) {
+      const card=(label,value,cls='')=>`<div class="finance-dashboard-card ${cls} ${financeAmountTone(label,value)}"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
+      const reconClass=/out of balance|needs reconciliation/i.test(v.status)?'alert':/pending/i.test(v.status)?'pending':'good';
+      document.getElementById('financeDashboard').innerHTML=`<section class="finance-dashboard-hero">
+        <div class="finance-dashboard-heading"><div><h2>BSSC Finance System 2026</h2><p>Board-level view of liquidity, financial performance, community impact, and financial control.</p></div><span class="finance-dashboard-asof live-eastern-time" data-live-eastern-clock="true"></span></div>
+        <section class="finance-dashboard-section"><h3>Cash Position</h3><div class="finance-dashboard-grid">${card('Chase Available — Combined',v.bankCombined,'cash-total')}${card('Chase General Checking',v.bankGeneral,'fund-general')}${card('Chase Bikes for Tykes Savings',v.bankBft,'fund-bft')}</div><p>Chase available balances from the latest manual bank update. These may include pending activity; they are not a live bank feed.</p></section>
+        <section class="finance-dashboard-section"><h3>Available After Unpaid Obligations</h3><div class="finance-dashboard-grid">${card('Combined Reserve Calculation',v.reserveCombined,'cash-total')}${card('General After Reserves',v.reserveGeneral,'fund-general')}${card('BFT After Reserves',v.reserveBft,'fund-bft')}</div><p>Chase available balances minus unpaid obligations not yet reflected by the bank. Pending bank transfers and payments are not subtracted twice. Present balances include deposits that may still be held.</p></section>
+        <section class="finance-dashboard-section"><h3>Pending Transactions</h3><div class="finance-dashboard-grid">${card('Pending PayPal Deposits',v.paypal,'pending')}${card('Deposits Awaiting Availability',v.deposits,'pending')}${card('Pending Outgoing Payments',v.outgoing,'pending')}${card('Chase Total Present Balance',v.present,'cash-total')}${card('Present Less Available',v.hold,'pending')}${card('Reconciliation Difference',v.difference,'cash-total')}</div></section>
+        <section class="finance-dashboard-section"><h3>Financial Performance</h3><div class="finance-dashboard-grid">${card('Net This Month',v.monthNet,'financial-performance')}${card('General Fund Year to Date Net',v.generalYtd,'fund-general')}${card('Bikes for Tykes Year to Date Net',v.bftYtd,'fund-bft')}</div></section>
+        <section class="finance-dashboard-section"><h3>Community Impact &amp; Financial Control</h3><div class="finance-dashboard-grid">${card('Charitable Spend Year to Date',v.impact,'community-impact')}${card('Lifetime Community Impact',v.lifetime,'community-impact')}${card('Bank Reconciliation Status',v.status,reconClass)}</div></section>
+      </section>`;
+      startEasternClock();
+      document.getElementById('financeDashboardStatus').textContent='Executive dashboard connected to verified Firebase Finance.';
+    }
     async function loadFinanceDashboard() {
       document.getElementById('financeDashboardStatus').textContent = 'Loading financial dashboard…';
+      document.getElementById('financeDashboard').innerHTML='';
+      loadedFinanceTabs.delete('dashboard');
       try {
-        let [rows,transactions,controlRows] = await Promise.all([
-          getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID)
-        ]);
-        const restored = await restorePayPalTransferRows(transactions);
-        if (restored) {
-          rows = await getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID);
-          loadedFinanceTabs.delete('control');
-        }
-        if (restored) transactions=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);
-        renderFinanceDashboard(rows,controlRows,transactions);
+        const result=await (await financeAggregateReader()).read('dashboard',async()=>{
+          let [rows,transactions,controlRows] = await Promise.all([
+            getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID),
+            getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID),
+            getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID)
+          ]);
+          const restored=await restorePayPalTransferRows(transactions);
+          if(restored){rows=await getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID);loadedFinanceTabs.delete('control');transactions=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);}
+          return {rows,transactions,controlRows};
+        });
+        if(result.source==='firebase')renderFinanceNativeDashboard(result.view);
+        else renderFinanceDashboard(result.legacy.rows,result.legacy.controlRows,result.legacy.transactions);
         loadedFinanceTabs.add('dashboard');
-      } catch (error) { document.getElementById('financeDashboardStatus').textContent = 'Dashboard-2026 could not load from Google Sheets.'; }
+      }catch(error){document.getElementById('financeDashboardStatus').textContent='Finance dashboard unavailable. Refresh to retry.';}
     }
 
-    async function loadFinanceControl() {
-      document.getElementById('financeControlStatus').textContent = 'Loading control snapshot…';
-      try {
-        const [rows,transactions,priorYear] = await Promise.all([
+    async function readFinanceControl(refresh=false) {
+      const reader=await financeControlReader();
+      const capture=await reader.read(async()=>{
+        const [rows,transactions,priorYear]=await Promise.all([
           getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),
           getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID).catch(()=>[])
+          getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID)
         ]);
-        financePriorYearRows=priorYear;
-        if (!rows.length) throw new Error('Control-2026 returned no rows');
-        renderFinanceControl(rows,transactions);
-        loadedFinanceTabs.add('control');
-      } catch (error) { document.getElementById('financeControlStatus').textContent = 'Control-2026 could not load from Google Sheets.'; }
+        if(!rows.length)throw Error('Control snapshot missing');
+        return {rows,transactions,priorYear};
+      },{refresh});
+      financeControlCapture=capture;financeControlLastRefresh=Date.now();
+      if(capture.unchanged)return;
+      financePriorYearRows=capture.priorYear;
+      renderFinanceControl(capture.rows,capture.transactions);
+      loadedFinanceTabs.add('control');
     }
-    let financeControlRefreshInFlight = false;
-    window.setInterval(async () => {
-      if (document.getElementById('bankSyncNow')?.disabled || financeControlRefreshInFlight || financeControlEditMode || document.hidden || !document.querySelector('[data-finance-panel="control"].active')) return;
-      financeControlRefreshInFlight = true;
-      try {
-        const [rows,transactions] = await Promise.all([getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID)]);
-        if (JSON.stringify(rows) !== JSON.stringify(financeControlRows) || JSON.stringify(transactions) !== JSON.stringify(financeControlTransactionRows)) renderFinanceControl(rows,transactions);
-      } catch (error) {
-        document.getElementById('financeControlStatus').textContent = 'Could not refresh bank reconciliation. Reopen the tab to retry.';
-      } finally { financeControlRefreshInFlight = false; }
+    function clearFinanceControlUnavailable(){
+      financeControlCapture=null;financeControlEditMode=false;financeControlRows=[];financeControlTransactionRows=[];financePriorYearRows=[];
+      document.getElementById('financeControlTable').innerHTML='';
+      document.getElementById('financeControlStatus').textContent='Finance Control source could not be verified. Reopen the tab to retry.';
+      loadedFinanceTabs.delete('control');
+    }
+    async function loadFinanceControl() {
+      document.getElementById('financeControlStatus').textContent='Loading control snapshot…';
+      try{await readFinanceControl();}catch(error){clearFinanceControlUnavailable();}
+    }
+    let financeControlRefreshInFlight=false;
+    window.setInterval(async()=>{
+      if(document.getElementById('bankSyncNow')?.disabled||financeControlRefreshInFlight||financeControlEditMode||document.hidden||!document.querySelector('[data-finance-panel="control"].active'))return;
+      if(financeControlCapture?.source==='firebase'&&Date.now()-financeControlLastRefresh<300000)return;
+      financeControlRefreshInFlight=true;
+      try{await readFinanceControl(true);}catch(error){clearFinanceControlUnavailable();}
+      finally{financeControlRefreshInFlight=false;}
     },30000);
 
     function renderFinanceActivity(rows, activities, transactionRows) {
@@ -9557,27 +9705,33 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       if (!config) return;
       document.getElementById(config.status).textContent = `Loading ${config.sheet}…`;
       try {
-        const reads = [getSheetValues(config.range,FINANCE_SPREADSHEET_ID)];
-        if (config.editable) reads.push(getSheetValues(config.range,FINANCE_SPREADSHEET_ID,'FORMULA'));
-        if (key === 'transactions2026') {
-          reads.push(getSheetValues("'Transaction List'!A1:G1000",FINANCE_SPREADSHEET_ID));
-          reads.push(getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID));
+        let rows,formulas=[],listRows=[],historicalRows=[],canEdit=config.editable;
+        if(key==='transactions2026'){
+          const controller=await financeTransactionScreen();
+          const [capture,list,history]=await Promise.all([controller.load(),getSheetValues("'Transaction List'!A1:G1000",FINANCE_SPREADSHEET_ID),getSheetValues("'Transactions-2025'!A1:P1000",FINANCE_SPREADSHEET_ID)]);
+          financeTransactionScreenCapture=capture;
+          ({rows,formulas}=capture);listRows=list;historicalRows=history;canEdit=config.editable&&capture.write;
+        }else{
+          const reads=[getSheetValues(config.range,FINANCE_SPREADSHEET_ID)];
+          if(config.editable)reads.push(getSheetValues(config.range,FINANCE_SPREADSHEET_ID,'FORMULA'));
+          [rows,formulas=[]]=await Promise.all(reads);
         }
-        const [rows,formulas = [],listRows = [],historicalRows = []] = await Promise.all(reads);
-        if (key === 'transactions2026') {
+        if (key === 'transactions2026'&&financeTransactionScreenCapture.source==='sheets'&&canEdit) {
+          await (await financeTransactionScreen()).legacyWrite(financeTransactionScreenCapture);
           const restored = await restorePayPalTransferRows(rows);
           if (restored) { loadedFinanceTabs.delete('dashboard'); await loadFinanceTab(key,true); return; }
         }
         if (key === 'transactions2026') buildFinanceTransactionOptions(listRows,rows,historicalRows);
-        const editOptions = config.editable ? {sheetName:config.sheet,spreadsheetId:FINANCE_SPREADSHEET_ID,formulaRows:formulas,reverseRows:key === 'transactions2026', loadedAt:new Date()} : null;
+        const editOptions = canEdit ? {sheetName:config.sheet,spreadsheetId:FINANCE_SPREADSHEET_ID,formulaRows:formulas,reverseRows:key === 'transactions2026', loadedAt:new Date()} : null;
         if (key === 'tally') renderFinanceTally(rows);
         else renderDataTable(config.target,config.status,rows,config.header,config.columns,editOptions);
         if (key === 'transactions2026') {
           const table = document.getElementById(config.target).querySelector('.data-table');
           table?.parentElement?.scrollTo({top:0});
+          showPendingFinanceSave();
         }
         loadedFinanceTabs.add(key);
-      } catch (error) { document.getElementById(config.status).textContent = `${config.sheet} could not load from Google Sheets.`; }
+      } catch (error) { if(key==='transactions2026'){financeTransactionScreenCapture=null;document.getElementById(config.status).textContent='Transaction source could not be verified. '+(error.message||'Refresh after signing in.');showPendingFinanceSave();}else document.getElementById(config.status).textContent = `${config.sheet} could not load from Google Sheets.`; }
     }
 
     function setPortalHealth(state, detail) {
@@ -11090,7 +11244,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261227-visitor-module1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261227-membership-renewal-staged-v14"></script>
+<script src="portal-navigation.js?v=20261227-service48"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
