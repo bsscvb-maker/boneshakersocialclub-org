@@ -16,3 +16,24 @@ test('sales totals use cents, require matching native financial cost records',()
  assert.throws(()=>nativeSalesReport([order],[]),/required/);assert.throws(()=>nativeSalesReport([order],[['B','','','','','','','','','5.12']]),/mismatch/);
 });
 test('malformed quantities fail rather than silently drop items',()=>assert.throws(()=>nativeSalesLines([make('A','Shirt xbogus')]),/quantity/));
+import {nativeFinancialRows,nativeManufacturerRows,nativeDashboardMetrics} from '../marketplace-native-reports.mjs';
+test('financial report requires explicitly verified actual fee, never invents zero',()=>{
+ const rows=[make('A','Shirt x2','12')],prices=Array.from({length:11},()=>[]);prices[10]=Array(10).fill('');prices[10][8]='Shirt';prices[10][9]='$2.00';
+ assert.throws(()=>nativeFinancialRows(rows,prices,[],new Map()),/Actual payment fee missing/);
+ const f=nativeFinancialRows(rows,prices,[],new Map([['A','$1.00']]));
+ assert.equal(f[0][10],'$7.00');assert.equal(f[0][12],'OK');
+ const d=nativeDashboardMetrics(rows,f,[],400);assert.equal(d.profit,'$7.00');assert.equal(d.pieces,'2');
+});
+test('manufacturer excludes in-house and already-submitted order lines',()=>{
+ const p=Array.from({length:11},()=>[]);p[10]=Array(10).fill('');p[10][8]='Shirt';p[10][9]='$2.00';
+ const order=make('A','Shirt x2 | BSSC Lapel Pin (OS) x1');order[13]='FALSE';
+ assert.deepEqual(nativeManufacturerRows([order,make('B','Shirt x9')],p,[]),[['Shirt','One Size','','2','$2.00','$4.00']]);
+});
+test('historical explicit credit fee override and cost distinction survive migration',()=>{
+ const order=make('A','Zip-Up Hoodie (XL, Red) x1','20');
+ order[11]='24.48';
+ const ref=Array.from({length:37},()=>[]);ref[17]=['style','size','$42.75'];
+ const f=nativeFinancialRows([order],[],ref,new Map([['A',{actualFee:'$0.00',creditFeeOverride:'$3.25',netUsesCreditFee:true}]]));
+ assert.equal(f[0][6],'$3.25');assert.equal(f[0][8],'$21.23');assert.equal(f[0][9],'$0.00');
+ order[13]='FALSE';assert.equal(nativeManufacturerRows([order],[],ref)[0][4],'$42.75');
+});
