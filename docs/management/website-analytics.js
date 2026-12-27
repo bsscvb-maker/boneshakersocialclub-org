@@ -139,11 +139,18 @@
     cell(display,'span',name);
   }
 
-  function render(target) {
-    target.innerHTML = `<section class="website-analytics" aria-label="Website analytics report">
+  function render(target,mode='website') {
+    const visitor=mode==='visitor';
+    const displayTitle=visitor?'Visitor Intelligence':'Website Analytics';
+    const shownBreakdowns=visitor?breakdowns.filter(b=>['acquisition','returning','devices','browsers','os','regions','countries','cities'].includes(b.id)):breakdowns;
+    const classPanel=`<article class="wa-panel wa-wide"><h3>Visitor intelligence · all measured traffic</h3>
+        <p>Aggregate activity by browser classification. Unmarked does not prove an external visitor; historical or missing classifications remain unknown. Visitor counts across rows can overlap. Google may withhold small counts.</p>
+        <div class="wa-table"><table><thead><tr><th>Traffic classification</th><th>Visitors</th><th>Page views</th></tr></thead><tbody data-wa-class></tbody></table></div></article>`;
+    target.innerHTML = `<section class="website-analytics" data-wa-mode="${mode==='visitor'?'visitor':'website'}" aria-label="${displayTitle} report">
       <style>
         .website-analytics{--wa-ink:#eef1f5;--wa-muted:#b3bdcc;--wa-red:#fa3348;grid-column:1/-1;min-width:0;container-type:inline-size;color:var(--wa-ink);color-scheme:dark;padding:clamp(12px,2vw,24px);border:1px solid #353941;border-radius:15px;background:radial-gradient(ellipse at 50% 0,#232830 0,transparent 48%),repeating-linear-gradient(135deg,#ffffff03 0 1px,transparent 1px 5px),#090b0e;box-shadow:inset 0 1px #777b8740,0 8px 26px #0008;line-height:1.45}
         .website-analytics *, .website-analytics *::before,.website-analytics *::after{box-sizing:border-box}
+        .website-analytics [hidden]{display:none!important}
         .website-analytics h2,.website-analytics h3{margin:0 0 8px;color:var(--wa-ink)!important}
         .website-analytics p{margin:8px 0;color:inherit}
         .website-analytics .wa-header{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px}
@@ -221,16 +228,16 @@
         #detail.active:has(.website-analytics) .detail-head{display:none!important}
         #adminCommandCenter:has(#adminCenterBody .website-analytics)>.ac-top{display:none!important}
       </style>
-      <div class="wa-header"><div><h2>Website Analytics</h2><div class="wa-domain">Official public website · boneshakerssocialclub.org</div></div>
-        <div class="wa-header-actions"><button type="button" data-refresh-live>↻ Refresh live</button><a class="wa-link" href="${analyticsUrl}" target="_blank" rel="noopener">Google Analytics ↗</a><details class="wa-info"><summary aria-label="Website Analytics information" title="Website Analytics information">ⓘ</summary><div class="wa-info-content"><p><strong>Public .org only.</strong> Google Analytics property 565139028 · stream 16625008881. The .com site and private member analytics are excluded. The Google Analytics link opens the full property.</p><p><strong>Live:</strong> Last 30 minutes; refreshes every minute while visible. Dial scales expand with activity and are not goals or limits. A dash means unavailable.</p><p><strong>History:</strong> Public .org analytics began December 25, 2026. Completed-day reports refresh every five minutes while visible; Google processing may lag. Only consenting visitors are measured; Google may withhold breakdowns for privacy. Distinct user counts across rows are not additive.</p></div></details></div>
+      <div class="wa-header"><div><h2>${displayTitle}</h2><div class="wa-domain">Official public website · boneshakerssocialclub.org</div></div>
+        <div class="wa-header-actions"><button type="button" data-refresh-live ${visitor?'hidden':''}>↻ Refresh live</button><a class="wa-link" href="${analyticsUrl}" target="_blank" rel="noopener">Google Analytics ↗</a><details class="wa-info"><summary aria-label="${displayTitle} information" title="${displayTitle} information">ⓘ</summary><div class="wa-info-content"><p><strong>Public .org only.</strong> Google Analytics property 565139028 · stream 16625008881. The .com site and private member analytics are excluded. The Google Analytics link opens the full property.</p>${visitor?'<p>Realtime totals are available in Website Analytics. This view uses the same historical public-site reports.</p>':'<p><strong>Live:</strong> Last 30 minutes; refreshes every minute while visible. Dial scales expand with activity and are not goals or limits. A dash means unavailable.</p>'}<p><strong>History:</strong> Public .org analytics began December 25, 2026. Completed-day reports refresh every five minutes while visible; Google processing may lag. Only consenting visitors are measured; Google may withhold breakdowns for privacy. Distinct user counts across rows are not additive.</p></div></details></div>
       </div>
-      <section aria-label="Realtime public website analytics">
+      <section aria-label="Realtime public website analytics" ${visitor?'hidden':''}>
         <h2 class="wa-section-title"><span class="wa-heading-icon">${icon('activity')}</span>Realtime activity · last 30 minutes · all traffic</h2>
         <p class="wa-status" role="status" data-live-status>Loading live activity…</p>
         <div class="wa-cards" data-live-totals></div>
       </section>
       <section class="wa-history" aria-label="Historical public website analytics">
-      <h2 class="wa-section-title"><span class="wa-heading-icon">${icon('history')}</span>Historical activity</h2>
+      <h2 class="wa-section-title"><span class="wa-heading-icon">${icon('history')}</span>${visitor?'Visitor activity':'Historical activity'}</h2>
       <form><label>Date range<select><option value="7" selected>Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option><option value="today">Today so far</option></select></label><label>Visitor view<select data-wa-traffic><option value="all">All measured traffic</option><option value="hide">Hide marked internal activity</option></select></label><button type="submit">↻ Refresh report</button></form>
       <article class="wa-panel" aria-label="My browser">
         <h3>My browser</h3><p data-wa-marker-status role="status"></p>
@@ -239,18 +246,17 @@
       </article>
       <p class="wa-status" role="status" data-history-status>Loading official website activity…</p>
       <div data-report hidden>
+        ${visitor?classPanel:''}
         <div class="wa-cards" data-totals></div>
         <div class="wa-report-grid">
-        <article class="wa-panel wa-wide"><h3>Visitor intelligence · all measured traffic</h3>
-        <p>Aggregate activity by browser classification. Unmarked does not prove an external visitor; historical or missing classifications remain unknown. Visitor counts across rows can overlap. Google may withhold small counts.</p>
-        <div class="wa-table"><table><thead><tr><th>Traffic classification</th><th>Visitors</th><th>Page views</th></tr></thead><tbody data-wa-class></tbody></table></div></article>
+        ${visitor?'':classPanel}
         <article class="wa-panel wa-wide"><h3>Pages</h3><p>Click totals cover measured actions. A dash means no clicks were reported or configured for that page.</p>
         <div class="wa-table"><table><thead><tr><th>Page</th><th>Views</th><th>Previous views</th><th>Visitors</th><th>Measured clicks</th><th>Clicks / 100 views</th></tr></thead><tbody data-pages></tbody></table></div></article>
         <article class="wa-panel"><h3>Clicks and actions</h3><p>Destination links and the site actions configured for measurement.</p>
         <div class="wa-table"><table><thead><tr><th>Page</th><th>Action or destination</th><th>Count</th></tr></thead><tbody data-actions></tbody></table></div></article>
         <article class="wa-panel"><h3>Where visitors came from</h3>
         <div class="wa-table"><table><thead><tr><th>Source / medium</th><th>Sessions</th></tr></thead><tbody data-sources></tbody></table></div></article>
-        ${breakdowns.map(b=>`<article class="wa-panel"><h3>${b.title}</h3><div class="wa-table"><table><thead><tr><th>${b.label}</th><th>${b.value}</th></tr></thead><tbody data-${b.id}></tbody></table></div></article>`).join('')}
+        ${shownBreakdowns.map(b=>`<article class="wa-panel"><h3>${b.title}</h3><div class="wa-table"><table><thead><tr><th>${b.label}</th><th>${b.value}</th></tr></thead><tbody data-${b.id}></tbody></table></div></article>`).join('')}
         </div>
       </div>
       </section>
@@ -334,11 +340,11 @@
           return;
         }
         const reports=Object.fromEntries(keys.map((key,i)=>[key,results[i].status==='fulfilled'?results[i].value:{rows:[]}]));
-        fillReport(section, reports, Boolean(days),site,unavailable);
+        fillReport(section, reports, Boolean(days),site,unavailable,visitor);
         fillVisitorClass(section,results[4]);
         displayedRange=requestedRange;displayedTraffic=requestedTraffic;displayedSession=session;historyHasTotals=!unavailable.includes('totals');
-        for(const b of breakdowns) section.querySelector('[data-'+b.id+']').replaceChildren();
-        for(const b of breakdowns) cell(cell(section.querySelector('[data-'+b.id+']'),'tr',''),'td','Loading…').colSpan=2;
+        for(const b of shownBreakdowns) section.querySelector('[data-'+b.id+']').replaceChildren();
+        for(const b of shownBreakdowns) cell(cell(section.querySelector('[data-'+b.id+']'),'tr',''),'td','Loading…').colSpan=2;
         output.hidden = false;
         const currentViews=readTotals(reports.totals).get('current')?.[0];
         const historyMessage=unavailable.includes('totals')?'Historical totals unavailable from Google Analytics: '+results[0].reason.message:currentViews>0?'Processed activity loaded. Google Analytics processing can lag.':'No processed page views for this selected period yet. Visitors may decline analytics or Google may still be processing data.';
@@ -346,9 +352,9 @@
         status.textContent = 'Updated '+refreshedAt()+' · '+sites[site].label+' · '+(requestedTraffic==='hide'?'Marked activity hidden (unclassified traffic retained)':'All measured traffic')+': '+historyMessage+
           (unavailable.length?' Unavailable sections: '+unavailable.join(', ')+'.':'')+' Auto-refresh 5 min while visible.'+
           (days ? '' : ' Today’s in-progress totals are compared with all of yesterday.');
-        for(let i=0;i<breakdowns.length;i+=3){
+        for(let i=0;i<shownBreakdowns.length;i+=3){
           if(!section.isConnected||accessToken!==session||active!==request)return;
-          const batch=breakdowns.slice(i,i+3);
+          const batch=shownBreakdowns.slice(i,i+3);
           const results=await Promise.allSettled(batch.map(b=>fetchReport(token,report([current],[b.dimension],[b.metric],hostFilter))));
           if(!section.isConnected||accessToken!==session||active!==request)return;
           results.forEach((result,j)=>fillBreakdown(section,batch[j],result));
@@ -358,10 +364,13 @@
       } finally { if(active===request)button.disabled = false; }
     };
     form.onsubmit=event=>{event.preventDefault();load();}; range.onchange=traffic.onchange=()=>load();
-    liveButton.onclick=()=>loadLive();
-    realtimeLabels.forEach((label,i)=>drawGauge(liveCards,label,null,i));
-    loadLive();load();
-    const liveTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(liveTimer);return;}if(visible()&&!liveButton.disabled)loadLive();},60000);
+    if(!visitor){
+      liveButton.onclick=()=>loadLive();
+      realtimeLabels.forEach((label,i)=>drawGauge(liveCards,label,null,i));
+      loadLive();
+      const liveTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(liveTimer);return;}if(visible()&&!liveButton.disabled)loadLive();},60000);
+    }
+    load();
     const historyTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(historyTimer);return;}if(visible()&&!button.disabled)load();},300000);
   }
 
@@ -397,7 +406,7 @@
   function readTotals(report){
     return new Map((report.rows||[]).map(row=>[periodName(getDimension(report,row,'dateRange',0)),row.metricValues.map(x=>x.value==null||x.value===''?null:Number(x.value))]));
   }
-  function fillReport(section, {totals,pages,actions,sources}, compareFullPeriod,site,unavailable=[]) {
+  function fillReport(section, {totals,pages,actions,sources}, compareFullPeriod,site,unavailable=[],visitor=false) {
     const get = attribute => {
       const element = section.querySelector('[data-'+attribute+']');
       element.replaceChildren();
@@ -407,6 +416,7 @@
     const formatMetric=(value,i)=>{if(i===7)return Number.isFinite(value)?(value*100).toFixed(1)+'%':'—';if(i===8)return Number.isFinite(value)?Math.round(value)+' s':'—';return Number.isFinite(value)?number.format(value):'—';};
     const cards = get('totals');
     ['Page views','Visitors','Sessions','Active users','New users','Events','Key events','Engagement rate','Average session duration'].forEach((label,i)=>{
+      if(visitor&&i>4)return;
       const card = cell(cards,'div','','wa-card');
       card.setAttribute('style','--wa-accent:'+['#58f392','#33c8ff','#33c8ff','#33c8ff','#58f392','#ffc14e','#d2dce9','#b998ff','#b998ff'][i]);
       cell(card,'span',label);
