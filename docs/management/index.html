@@ -2186,6 +2186,29 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
 #merchandiseCatalogFrame.catalog-placement-expanded{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;z-index:2147483000}
 </style>
 <link rel="stylesheet" href="bssc-responsive-refinement.css?v=20261219-header-qa2">
+
+<style id="bssc-dark-portal-header">
+/* Global authenticated management header; retain the existing desktop/mobile layout. */
+body.portal-authenticated header.topbar{background:#141517!important;background-image:none!important;color:#e9eaed!important;border-bottom-color:#c8102e!important;color-scheme:dark;box-shadow:0 3px 12px #0005}
+body.portal-authenticated header.topbar .page-title,body.portal-authenticated header.topbar .portal-home-link{color:#f0f1f3!important;background:transparent!important}
+body.portal-authenticated header.topbar .page-title small,body.portal-authenticated header.topbar .user,body.portal-authenticated header.topbar .portal-navigation-status{color:#b8bdc5!important}
+body.portal-authenticated header.topbar :is(.portal-browser-button,.signout-btn,.mobile-search-toggle,.mobile-page-refresh,.menu-toggle){background:#282b31!important;background-image:none!important;border:1px solid #626872!important;color:#e9eaed!important;box-shadow:none}
+body.portal-authenticated header.topbar :is(.portal-browser-button,.signout-btn,.mobile-search-toggle,.mobile-page-refresh,.menu-toggle):hover:not(:disabled){background:#393d45!important;border-color:#a1a7b1!important;color:#fff!important}
+body.portal-authenticated header.topbar :is(.portal-browser-button,.signout-btn,.mobile-search-toggle,.mobile-page-refresh,.menu-toggle):is(:disabled,[aria-disabled=true]){background:#222429!important;border-color:#444850!important;color:#aeb4bd!important;opacity:1!important;cursor:not-allowed}
+body.portal-authenticated header.topbar .portal-browser-button svg{color:inherit}
+body.portal-authenticated header.topbar .portal-account-email{background:#223b2e!important;color:#b8ebca!important;border:1px solid #49795d!important}
+body.portal-authenticated header.topbar .portal-build-stamp{background:#8f1931!important;color:#fff!important}
+body.portal-authenticated header.topbar .portal-search input{background:#202226!important;color:#e9eaed!important;border-color:#626872!important;caret-color:#e9eaed}
+body.portal-authenticated header.topbar .portal-search input::placeholder{color:#b8bdc5!important;opacity:1}
+body.portal-authenticated header.topbar .portal-search-panel{background:#202226!important;color:#e9eaed!important;border-color:#626872!important;box-shadow:0 14px 38px #0009}
+body.portal-authenticated header.topbar .portal-search-status{color:#b8bdc5!important}
+body.portal-authenticated header.topbar .portal-search-result{background:#202226!important;color:#e9eaed!important;border-color:#41454d!important}
+body.portal-authenticated header.topbar .portal-search-result:hover,body.portal-authenticated header.topbar .portal-search-result:focus{background:#33373e!important;color:#fff!important}
+body.portal-authenticated header.topbar .portal-search-result strong{color:#e9eaed!important}
+body.portal-authenticated header.topbar .portal-search-result small{color:#f4a4b4!important}
+body.portal-authenticated header.topbar .portal-search-result span{color:#b8bdc5!important}
+body.portal-authenticated header.topbar :is(button,input,a):focus-visible{outline:2px solid #f4a4b4!important;outline-offset:2px}
+</style>
 </head>
 <body>
   <section class="auth-gate" id="authGate">
@@ -10916,7 +10939,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
 <script src="historical-bylaws-reader.js?v=20261019-1"></script>
 <script src="governance-export.js?v=20261019-3"></script>
 <script src="governance-certification.js?v=20261019-1"></script>
-<script src="minutes-workflow-20261225.js?v=20261227-conduct-dark1"></script>
+<script src="minutes-workflow-20261225.js?v=20261227-meeting-hub-dark1"></script>
 <script src="operations-records.js?v=20261122-shared-membership"></script>
 <script src="governance-conduct.js?v=20261024-navigation"></script>
 <script src="funding-dashboard.js?v=20261112-eastern-dates"></script>
