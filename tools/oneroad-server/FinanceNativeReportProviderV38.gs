@@ -23,7 +23,7 @@ function orFinanceReportApplyCurrentControlsV38_(base,live,binding){
  a(base?.importVerified===true&&base.liveControlsVerified===false&&Array.isArray(base.values)&&Array.isArray(base.formulas),'Verified immutable Control baseline required');
  // An authoritative get of the new approved private control document(s), not
  // a client claim or spreadsheet, supplies this normalized envelope.
- a(live?.schema===1&&live.verified===true&&live.source==='firebase'&&live.readbackVerified===true&&live.generation===binding.generation&&live.baselineDigest===binding.controlDigest&&orFinancePlanRevision_(live.revision)&&live.cellsCents&&Object.keys(live.cellsCents).length===Object.keys(OR_FINANCE_REPORT_LIVE_CELLS_V38_).length,'Verified live private control readback required');
+ a(live?.schema===1&&live.verified===true&&live.source==='firebase'&&live.readbackVerified===true&&live.generation===binding.generation&&live.baselineDigest===binding.controlDigest&&orFinanceLiveControlRevisionV39_(live.revision)&&live.cellsCents&&Object.keys(live.cellsCents).length===Object.keys(OR_FINANCE_REPORT_LIVE_CELLS_V38_).length,'Verified live private control readback required');
  const values=base.values.map(r=>r.slice()),formulas=base.formulas.map(r=>r.slice());
  for(const [key,[r,c]] of Object.entries(OR_FINANCE_REPORT_LIVE_CELLS_V38_)){
   a(Object.prototype.hasOwnProperty.call(live.cellsCents,key)&&Number.isSafeInteger(live.cellsCents[key])&&formulas[r-1]?.[c-1]===''&&Array.isArray(values[r-1]),'Invalid or formula-owned live Control amount: '+key);
@@ -50,7 +50,7 @@ function orFinanceReportProviderReadV38_(binding,io){
  // mixing revisions, no stale cached balance values, no legacy source reads.
  const end=io.verifyRevisions(p.ledgerRevision,current.revision,binding);
  a(end?.reserved===true&&end.verified===true&&end.ledgerRevision===p.ledgerRevision&&end.controlRevision===current.revision&&io.status()?.source==='firebase'&&io.status()?.generation===binding.generation,'Finance report sources changed during read; refresh');
- return {source:'firebase',verified:true,sparkOnly:true,quotaReserved:true,liveControlsVerified:true,ledgerRevision:p.ledgerRevision,rows26:p.rows,rows25,controlValues:current.values,controlFormulas:current.formulas,settings};
+ return {source:'firebase',verified:true,sparkOnly:true,quotaReserved:true,liveControlsVerified:true,ledgerRevision:p.ledgerRevision,controlRevision:current.revision,rows26:p.rows,rows25,controlValues:current.values,controlFormulas:current.formulas,settings};
 }
 function orFinanceAggregateReportBrokerV38_(request,email){
  const a=orFinanceReportAssertV38_,p=PropertiesService.getScriptProperties(),spec=OR_PRIVATE_SOURCE_V1.find(x=>x[0]==='finance'),book=spec?.[1],scope=request?.scope;
@@ -63,20 +63,28 @@ function orFinanceAggregateReportBrokerV38_(request,email){
  const io={status:()=>{const x=orFinanceCutoverAuthorityV38_(p);return {source:x.reports==='firebase'&&!transport.reportReady()?'hold':x.reports,sparkOnly:x.sparkOnly};},withLock:transport.withLock,readAggregateSource:()=>transport.readAggregateSource(),easternClock:()=>{const now=new Date();return {year:Number(Utilities.formatDate(now,'America/New_York','yyyy')),month:Number(Utilities.formatDate(now,'America/New_York','M'))};}};
  return orFinanceAggregateReportDispatchV38_(request,session,io);
 }
-// Bind to the exact approved current-control document, supplied in a private
-// owner-verified report binding AFTER the actual rule and writer are installed.
-// No public RPC accepts a path or a field map. A different live schema must be
-// explicitly reconciled; do not point this at an immutable support snapshot.
-function orFinanceReportControlRefV38_(binding){
- const a=orFinanceReportAssertV38_,ref=binding?.controlRef,root=binding?.root;
- a(binding?.providerRuleVerified===true&&typeof ref==='string'&&typeof root==='string'&&ref.startsWith(root)&&/^financeNative[A-Za-z0-9]*(?:Control|Balance|Support)[A-Za-z0-9]*\/[A-Za-z0-9_-]{1,100}$/.test(ref.slice(root.length))&&Array.isArray(binding.approvedControlReadDocuments)&&binding.approvedControlReadDocuments.length===1&&binding.approvedControlReadDocuments[0]===ref,'Exact approved private live control read document required');
- return '/'+ref.slice(root.length);
+// Exact new private operational collection published 2026-12-27 09:23 ET.
+ // A verified owner mapping binds only the five manual-balance source rows.
+ // Existing immutable support rows and unrelated operational kinds are excluded.
+const OR_FINANCE_LIVE_CONTROL_ROWS_V39_=Object.freeze([6,7,8,34,35]);
+function orFinanceLiveControlRevisionV39_(v){return typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);}
+function orFinanceReportControlRefsV39_(binding,digest,stable){
+ const a=orFinanceReportAssertV38_,root=binding?.root,rows=binding?.controlRows;
+ a(binding?.providerRuleVerified===true&&typeof root==='string'&&rows&&Object.keys(rows).length===5&&typeof digest==='function'&&typeof stable==='function','Exact approved private live Control row mapping required');
+ const refs=OR_FINANCE_LIVE_CONTROL_ROWS_V39_.map(row=>{const ref=rows[row];a(typeof ref==='string'&&ref.startsWith(root)&&/^financeOperationalRows2026\/control-[a-f0-9]{64}$/.test(ref.slice(root.length)),'Control row outside published operational scope');return ref;});
+ a(new Set(refs).size===5&&Array.isArray(binding.approvedControlReadDocuments)&&binding.approvedControlReadDocuments.length===5&&refs.every(ref=>binding.approvedControlReadDocuments.includes(ref))&&binding.controlRowsDigest===digest(stable(rows)),'Private approved Control row manifest differs');
+ return refs.map(ref=>'/'+ref.slice(root.length));
 }
-function orFinanceReportNormalizeControlDocV38_(doc,binding){
- const a=orFinanceReportAssertV38_;orFinanceReportControlRefV38_(binding);
- a(doc?.name===binding.controlRef&&orFinancePlanRevision_(doc.updateTime)&&doc.data&&doc.data.schema===1&&doc.data.generation===binding.generation&&doc.data.baselineDigest===binding.controlDigest,'Live Control document identity, schema or source generation differs');
- const map=binding.controlFieldMap;
- a(map&&Object.keys(map).length===7&&Object.keys(OR_FINANCE_REPORT_LIVE_CELLS_V38_).every(k=>Object.prototype.hasOwnProperty.call(map,k)&&typeof map[k]==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(map[k]))&&new Set(Object.values(map)).size===7,'Verified exact live Control field binding required');
- const cellsCents={};for(const [key,field] of Object.entries(map)){a(Object.prototype.hasOwnProperty.call(doc.data,field)&&Number.isSafeInteger(doc.data[field]),'Live Control amount must be exact integer cents');cellsCents[key]=doc.data[field];}
- return {schema:1,verified:true,source:'firebase',readbackVerified:true,generation:binding.generation,baselineDigest:binding.controlDigest,revision:doc.updateTime,cellsCents};
+function orFinanceReportNormalizeControlDocsV39_(docs,binding,digest,stable){
+ const a=orFinanceReportAssertV38_,paths=orFinanceReportControlRefsV39_(binding,digest,stable),root=binding.root;
+ a(Array.isArray(docs)&&docs.length===paths.length,'Five exact live operational Control rows required');
+ const byRef=new Map(docs.map(d=>[d.name,d]));a(byRef.size===5,'Duplicate live Control row');
+ const rows={},revisions=[];
+ for(let i=0;i<paths.length;i++){
+  const row=OR_FINANCE_LIVE_CONTROL_ROWS_V39_[i],ref=root+paths[i].slice(1),doc=byRef.get(ref),d=doc?.data,key=ref.split('/').pop().slice(8);
+  a(doc&&orFinancePlanRevision_(doc.updateTime)&&d?.kind==='control'&&d.key===key&&Number.isSafeInteger(d.revision)&&d.revision>=1&&typeof d.operationId==='string'&&/^[A-Za-z0-9_-]{16,80}$/.test(d.operationId)&&Array.isArray(d.cells)&&d.cells.length===8&&typeof d.updatedAt==='string'&&orFinancePlanRevision_(d.updatedAt),'Live operational Control row schema or identity differs');
+  rows[row]=d.cells;revisions.push([ref,doc.updateTime,d.revision]);
+ }
+ const cellsCents={};for(const [name,[r,c]] of Object.entries(OR_FINANCE_REPORT_LIVE_CELLS_V38_))cellsCents[name]=orFinanceReportCentsV38_(rows[r][c-1]);
+ return {schema:1,verified:true,source:'firebase',readbackVerified:true,generation:binding.generation,baselineDigest:binding.controlDigest,revision:digest(stable(revisions)),cellsCents};
 }

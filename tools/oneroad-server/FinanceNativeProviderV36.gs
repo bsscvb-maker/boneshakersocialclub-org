@@ -91,8 +91,8 @@ function orFinanceNativeTransportV36_(p,book){
  }
  function reportBinding(){
    const b=JSON.parse(p.getProperty(pre+'REPORT_BINDING_V38')||'null'),accept=JSON.parse(p.getProperty(pre+'REPORT_ACCEPTED_V38')||'null'),authority=orFinanceCutoverAuthorityV38_(p);
-   orFinancePlanAssert_(authority.reports==='firebase'&&b?.verified===true&&b.book===book&&b.root===root&&b.generation===authority.generation&&accept?.generation===b.generation&&accept.controlDigest===b.controlDigest&&accept.controlRef===b.controlRef,'Verified private report provider binding not accepted');
-   orFinanceReportControlRefV38_(b);return b;
+   orFinancePlanAssert_(authority.reports==='firebase'&&b?.verified===true&&b.book===book&&b.root===root&&b.generation===authority.generation&&accept?.generation===b.generation&&accept.controlDigest===b.controlDigest&&accept.controlRowsDigest===b.controlRowsDigest,'Verified private report provider binding not accepted');
+   orFinanceReportControlRefsV39_(b,orPrivateSourceHash_,orFinanceStableRequestV36_);return b;
  }
  function readHistoricalForReport(){
    const index=JSON.parse(p.getProperty(pre+'METADATA_V1_INDEX')||'null');
@@ -116,15 +116,22 @@ function orFinanceNativeTransportV36_(p,book){
    return {reserved:true,documents};
  }
  function readLiveControlForReport(binding){
-   const path=orFinanceReportControlRefV38_(binding);reserve('report-control-live',[1,0,0,0,65536]);
-   return {reserved:true,snapshot:orFinanceReportNormalizeControlDocV38_(get(path),binding)};
+   const paths=orFinanceReportControlRefsV39_(binding,orPrivateSourceHash_,orFinanceStableRequestV36_);
+   reserve('report-control-live',[5,0,0,0,5*65536]);
+   return {reserved:true,snapshot:orFinanceReportNormalizeControlDocsV39_(paths.map(path=>get(path)),binding,orPrivateSourceHash_,orFinanceStableRequestV36_)};
  }
  function readAggregateSource(){
    const binding=reportBinding();
    return orFinanceReportProviderReadV38_(binding,{status:()=>orFinanceCutoverAuthorityV38_(p),digest:orPrivateSourceHash_,stable:orFinanceStableRequestV36_,readCurrentLedger:()=>({reserved:true,snapshot:readSnapshot()}),readHistorical:readHistoricalForReport,readOriginalControls:ord=>readControlBaselineForReport(ord,binding),readLiveControls:readLiveControlForReport,verifyRevisions:(ledgerRevision,controlRevision,b)=>{
-    const path=orFinanceReportControlRefV38_(b);reserve('report-revision-readback',[2,0,0,0,131072]);const currentLedger=ledger(),currentControl=orFinanceReportNormalizeControlDocV38_(get(path),b);
+    reserve('report-ledger-revision',[1,0,0,0,65536]);const currentLedger=ledger(),currentControl=readLiveControlForReport(b).snapshot;
     return {reserved:true,verified:currentLedger.updateTime===ledgerRevision&&currentControl.revision===controlRevision,ledgerRevision:currentLedger.updateTime,controlRevision:currentControl.revision};
    }});
+ }
+ function readControlRevision(){
+   const b=reportBinding();reserve('control-ledger-revision',[1,0,0,0,65536]);
+   const l=ledger(),c=readLiveControlForReport(b).snapshot;
+   orFinancePlanAssert_(orFinanceCutoverAuthorityV38_(p).generation===b.generation,'Finance Control source changed');
+   return {reserved:true,ledgerRevision:l.updateTime,controlRevision:c.revision};
  }
  function readReceipt(id){
    orFinancePlanAssert_(/^[A-Za-z0-9_-]{16,80}$/.test(id),'Invalid Finance receipt reference');
@@ -157,5 +164,5 @@ function orFinanceNativeTransportV36_(p,book){
    }
    return {verified:true,ledgerRevision:d.updateTime,receipt:receipt.data};
  }
- return {config,authority,sparkOnly,withLock:fn=>{const lock=LockService.getScriptLock();orFinancePlanAssert_(lock.tryLock(1000),'Finance busy; refresh before saving');try{return fn();}finally{lock.releaseLock();}},digest:orPrivateSourceHash_,readSnapshot,readAggregateSource,reportReady:()=>{try{reportBinding();return true;}catch(error){return false;}},readReceipt,commit,verifyCommit};
+ return {config,authority,sparkOnly,withLock:fn=>{const lock=LockService.getScriptLock();orFinancePlanAssert_(lock.tryLock(1000),'Finance busy; refresh before saving');try{return fn();}finally{lock.releaseLock();}},digest:orPrivateSourceHash_,readSnapshot,readAggregateSource,readControlRevision,reportReady:()=>{try{reportBinding();return true;}catch(error){return false;}},readReceipt,commit,verifyCommit};
 }
