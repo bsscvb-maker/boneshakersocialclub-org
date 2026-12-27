@@ -84,30 +84,54 @@ export function membershipNativeRosterEdits(view,edits,originalRows){
 }
 
 export function createMembershipNativeBridge({request,legacyRead,legacyWrite,getSession}){
- let owner=null;const views=new Map(),inflight=new Map();
- function session(){const current=getSession();if(!current)throw Error('Sign in to Membership');if(owner!==current){views.clear();inflight.clear();owner=current;}return current;}
- async function call(action,data,current){const r=await request(action,data);if(getSession()!==current){views.clear();inflight.clear();throw Error('Membership sign-in changed; refresh');}return r;}
- async function status(sheet,current){
-  const r=await call('portalMembershipNativeStatus',{sheet},current);
+ let owner=null,generation=0;const views=new Map(),inflight=new Map(),nativeAuthority=new Set(),sheetEpoch=new Map(),mutating=new Set();
+ const epoch=sheet=>sheetEpoch.get(sheet)||0;
+ function reset(){generation++;views.clear();inflight.clear();nativeAuthority.clear();sheetEpoch.clear();mutating.clear();owner=null;}
+ function session(){const current=getSession();if(!current){reset();throw Error('Sign in to Membership');}if(owner!==current){reset();owner=current;}return {current,generation};}
+ function checkSession(ctx){if(getSession()!==ctx.current||generation!==ctx.generation)throw Error('Membership sign-in changed; refresh');}
+ async function call(action,data,ctx){checkSession(ctx);const r=await request(action,data);checkSession(ctx);return r;}
+ async function status(sheet,ctx){
+  const r=await call('portalMembershipNativeStatus',{sheet},ctx);checkSession(ctx);
   if(r?.sparkOnly!==true||!['sheets','firestore'].includes(r.source))throw Error('Membership source could not be verified');
-  if(r.source==='sheets')views.delete(sheet);
+  if(r.source==='sheets'){
+   if(nativeAuthority.has(sheet))throw Error('Membership authority changed unexpectedly; refresh and verify before continuing');
+   views.delete(sheet);
+  }else nativeAuthority.add(sheet);
   return r.source;
  }
- async function readView(sheet,current){
-  const key=sheet,existing=inflight.get(key);
+ function checkRead(sheet,ctx,version){checkSession(ctx);if(epoch(sheet)!==version||mutating.has(sheet))throw Error('Membership changed during read; refresh');}
+ async function readView(sheet,ctx){
+  if(mutating.has(sheet))throw Error('Membership save in progress; refresh after confirmation');
+  const key=sheet,existing=inflight.get(key),version=epoch(sheet);
   if(existing)return existing;
   const pending=(async()=>{
-   if(await status(sheet,current)==='sheets')return null;
-   const view=verifyMembershipNativeView(await call('portalMembershipNativeRead',{sheet,render:'FORMATTED_VALUE'},current),sheet);
-   views.set(sheet,view);return view;
+   const authority=await status(sheet,ctx);checkRead(sheet,ctx,version);
+   if(authority==='sheets')return null;
+   const view=verifyMembershipNativeView(await call('portalMembershipNativeRead',{sheet,render:'FORMATTED_VALUE'},ctx),sheet);
+   checkRead(sheet,ctx,version);views.set(sheet,view);return view;
   })();
   inflight.set(key,pending);
   try{return await pending;}finally{if(inflight.get(key)===pending)inflight.delete(key);}
  }
+ async function mutate(sheet,plan,ctx){
+  checkSession(ctx);
+  if(mutating.has(sheet))throw Error('Membership save in progress; refresh after confirmation');
+  mutating.add(sheet);sheetEpoch.set(sheet,epoch(sheet)+1);views.delete(sheet);inflight.delete(sheet);
+  try{
+   const result=await call('portalMembershipNativeMutate',plan,ctx);checkSession(ctx);
+   if(!Number.isSafeInteger(result?.verifiedWrites)||result.verifiedWrites!==plan.mutations.length)throw Error('Membership write not verified; refresh before retry');
+   const verified=verifyMembershipNativeView(result,sheet);views.set(sheet,verified);
+   return {source:'firestore',verifiedWrites:result.verifiedWrites};
+  }finally{
+   // Never leave a possibly stale view available after an uncertain write.
+   // A different signed-in session owns its own cache and pending work.
+   if(generation===ctx.generation)mutating.delete(sheet);
+  }
+ }
  return {
   async read(range,render='FORMATTED_VALUE'){
    const p=parseMembershipNativeRange(range);if(!p)return legacyRead(range,render);
-   const current=session(),view=await readView(p.sheet,current);if(!view)return legacyRead(range,render);
+   const ctx=session(),view=await readView(p.sheet,ctx);checkSession(ctx);if(!view)return legacyRead(range,render);
    return membershipNativeRead(view,range,render);
   },
   async update(updates){
@@ -115,22 +139,16 @@ export function createMembershipNativeBridge({request,legacyRead,legacyWrite,get
    const parsed=updates.map(u=>parseMembershipNativeRange(u.range));
    if(parsed.every(p=>!p))return legacyWrite(updates);
    if(parsed.some(p=>!p||p.sheet!==parsed[0]?.sheet))throw Error('Mixed Membership update scope');
-   const sheet=parsed[0].sheet,current=session();
-   if(await status(sheet,current)==='sheets')return legacyWrite(updates);
+   const sheet=parsed[0].sheet,ctx=session();
+   const authority=await status(sheet,ctx);checkSession(ctx);if(authority==='sheets')return legacyWrite(updates);
    const view=views.get(sheet);if(!view)throw Error('Refresh Membership before saving');
-   const plan=membershipNativeUpdates(view,updates);
-   const result=await call('portalMembershipNativeMutate',plan,current);
-   if(!Number.isSafeInteger(result?.verifiedWrites)||result.verifiedWrites!==plan.mutations.length)throw Error('Membership write not verified; refresh before retry');
-   views.set(sheet,verifyMembershipNativeView(result,sheet));return {source:'firestore',verifiedWrites:result.verifiedWrites};
+   return mutate(sheet,membershipNativeUpdates(view,updates),ctx);
   },
   async saveRoster(edits,originalRows,legacySave){
-   const current=session();if(await status('2027',current)==='sheets')return legacySave(edits,originalRows);
+   const ctx=session(),authority=await status('2027',ctx);checkSession(ctx);if(authority==='sheets')return legacySave(edits,originalRows);
    const view=views.get('2027');if(!view)throw Error('Refresh Membership before saving');
-   const plan=membershipNativeRosterEdits(view,edits,originalRows);
-   const result=await call('portalMembershipNativeMutate',plan,current);
-   if(!Number.isSafeInteger(result?.verifiedWrites)||result.verifiedWrites!==plan.mutations.length)throw Error('Membership save not verified; refresh before retry');
-   views.set('2027',verifyMembershipNativeView(result,'2027'));return {source:'firestore',verifiedWrites:result.verifiedWrites};
+   return mutate('2027',membershipNativeRosterEdits(view,edits,originalRows),ctx);
   },
-  clear(){views.clear();inflight.clear();owner=null;}
+  clear(){reset();}
  };
 }
