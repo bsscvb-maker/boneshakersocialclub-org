@@ -23,17 +23,22 @@ document.querySelectorAll("[data-bssc-counter]").forEach(function(el){var v=d[el
 document.querySelectorAll("[data-bssc-metric]").forEach(function(el){var v=d[el.dataset.bsscMetric];if(v)el.textContent=v;if(el.dataset.bsscMetric==="ytd")el.dataset.bsscGivingYear=String(currentYear);});
 /* Use the same public finance data as the homepage, keeping verified fallbacks offline. */
 (function(){
-var money=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+// Home owns its own giving counters; pages without shared metrics need no request.
+if(!document.querySelector('[data-bssc-metric="lifetime"],[data-bssc-metric="ytd"]'))return;
+var money=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}),givingRefreshInFlight=false;
 function refreshGiving(){
+if(document.hidden||givingRefreshInFlight)return;
+givingRefreshInFlight=true;
 fetch("/management/public-giving-totals.json",{cache:"no-store",credentials:"omit"}).then(function(response){if(!response.ok)throw Error("Giving data unavailable");return response.json();}).then(function(data){
 data=annual.givingForYear(data);if(!data)return;
 ["lifetime","ytd"].forEach(function(key){
 var value=data[key]===null?"Not yet reported":money.format(data[key]);d[key]=value;
 document.querySelectorAll('[data-bssc-metric="'+key+'"]').forEach(function(el){el.dataset.bsscGivingFinal=value;if(key==="ytd")el.dataset.bsscGivingYear=String(data.year);if(el.dataset.bsscCountState!=="running")el.textContent=value;});
 });
-}).catch(function(){/* Retain the most recent verified value. */});
+}).catch(function(){/* Retain the most recent verified value. */}).finally(function(){givingRefreshInFlight=false;});
 }
 refreshGiving();setInterval(refreshGiving,300000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshGiving();});
 })();
 var today=annual.dateISO();
 document.querySelectorAll("[data-bssc-events]").forEach(function(el){
@@ -95,12 +100,13 @@ var s=doc.createElement('style');s.id='bssc-black-surfaces';
 s.textContent='.bssc-black-surface{background-color:#000!important}.bssc-black-gradient{background-image:none!important}';
 doc.head.appendChild(s);
 var view=doc.defaultView;
-doc.querySelectorAll('html,body,main,section,article,aside,header,footer,nav,div,form,fieldset,dialog,table,thead,tbody,tr,td,th').forEach(function(el){
-if(el.closest('button,[role="button"],[class*="stamp"],[class*="badge"],[class*="icon"],[class*="btn"],[class*="payment"]'))return;
-el.classList.add('bssc-black-surface');
-var bg=view.getComputedStyle(el).backgroundImage;
-if(bg.indexOf('gradient(')!==-1&&bg.indexOf('url(')===-1)el.classList.add('bssc-black-gradient');
+var surfaces=Array.from(doc.querySelectorAll('html,body,main,section,article,aside,header,footer,nav,div,form,fieldset,dialog,table,thead,tbody,tr,td,th')).filter(function(el){
+return !el.closest('button,[role="button"],[class*="stamp"],[class*="badge"],[class*="icon"],[class*="btn"],[class*="payment"]');
 });
+// Read computed styles together, then apply classes together to avoid layout thrashing.
+var gradients=surfaces.filter(function(el){var bg=view.getComputedStyle(el).backgroundImage;return bg.indexOf('gradient(')!==-1&&bg.indexOf('url(')===-1;});
+surfaces.forEach(function(el){el.classList.add('bssc-black-surface');});
+gradients.forEach(function(el){el.classList.add('bssc-black-gradient');});
 }
 blackSurfaces(document);
 try{if(/(^|\.)(boneshakerssocialclub\.com|boneshakersocialclub\.godaddysites\.com)$/.test(parent.location.hostname))blackNativeSurfaces(parent.document);}catch(e){}
@@ -110,6 +116,8 @@ try{if(/(^|\.)(boneshakerssocialclub\.com|boneshakersocialclub\.godaddysites\.co
 (function(){try{
 var d=parent.document,w=parent;
 if(d.querySelector('[data-aid="HEADER_SECTION"]'))return;
+// The native .org header has no GoDaddy remounts. Do not observe its whole body.
+if(w===window&&/(^|\.)boneshakerssocialclub\.org$/i.test(w.location.hostname)&&!d.querySelector('nav[data-ux="Block"][data-nav-measure]'))return;
 var st=d.getElementById('bssc-header-offset-fix');
 if(!st){st=d.createElement('style');st.id='bssc-header-offset-fix';d.head.appendChild(st);}
 st.textContent='nav[data-ux="Block"][data-nav-measure]{position:fixed!important;top:0!important;left:0!important;width:100%!important;background:#000!important;background-image:none!important;backdrop-filter:none!important;z-index:10000!important}html{scroll-padding-top:calc(var(--bssc-header-height,147px) + 20px)}';
