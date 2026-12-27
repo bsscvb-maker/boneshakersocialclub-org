@@ -30,3 +30,25 @@ test('verified append uses one stable operation reference and confirms exact rec
 test('bad receipt retains same request and confirms duplicate receipt on retry',async()=>{const a=setup();const s=await a.bridge.view();a.malformed(true);await assert.rejects(a.bridge.mutate(s,'archive',[2]),/receipt not verified/);a.malformed(false);const r=await a.bridge.mutate(s,'archive',[2]);assert.equal(r.duplicate,true);assert.deepEqual(a.attempts[0],a.attempts[1]);});
 test('captured snapshots cannot be forged or used across sign-in changes',async()=>{const a=setup();const s=await a.bridge.view();await assert.rejects(a.bridge.mutate(structuredClone(s),'archive',[2]),/captured/);a.setSession('different');await assert.rejects(a.bridge.mutate(s,'archive',[2]),/captured/);assert.equal(a.attempts.length,0);});
 test('native archive and restore target existing provider records without deleting raw data',async()=>{const a=setup();const s=await a.bridge.view();await a.bridge.mutate(s,'archive',[2]);assert.equal(a.attempts[0].mutation,'archive');assert.deepEqual(a.attempts[0].targets,[{document:prefix+'test-old',expectedRevision:r1}]);await assert.rejects(a.bridge.mutate(s,'restore',[2]),/changed or unavailable/);});
+
+test('explicit recovery retries only the captured save and clears once verified',async()=>{
+ const a=setup(),s=await a.bridge.view(),input=[row.slice()];
+ a.failSave(true);
+ await assert.rejects(a.bridge.mutate(s,'append',input),/not confirmed/);
+ input[0][3]='different';a.failSave(false);
+ await a.bridge.view();
+ const receipt=await a.bridge.retryUnconfirmed();
+ assert.equal(receipt.operationId,op);
+ assert.deepEqual(a.attempts[0],a.attempts[1]);
+ await assert.rejects(a.bridge.retryUnconfirmed(),/No pending/);
+ assert.equal(a.attempts.length,2);
+});
+test('parallel recovery cannot replay a verified append twice',async()=>{
+ const a=setup(),s=await a.bridge.view();a.failSave(true);
+ await assert.rejects(a.bridge.mutate(s,'append',[row]),/not confirmed/);
+ a.failSave(false);
+ const results=await Promise.allSettled([a.bridge.retryUnconfirmed(),a.bridge.retryUnconfirmed()]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(a.attempts.length,2);
+});
+
