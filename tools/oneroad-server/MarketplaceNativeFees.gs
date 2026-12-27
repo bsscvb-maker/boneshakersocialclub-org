@@ -31,8 +31,9 @@ function orMarketNativeFeeSeed_(apply){
   const p=PropertiesService.getScriptProperties();orSrAssert_(p.getProperty('ONEROAD_MARKET_NATIVE_SEEDED')==='verified-113'&&!p.getProperty(OR_MARKET_NATIVE_MODE_),'Marketplace fee seed requires staged verified data');
   const t=orMarketNativeContext_(p),docs=orMarketNativeQuery_(p,t,'orders',1001,false);
   const source=OR_PRIVATE_SOURCE_V1.find(s=>s[0]==='marketplace'),sheet=SpreadsheetApp.openById(source[1]).getSheetByName('Order Financials');
-  const count=sheet.getLastRow()-5;
-  orSrAssert_(count===36,'Marketplace financial source count changed');
+  const scan=sheet.getRange(6,1,Math.min(sheet.getMaxRows()-5,1000),13),display=scan.getDisplayValues();
+  let count=0;display.forEach((row,i)=>{if(row.some(v=>String(v).trim()))count=i+1;});
+  orSrAssert_(count===36&&sheet.getLastRow()<=1005,'Marketplace financial source count changed');
   const range=sheet.getRange(6,1,count,13),plans=orMarketFeePlan_(docs,range.getDisplayValues(),range.getFormulas());
   if(!apply){console.log('MARKETPLACE_FEE_PREVIEW_PASS exactOrders='+count+' planned='+plans.length+' providerWrites=0');return;}
   const written=orMarketNativeCommit_(p,t,plans);
