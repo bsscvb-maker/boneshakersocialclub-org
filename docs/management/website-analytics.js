@@ -235,7 +235,7 @@
       <article class="wa-panel" aria-label="My browser">
         <h3>My browser</h3><p data-wa-marker-status role="status"></p>
         <button type="button" data-wa-marker>Mark this browser as internal</button>
-        <p>Mark each browser you use for club testing (including your phone). Classification applies to future consenting visits on this same website domain; reload any already-open public pages. Clearing site data removes the mark. No name or unique device ID is sent to Google.</p>
+        <p>Mark each browser you use for club testing (including your phone). Classification applies to future consenting visits on this same website domain; reload any already-open public pages. Clearing site data removes the mark. The marker adds no name or unique device identifier; Google Analytics continues its existing anonymous measurement.</p>
       </article>
       <p class="wa-status" role="status" data-history-status>Loading official website activity…</p>
       <div data-report hidden>
