@@ -10,7 +10,7 @@ function orMarketNativeContext_(p){
 }
 function orMarketNativeQuery_(p,t,kind,limit,seed){
   const spec=OR_MARKET_NATIVE_SPECS_[kind];orSrAssert_(spec&&Number.isSafeInteger(limit)&&limit>0&&limit<=1001,'Invalid Marketplace scope');
-  const fields=seed?['sourceRow','sourceSheet','sourceWorkbookId','sourceCells','sourceHeaders','nativeMarketCells','nativeMarketArchived']:['sourceRow','nativeMarketCells','nativeMarketArchived'];
+  const fields=seed?['sourceRow','sourceSheet','sourceWorkbookId','sourceCells','sourceHeaders','nativeMarketCells','nativeMarketArchived','nativeMarketFee']:['sourceRow','nativeMarketCells','nativeMarketArchived','nativeMarketFee'];
   const maxBytes=limit*262144;orTaskReserve_(p,[limit,0,0,0,maxBytes]);
   const q=orQuickQuery_(spec.collection,limit);q.structuredQuery.select={fields:fields.map(fieldPath=>({fieldPath}))};
   const r=orQuickFetch_('post',':runQuery',t,q);
