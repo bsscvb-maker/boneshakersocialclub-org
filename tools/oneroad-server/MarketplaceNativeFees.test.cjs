@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx={orSrAssert_:(v,m)=>{if(!v)throw Error(m)},orTaskOpCanon_:JSON.stringify,orQuickFields_:x=>x};vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/MarketplaceNativeFees.gs','utf8'),ctx);
+const cells=Array(20).fill('');cells[1]='exact-order';cells[4]='Test customer';cells[12]='Paid — Local Pickup';
+const docs=[{name:'orders/exact',updateTime:'old-version',data:{sourceRow:2,nativeMarketCells:cells,nativeMarketArchived:false}}];
+const row=['exact-order','Test customer','Paid — Local Pickup','','','','$3.25','$0.00','','','','',''];
+const formula=Array(13).fill('');formula[8]='=ROUND($D6-$F6-$G6,2)';
+const run=(d=docs,r=[row],f=[formula])=>JSON.parse(JSON.stringify(ctx.orMarketFeePlan_(d,r,f)));
+test('exact anchored fee migration with manual credit override and no other field mutation',()=>{const p=run()[0];assert.deepEqual(p.fields,{nativeMarketFee:[0,325,true]});assert.deepEqual(p.write.updateMask,{fieldPaths:['nativeMarketFee']});assert.deepEqual(p.write.currentDocument,{updateTime:'old-version'});assert.equal(p.write.delete,undefined);});
+test('source mismatches and unknown formulas stop before writes',()=>{assert.throws(()=>run(docs,[[...row.slice(0,1),'Other',...row.slice(2)]]),/row changed/);assert.throws(()=>run(docs,[row],[Array(13).fill('')]),/formula/);});
+test('existing exact fee evidence is idempotent and mismatched evidence fails',()=>{let d={...docs[0],data:{...docs[0].data,nativeMarketFee:[0,325,true]}};assert.deepEqual(run([d]),[]);d.data.nativeMarketFee=[0,0,false];assert.throws(()=>run([d]),/differs/);});
+test('archived canary ignored; no fake fee',()=>{let d={name:'orders/canary',data:{nativeMarketArchived:true}};assert.equal(run([...docs,d]).length,1);});
