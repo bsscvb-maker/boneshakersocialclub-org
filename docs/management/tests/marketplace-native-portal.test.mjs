@@ -6,7 +6,7 @@ function fixture(){
  let mode='sheets',session='signed-in'; const calls=[];
  const section=(width,rows)=>({headers:Array(width).fill('header'),rows,keys:rows.map((_,i)=>'key'+i)});
  const order=Array(20).fill('');order[1]='ORDER-1';
- const view={source:'firestore',revision:'v1',sections:{orders:section(20,[order]),activity:section(7,[]),vendorPayments:section(11,[])}};
+ const view={source:'firestore',revision:'v1',reports:{Dashboard:[['native report']]},sections:{orders:section(20,[order]),activity:section(7,[]),vendorPayments:section(11,[])}};
  const legacy=Object.fromEntries(['read','batch','updates','cell','appendRow','appendRows','archive'].map(k=>[k,async(...args)=>{calls.push([k,...args]);return k==='batch'?args[0].map(()=>[['legacy']]):'legacy';}]));
  const router=createMarketplacePortalRouting({book,legacy,request:async(action,data)=>{calls.push([action,data]);if(action.endsWith('Status'))return {source:mode,sparkOnly:true};if(action.endsWith('Read'))return view;return {...view,verifiedWrites:data.mutations.length};},getSession:()=>session,uuid:()=> '11111111-1111-4111-8111-111111111111',stockReturns:()=>[['stamp','Stock Received','','item','1','actor','return']],onAudit:(...args)=>calls.push(['audit',...args])});
  return {router,calls,setMode:v=>mode=v,setSession:v=>session=v};
@@ -25,7 +25,7 @@ test('legacy inactive and unrelated workbook helpers preserve original arguments
 test('active existing cell + archive use scoped provider and one atomic stock return',async()=>{
  const {router,calls,setMode}=fixture();setMode('firestore');
  const rows=await router.batch(["'Orders'!A1:T1000","'Dashboard'!A1:A2"],book);
- assert.equal(rows[0][1][1],'ORDER-1');assert.deepEqual(rows[1],[['legacy']]);
+ assert.equal(rows[0][1][1],'ORDER-1');assert.deepEqual(rows[1],[['native report']]);
  await router.cell(book,'Orders',2,12,'Paid');
  await router.archive(1,'ORDER-1','reason','actor');
  const writes=calls.filter(x=>x[0]==='portalMarketplaceNativeMutate').map(x=>x[1]);
