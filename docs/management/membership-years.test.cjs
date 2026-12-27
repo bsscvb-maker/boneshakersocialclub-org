@@ -28,7 +28,11 @@ test('all portal inline scripts parse',()=>{
   if(/\btype\s*=\s*["']importmap["']/i.test(attrs)){
    const map=JSON.parse(body);assert.ok(map&&typeof map.imports==='object'&&!Array.isArray(map.imports));
    for(const [key,value] of Object.entries(map.imports)){
-    assert.match(key,/^\.\/[^/]+$/);assert.match(value,/^\.\/[a-z0-9.-]+\.mjs$/i);assert.ok(fs.existsSync(value),'mapped local module exists');
+    assert.match(key,/^\.\/[^/]+$/);
+    // Local module imports may use a cache-busting release version. Validate the path and query separately.
+    const local=value.match(/^(\.\/[a-z0-9.-]+\.mjs)(?:\?v=[a-z0-9._-]+)?$/i);
+    assert.ok(local,'mapped module must be a local .mjs file with an optional release version: '+value);
+    assert.ok(fs.existsSync(local[1]),'mapped local module exists');
    }
   }else new vm.Script(body);
  }
