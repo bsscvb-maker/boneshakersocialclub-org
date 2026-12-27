@@ -23,7 +23,15 @@ test('virtual groups are excluded from global sheet reads and individual annual 
  assert.match(source,/if\(!membershipSheetConfig\[source\]\)/);
 });
 test('all portal inline scripts parse',()=>{
- for(const m of source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);
+ for(const m of source.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
+  const attrs=m[1]||'',body=m[2].trim();if(!body)continue;
+  if(/\btype\s*=\s*["']importmap["']/i.test(attrs)){
+   const map=JSON.parse(body);assert.ok(map&&typeof map.imports==='object'&&!Array.isArray(map.imports));
+   for(const [key,value] of Object.entries(map.imports)){
+    assert.match(key,/^\.\/[^/]+$/);assert.match(value,/^\.\/[a-z0-9.-]+\.mjs$/i);assert.ok(fs.existsSync(value),'mapped local module exists');
+   }
+  }else new vm.Script(body);
+ }
 });
 test('year persists across sections and missing attendance never reads another year',async()=>{
  const nodes={membershipStatus:{textContent:''},membershipContent:{innerHTML:''}};
