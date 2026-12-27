@@ -93,12 +93,29 @@ async function refreshSnapshot() {
   return pending;
 }
 
+// Local weather estimate only. No traffic or road-surface data enters the rating.
+export function rideRating(data, stale, alerts, now) {
+  if (stale || !alerts) return 'Unavailable';
+  const h=data?.hours?.find(x=>Date.parse(x.start)<=now && now<Date.parse(x.end));
+  const conditions=[data?.current?.condition,h?.condition].join(' ');
+  if (alerts.some(a=>/warning/i.test(a.event) || /severe|extreme/i.test(a.severity)) ||
+      /thunder|snow|freezing|sleet|icy|\bice\b|heavy rain|dense fog|tornado|hail/i.test(conditions)) return 'Poor';
+  const wind=h?.wind?.trim().match(/^(\d+)(?:\s*(?:to|-)\s*(\d+))?\s*mph$/i);
+  if (!wind || !finite(h.temperature) || !finite(h.rain) || !h.condition) return 'Unavailable';
+  const mph=Math.max(+wind[1],+(wind[2]||0));
+  const temps=[h.temperature,data.current?.temperature].filter(finite);
+  if (mph>=25 || h.rain>=60 || temps.some(t=>t<=32 || t>=100)) return 'Poor';
+  if (alerts.length || mph>=15 || h.rain>=25 || temps.some(t=>t<50 || t>=90) ||
+      /rain|shower|drizzle|fog|mist|smoke|gust|windy/i.test(conditions)) return 'Caution';
+  return 'Favorable';
+}
+
 const template = `
 <style>
 :host{display:block;min-width:0;margin:16px 0;container-type:inline-size;color-scheme:dark;--rw-accent:#ffaaa4}
 *{box-sizing:border-box}
 .card{background:#101013;color:#f5f5f5;border:1px solid #393939;border-top:2px solid #c1352e;border-radius:13px;padding:12px 16px;font:13px/1.35 Verdana,Arial,sans-serif;min-width:0}
-.header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.weather-actions{display:flex;align-items:center;gap:6px}.weather-actions a{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:30px;padding:5px 10px;border:1px solid #49494d;border-radius:6px;background:#202023;color:#f4e7e4;text-decoration:none;white-space:nowrap;font-size:11px;font-weight:700;transition:background .15s,border-color .15s}.weather-actions a:hover,.weather-actions a:focus-visible{background:#352020;border-color:#e76b64;color:#fff;outline-offset:2px}.weather-actions a span{color:#ffa49c;font-size:11px}.weather-actions a:focus-visible{outline:2px solid #ffa49c}@container(max-width:650px){.weather-actions{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.weather-actions a{min-height:39px;padding:5px 3px;font-size:10px;white-space:normal;text-align:center}}
 .heading{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
 h2{font-size:15px;letter-spacing:.15px;margin:0;font-weight:800}
 .location{color:#bdbdbd;font-size:11px}
@@ -135,13 +152,19 @@ summary{cursor:pointer;font-weight:700;color:#f7f7f7;font-size:11px;min-height:2
 @media(max-width:720px){:host{margin:12px 0}.card{padding:10px 11px}.overview{grid-template-columns:1fr;gap:9px}.current strong{font-size:28px}.day{padding:0 4px}.hour-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container(max-width:650px){.card{padding:10px 11px}.overview{grid-template-columns:1fr;gap:9px}.day{padding:0 4px}.hour-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:350px){.heading{gap:3px}.day .weather-icon{display:block;margin:0}.current{gap:6px}.current strong{font-size:26px}}
+.ride-row{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:12px;margin:4px 0}
+.ride-row a{display:inline-flex;align-items:center;min-height:28px}
+.rating[data-level="Favorable"]{color:#72e6a0}
+.rating[data-level="Caution"]{color:#ffd068}
+.rating[data-level="Poor"]{color:#ff8585}
 </style>
 <section class="card" aria-label="BSSC Ride Weather">
-  <div class="header"><div class="heading"><h2>BSSC Ride Weather</h2><span class="location">Virginia Beach, VA</span></div><a target="_blank" rel="noopener noreferrer" href="https://radar.weather.gov/">Live radar ↗</a></div>
+  <div class="header"><div class="heading"><h2>BSSC Ride Weather</h2><span class="location">Virginia Beach, VA</span></div><nav class="weather-actions" aria-label="Weather and road tools"><a target="_blank" rel="noopener noreferrer" href="https://radar.weather.gov/">Live Radar <span aria-hidden="true">↗</span></a><a target="_blank" rel="noopener noreferrer" href="https://511.vdot.virginia.gov/">Live Traffic <span aria-hidden="true">↗</span></a><a target="_blank" rel="noopener noreferrer" href="https://forecast.weather.gov/MapClick.php?lat=36.85&amp;lon=-75.98">Full Forecast <span aria-hidden="true">↗</span></a></nav></div>
   <div class="overview" aria-live="polite"><div class="current"><span class="icon" aria-hidden="true">☁</span><strong class="temp">—</strong><div class="current-copy"><div class="condition">Loading local weather…</div><small class="note"></small></div></div><div class="days"></div></div>
+  <div class="ride-row"><span role="status" title="Weather estimate only. Check roads and alerts before riding.">Ride Conditions <b class="rating">—</b></span></div>
   <div class="alert-summary" role="status" hidden></div>
   <details><summary>Hourly forecast &amp; weather alerts</summary><div class="hour-grid"></div><ul class="alert-details" hidden></ul></details>
-  <div class="footer"><span class="updated">National Weather Service</span><a target="_blank" rel="noopener noreferrer" href="https://forecast.weather.gov/MapClick.php?lat=36.85&amp;lon=-75.98">Full NWS forecast ↗</a></div>
+  <div class="footer"><span class="updated">National Weather Service</span></div>
 </section>`;
 
 function node(tag, cls, text) {
@@ -213,6 +236,10 @@ if (typeof customElements !== 'undefined' && !customElements.get('bssc-ride-weat
       const alert=q('.alert-summary'), list=q('.alert-details');
       list.replaceChildren();list.hidden=true;
       const alerts=Array.isArray(data?.alerts)?activeAlerts(data.alerts,Date.now()):null;
+      const rating=q('.rating');
+      const level=rideRating(data,stale,alerts,Date.now());
+      rating.dataset.level=level;
+      rating.textContent='● '+level;
       alert.hidden=false;alert.className='alert-summary neutral';
       if(stale || !alerts){
         alert.textContent=stale&&data?'Weather alerts may be outdated — check NWS before riding.':'Weather alerts unavailable — check NWS before riding.';

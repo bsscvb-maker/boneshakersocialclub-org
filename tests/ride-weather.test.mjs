@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fetchWeather, readCache, CACHE_KEY, TTL} from '../docs/assets/js/ride-weather.mjs';
+import {rideRating, fetchWeather, readCache, CACHE_KEY, TTL} from '../docs/assets/js/ride-weather.mjs';
 import {readFileSync} from 'node:fs';
 const now = Date.parse('2026-12-27T22:00:00Z');
 const day = {
@@ -63,7 +63,29 @@ test('the two page integrations load the same widget, only the authenticated das
   const member=readFileSync(new URL('../docs/member-login/index.html',import.meta.url),'utf8');
   for(const page of [home,member]){
     assert.equal((page.match(/<bssc-ride-weather><\/bssc-ride-weather>/g)||[]).length,1);
-    assert.match(page,/src="\/assets\/js\/ride-weather\.mjs\?v=20261227-compact1"/);
+    assert.match(page,/src="\/assets\/js\/ride-weather\.mjs\?v=20261227-ride3"/);
   }
   assert.match(member,/\+trainingPanel\+'<\/div><bssc-ride-weather><\/bssc-ride-weather>'\+events/);
+});
+
+test('rating uses current hour and fails closed on missing or outdated data',()=>{
+  const h={start:'2026-12-27T12:00Z',end:'2026-12-27T13:00Z',temperature:71,condition:'Sunny',wind:'5 mph',rain:10};
+  const rate=(patch={},alerts=[],stale=false)=>rideRating({hours:[{...h,...patch}]},stale,alerts,Date.parse(h.start));
+  assert.equal(rate(),'Favorable');
+  assert.equal(rate({wind:'5 to 18 mph'}),'Caution');
+  assert.equal(rate({rain:70}),'Poor');
+  assert.equal(rate({condition:'Thunderstorms'}),'Poor');
+  assert.equal(rate({},[{event:'Flood Warning'}]),'Poor');
+  assert.equal(rate({},[{event:'Wind Advisory'}]),'Caution');
+  for(const value of [rate({},null),rate({},[],true),rate({rain:null}),rate({end:h.start}),rate({wind:''})]) assert.equal(value,'Unavailable');
+  const source=readFileSync(new URL('../docs/assets/js/ride-weather.mjs',import.meta.url),'utf8');
+  assert.ok(source.includes('href="https://511.vdot.virginia.gov/"'));
+});
+
+test('weather and traffic links share one compact action row',()=>{
+ const source=readFileSync(new URL('../docs/assets/js/ride-weather.mjs',import.meta.url),'utf8');
+ const actions=source.match(/<nav class="weather-actions"[^>]*>(.*?)<\/nav>/s)?.[1]||'';
+ assert.equal((actions.match(/<a /g)||[]).length,3);
+ for(const label of ['Live Radar','Live Traffic','Full Forecast'])assert.ok(actions.includes(label));
+ for(const url of ['https://radar.weather.gov/','https://511.vdot.virginia.gov/','https://forecast.weather.gov/MapClick.php'])assert.ok(actions.includes(url));
 });
