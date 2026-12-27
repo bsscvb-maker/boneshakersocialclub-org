@@ -1085,7 +1085,9 @@
     if(!financeAggregateActions.includes(action)||!['home','dashboard'].includes(data.scope))throw Error('Invalid Finance report scope.');
     const user=await identity();
     if(!canFinanceAggregate(user,data.scope))throw Error('This Finance report is restricted for your account.');
-    return request(action,{scope:data.scope});
+    const {ok,...report}=await request(action,{scope:data.scope});
+    if(ok!==true)throw Error('Finance report unavailable.');
+    return report;
   };
   const financeControlActions=['portalFinanceControlStatus','portalFinanceControlRead','portalFinanceControlRevision'];
   window.bsscNativeFinanceControlRequest=async action=>{
