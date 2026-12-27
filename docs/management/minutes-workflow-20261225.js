@@ -4074,6 +4074,8 @@
     if (upcomingMode) loadUpcoming(); else showCollections();
   }
 
+  agendaReaderStyles.textContent += "@media screen {#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .minutes-create-main{flex:0 0 auto;min-height:0}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-card{min-width:0;margin:0 16px 16px;padding:16px!important;border-left-width:4px!important;border-radius:10px}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-title{font-size:clamp(1.1rem,1.8vw,1.35rem)!important}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-date{font-size:1rem!important}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-sessions{grid-template-columns:minmax(0,1fr);gap:8px}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-session{min-height:48px;font-size:1rem;padding:10px}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--minutes .minutes-create-main{justify-content:flex-start}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--minutes .minutes-create-footer{margin-top:auto}}";
+
   function upcomingEntry(fromCatalog = false) {
     const card=element('section','','upcoming-meeting-card current-meeting-card');
     card.tabIndex=-1;
@@ -4153,13 +4155,13 @@
       const title=host.querySelector('dialog.club-dialog[open] h2');
       if(title)title.textContent='Create Meeting Minutes';
     };
-    grid.append(tile('agenda',agendaCreate,'Create Meeting Agenda','Prepare a Board or General meeting.','board',agendaBrowse),
-      tile('minutes',addMinutes,'Create Meeting Minutes','Record a meeting and attach its minutes.','general',refreshMinutes));
+    const agendaTile=tile('agenda',agendaCreate,'Create Meeting Agenda','Prepare a Board or General meeting.','board',agendaBrowse);
     const upcoming=upcomingEntry();
+    agendaTile.insertBefore(upcoming.card,agendaTile.querySelector('.minutes-create-footer'));
+    grid.append(agendaTile,tile('minutes',addMinutes,'Create Meeting Minutes','Record a meeting and attach its minutes.','general',refreshMinutes));
     const history=element('details','','meeting-history-tools');
-    history.append(element('summary','Meeting archives & creation tools'));
-    hero.replaceWith(upcoming.card,history);
-    history.append(grid);
+    history.append(element('summary','Meeting archives & published minutes'));
+    hero.replaceWith(grid,history);
     // Keep the existing search and four minute collections together under one secondary control.
     const collectionGrid=host.querySelector('.minutes-collection-grid');
     const search=collectionGrid?.previousElementSibling;
@@ -4169,9 +4171,9 @@
       if(!grid.isConnected)return;
       const headerHeight=document.querySelector('.topbar')?.getBoundingClientRect().height||0;
       const navHeight=host.querySelector('.minutes-breadcrumb')?.getBoundingClientRect().height||0;
-      upcoming.card.style.scrollMarginTop=Math.ceil(headerHeight+navHeight+12)+'px';
+      grid.style.scrollMarginTop=Math.ceil(headerHeight+navHeight+12)+'px';
       upcoming.card.focus({preventScroll:true});
-      upcoming.card.scrollIntoView({block:'start',behavior:'auto'});
+      grid.scrollIntoView({block:'start',behavior:'auto'});
     });
   }
 
