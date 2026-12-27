@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMarketplacePortalRouting} from '../marketplace-native-portal.mjs';
 const book='market';
-function fixture(){
+function fixture(getWriteTab){
  let mode='sheets',session='signed-in'; const calls=[];
  const section=(width,rows)=>({headers:Array(width).fill('header'),rows,keys:rows.map((_,i)=>'key'+i)});
  const order=Array(20).fill('');order[1]='ORDER-1';
  const view={source:'firestore',revision:'v1',reports:{Dashboard:[['native report']]},sections:{orders:section(20,[order]),activity:section(7,[]),vendorPayments:section(11,[])}};
  const legacy=Object.fromEntries(['read','batch','updates','cell','appendRow','appendRows','archive'].map(k=>[k,async(...args)=>{calls.push([k,...args]);return k==='batch'?args[0].map(()=>[['legacy']]):'legacy';}]));
- const router=createMarketplacePortalRouting({book,legacy,request:async(action,data)=>{calls.push([action,data]);if(action.endsWith('Status'))return {source:mode,sparkOnly:true};if(action.endsWith('Read'))return view;return {...view,verifiedWrites:data.mutations.length};},getSession:()=>session,uuid:()=> '11111111-1111-4111-8111-111111111111',stockReturns:()=>[['stamp','Stock Received','','item','1','actor','return']],onAudit:(...args)=>calls.push(['audit',...args])});
+ const router=createMarketplacePortalRouting({book,legacy,request:async(action,data)=>{calls.push([action,data]);if(action.endsWith('Status'))return {source:mode,sparkOnly:true};if(action.endsWith('Read'))return view;return {...view,verifiedWrites:data.mutations.length};},getSession:()=>session,uuid:()=> '11111111-1111-4111-8111-111111111111',stockReturns:()=>[['stamp','Stock Received','','item','1','actor','return']],onAudit:(...args)=>calls.push(['audit',...args]),getWriteTab});
  return {router,calls,setMode:v=>mode=v,setSession:v=>session=v};
 }
 test('legacy inactive and unrelated workbook helpers preserve original arguments',async()=>{
@@ -44,4 +44,11 @@ test('derived-only writes cannot bypass the active native report restriction',as
  assert.equal(calls.filter(x=>x[0]==='updates'||x[0]==='portalMarketplaceNativeMutate').length,0);
  setMode('sheets');await router.updates(book,[{range:"'Dashboard'!A1",value:'legacy'}]);
  assert.equal(calls.filter(x=>x[0]==='updates').length,1);
+});
+
+test('native mutation forwards current portal tab only, for service-side authorization',async()=>{
+ let tab='orders';const {router,calls,setMode}=fixture(()=>tab);setMode('firestore');
+ await router.read("'Orders'!A1:T1000",book);tab='fulfillment';await router.cell(book,'Orders',2,12,'Paid');
+ assert.equal(calls.find(x=>x[0]==='portalMarketplaceNativeMutate')[1].tab,'fulfillment');
+ assert(!calls.find(x=>x[0]==='portalMarketplaceNativeRead')[1]);
 });
