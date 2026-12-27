@@ -48,7 +48,36 @@
   const back=document.getElementById('back'),header=document.querySelector('.topbar');
   if(!back||!header)return;
   const past=[],future=[],limit=60,handlers=['onclick','onchange','oninput','onsubmit','onkeydown','onkeyup','ondblclick'];
-  let pending=null,restoring=false,refreshing=false,timer,selectBefore=null;
+  let pending=null,restoring=false,refreshing=false,timer,selectBefore=null,hydrated=false;
+  // Persist only bookmarkable route strings in this tab. Live DOM, form values,
+  // credentials, records and adapter state must never be written to storage.
+  const routeHistoryKey='bssc.portal.route-history.v1';
+  function hydrateRoutes(){
+    const api=window.portalRouteNavigation;
+    if(hydrated||!authenticated()||!api?.ready())return;
+    hydrated=true;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(routeHistoryKey)||'null');
+      if(saved?.current!==api.location())return;
+      for(const [stack,routes] of [[past,saved.past],[future,saved.future]]){
+        if(!Array.isArray(routes))continue;
+        for(const route of routes.slice(-limit))if(api.valid(route))stack.push({route,routeOnly:true});
+      }
+    }catch{} // Storage may be unavailable; live navigation still works.
+  }
+  function persistRoutes(){
+    const api=window.portalRouteNavigation;
+    if(!hydrated||!authenticated()||!api?.ready()||restoring||refreshing)return;
+    const current=api.capture();
+    if(!api.valid(current)||current!==api.location())return;
+    const routes=stack=>{
+      const result=[];
+      for(const view of stack)if(api.valid(view.route)&&result.at(-1)!==view.route)result.push(view.route);
+      while(result.at(-1)===current)result.pop();
+      return result.slice(-limit);
+    };
+    try{sessionStorage.setItem(routeHistoryKey,JSON.stringify({current,past:routes(past),future:routes(future)}));}catch{}
+  }
   const icon=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
   const controls=document.createElement('nav');controls.className='portal-browser-controls';controls.setAttribute('aria-label','Portal page navigation');
   back.className='portal-browser-button';back.innerHTML=icon('<path d="m14 6-6 6 6 6M8 12h12"/>');
@@ -120,17 +149,27 @@
   }
   function snapshot(){
     const isHome=home();
-    return {signature:signature(),home:isHome,module:moduleKey(),tree:isHome?null:tree(workspace()),header:tree(document.querySelector('.detail-head')),
+    return {signature:signature(),route:window.portalRouteNavigation?.capture(),home:isHome,module:moduleKey(),tree:isHome?null:tree(workspace()),header:tree(document.querySelector('.detail-head')),
       workspaceStates:[...document.querySelectorAll('.detail-body > *,.detail-shell > section')].map(node=>tree(node,true)),adapters:Object.values(window.portalViewAdapters||{}).map(adapter=>({adapter,state:adapter.capture()})),
       recordsDashboard,recordsCategory,membership:currentMembershipSheet,clubActive:Object.fromEntries(Object.entries(clubFramework).map(([k,v])=>[k,v.active])),minutes:{...minutesView},storage:{...storageState},storageBrowseAll,scroll:window.scrollY,
       frame:moduleKey()==='tracker'?document.getElementById('taskTrackerFrame')?.contentWindow?.portalTaskNavigation?.capture():null};
   }
   function announce(message){notice.textContent=message;clearTimeout(announce.timer);announce.timer=setTimeout(()=>notice.textContent='',3500);}
-  function update(){if(!home())workspace()?.querySelectorAll('button').forEach(b=>{if(b.matches('[data-membership-sub],[data-membership-area]'))b.removeAttribute('data-portal-legacy-back');else if(!b.closest('dialog')&&isLocalBack(b)&&!b.hasAttribute('data-portal-legacy-back'))b.setAttribute('data-portal-legacy-back','');});back.disabled=!past.length&&!document.querySelector('dialog[open]');forward.disabled=!future.length;refresh.disabled=refreshing;}
+  function update(){
+    hydrateRoutes();
+    if(!home())workspace()?.querySelectorAll('button').forEach(b=>{
+      if(b.matches('[data-membership-sub],[data-membership-area]'))b.removeAttribute('data-portal-legacy-back');
+      else if(!b.closest('dialog')&&isLocalBack(b)&&!b.hasAttribute('data-portal-legacy-back'))b.setAttribute('data-portal-legacy-back','');
+    });
+    back.disabled=restoring||(!past.length&&!document.querySelector('dialog[open]')&&(home()||!window.portalRouteNavigation?.ready()));
+    forward.disabled=restoring||!future.length;
+    refresh.disabled=restoring||refreshing;
+  }
   function push(list,item){list.push(item);if(list.length>limit)list.shift();}
   function commit(){
+    hydrateRoutes();
     if(pending&&pending.signature!==signature()){push(past,pending);future.length=0;pending=null;}
-    update();
+    update();persistRoutes();
   }
   function restore(view){
     if(view.module==='oneroad'&&!window.BSSCOneRoadAllowed){pending=null;void showModule('home');return;}
@@ -149,34 +188,49 @@
       window.scrollTo({top:view.scroll,behavior:'instant'});
     }finally{restoring=false;update();}
   }
-  function move(direction){
+  async function move(direction){
+    if(restoring)return;
     commit();pending=null;
     const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
     if(dialog){dialog.dispatchEvent(new Event('cancel',{cancelable:true}))&&dialog.close();update();return;}
     const frame=document.getElementById('taskTrackerFrame');
     if(moduleKey()==='tracker'&&frame?.contentWindow?.portalTaskNavigation?.closeDialog()){update();return;}
     const source=direction<0?past:future,target=direction<0?future:past;
-    if(!source.length){update();return;}
-    const current=snapshot(),next=source.pop();push(target,current);restore(next);
+    // A bookmarked/deep-linked page may have no previous live snapshot. Give
+    // Back a safe in-portal parent; Forward can still restore the exact view.
+    const api=window.portalRouteNavigation;
+    const fallback=!source.length&&direction<0&&!home()&&api?.ready();
+    if(!source.length&&!fallback){update();return;}
+    const current=snapshot(),next=fallback?{route:api.parent(),routeOnly:true}:source.pop();
+    if(next.routeOnly){
+      restoring=true;update();
+      try{
+        if(!api?.valid(next.route)||!await api.open(next.route))throw Error('This page is no longer available.');
+        push(target,current);
+      }catch(error){
+        if(!fallback)push(source,next);
+        announce('Could not open page. '+error.message);
+      }finally{restoring=false;update();persistRoutes();}
+    }else{push(target,current);restore(next);persistRoutes();}
   }
   async function refreshCurrent(){
-    if(refreshing)return;commit();pending=null;refreshing=true;update();
+    if(refreshing||restoring)return;commit();pending=null;refreshing=true;update();
     try{
-      const root=workspace(),key=moduleKey();
+      const root=workspace(),key=moduleKey();let handled=true;
       if(key==='home'){await Promise.allSettled([loadOperationsOverview(),loadAdminSystemStatus(),loadSharedPortalAudit()]);}
-      else if(key==='tracker'){await document.getElementById('taskTrackerFrame')?.contentWindow?.portalTaskNavigation?.refresh();}
+      else if(key==='tracker'){const nav=document.getElementById('taskTrackerFrame')?.contentWindow?.portalTaskNavigation;if(nav?.refresh)await nav.refresh();else handled=false;}
       else if(key==='oneroad'){await showModule('oneroad');}
       else{
-        const button=[...root.querySelectorAll('button')].find(b=>visible(b)&&!b.disabled&&/^(refresh|reload|retry)\b/i.test((b.textContent||b.getAttribute('aria-label')||'').trim())&&!b.closest('dialog'));
-        if(button){if(typeof button.onclick==='function')await button.onclick.call(button,new Event('click'));else button.click();}
+        const button=[...(root?.querySelectorAll('button')||[])].find(b=>visible(b)&&!b.disabled&&/^(refresh|reload|retry)\b/i.test((b.textContent||b.getAttribute('aria-label')||'').trim())&&!b.closest('dialog'));
+        if(key==='finance'&&root?.querySelector('[data-finance-tab]'))await loadFinanceTab(root.querySelector('[data-finance-tab].active')?.dataset.financeTab||'dashboard',true);
+        else if(button){if(typeof button.onclick==='function')await button.onclick.call(button,new Event('click'));else button.click();}
         else if(Object.values(window.portalViewAdapters||{}).some(a=>a.module===key&&a.refresh))await Object.values(window.portalViewAdapters).find(a=>a.module===key&&a.refresh).refresh();
         else if(key==='membership')await loadMembershipSheet(currentMembershipSheet,true);
-        else if(key==='finance'&&root.querySelector('[data-finance-tab]'))await loadFinanceTab(root.querySelector('[data-finance-tab].active')?.dataset.financeTab||'dashboard',true);
-        else if(key==='bft')await loadBftData();else if(key==='bikenights')await loadBikeNightData();else if(key==='marketplace')await loadMarketplaceData();else if(key==='sponsors')await loadSponsorData();else if(key==='storage')await loadStorage();else if(key==='admin')await loadAdminSystemStatus();
+        else if(key==='bft')await loadBftData();else if(key==='bikenights')await loadBikeNightData();else if(key==='marketplace')await loadMarketplaceData();else if(key==='sponsors')await loadSponsorData();else if(key==='storage')await loadStorage();else if(key==='admin')await loadAdminSystemStatus();else handled=false;
       }
-      announce('Page refreshed');
+      announce(handled?'Refresh requested':'No refresh action is available for this view');
     }catch(error){announce('Could not refresh. '+error.message);}
-    finally{refreshing=false;pending=null;update();}
+    finally{refreshing=false;pending=null;update();persistRoutes();}
   }
   function beforeNavigation(){if(restoring||refreshing)return;commit();pending=snapshot();}
   const actions=/^(refresh|reload|retry|sync|save|delete|remove|copy|approve|send|cancel|close|sign out|edit|add|new|export|download|print|upload|scan|submit)\b/i;
@@ -207,12 +261,12 @@
   },true);
   // Async drill-downs may finish seconds after their initiating click.
   new MutationObserver(()=>{if(restoring||refreshing)return;if(pending){clearTimeout(timer);timer=setTimeout(commit,50);}else update();}).observe(document.getElementById('detail'),{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','aria-selected','open']});
-  function clear(){past.length=0;future.length=0;pending=null;selectBefore=null;update();}
+  function clear(){past.length=0;future.length=0;pending=null;selectBefore=null;hydrated=false;try{sessionStorage.removeItem(routeHistoryKey);}catch{}update();}
   document.getElementById('signOut')?.addEventListener('click',clear);
   const authGate=document.getElementById('authGate');
-  if(authGate)new MutationObserver(()=>{if(!authenticated())clear();}).observe(authGate,{attributes:true,attributeFilter:['class']});
+  if(authGate)new MutationObserver(()=>{if(!authenticated()&&hydrated)clear();else update();}).observe(authGate,{attributes:true,attributeFilter:['class']});
   window.portalGoBack=()=>move(-1);window.portalGoForward=()=>move(1);window.portalRefreshCurrent=refreshCurrent;
-  window.portalNavigation={before:beforeNavigation,after:commit,clear};
+  window.portalNavigation={before:beforeNavigation,after:commit,clear,routeReady:()=>{update();persistRoutes();}};
   update();
 })();
 
@@ -307,12 +361,13 @@
     if (lastRoute === null && location.hash && !keyFor(location.hash.slice(1).split('/')[0])) return;
     const path = parts();
     const hash = path[0] === 'home' ? '' : '#'+path.join('/');
-    if (lastRoute === hash && location.hash === hash) return;
+    if (lastRoute === hash && location.hash === hash) { window.portalNavigation.routeReady(); return; }
     const url = new URL(location.href);
     url.searchParams.delete('portalModule');
     url.hash = hash;
     if (url.href !== location.href) history[replace || lastRoute === null ? 'replaceState' : 'pushState'](history.state,'',url);
     lastRoute = hash;
+    window.portalNavigation.routeReady();
   }
   function schedule() {
     clearTimeout(timer);
@@ -458,6 +513,25 @@
     }
   }
 
+  // Bridge the live toolbar and the existing authenticated URL route loader.
+  // Only known portal routes may be restored; this never leaves the portal.
+  const validRoute = route => typeof route === 'string' && route.length <= 2048 &&
+    /^[a-z0-9%._~!$&'()*+,;=:@/-]+$/i.test(route) && Boolean(keyFor(route.split('/')[0]));
+  window.portalRouteNavigation = {
+    ready: active,
+    capture: () => parts().join('/'),
+    location: () => location.hash.slice(1) || 'home',
+    valid: validRoute,
+    open: route => validRoute(route) && active() ? openRoute(route.split('/')) : Promise.resolve(false),
+    parent: () => {
+      const path=parts();
+      // Club Records has a real collection hierarchy; other modules can
+      // always return safely to the command center when history is empty.
+      if(path[0]==='club-records'&&path.length>1)return path.slice(0,-1).join('/');
+      return 'home';
+    }
+  };
+  window.portalNavigation.routeReady();
   const restoreSession = restorePortalView;
   restorePortalView = function() {
     const path = location.hash.slice(1).split('/');
