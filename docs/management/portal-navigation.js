@@ -979,33 +979,6 @@
     await window.bsscEmbeddedPortalAccess('marketplace',action==='portalMarketplaceNativeMutate');
     return request(action,data);
   };
-  // Temporary owner-only, isolated zero-value Marketplace acceptance check.
-  window.bsscInstallMarketplaceCanaryControl = () => {
-    const id='oneRoadMarketplaceCanaryProof',old=document.getElementById(id);
-    if(old)old.remove();
-    if(!accessToken||sessionUser?.isAdmin!==true||sessionUser?.email!==administrator||window.BSSCOperationalSources?.marketplace!=='firestore')return;
-    const status=document.getElementById('marketOrdersStatus');if(!status)return;
-    const button=document.createElement('button');button.id=id;button.type='button';button.textContent='Verify isolated Marketplace test record';
-    button.addEventListener('click',async()=>{
-      button.disabled=true;
-      try{
-        if(!accessToken||sessionUser?.isAdmin!==true||sessionUser.email!==administrator)throw Error('Owner access required');
-        const req=window.bsscNativeMarketplaceRequest,before=await req('portalMarketplaceNativeRead',{tab:'orders'}),section=before.sections.orders;
-        const matches=section.rows.map((r,i)=>({r,i})).filter(({r})=>String(r[1]).startsWith('ONEROAD-PORTAL-TEST-')&&r[4]==='[ONEROAD TEST] Portal save check'&&r[9]==='0'&&r[10]==='0'&&r[11]==='0'&&r[12]==='TEST'&&r[19]==='Deleted');
-        if(matches.length!==1)throw Error('Exactly one dedicated zero-value test record required');
-        const {r,i}=matches[0],key=section.keys[i];
-        if(key!=='native-market-'+String(r[1]).slice('ONEROAD-PORTAL-TEST-'.length))throw Error('Test record identity mismatch');
-        const row=r.slice();row[18]='ONEROAD PORTAL SAVE VERIFIED';
-        const saved=await req('portalMarketplaceNativeMutate',{tab:'orders',revision:before.revision,mutations:[{kind:'orders',op:'update',key,row}]});
-        const j=saved.sections.orders.keys.indexOf(key);
-        if(saved.verifiedWrites!==1||j<0||saved.sections.orders.rows[j][18]!==row[18]||JSON.stringify(saved.reports)!==JSON.stringify(before.reports))throw Error('Dedicated save readback or report parity not verified');
-        const archived=await req('portalMarketplaceNativeMutate',{tab:'orders',revision:saved.revision,mutations:[{kind:'orders',op:'archive',key}]});
-        if(archived.verifiedWrites!==1||archived.sections.orders.keys.includes(key)||JSON.stringify(archived.reports)!==JSON.stringify(before.reports))throw Error('Dedicated archive readback not verified');
-        button.textContent='PASS: isolated Firebase save and archive; real records unchanged';
-      }catch(error){button.textContent='Test incomplete: '+String(error.message||error).slice(0,160);button.disabled=false;}
-    });
-    status.insertAdjacentElement('afterend',button);
-  };
   const portalDataFetch = window.fetch;
   window.fetch = function(input, options) {
     const user = sessionUser;
@@ -1754,7 +1727,6 @@
     source=null;
     try{return await oldLoad(...args);}finally{
       for(const id of nativeStatusIds)labelNativeMarketplaceStatus(id);
-      window.bsscInstallMarketplaceCanaryControl?.();
     }
   };
   window.BSSCOperationalSourceHealth=async function(key){
