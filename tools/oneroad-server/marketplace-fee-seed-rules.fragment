@@ -1,0 +1,18 @@
+// STAGED: merge the helper and additional allow-update expression ONLY into
+// the existing Marketplace Orders match after owner verification. No create,
+// delete, list or other collection permission changes.
+function orMarketHistoricalFeeSeed() {
+  let before = resource.data;
+  let after = request.resource.data;
+  let f = after.nativeMarketFee;
+  return orMarketplaceService() && orMarketActive()
+    && before.keys().hasAll(['sourceRow','sourceCells','sourceSheet'])
+    && !before.keys().hasAny(['nativeMarketFee'])
+    && after.diff(before).affectedKeys().hasOnly(['nativeMarketFee'])
+    && f is list && f.size() == 3
+    && f[0] is int && f[0] >= 0 && f[0] <= 100000000
+    && f[1] is int && f[1] >= -1 && f[1] <= 100000000
+    && f[2] is bool;
+}
+// Add inside match /marketplaceOrders/{id} only:
+// allow update: if orMarketHistoricalFeeSeed();
