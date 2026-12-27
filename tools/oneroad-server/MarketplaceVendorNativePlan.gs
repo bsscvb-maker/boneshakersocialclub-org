@@ -27,3 +27,16 @@ function orMarketVendorPlan_(docs,request){
  // Apply to the latest exact document keys with optimistic preconditions.
  return orMarketNativePlan_(docs,{revision:view.revision,mutations:changes});
 }
+function oneRoadPreviewMarketplaceNativeVendor(){
+ orQuickOwner_();const p=PropertiesService.getScriptProperties(),lock=LockService.getScriptLock();orSrAssert_(lock.tryLock(1000),'Broker busy');try{
+  orSrAssert_(!p.getProperty(OR_MARKET_NATIVE_MODE_),'Preview requires staged Marketplace');
+  const docs=orMarketNativeDocs_(p,orMarketNativeContext_(p)),view=orMarketNativeView_(docs),pending=orMarketVendorPending_(view);
+  const src=OR_PRIVATE_SOURCE_V1.find(s=>s[0]==='marketplace'),sheet=SpreadsheetApp.openById(src[1]).getSheetByName('Orders');
+  const rows=sheet.getRange(2,1,36,20).getDisplayValues();
+  const expected=orMarketVendorPending_({sections:{orders:{rows,keys:rows.map((row,i)=>String(i+2))}}}).map(x=>x.orderId).sort();
+  orSrAssert_(orTaskOpCanon_(pending.map(x=>x.orderId).sort())===orTaskOpCanon_(expected),'Vendor pending source mismatch');
+  const plans=pending.length?orMarketVendorPlan_(docs,{orders:pending,orderNumber:'ONEROAD-PREVIEW-ONLY',dateLabel:'Dec 26, 2026'}):[];
+  orSrAssert_(plans.length===pending.length&&plans.every(x=>x.kind==='orders'&&!x.write.delete),'Vendor update plan mismatch');
+  console.log('MARKETPLACE_NATIVE_VENDOR_PREVIEW_PASS pending='+pending.length+' planned='+plans.length+' providerWrites=0 emailsSent=0');
+ }finally{lock.releaseLock();}
+}
