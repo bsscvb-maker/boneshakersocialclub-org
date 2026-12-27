@@ -17,8 +17,8 @@ function orTaskReconcile158_(apply){
  const already=docs.find(d=>d.name===name);
  const prior=docs.filter(d=>d.name!==name);
  orSrAssert_(prior.length===156,'Unexpected prior intake count');
+ if(already){orTaskNativeBuild_(docs,tab,{raw,display,zone});orSrAssert_(JSON.stringify(already.data.sourceCells)===JSON.stringify(cells)&&already.data.sourceFingerprint===digest&&already.data.reviewRequired===true,'Existing document differs');console.log('TASK_INTAKE_158_ALREADY_VERIFIED');return;}
  orTaskNativeBuild_(prior,tab,{raw:raw.slice(0,157),display:display.slice(0,157),zone});
- if(already){orSrAssert_(JSON.stringify(already.data.sourceCells)===JSON.stringify(cells)&&already.data.sourceFingerprint===digest&&already.data.reviewRequired===true,'Existing document differs');console.log('TASK_INTAKE_158_ALREADY_VERIFIED');return;}
  orSrAssert_(orQuickFetch_('get','/taskIntakeHistory/'+id,t).getResponseCode()===404,'Destination not proven absent');
  if(!apply){console.log('TASK_INTAKE_158_PREVIEW_PASS existing=156 reviewRequired=true providerWrites=0');return;}
  const backup=JSON.stringify({row:r,cells,formulas:formulas[r-1],digest});orSrAssert_(Utilities.newBlob(backup).getBytes().length<=9000,'Backup too large');p.setProperty('ONEROAD_TASK_INTAKE_158_BACKUP',backup);orSrAssert_(p.getProperty('ONEROAD_TASK_INTAKE_158_BACKUP')===backup,'Backup not verified');
