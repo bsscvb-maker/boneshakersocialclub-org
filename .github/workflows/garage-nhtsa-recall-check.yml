@@ -1,0 +1,52 @@
+name: Club Garage NHTSA Recall Verification
+on:
+  pull_request:
+    paths:
+      - 'docs/member-login/garage.mjs'
+      - 'docs/member-login/index.html'
+      - '.github/workflows/garage-nhtsa-recall-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recalls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate recall lookup and privacy boundaries
+        run: |
+          node --check docs/member-login/garage.mjs
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {recallVehicleQuery,fetchModelRecalls,antiqueAgeQualified} from './docs/member-login/garage.mjs';
+          const q=recallVehicleQuery({year:2023,make:'HARLEY-DAVIDSON',model:'FLTRK',vin:'SYNTHETIC',owner:'SYNTHETIC'});
+          assert.deepEqual(q,{modelYear:'2023',make:'HARLEY-DAVIDSON',model:'FLTRK'});
+          assert.equal(recallVehicleQuery({year:2023,make:'<script>',model:'FLTRK'}),null);
+          const check=await fetchModelRecalls({...q,vin:'SYNTHETIC',owner:'SYNTHETIC'},{fetcher:async(url,opts)=>{
+            const u=new URL(url);assert.equal(u.hostname,'api.nhtsa.gov');assert.deepEqual([...u.searchParams.keys()],['modelYear','make','model']);assert.equal(opts.credentials,'omit');assert.equal(opts.referrerPolicy,'no-referrer');return {ok:true,json:async()=>({Count:0,results:[]})};
+          }});
+          assert.deepEqual(check,{count:0,campaigns:[]});
+          await assert.rejects(fetchModelRecalls(q,{fetcher:async()=>({ok:false,status:429})}));
+          await assert.rejects(fetchModelRecalls(q,{fetcher:async()=>({ok:true,json:async()=>({Count:1,results:[]})})}));
+          assert(antiqueAgeQualified(2001,2026));assert(!antiqueAgeQualified(2002,2026));
+          console.log('PASS: model-only lookup, no private fields, failure handling and existing antique logic');
+          NODE
+      - name: Verify live NHTSA response and browser CORS
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {fetchModelRecalls} from './docs/member-login/garage.mjs';
+          const origin='https://boneshakerssocialclub.org';
+          const result=await fetchModelRecalls({modelYear:'2012',make:'ACURA',model:'RDX'},{timeoutMs:25000,fetcher:async(url,opts)=>{
+            const r=await fetch(url,{...opts,headers:{Origin:origin}});
+            assert(r.ok,'NHTSA did not respond successfully: '+r.status);
+            assert(['*',origin].includes(r.headers.get('access-control-allow-origin')),'NHTSA does not permit the portal browser origin');
+            return r;
+          }});
+          assert(Number.isInteger(result.count));
+          console.log('PASS: live public NHTSA API and browser CORS; campaign count '+result.count);
+          NODE
