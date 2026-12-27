@@ -9516,9 +9516,14 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
     const taskIntakeTab = 'BSSC Task Intake';
     const healthFailureCounts = new Map();
 
+    let taskIntakeNativeRevision='';
+    function acceptTaskIntakeNative(result) {
+      if(result?.source!=='firestore'||typeof result.revision!=='string'||!Array.isArray(result.rows)||result.rows.some(row=>!Array.isArray(row))) throw Error('Firebase intake response could not be verified.');
+      taskIntakeNativeRevision=result.revision;return result.rows;
+    }
     async function readTaskIntake() {
-      if (!accessToken) throw new Error('Sign in to the portal to view automatic intake.');
-      return (await getSheetValues("'BSSC Task Intake'!A2:P", taskIntakeBook)).slice();
+      if (!accessToken || typeof window.bsscNativeTaskRequest!=='function') throw new Error('Sign in to the portal to view automatic intake.');
+      return acceptTaskIntakeNative(await window.bsscNativeTaskRequest('portalTaskIntakeNativeRead'));
     }
 
     window.taskIntake = {
@@ -9539,17 +9544,10 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         const rows = await readTaskIntake();
         const index = rows.findIndex(row => row[0] === id);
         if (index < 0) throw new Error('This intake item is no longer available.');
-        const range = "'" + taskIntakeTab + "'!";
-        const row = index + 2;
-        const updates = [];
-        if (title !== undefined) updates.push({ range: range + 'C' + row, value: "'" + title });
-        if (status !== undefined) updates.push({ range: range + 'G' + row, value: status });
-        if (category !== undefined) updates.push({ range: range + 'L' + row, value: category ? "'" + category : '' });
-        if (reviewChoice !== undefined) updates.push({ range: range + 'M' + row, value: reviewChoice });
-        if (company !== undefined) updates.push({ range: range + 'N' + row, value: company ? "'" + company : '' });
-        if (due !== undefined) updates.push({ range: range + 'E' + row, value: due ? "'" + due : '' });
-        if (priority !== undefined) updates.push({ range: range + 'I' + row, value: priority });
-        await updateSheetRanges(taskIntakeBook, updates);
+        const patch=Object.fromEntries(Object.entries({status,due,priority,category,reviewChoice,company,title}).filter(([,value])=>value!==undefined));
+        const result=await window.bsscNativeTaskRequest('portalTaskIntakeNativeUpdate',{id,patch,revision:taskIntakeNativeRevision});
+        if(result?.verifiedWrites!==1)throw Error('Intake save could not be verified.');
+        acceptTaskIntakeNative(result);
       }
     };
 
@@ -9571,6 +9569,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
             key, 'Portal check', 'Review the ' + label + ' connection', '', "'" + due,
             source.href, 'Needs review', new Date().toISOString(), 'Medium'
           ]);
+          await readTaskIntake(); // Import the new compatibility-feed row into Firebase immediately.
         };
         if (navigator.locks) await navigator.locks.request('bssc-portal-health-intake', write);
         else await write();
@@ -10602,7 +10601,7 @@ document.addEventListener('DOMContentLoaded',syncPortalYearCards);
         }
       } else if (key === 'websiteAnalytics') { window.BSSCWebsiteAnalytics.render(taskGrid); }
       else if (key === 'firebaseAnalytics') { window.BSSCFirebaseAnalytics.render(taskGrid); }
-      else if (key === 'tracker') { taskGrid.innerHTML='';document.getElementById('trackerWorkspace').classList.add('active');const frame=document.getElementById('taskTrackerFrame');if(!frame.getAttribute('src'))frame.src='task-tracker-command.html?v=20261226-native18&load='+Date.now();
+      else if (key === 'tracker') { taskGrid.innerHTML='';document.getElementById('trackerWorkspace').classList.add('active');const frame=document.getElementById('taskTrackerFrame');if(!frame.getAttribute('src'))frame.src='task-tracker-command.html?v=20261226-native19&load='+Date.now();
       } else if (key === 'shipments') {
         taskGrid.replaceChildren();
         document.getElementById('shipmentsWorkspace').classList.add('active');
@@ -10940,7 +10939,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261226-dark-gauges2"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261226-task-native18"></script>
+<script src="portal-navigation.js?v=20261226-task-native19"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
