@@ -2901,9 +2901,19 @@
 
 (() => {
   if (typeof renderMinutesScreen !== 'function') return;
-  const workbook = '10SvnCkbTCwozvA8L-c1EWltQ6B_ToXzGz9pTLx2Dnk4';
-  const confidential = '1uOlfk2Ub9tRciW5LRrbWE_kOxlOOv-AzoM50Rv1Ojqo';
-  const range = 'Agendas!A:J';
+  const workbook = 'regular', confidential = 'board';
+  async function meetingRows90(collection,row) {
+    const session=accessToken;
+    if(!session||typeof window.meetingRequest90!=='function')throw Error('Meeting service unavailable.');
+    const data=await window.meetingRequest90(collection,row);
+    if(accessToken!==session||data?.source!=='meeting90'||(row?data.revision!==row[1]:!Array.isArray(data.rows)))throw Error('Meeting request could not be confirmed.');
+    return data.rows;
+  }
+  function agendaIndex90(sheet){
+    if(sheet===workbook)return 0;
+    if(sheet===confidential)return 1;
+    throw Error('Unknown meeting collection.');
+  }
   const originalRender = renderMinutesScreen;
   const originalAgendaDocuments = renderRecordCollection;
   const gate = document.getElementById('authGate');
@@ -2953,7 +2963,7 @@
   }
 
   async function read(sheet) {
-    return decode(await getSheetValues(range, sheet, 'UNFORMATTED_VALUE', false), sheet);
+    return decode(await meetingRows90(agendaIndex90(sheet)), sheet);
   }
 
   // Use one short-lived, account-scoped read for the dashboard, meeting hub and selected agenda.
@@ -2986,16 +2996,9 @@
   }
 
   async function append(sheet, values) {
-    upcomingAgendaCache = null;
-    const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sheet + '/values/' +
-      encodeURIComponent(range) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
-    try {
-      return await writePortalSheetRequest(url, {
-        method: 'POST',
-        headers: {Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json'},
-        body: JSON.stringify({majorDimension: 'ROWS', values: [values]})
-      }, 'Saved a meeting agenda', 'Club Records / Agendas', 1);
-    } finally { upcomingAgendaCache = null; }
+    upcomingAgendaCache=null;
+    try {await meetingRows90(agendaIndex90(sheet),values);}
+    finally {upcomingAgendaCache=null;}
   }
 
   function appendBftAgendaArtwork(container, text) {
@@ -3613,7 +3616,7 @@
 
 
     // Restricted journals use identical persistence; rehearsal is isolated from official meeting and minutes records.
-    const runRange = rehearsal => rehearsal ? 'RehearsalRuns!A:H' : 'MeetingRuns!A:H';
+
     const runDate = () => {
       const p = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
       const part = t => p.find(x=>x.type===t)?.value;
@@ -3630,7 +3633,7 @@
       return heads[0] || null;
     }
     async function loadRun(id, rehearsal=false) {
-      return runHeads(await getSheetValues(runRange(rehearsal), confidential, 'UNFORMATTED_VALUE', false), id);
+      return runHeads(await meetingRows90(rehearsal?3:2), id);
     }
     async function saveRun(record, state, parent, rehearsal=false) {
       if(Boolean(state.rehearsal)!==rehearsal) throw Error('Meeting journal mode mismatch. Nothing saved.');
@@ -3638,9 +3641,8 @@
       if((latest?.[1]||'')!==parent) throw Error('The meeting was updated elsewhere. Return to the agenda and reopen Conduct meeting.');
       const revision=crypto.randomUUID(), json=JSON.stringify(state);
       if(json.length>49000) throw Error('Meeting journal exceeds the single-record capacity. Contact the Secretary before continuing.');
-      const url='https://sheets.googleapis.com/v4/spreadsheets/'+confidential+'/values/'+encodeURIComponent(runRange(rehearsal))+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
       const row=[record.id,revision,parent,record.date,record.session,new Date().toISOString(),json,state.draftSaved?'draft saved':state.end?'adjourned':state.start?'in progress':'not started'];
-      await writePortalSheetRequest(url,{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({majorDimension:'ROWS',values:[row]})},rehearsal?'Saved REHEARSAL journal':'Saved Board meeting journal',rehearsal?'Club Records / Restricted RehearsalRuns':'Club Records / Restricted MeetingRuns',1);
+      await meetingRows90(rehearsal?3:2,row);
       const confirmed=await loadRun(record.id,rehearsal);
       if(confirmed?.[1]!==revision) throw Error('Meeting save could not be confirmed. Reopen before entering more actions.');
       return revision;
