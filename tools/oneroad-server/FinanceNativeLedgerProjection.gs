@@ -5,17 +5,22 @@
  */
 function orFinanceProjectionAssert_(ok,message){if(!ok)throw new Error(message);}
 function orFinanceProjectionSame_(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);}
-function orFinanceProjectionCells_(cells){
-  orFinanceProjectionAssert_(Array.isArray(cells)&&cells.length<=17&&cells.every(x=>x===null||typeof x==='string'||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x)),'Invalid stored Finance cells');
+function orFinanceProjectionCells_(cells,verifiedWidth=17){
+  orFinanceProjectionAssert_([17,19].includes(verifiedWidth)&&Array.isArray(cells)&&cells.length<=verifiedWidth&&cells.every(x=>x===null||typeof x==='string'||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x)),'Invalid stored Finance cells');
   return Array.from({length:17},(_,i)=>cells[i]??'');
 }
 function orFinanceProjectLedger_(context, documents, calculators){
   const fail=orFinanceProjectionAssert_;
-  fail(context&&context.authorized===true&&context.nativeAuthority===true&&context.source==='firebase'&&context.sheet==='Transactions-2026','Unverified Finance read authority');
+  const preview=context?.previewAuthorized===true&&context.nativeAuthority===false&&context.source==='firebase-preview';
+  fail(context&&context.authorized===true&&(preview||context.nativeAuthority===true&&context.source==='firebase')&&context.sheet==='Transactions-2026','Unverified Finance read authority');
   fail(orFinancePlanRevision_(context.ledgerRevision)&&typeof context.dataPrefix==='string'&&/^projects\/[^/]+\/databases\/\(default\)\/documents\/financeTransactions\/$/.test(context.dataPrefix),'Invalid Finance revision or provider scope');
   fail(typeof context.workbookId==='string'&&context.workbookId.length>0&&Array.isArray(context.headers)&&context.headers.length===17&&context.headers.every(h=>typeof h==='string')&&context.headers[0].trim().toLowerCase()==='date'&&context.headers[9].trim().toLowerCase()==='amount'&&context.headers[12].trim().toLowerCase()==='type','Invalid trusted Finance header');
   fail(Number.isSafeInteger(context.nextRow)&&context.nextRow>=2&&context.nextRow<=10001&&Number.isSafeInteger(context.importEndRow)&&context.importEndRow>=1&&context.importEndRow<context.nextRow,'Invalid Finance row sequence');
   fail(Array.isArray(context.importManifest)&&Array.isArray(documents)&&documents.length<=10000,'Verified import manifest required');
+  // 2026 was verified against columns A:S. R/S are unnamed helper-formula cells,
+  // not editable transaction fields. An explicit private source-parity receipt is
+  // required for wider imports; retain their exact immutable cells separately.
+  const importWidth=context.importHelperColumnsVerified===true&&context.importWidth===19?19:17;
   const manifest=new Map(), manifestRows=new Set(), seen=new Set(), seenRows=new Set(), rows=[context.headers.slice()], records=[];
   const validId=id=>typeof id==='string'&&id.startsWith(context.dataPrefix)&&/^[^/]+$/.test(id.slice(context.dataPrefix.length));
   for(const m of context.importManifest){
@@ -26,11 +31,12 @@ function orFinanceProjectLedger_(context, documents, calculators){
   for(const d of documents){
     fail(d&&validId(d.document)&&!seen.has(d.document)&&orFinancePlanRevision_(d.updateTime)&&d.fields&&typeof d.fields==='object','Invalid or duplicate Finance document');
     seen.add(d.document);const f=d.fields, imported=manifest.has(d.document);
-    let ordinal, original, effective, archived=false, modified=false;
+    let ordinal, original, effective, originalHelperCells=[], archived=false, modified=false;
     if(imported){
       ordinal=manifest.get(d.document);
-      fail(f.sourceWorkbookId===context.workbookId&&f.sourceSheet===context.sheet&&f.sourceRow===ordinal&&orFinanceProjectionSame_(f.sourceHeaders,context.headers)&&f.nativeFinanceOrigin===undefined,'Unexpected imported Finance source anchor');
-      original=orFinanceProjectionCells_(f.sourceCells);
+      fail(f.sourceWorkbookId===context.workbookId&&f.sourceSheet===context.sheet&&f.sourceRow===ordinal&&Array.isArray(f.sourceHeaders)&&f.sourceHeaders.length>=17&&f.sourceHeaders.length<=importWidth&&orFinanceProjectionSame_(f.sourceHeaders.slice(0,17),context.headers)&&f.sourceHeaders.slice(17).every(x=>x===''||x===null)&&f.nativeFinanceOrigin===undefined,'Unexpected imported Finance source anchor');
+      original=orFinanceProjectionCells_(f.sourceCells,importWidth);
+      originalHelperCells=f.sourceCells.slice(17);
     }else{
       fail(f.nativeFinanceOrigin==='firebase'&&f.nativeFinanceSheet===context.sheet&&f.sourceWorkbookId===undefined&&f.sourceSheet===undefined&&f.sourceRow===undefined&&f.sourceCells===undefined&&f.sourceHeaders===undefined&&/^native-[A-Za-z0-9_-]{16,80}-\d+$/.test(d.document.slice(context.dataPrefix.length)),'Unexpected native Finance document');
       ordinal=f.nativeFinanceOrdinal;
@@ -49,15 +55,18 @@ function orFinanceProjectLedger_(context, documents, calculators){
       fail(imported,'Native transaction requires overlay');effective=original.slice();
     }
     rows[ordinal-1]=archived?Array(17).fill(''):effective.slice();
-    records.push({document:d.document,updateTime:d.updateTime,sourceRow:ordinal,sourceSheet:context.sheet,sourceCells:effective.slice(),archived,modified});
+    records.push({document:d.document,updateTime:d.updateTime,sourceRow:ordinal,sourceSheet:context.sheet,sourceCells:effective.slice(),originalHelperCells,archived,modified});
   }
   for(const id of manifest.keys())fail(seen.has(id),'Missing imported Finance row');
   for(let row=context.importEndRow+1;row<context.nextRow;row++)fail(seenRows.has(row),'Missing native Finance row; do not reuse sequence');
   const modern=context.modernContract, legacy=context.legacyContract, targets=context.legacyBalanceRows;
   fail(modern&&Number.isSafeInteger(modern.firstReconciledRow)&&modern.firstReconciledRow>=2&&modern.firstReconciledRow<=context.nextRow&&legacy&&Array.isArray(targets)&&calculators&&typeof calculators.modern==='function'&&typeof calculators.legacy==='function'&&typeof calculators.formatCents==='function','Verified balance contracts and calculators required');
   const expectedModern=new Set(),expectedLegacy=new Set();
-  for(let i=modern.firstReconciledRow;i<context.nextRow;i++)expectedModern.add(i);
-  for(const i of targets){fail(Number.isSafeInteger(i)&&i>=2&&i<modern.firstReconciledRow&&!expectedLegacy.has(i),'Invalid legacy balance coverage');expectedLegacy.add(i);}
+  // The verified 2026 ledger contains legacy formula shapes interleaved with
+  // modern formulas after the reconciliation anchor. Each row has one model,
+  // selected by the private formula manifest, never merely by its row number.
+  for(const i of targets){fail(Number.isSafeInteger(i)&&i>=2&&i<context.nextRow&&!expectedLegacy.has(i),'Invalid legacy balance coverage');expectedLegacy.add(i);}
+  for(let i=modern.firstReconciledRow;i<context.nextRow;i++)if(!expectedLegacy.has(i))expectedModern.add(i);
   for(const r of records)if(r.modified)fail(expectedModern.has(r.sourceRow)||expectedLegacy.has(r.sourceRow),'Edited row lacks a verified balance contract');
   const apply=(result,expected)=>{
     fail(Array.isArray(result)&&result.length===expected.size,'Incomplete running-balance projection');
@@ -77,5 +86,5 @@ function orFinanceProjectLedger_(context, documents, calculators){
   // Both calculators consume the same unmodified source snapshot.
   const historical=calculators.legacy(copy(),legacy), anchored=calculators.modern(copy(),modern);
   apply(historical,expectedLegacy);apply(anchored,expectedModern);
-  return {schema:1,source:'firebase',sheet:context.sheet,ledgerRevision:context.ledgerRevision,nextRow:context.nextRow,rows,records:records.sort((a,b)=>a.sourceRow-b.sourceRow)};
+  return {schema:1,source:preview?'firebase-preview':'firebase',sheet:context.sheet,ledgerRevision:preview?null:context.ledgerRevision,nextRow:context.nextRow,rows,records:records.sort((a,b)=>a.sourceRow-b.sourceRow)};
 }
