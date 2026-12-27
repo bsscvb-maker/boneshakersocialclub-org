@@ -63,7 +63,7 @@ test('the two page integrations load the same widget, only the authenticated das
   const member=readFileSync(new URL('../docs/member-login/index.html',import.meta.url),'utf8');
   for(const page of [home,member]){
     assert.equal((page.match(/<bssc-ride-weather><\/bssc-ride-weather>/g)||[]).length,1);
-    assert.match(page,/src="\/assets\/js\/ride-weather\.mjs\?v=20261227-ride3"/);
+    assert.match(page,/src="\/assets\/js\/ride-weather\.mjs\?v=20261227-ride4"/);
   }
   assert.match(member,/\+trainingPanel\+'<\/div><bssc-ride-weather><\/bssc-ride-weather>'\+events/);
 });
@@ -86,6 +86,9 @@ test('weather and traffic links share one compact action row',()=>{
  const source=readFileSync(new URL('../docs/assets/js/ride-weather.mjs',import.meta.url),'utf8');
  const actions=source.match(/<nav class="weather-actions"[^>]*>(.*?)<\/nav>/s)?.[1]||'';
  assert.equal((actions.match(/<a /g)||[]).length,3);
- for(const label of ['Live Radar','Live Traffic','Full Forecast'])assert.ok(actions.includes(label));
+ for(const label of ['Live Radar','Live Traffic','Full Forecast']){assert.ok(actions.includes('aria-label="'+label+'"'));assert.ok(actions.includes('title="'+label+'"'));}
+ assert.equal((actions.match(/<svg /g)||[]).length,3);
+ assert.doesNotMatch(actions,/↗|<\/svg>[^<]+<\/a>/);
+ assert.match(source,/\.weather-actions a\{[^}]*width:44px;height:44px/);
  for(const url of ['https://radar.weather.gov/','https://511.vdot.virginia.gov/','https://forecast.weather.gov/MapClick.php'])assert.ok(actions.includes(url));
 });

@@ -129,5 +129,67 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    await page.screenshot({path:'visual-results/thank-you-'+width+'.png',fullPage:true});
  }
  console.log('PASS thank-you layout and fallback at desktop and mobile widths; no receipt submitted');
+
+ // Weather-specific browser regression: all public locations, a fixed event clock,
+ // synthetic NWS responses, and a hard block on every external network request.
+ const weatherCtx=await browser.newContext();
+ const weatherRequests=[];
+ let weatherNow=Date.parse('2027-01-03T15:00:00Z');
+ await weatherCtx.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+ await weatherCtx.route('https://api.weather.gov/**',r=>{
+   const request=r.request(),url=new URL(request.url());weatherRequests.push(url.pathname);
+   assert.equal(request.method(),'GET');assert.equal(request.headers().authorization,undefined);
+   const start=Math.floor(weatherNow/3600000)*3600000;
+   const periods=Array.from({length:168},(_,i)=>({startTime:new Date(start+i*3600000).toISOString(),endTime:new Date(start+(i+1)*3600000).toISOString(),temperature:65,temperatureUnit:'F',shortForecast:'Partly Cloudy',windSpeed:'8 mph',probabilityOfPrecipitation:{value:20},isDaytime:true}));
+   let body;
+   if(url.pathname.startsWith('/points/'))body={properties:{forecast:'https://api.weather.gov/gridpoints/AKQ/50,60/forecast',forecastHourly:'https://api.weather.gov/gridpoints/AKQ/50,60/forecast/hourly'}};
+   else if(url.pathname.includes('/alerts'))body={features:[]};
+   else if(url.pathname.includes('/observations/'))body={properties:{timestamp:new Date(weatherNow).toISOString(),temperature:{value:65,unitCode:'wmoUnit:degF'},textDescription:'Partly Cloudy'}};
+   else body={properties:{periods}};
+   return r.fulfill({json:body,headers:{'access-control-allow-origin':'*'}});
+ });
+ const wp=await weatherCtx.newPage();
+ async function checkIconRow(widget,width){
+   await widget.scrollIntoViewIfNeeded();
+   const rect=await widget.evaluate(el=>{
+     const sr=el.shadowRoot,actions=[...sr.querySelectorAll('.weather-actions a')];
+     return {pageWidth:innerWidth,left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,buttons:actions.map(a=>{const r=a.getBoundingClientRect();return {label:a.getAttribute('aria-label'),title:a.title,href:a.href,text:a.textContent.trim(),icon:a.querySelectorAll('svg').length,x:r.x,y:r.y,w:r.width,h:r.height};})};
+   });
+   assert.equal(rect.buttons.length,3);
+   assert.deepEqual(rect.buttons.map(b=>b.label),['Live Radar','Live Traffic','Full Forecast']);
+   assert.deepEqual(rect.buttons.map(b=>b.href),['https://radar.weather.gov/','https://511.vdot.virginia.gov/','https://forecast.weather.gov/MapClick.php?lat=36.85&lon=-75.98']);
+   assert(rect.left>=-1&&rect.right<=width+1,JSON.stringify(rect));
+   for(const b of rect.buttons){assert(b.w>=44&&b.h>=44&&b.icon===1&&!b.text&&b.title===b.label,JSON.stringify(b));assert(b.x>=rect.left&&b.x+b.w<=rect.right+1,JSON.stringify(b));assert.equal(b.y,rect.buttons[0].y);}
+   assert.equal(await wp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ }
+ async function checkEventWeather(selector,expected,when){
+   const widget=wp.locator(selector);
+   await widget.scrollIntoViewIfNeeded();await widget.getByText(expected).waitFor();
+   const bounds=await widget.evaluate(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height,left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,viewport:innerWidth,text:el.shadowRoot.querySelector('.event-weather-strip').innerText}));
+   assert(bounds.left>=-1&&bounds.right<=bounds.viewport+1&&bounds.h<=100,JSON.stringify(bounds));
+   assert.match(bounds.text,when);return bounds.text;
+ }
+ for(const width of [1920,390,320]){
+   await wp.setViewportSize({width,height:900});
+   weatherNow=Date.parse('2027-01-03T15:00:00Z');await wp.clock.setFixedTime(new Date(weatherNow));
+   await wp.goto('http://127.0.0.1:8765/index.html');
+   const widget=wp.locator('bssc-ride-weather');await checkIconRow(widget,width);
+   await widget.getByText('65°F',{exact:true}).waitFor();
+   await widget.screenshot({path:'visual-results/weather-home-'+width+'.png'});
+   await checkEventWeather('bssc-event-weather[data-date="2027-01-05"]',/65°F/,/6:30 PM ET/);
+   await checkEventWeather('bssc-event-weather[data-date="2027-04-20"]',/Available within 7 days/,/7:00 PM ET/);
+   await wp.goto('http://127.0.0.1:8765/events.html');
+   await checkEventWeather('bssc-event-weather[data-date="2027-01-05"]',/65°F/,/6:30 PM ET/);
+   await checkEventWeather('bssc-event-weather[data-date="2027-04-20"]',/Available within 7 days/,/7:00 PM ET/);
+   weatherNow=Date.parse('2027-04-18T15:00:00Z');await wp.clock.setFixedTime(new Date(weatherNow));
+   await wp.goto('http://127.0.0.1:8765/bike-night.html');
+   await checkEventWeather('#bn-event-weather',/65°F/,/7:00 PM ET/);
+   assert.equal(await wp.locator('#bn-event-weather').getAttribute('data-date'),'2027-04-20');
+   assert.equal(await wp.locator('#bn-event-weather').getAttribute('data-end'),'210000');
+   await wp.locator('#bn-event-weather').screenshot({path:'visual-results/weather-bike-'+width+'.png'});
+   console.log('PASS weather icons, event-date forecasts, and compact layouts at '+width+'px');
+ }
+ assert(weatherRequests.includes('/points/36.7595,-76.0091'));
+ await weatherCtx.close();
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
