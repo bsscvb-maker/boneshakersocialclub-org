@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Ride Weather Preview | BoneShakers Social Club</title><style>*{box-sizing:border-box}html,body{margin:0;background:#000;color:#fff;font-family:Verdana,Arial,sans-serif}main{max-width:1180px;margin:auto;padding:26px}header{border-bottom:2px solid #c1352e;padding:16px 26px}header a{color:#fff;text-decoration:none;font-weight:bold}header small{color:#bbb;display:block;margin-top:4px}main>p{font-size:13px;color:#bbb}@media(max-width:650px){main{padding:18px}}</style></head>
+<body><header><a href="/">BoneShakers Social Club</a><small>Ride weather preview</small></header><main>
+<!-- BSSC Ride Weather: browser-only public NWS data; no club database access. -->
+<section id="ride-weather" class="bssc-ride-weather" aria-labelledby="brw-title">
+  <div class="brw-heading"><div><h2 id="brw-title">BSSC Ride Weather</h2><p>Virginia Beach, VA</p></div><a href="https://radar.weather.gov/" target="_blank" rel="noopener noreferrer">View radar &#8599;</a></div>
+  <div class="brw-overview" aria-live="polite">
+    <div class="brw-current"><span id="brw-icon" aria-hidden="true">&#9729;</span><div><strong id="brw-temp">--&deg;</strong><span id="brw-condition">Loading local weather&hellip;</span><small id="brw-observed"></small></div></div>
+    <div class="brw-periods" id="brw-days"></div>
+  </div>
+  <div class="brw-alert" id="brw-alert" role="status" hidden></div>
+  <details class="brw-details"><summary>Hourly ride forecast</summary><div id="brw-hours" class="brw-hours"></div></details>
+  <div class="brw-footer"><span id="brw-updated">Weather data: National Weather Service</span><a href="https://forecast.weather.gov/MapClick.php?lat=36.85&amp;lon=-75.98" target="_blank" rel="noopener noreferrer">Full NWS forecast &#8599;</a></div>
+  <noscript><p>JavaScript is disabled. Follow the full NWS forecast link for current weather.</p></noscript>
+</section>
+<style>
+.bssc-ride-weather{margin:25px 0 4px;padding:20px 24px;border:1px solid #393939;border-top:3px solid #c1352e;border-radius:18px;background:#111114;color:#fff;font:14px/1.45 Verdana,Arial,sans-serif;scroll-margin-top:90px}
+.bssc-ride-weather [hidden]{display:none!important}.bssc-ride-weather a{color:#ffaaa4;text-decoration:underline;text-underline-offset:3px;font-weight:600;font-size:13px}.brw-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:14px}.brw-heading h2{margin:0;font-size:19px;font-weight:800;letter-spacing:.2px}.brw-heading p{margin:4px 0 0;color:#bdbdbd;font-size:12px}.brw-overview{display:grid;grid-template-columns:minmax(180px,1fr) 2fr;gap:20px;align-items:center;padding:12px 0 18px}.brw-current{display:flex;align-items:center;gap:15px}.brw-current>span{font-size:43px;line-height:1}.brw-current strong{display:block;font-size:43px;line-height:1.05;letter-spacing:-1.5px}.brw-current div>span,.brw-current small{display:block;margin-top:5px;color:#d0d0d0}.brw-current small{font-size:10px;color:#aaa}.brw-periods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.brw-day{text-align:center;border-left:1px solid #353535;padding:4px 8px;min-width:0}.brw-day strong,.brw-day small{display:block}.brw-day .brw-weather-icon{display:block;font-size:25px;line-height:1.45}.brw-day .brw-range{font-weight:700;font-size:17px}.brw-day .brw-low{font-weight:400;color:#aaa}.brw-day small,.brw-hour small{color:#93c5fd;font-size:11px;margin-top:5px}.brw-alert{background:#39221b;border:1px solid #8b5140;border-radius:9px;padding:10px 12px;margin:0 0 12px;color:#ffdbca;font-size:12px;overflow-wrap:anywhere}.brw-alert.neutral{background:#1c2024;border-color:#3f454d;color:#cfcfcf}.brw-details{border-top:1px solid #353535;border-bottom:1px solid #353535;padding:11px 0}.brw-details summary{cursor:pointer;font-size:13px;font-weight:700;color:#fff;padding:2px 0}.brw-hours{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}.brw-hour{text-align:center;padding:10px 5px;background:#1c1c20;border-radius:8px}.brw-hour strong,.brw-hour small{display:block}.brw-hour span{display:block;font-size:23px;margin:4px 0}.brw-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px;color:#aaa;font-size:10px}.brw-footer a{font-size:11px}
+@media(max-width:650px){.bssc-ride-weather{margin:18px 0 4px;padding:16px}.brw-overview{grid-template-columns:1fr;gap:14px}.brw-current strong{font-size:39px}.brw-day:first-child{border-left:0}.brw-heading h2{font-size:16px}.brw-heading a{font-size:12px}.brw-hours{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<script>
+(function(){
+  'use strict';
+  const root=document.getElementById('ride-weather'); if(!root)return;
+  const byId=id=>root.querySelector('#'+id);
+  const point='36.85,-75.98', base='https://api.weather.gov', tz='America/New_York';
+  const key='bssc-ride-weather-v1', ttl=15*60*1000;
+  const dayKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d));
+  const time=d=>new Intl.DateTimeFormat('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit'}).format(new Date(d));
+  const localDay=d=>new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short'}).format(new Date(d));
+  const icon=c=>/thunder/i.test(c)?'⛈️':/snow|ice|sleet|freezing/i.test(c)?'🌨️':/rain|shower|drizzle/i.test(c)?'🌧️':/fog/i.test(c)?'🌫️':/sun|clear/i.test(c)?(/cloud|partly|mostly sunny/i.test(c)?'🌤️':'☀️'):/wind/i.test(c)?'💨':'☁️';
+  const temp=n=>typeof n==='number'&&Number.isFinite(n)?Math.round(n)+'°':'—';
+  const rain=n=>typeof n==='number'&&Number.isFinite(n)?n+'% rain':'Rain chance —';
+  const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node};
+  function forecastTemp(p){return typeof p?.temperature==='number'?(p.temperatureUnit==='C'?p.temperature*9/5+32:p.temperature):null}
+  async function get(url){const dest=new URL(url);if(dest.protocol!=='https:'||dest.hostname!=='api.weather.gov')throw Error('Unexpected weather endpoint');const ctl=new AbortController(), timeout=setTimeout(()=>ctl.abort(),10000);try{const r=await fetch(dest.href,{credentials:'omit',headers:{Accept:'application/geo+json'},signal:ctl.signal});if(!r.ok)throw Error('Weather HTTP '+r.status);return await r.json()}finally{clearTimeout(timeout)}}
+  function cached(){try{const data=JSON.parse(localStorage.getItem(key)||'null');return data&&Number.isFinite(data.at)&&Date.now()>=data.at&&Date.now()-data.at<6*60*60*1000?data:null}catch(_){return null}}
+  function showAlerts(result,stale){
+    const box=byId('brw-alert');box.hidden=false;
+    const valid=Array.isArray(result)?result.filter(a=>!a.ends||Date.parse(a.ends)>Date.now()):null;
+    if(stale||!valid){box.className='brw-alert neutral';box.textContent=stale?'Weather alerts may be outdated. Check the full NWS forecast before riding.':'Weather alerts temporarily unavailable. Check the full NWS forecast before riding.';return}
+    if(!valid.length){box.className='brw-alert neutral';box.textContent='No active NWS alerts reported for this location.';return}
+    box.className='brw-alert';box.replaceChildren();for(const a of valid.slice(0,3)){const line=el('div',null,'⚠ '+a.event+(a.headline?' · '+a.headline:''));box.append(line)}if(valid.length>3)box.append(el('div',null,'Additional alerts: see the full NWS forecast.'));
+  }
+  function render(data,stale){
+    if(data.current){byId('brw-icon').textContent=icon(data.current.condition||'');byId('brw-temp').textContent=temp(data.current.temperature);byId('brw-condition').textContent=data.current.condition||'Current conditions';byId('brw-observed').textContent=data.current.label+(data.current.timestamp?' · '+time(data.current.timestamp):'')}
+    else {byId('brw-temp').textContent='—';byId('brw-condition').textContent='Local weather unavailable';byId('brw-observed').textContent=''}
+    const days=byId('brw-days');days.replaceChildren();
+    for(const d of (data.days||[]).slice(0,3)){
+      const item=el('div','brw-day'), range=el('div','brw-range');
+      range.append(document.createTextNode(temp(d.high)+' '),el('span','brw-low',temp(d.low)));
+      item.append(el('strong',null,d.label),el('span','brw-weather-icon',icon(d.condition||'')),range,el('small',null,rain(d.rain)));days.append(item)
+    }
+    if(!days.children.length)days.append(el('span',null,'Daily forecast unavailable'));
+    const hours=byId('brw-hours');hours.replaceChildren();
+    for(const h of (data.hours||[]).filter(h=>Date.parse(h.end)>Date.now()).slice(0,6)){
+      const item=el('div','brw-hour');item.append(el('small',null,time(h.start)),el('span',null,icon(h.condition||'')),el('strong',null,temp(h.temperature)),el('small',null,rain(h.rain)));hours.append(item)
+    }
+    if(!hours.children.length)hours.append(el('span',null,'Hourly forecast unavailable'));
+    showAlerts(data.alerts,stale);
+    byId('brw-updated').textContent=(stale?'Cached weather (may be outdated)':'NWS weather')+' · Retrieved '+time(data.at);
+  }
+  const normalize=(periods)=>Array.isArray(periods)?periods:[];
+  let inView=false, busy=false,lastAttempt=0;
+  async function refresh(){
+    if(!inView||document.hidden||busy||Date.now()-lastAttempt<ttl)return;
+    const prior=cached();if(prior&&Date.now()-prior.at<ttl){render(prior,false);lastAttempt=prior.at;return}
+    if(prior)render(prior,true);
+    lastAttempt=Date.now();busy=true;
+    try{
+      const pointTask=get(base+'/points/'+point).then(x=>x.properties);
+      const pointForecast=kind=>pointTask.then(p=>get(p[kind])).then(x=>normalize(x.properties?.periods));
+      const results=await Promise.allSettled([pointForecast('forecast'),pointForecast('forecastHourly'),get(base+'/stations/KNTU/observations/latest'),get(base+'/alerts/active?point='+point)]);
+      const [forecast,hourForecast,observation,alerts]=results.map(r=>r.status==='fulfilled'?r.value:null);
+      const hours=(hourForecast||[]).filter(p=>Date.parse(p.endTime)>Date.now()).slice(0,12).map(p=>({start:p.startTime,end:p.endTime,temperature:forecastTemp(p),condition:p.shortForecast,rain:p.probabilityOfPrecipitation?.value??null}));
+      const groups=new Map(), today=dayKey(Date.now());
+      for(const p of (forecast||[])){if(!p.startTime)continue;const k=dayKey(p.startTime);if(!groups.has(k))groups.set(k,{label:k===today?'Today':localDay(p.startTime),high:null,low:null,condition:p.shortForecast,rain:null});const d=groups.get(k);if(p.isDaytime){d.high=forecastTemp(p);d.condition=p.shortForecast;d.rain=p.probabilityOfPrecipitation?.value??null}else{d.low=forecastTemp(p);if(d.rain===null)d.rain=p.probabilityOfPrecipitation?.value??null}}
+      const obs=observation?.properties, t=obs?.temperature?.value;
+      let current=null;
+      if(typeof t==='number'&&Number.isFinite(t)&&obs.timestamp&&Date.now()-Date.parse(obs.timestamp)<3*60*60*1000){current={temperature:String(obs.temperature.unitCode).endsWith('degF')?t:t*9/5+32,condition:obs.textDescription,label:'Oceana observation',timestamp:obs.timestamp}}
+      else if(hours.length){current={temperature:hours[0].temperature,condition:hours[0].condition,label:'Current hour forecast',timestamp:hours[0].start}}
+      const alertData=Array.isArray(alerts?.features)?alerts.features.map(f=>({event:f.properties?.event||'Weather alert',headline:f.properties?.headline||'',ends:f.properties?.ends||f.properties?.expires||null})):null;
+      if(!current&&!forecast&&!alertData){if(!prior){byId('brw-condition').textContent='Weather temporarily unavailable';showAlerts(null,false);byId('brw-updated').textContent='Check the full NWS forecast.'}return}
+      const data={at:Date.now(),current,days:Array.from(groups.values()).slice(0,3),hours,alerts:alertData};render(data,false);
+      try{localStorage.setItem(key,JSON.stringify(data))}catch(_){}
+    }catch(_){if(!prior){byId('brw-condition').textContent='Weather temporarily unavailable';showAlerts(null,false)}}finally{busy=false}
+  }
+  if('IntersectionObserver'in window){new IntersectionObserver(entries=>{inView=entries.some(e=>e.isIntersecting);if(inView)refresh()},{rootMargin:'180px'}).observe(root)}else{inView=true;refresh()}
+  setInterval(refresh,ttl);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+})();
+</script>
+<!-- End BSSC Ride Weather -->
+<p><a href="/" style="color:#ffaaa4">Return to club homepage</a></p></main></body></html>
