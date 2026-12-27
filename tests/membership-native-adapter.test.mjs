@@ -42,3 +42,12 @@ test('unverified roster write remains failed closed',async()=>{
  const v=currentFixture();let legacy=0;const b=createMembershipNativeBridge({getSession:()=> 'owner',request:async(action)=>action.endsWith('Status')?{sparkOnly:true,source:'firestore'}:action.endsWith('Read')?v:{verifiedWrites:0},legacyRead:()=>{legacy++;},legacyWrite:()=>{legacy++;}});
  const original=await b.read("'2027'!1:856",'FORMULA');await assert.rejects(b.saveRoster([{row:4,column:38,value:'2'}],original,()=>{legacy++;}));assert.equal(legacy,0);
 });
+
+test('only exact blank gray marker is editable outside override columns',()=>{
+ const v=currentFixture();v.writableColumns.push(5,6);v.records[0].formulas[5]='=IF(TRUE,"","BSSC roster gray")';v.records[0].formulas[6]='=IF(TRUE,"","other")';
+ const original=membershipNativeRead(v,"'2027'!1:856",'FORMULA');
+ const change=membershipNativeRosterEdits(v,[{row:4,column:5,value:'verified'}],original).mutations[0];
+ assert.equal(change.cells[5],'verified');assert.deepEqual(change.manualOverrides,[]);
+ assert.throws(()=>membershipNativeRosterEdits(v,[{row:4,column:6,value:'x'}],original),/protected/);
+ assert.throws(()=>membershipNativeRosterEdits(v,[{row:4,column:5,value:'=NOW()'}],original),/literal/);
+});
