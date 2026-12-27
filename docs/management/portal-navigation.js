@@ -1060,6 +1060,17 @@
     const p=user?.permissions||{},levels=write?['write']:['read','write'];
     return levels.includes(p.finance)&&levels.includes(p[financeTransactionScope]);
   }
+  window.bsscCatalog66=async(scope,change)=>{
+    const token=accessToken,user=await identity(),levels=change?['write']:['read','write'];
+    if(!token||token!==accessToken||!['transactions2026','transactionlist','reconciliation'].includes(scope)||
+       (user?.isAdmin!==true&&!['finance','finance/'+scope].every(key=>levels.includes(user?.permissions?.[key]))))
+      throw Error('Finance list access denied.');
+    const result=await request(change?'portalFinanceNativeMutate':'portalFinanceNativeRead',{...change,scope,sheet:'Transaction List'});
+    if(result.catalog!==66||result.scope!==scope||!result.version||!Array.isArray(result.rows)||
+       !result.rows.every(row=>Array.isArray(row)&&row.length===(scope==='transactionlist'?10:7))||
+       (change?.activity&&!result.activity))throw Error('Could not confirm Finance list.');
+    return result;
+  };
   window.bsscFinanceHistory=async(optional=false)=>{
     const token=accessToken,user=await identity();
     if(!token||token!==accessToken)throw Error('Sign in again to view Finance history.');

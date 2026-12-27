@@ -4931,10 +4931,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           editor.querySelector('[data-cancel-activity]').disabled=true;
           status.textContent='Saving activity…';
           try {
-            const rows = await getSheetValues("'Transaction List'!E1:E",FINANCE_SPREADSHEET_ID);
-            const duplicate = rows.slice(1).map(row => String(row[0] || '').trim()).find(value => value.toLowerCase() === name.toLowerCase());
-            const selected = duplicate || name;
-            if (!duplicate) await updateSheetCell(FINANCE_SPREADSHEET_ID,'Transaction List',Math.max(2,rows.length+1),4,name);
+            const {activity:selected}=await window.bsscCatalog66('transactions2026',{activity:name});
             financeTransactionOptions.activity = [...new Set([...(financeTransactionOptions.activity || []),selected])].sort((a,b) => a.localeCompare(b));
             if (activityControl.tagName === 'SELECT' && ![...activityControl.options].some(option => option.value === selected)) activityControl.add(new Option(selected,selected));
             activityControl.value=selected;
@@ -5501,6 +5498,8 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         if(membershipRoster&&edits.length){if(!window.BSSCLms?.validateRosterEdits)throw new Error('Foundations patch-in verification is unavailable. Refresh the portal before saving.');await window.BSSCLms.validateRosterEdits(edits,tableRenderCache[targetId]);}
         if (is2027Roster) {
           await save2027RosterEdits(edits, tableRenderCache[targetId].editOptions.formulaRows);
+        } else if(targetId==='financeTransactionListTable'){
+          if(edits.length)await window.bsscCatalog66('transactionlist',{version:tableRenderCache[targetId].editOptions.catalogVersion,edits:edits.map(({row,column,value})=>({row,column,value:String(value??'')}))});
         } else for (const edit of edits) await updateSheetCell(edit.spreadsheetId || BFT_SPREADSHEET_ID, edit.sheet, edit.row, edit.column, edit.value);
         tableEditModes[targetId] = false;
         tablePendingEdits[targetId] = new Map();
@@ -7430,7 +7429,11 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         ]);
         const year = String(rows[4]?.[7] || '2026').trim();
         const years = year === 'All Years' ? ['2025','2026'] : [year];
-        const ledgers = await Promise.all(years.map(value => getSheetValues("'Transactions-" + value + "'!A1:Q",FINANCE_SPREADSHEET_ID)));
+        const ledgers = await Promise.all(years.map(async value=>{
+          if(value==='2025')return window.bsscFinanceHistory();
+          if(value==='2026')return (await (await financeTransactionScreen()).load()).rows;
+          throw Error('Unknown Finance year');
+        }));
         // Historical ledgers place Type before the running-balance columns.
         // Align each ledger by its headers before combining expense records.
         const fields = ['Date','Month','Year','Description','Category','Subcategory','Fund','Activity','Payee/Payer','Amount','Running Balance','Total Running Balance','Type','Payment Method','Cleared'];
@@ -7908,7 +7911,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         const n=Number(button.dataset.reconciliationEdit);
         try {
           {
-            const lists=await getSheetValues("'Transaction List'!A1:G",FINANCE_SPREADSHEET_ID);
+            const {rows:lists}=await window.bsscCatalog66('reconciliation');
             buildFinanceTransactionOptions(lists,rows);
             reconciliationSource(rows);openTransactionEditForm('financeReconciliationTable',rows[0],rows[n-1],n,button.closest('tr'));
           }
@@ -9802,12 +9805,16 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       if (!config) return;
       document.getElementById(config.status).textContent = `Loading ${config.sheet}…`;
       try {
-        let rows,formulas=[],listRows=[],historicalRows=[],canEdit=config.editable;
+        let rows,formulas=[],listRows=[],historicalRows=[],catalogVersion,canEdit=config.editable;
         if(key==='transactions2026'){
           const controller=await financeTransactionScreen();
-          const [capture,list,history]=await Promise.all([controller.load(),getSheetValues("'Transaction List'!A1:G1000",FINANCE_SPREADSHEET_ID),window.bsscFinanceHistory(true)]);
+          const [capture,list,history]=await Promise.all([controller.load(),window.bsscCatalog66('transactions2026').then(x=>x.rows),window.bsscFinanceHistory(true)]);
           financeTransactionScreenCapture=capture;refreshFinanceReconciliationCount(capture.rows);
           ({rows,formulas}=capture);listRows=list;historicalRows=history;canEdit=config.editable&&capture.write;
+        }else if(key==='transactionlist'){
+          const catalog=await window.bsscCatalog66('transactionlist');
+          rows=catalog.rows;canEdit=catalog.write;formulas=rows.map(row=>row.map(()=>''));
+          if(canEdit)catalogVersion=catalog.version;
         }else{
           const reads=[key==='transactions2025'?window.bsscFinanceHistory():getSheetValues(config.range,FINANCE_SPREADSHEET_ID)];
           if(config.editable)reads.push(getSheetValues(config.range,FINANCE_SPREADSHEET_ID,'FORMULA'));
@@ -9819,7 +9826,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           if (restored) { loadedFinanceTabs.delete('dashboard'); await loadFinanceTab(key,true); return; }
         }
         if (key === 'transactions2026') buildFinanceTransactionOptions(listRows,rows,historicalRows);
-        const editOptions = canEdit ? {sheetName:config.sheet,spreadsheetId:FINANCE_SPREADSHEET_ID,formulaRows:formulas,reverseRows:key === 'transactions2026', loadedAt:new Date()} : null;
+        const editOptions = canEdit ? {sheetName:config.sheet,spreadsheetId:FINANCE_SPREADSHEET_ID,formulaRows:formulas,catalogVersion,reverseRows:key === 'transactions2026', loadedAt:new Date()} : null;
         if (key === 'tally') renderFinanceTally(rows);
         else renderDataTable(config.target,config.status,rows,config.header,config.columns,editOptions);
         if (key === 'transactions2026') {
@@ -9828,7 +9835,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           showPendingFinanceSave();
         }
         loadedFinanceTabs.add(key);
-      } catch (error) { if(key==='transactions2026'){financeTransactionScreenCapture=null;document.getElementById(config.status).textContent='Transaction source could not be verified. '+(error.message||'Refresh after signing in.');showPendingFinanceSave();}else document.getElementById(config.status).textContent = `${config.sheet} could not load from Google Sheets.`; }
+      } catch (error) { if(key==='transactions2026'){financeTransactionScreenCapture=null;document.getElementById(config.status).textContent='Transaction source could not be verified. '+(error.message||'Refresh after signing in.');showPendingFinanceSave();}else document.getElementById(config.status).textContent = `${config.sheet} could not load. ${error.message||"Please refresh."}`; }
     }
 
     function setPortalHealth(state, detail) {
@@ -11336,7 +11343,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261227-visitor-module1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261227-history65"></script>
+<script src="portal-navigation.js?v=20261227-catalog66"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
