@@ -1,7 +1,7 @@
 // Staged integration with the existing management portal's workbook helpers.
 // Importing this module has no side effect. Install only after intake/report
 // parity and authorization have been verified in the production broker.
-import {makeMarketplaceNativeBridge,parseMarketRange} from './marketplace-native-adapter.mjs';
+import {makeMarketplaceNativeBridge,parseMarketRange,marketNativeReadable} from './marketplace-native-adapter.mjs';
 const primarySheets=new Set(['Orders','Merchandise Activity','Vendor Payments']);
 function col(n){let out='';for(;n>0;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out;}
 export function createMarketplacePortalRouting({book,legacy,request,getSession,uuid,source,stockReturns,onAudit}){
@@ -33,8 +33,8 @@ export function createMarketplacePortalRouting({book,legacy,request,getSession,u
   const r=await promise;if(r?.source==='firestore')onAudit?.(action,scope,r.verifiedWrites);return r;
  };
  return {
-  read:(range,id,...options)=>id===book&&parseMarketRange(range)?connection().read(range,id,...options):legacy.read(range,id,...options),
-  batch:(ranges,id)=>id===book&&ranges.some(parseMarketRange)?connection().batch(ranges,id):legacy.batch(ranges,id),
+  read:(range,id,...options)=>id===book&&marketNativeReadable(range)?connection().read(range,id,...options):legacy.read(range,id,...options),
+  batch:(ranges,id)=>id===book&&ranges.some(marketNativeReadable)?connection().batch(ranges,id):legacy.batch(ranges,id),
   updates:(id,updates)=>id===book&&updates.some(x=>parseMarketRange(x.range))?nativeResult(connection().updates(updates),'Updated Marketplace records','Marketplace'):legacy.updates(id,updates),
   cell:(id,sheet,row,index,value)=>{
    if(id!==book||!primarySheets.has(sheet))return legacy.cell(id,sheet,row,index,value);
