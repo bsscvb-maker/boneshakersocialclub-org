@@ -120,5 +120,5 @@ function orFinanceNativeTransportV36_(p,book){
    }
    return {verified:true,ledgerRevision:d.updateTime,receipt:receipt.data};
  }
- return {config,authority,sparkOnly,withLock:fn=>{const lock=LockService.getScriptLock();orFinancePlanAssert_(lock.tryLock(1000),'Finance busy; refresh before saving');try{return fn();}finally{lock.releaseLock();}},digest:orPrivateSourceHash_,readSnapshot,readReceipt,commit,verifyCommit};
+ return {config,authority,sparkOnly,operational:(session,req)=>orFinanceOperationV39_(session,req,{config,authority,reserve,get,fetch}),withLock:fn=>{const lock=LockService.getScriptLock();orFinancePlanAssert_(lock.tryLock(1000),'Finance busy; refresh before saving');try{return fn();}finally{lock.releaseLock();}},digest:orPrivateSourceHash_,readSnapshot,readReceipt,commit,verifyCommit};
 }
