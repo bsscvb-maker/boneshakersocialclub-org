@@ -8,6 +8,12 @@ const blank=v=>v===null||v===undefined||v==='';
 const safeCell=v=>v===null||typeof v==='string'||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v));
 function column(s){if(!COL.test(s))throw Error('Invalid Membership column');let n=0;for(const c of s)n=n*26+c.charCodeAt(0)-64;return n-1;}
 export function parseMembershipNativeRange(input){
+ const rowRange=/^'([^']+)'!(\d+):(\d+)$/.exec(String(input));
+ if(rowRange&&known.has(rowRange[1])){
+  const first=Number(rowRange[2]),last=Number(rowRange[3]);
+  if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||last>MAX_ROWS)throw Error('Membership range outside verified bounds');
+  return {sheet:rowRange[1],start:0,end:MAX_COLS-1,first,last};
+ }
  const m=/^'([^']+)'!([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/.exec(String(input));
  if(!m||!known.has(m[1]))return null;
  const start=column(m[2]),end=column(m[4]||m[2]),first=Number(m[3]||1),last=m[4]?Number(m[5]||MAX_ROWS):first;
@@ -25,6 +31,8 @@ export function verifyMembershipNativeView(view,sheet){
   rows.add(r.row);keys.add(r.key);
  }
  if(view.lastRow!==undefined&&(!Number.isSafeInteger(view.lastRow)||view.lastRow<1||view.lastRow>MAX_ROWS||[...rows].some(n=>n>view.lastRow)))throw Error('Invalid Membership row boundary');
+ for(const name of ['writableColumns','overrideColumns'])if(view[name]!==undefined&&(!Array.isArray(view[name])||new Set(view[name]).size!==view[name].length||view[name].some(n=>!Number.isSafeInteger(n)||n<0||n>=header.length)))throw Error('Invalid Membership writable layout');
+ if((view.overrideColumns||[]).some(n=>!(view.writableColumns||[]).includes(n)))throw Error('Membership override outside writable layout');
  return view;
 }
 export function membershipNativeRead(view,range,render='FORMATTED_VALUE'){
@@ -50,22 +58,55 @@ export function membershipNativeUpdates(view,updates){
  }
  return {sheet,expectedRevision:view.revision,mutations:[...changed.values()]};
 }
+
+// A roster edit is a literal value, with only the approved manual-override marker.
+// No Sheets header or appendDimension writes are necessary for a native 39-column roster.
+export const membershipManualOverride=value=>'=IF(TRUE,"'+String(value).replace(/"/g,'""')+'","BSSC roster manual override")';
+export function membershipNativeRosterEdits(view,edits,originalRows){
+ verifyMembershipNativeView(view,'2027');
+ if(view.header.length!==39||!Array.isArray(edits)||!edits.length||edits.length>100||!Array.isArray(originalRows))throw Error('Invalid native 2027 roster edit');
+ const byRow=new Map(view.records.map(r=>[r.row,r])),allowed=new Set(view.writableColumns||[]),override=new Set(view.overrideColumns||[]),changed=new Map(),seen=new Set();
+ const current=membershipNativeRead(view,"'2027'!1:2500",'FORMULA');
+ for(const {row,column,value} of edits){
+  const old=byRow.get(row),cell=row+':'+column;
+  if(!old||!Number.isSafeInteger(column)||!allowed.has(column)||typeof value!=='string'||value.length>10000||seen.has(cell))throw Error('Invalid or duplicate native roster edit');
+  if(JSON.stringify(current[row-1])!==JSON.stringify(originalRows[row-1]))throw Error('Roster changed, reopen it before editing');
+  if(old.formulas?.[column]&&!override.has(column))throw Error('Roster formula is protected');
+  seen.add(cell);
+  const change=changed.get(old.key)||{key:old.key,row,expectedRevision:old.revision,cells:old.cells.slice(),editColumns:[],manualOverrides:[]};
+  change.cells[column]=value;change.editColumns.push(column);
+  if(override.has(column))change.manualOverrides.push(column);
+  changed.set(old.key,change);
+ }
+ return {sheet:'2027',expectedRevision:view.revision,mutations:[...changed.values()]};
+}
+
 export function createMembershipNativeBridge({request,legacyRead,legacyWrite,getSession}){
- let owner=null;const views=new Map();
- function session(){const current=getSession();if(!current)throw Error('Sign in to Membership');if(owner!==current){views.clear();owner=current;}return current;}
- async function call(action,data,current){const r=await request(action,data);if(getSession()!==current){views.clear();throw Error('Membership sign-in changed; refresh');}return r;}
+ let owner=null;const views=new Map(),inflight=new Map();
+ function session(){const current=getSession();if(!current)throw Error('Sign in to Membership');if(owner!==current){views.clear();inflight.clear();owner=current;}return current;}
+ async function call(action,data,current){const r=await request(action,data);if(getSession()!==current){views.clear();inflight.clear();throw Error('Membership sign-in changed; refresh');}return r;}
  async function status(sheet,current){
   const r=await call('portalMembershipNativeStatus',{sheet},current);
   if(r?.sparkOnly!==true||!['sheets','firestore'].includes(r.source))throw Error('Membership source could not be verified');
   if(r.source==='sheets')views.delete(sheet);
   return r.source;
  }
+ async function readView(sheet,current){
+  const key=sheet,existing=inflight.get(key);
+  if(existing)return existing;
+  const pending=(async()=>{
+   if(await status(sheet,current)==='sheets')return null;
+   const view=verifyMembershipNativeView(await call('portalMembershipNativeRead',{sheet,render:'FORMATTED_VALUE'},current),sheet);
+   views.set(sheet,view);return view;
+  })();
+  inflight.set(key,pending);
+  try{return await pending;}finally{if(inflight.get(key)===pending)inflight.delete(key);}
+ }
  return {
   async read(range,render='FORMATTED_VALUE'){
    const p=parseMembershipNativeRange(range);if(!p)return legacyRead(range,render);
-   const current=session();if(await status(p.sheet,current)==='sheets')return legacyRead(range,render);
-   const view=verifyMembershipNativeView(await call('portalMembershipNativeRead',{sheet:p.sheet,render},current),p.sheet);
-   views.set(p.sheet,view);return membershipNativeRead(view,range,render);
+   const current=session(),view=await readView(p.sheet,current);if(!view)return legacyRead(range,render);
+   return membershipNativeRead(view,range,render);
   },
   async update(updates){
    if(!Array.isArray(updates)||!updates.length)throw Error('Missing Membership updates');
@@ -80,6 +121,14 @@ export function createMembershipNativeBridge({request,legacyRead,legacyWrite,get
    if(!Number.isSafeInteger(result?.verifiedWrites)||result.verifiedWrites!==plan.mutations.length)throw Error('Membership write not verified; refresh before retry');
    views.set(sheet,verifyMembershipNativeView(result,sheet));return {source:'firestore',verifiedWrites:result.verifiedWrites};
   },
-  clear(){views.clear();owner=null;}
+  async saveRoster(edits,originalRows,legacySave){
+   const current=session();if(await status('2027',current)==='sheets')return legacySave(edits,originalRows);
+   const view=views.get('2027');if(!view)throw Error('Refresh Membership before saving');
+   const plan=membershipNativeRosterEdits(view,edits,originalRows);
+   const result=await call('portalMembershipNativeMutate',plan,current);
+   if(!Number.isSafeInteger(result?.verifiedWrites)||result.verifiedWrites!==plan.mutations.length)throw Error('Membership save not verified; refresh before retry');
+   views.set('2027',verifyMembershipNativeView(result,'2027'));return {source:'firestore',verifiedWrites:result.verifiedWrites};
+  },
+  clear(){views.clear();inflight.clear();owner=null;}
  };
 }
