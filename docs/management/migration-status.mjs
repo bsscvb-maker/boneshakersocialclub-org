@@ -20,7 +20,7 @@ export function parseMigrationTracker(raw){
   const ids=new Set(),rows=[];
   for(const [index,row] of raw.slice(1).entries()){
     if(Array.isArray(row)&&row.every(v=>v===''||v==null))continue;
-    if(!Array.isArray(row)||row.length!==7||row.some(v=>typeof v!=='string'||!v.trim()||v.length>1000))throw Error('Incomplete migration milestone');
+    if(!Array.isArray(row)||row.length!==7||row.some((v,column)=>typeof v!=='string'||!v.trim()||v.length>(column===4?50000:1000)))throw Error('Incomplete migration milestone');
     const [id,module,milestone,status,evidence,next,updated]=row;
     if(!/^[a-z0-9-]{3,80}$/.test(id)||ids.has(id)||!STATES.includes(status)||!Number.isFinite(Date.parse(updated)))throw Error('Invalid or duplicate migration milestone');
     ids.add(id);rows.push({id,module,milestone,status,evidence,next,updated,sheetRow:index+5});
