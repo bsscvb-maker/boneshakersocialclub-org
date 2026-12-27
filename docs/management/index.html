@@ -5498,7 +5498,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         if(membershipRoster&&edits.length){if(!window.BSSCLms?.validateRosterEdits)throw new Error('Foundations patch-in verification is unavailable. Refresh the portal before saving.');await window.BSSCLms.validateRosterEdits(edits,tableRenderCache[targetId]);}
         if (is2027Roster) {
           await save2027RosterEdits(edits, tableRenderCache[targetId].editOptions.formulaRows);
-        } else if(targetId==='financeTransactionListTable'){
+         } else if(targetId==='financeEventBudgetsTable'){if(edits.length)await window.financeBudget68('eventbudgets',{version:tableRenderCache[targetId].editOptions.catalogVersion,edits:edits.map(({row,column,value})=>({row,column,value:String(value??'')}))});loadedFinanceTabs.delete('activity');} else if(targetId==='financeTransactionListTable'){
           if(edits.length)await window.bsscCatalog66('transactionlist',{version:tableRenderCache[targetId].editOptions.catalogVersion,edits:edits.map(({row,column,value})=>({row,column,value:String(value??'')}))});
         } else for (const edit of edits) await updateSheetCell(edit.spreadsheetId || BFT_SPREADSHEET_ID, edit.sheet, edit.row, edit.column, edit.value);
         tableEditModes[targetId] = false;
@@ -7425,7 +7425,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       try {
         const [rows,eventRows] = await Promise.all([
           getSheetValues("'Control-2026'!A1:H30",FINANCE_SPREADSHEET_ID),
-          getSheetValues("'Event Budgets'!A1:F100",FINANCE_SPREADSHEET_ID)
+          window.financeBudget68('activity').then(x=>x.rows)
         ]);
         const year = String(rows[4]?.[7] || '2026').trim();
         const years = year === 'All Years' ? ['2025','2026'] : [year];
@@ -9675,7 +9675,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     }
 
 
-    let budget2027Rows = [], budget2027Original = [];
+    let budget2027Rows = [], budget2027Original = [], budget68Version=null;
     function budget2027Number(value) { return Number(String(value || '').replace(/[^0-9.-]/g,'')) || 0; }
     function budget2027Totals(rows, fund) {
       const selected = rows.slice(1).filter(row => row[0] === fund);
@@ -9712,12 +9712,12 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         if([...target.querySelectorAll('[data-budget27-row]')].some(input=>!input.checkValidity())){status.textContent='Enter valid nonnegative amounts before saving.';return;}
         button.disabled=true;
         try{
-          const current=await getSheetValues("'Budget-2027 Draft'!A1:J100",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE');
+          const current=(await window.financeBudget68('budget2027')).rows;
           if(JSON.stringify(current)!==JSON.stringify(budget2027Original)){status.textContent='The saved draft changed elsewhere. Reload it before saving your edits.';return;}
           const changed=budget2027Rows.slice(1).map((row,i)=>({row,i:i+1})).filter(({row,i})=>budget2027Number(row[5])!==budget2027Number(budget2027Original[i]?.[5]));
           if(!changed.length){status.textContent='No amount changes to save.';return;}
-          const url='https://sheets.googleapis.com/v4/spreadsheets/'+FINANCE_SPREADSHEET_ID+'/values:batchUpdate';
-          await writePortalSheetRequest(url,{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'RAW',data:changed.map(({row,i})=>({range:"'Budget-2027 Draft'!F"+(i+1),values:[[Number(row[5])]]}))})},'Updated proposed 2027 budget','Budget-2027 Draft',changed.length);
+          const edits=changed.map(({row,i})=>({row:i+1,column:5,value:Number(row[5])}));
+          await window.financeBudget68('budget2027',{version:budget68Version,edits});
           await loadBudget2027();
           document.getElementById('budget2027SaveStatus').textContent='Proposed amounts saved to the shared draft.';
         }catch(error){status.textContent='Could not save proposed amounts. Your edits remain on screen; try again.';}
@@ -9733,9 +9733,9 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     async function loadBudget2027(){
       const status=document.getElementById('financeBudget2027Status');status.textContent='Loading shared 2027 budget draft…';
       try{
-        budget2027Rows=await getSheetValues("'Budget-2027 Draft'!A1:J100",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE');
+        const capture=await window.financeBudget68('budget2027');budget2027Rows=capture.rows;budget68Version=capture.version;
         budget2027Original=JSON.parse(JSON.stringify(budget2027Rows));
-        renderBudget2027();status.textContent='2027 proposal · November 26, 2026 review · Draft';
+        renderBudget2027();if(!capture.write)document.querySelectorAll('[data-budget27-row],#budget2027Save').forEach(el=>el.disabled=true);status.textContent='2027 proposal · November 26, 2026 review · Draft';
       }catch(error){status.textContent='Could not load the 2027 budget draft. Sign in or refresh and try again.';}
     }
 
@@ -9811,7 +9811,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           const [capture,list,history]=await Promise.all([controller.load(),window.bsscCatalog66('transactions2026').then(x=>x.rows),window.bsscFinanceHistory(true)]);
           financeTransactionScreenCapture=capture;refreshFinanceReconciliationCount(capture.rows);
           ({rows,formulas}=capture);listRows=list;historicalRows=history;canEdit=config.editable&&capture.write;
-        }else if(key==='transactionlist'){
+         }else if(key==='eventbudgets'){const capture=await window.financeBudget68('eventbudgets');rows=capture.rows;canEdit=capture.write;catalogVersion=capture.version;formulas=rows.map(r=>r.map(()=>''));}else if(key==='transactionlist'){
           const catalog=await window.bsscCatalog66('transactionlist');
           rows=catalog.rows;canEdit=catalog.write;formulas=rows.map(row=>row.map(()=>''));
           if(canEdit)catalogVersion=catalog.version;
@@ -11343,7 +11343,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261227-visitor-module1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261227-finance67"></script>
+<script src="portal-navigation.js?v=20261227-budget68"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
