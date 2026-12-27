@@ -31,6 +31,32 @@ export function level(value,limit,caution=CAUTION,hold=HOLD) {
 }
 export function actualLevel(value,limit){return level(value,limit,ACTUAL_CAUTION,ACTUAL_HOLD);}
 export const RELAY_REFRESH=5*60*1000;
+// Calls only the loopback bridge installed on the Windows collector PC.
+export const WINDOWS_REFRESH_URL='http://127.0.0.1:48763';
+export const WINDOWS_REFRESH_POLL_MS=15000;
+export const WINDOWS_REFRESH_TIMEOUT_MS=270000;
+export async function requestWindowsCollector({fetcher=fetch,signal}={}){
+  const headers={'X-BSSC-OneRoad-Refresh':'1'};
+  const options={mode:'cors',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal};
+  const challenge=await fetcher(WINDOWS_REFRESH_URL+'/challenge',{...options,method:'GET',headers});
+  if(!challenge.ok)throw Error('Local refresh bridge unavailable');
+  const data=await challenge.json();
+  if(typeof data?.nonce!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.nonce))throw Error('Invalid local refresh challenge');
+  const response=await fetcher(WINDOWS_REFRESH_URL+'/refresh',{...options,method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({nonce:data.nonce})});
+  if(!response.ok)throw Error('Local refresh request not confirmed');
+  const result=await response.json();
+  if(!['started','running','recent','unavailable'].includes(result?.status))throw Error('Invalid local refresh result');
+  return result.status;
+}
+// A successful journal read is not proof of a collection. Require a new provider
+// snapshot from the current Pacific quota day, with actual operation readings.
+export function windowsRefreshOutcome(sample,requestedAt,now=Date.now(),baselineAt=null,state='started'){
+  if(!Number.isFinite(requestedAt)||!Number.isFinite(now)||now<requestedAt)return 'waiting';
+  const overlap=Number.isFinite(baselineAt)?(state==='running'?240000:state==='recent'?60000:0):0;
+  const minimum=Math.floor(requestedAt/1000)*1000-overlap;
+  if(sample?.source==='cloud-monitoring'&&sample.at>=minimum&&(!Number.isFinite(baselineAt)||sample.at>baselineAt)&&DAILY_METRICS.every(m=>relayMetricFresh(sample,m,now)))return 'verified';
+  return now-requestedAt>=WINDOWS_REFRESH_TIMEOUT_MS?'timeout':'waiting';
+}
 export const RELAY_HEADERS=Object.freeze(['schema','source','project','quota_day','checked_at','through_at','reads','writes','deletes','storage_bytes','egress_bytes','reads_latest','writes_latest','deletes_latest','storage_latest']);
 export function parseUsageRelay(rows,now=Date.now()){
   if(!Array.isArray(rows)||rows.length!==2||JSON.stringify(rows[0])!==JSON.stringify(RELAY_HEADERS)||!Array.isArray(rows[1]))throw Error('Invalid private relay schema');
@@ -744,6 +770,9 @@ export function render(host,options={}) {
   const status=add(quota,'div','or-notice red','Usage readings loading.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const quotaActions=add(quota,'div','or-row or-quota-actions');
   const actualActions=add(quotaActions,'div','or-actions');
+  const forceButton=add(actualActions,'button','or-secondary','↻ Force Refresh');forceButton.type='button';
+  forceButton.title='Start the existing OneRoad Windows collector and wait for a new provider reading.';
+  const forceNote=add(quota,'p','or-muted or-compact-status','Run on the Windows PC that hosts the existing OneRoad collector.');forceNote.setAttribute('role','status');forceNote.setAttribute('aria-live','polite');
   const toolsButton=add(actualActions,'button','or-secondary or-usage-toggle','Usage tools');toolsButton.type='button';toolsButton.setAttribute('aria-controls','oneroad-usage-tools');toolsButton.setAttribute('aria-expanded','false');
   const gaugeTools=add(quota,'details','or-details or-dashboard-tools or-collapsed-tools');gaugeTools.id='oneroad-usage-tools';const toolsSummary=add(gaugeTools,'summary','','Usage controls');
   toolsButton.onclick=()=>{gaugeTools.open=!gaugeTools.open;if(gaugeTools.open)toolsSummary.focus();};
@@ -772,7 +801,48 @@ export function render(host,options={}) {
   let relaySnapshot=null,manualSnapshots={},relayBusy=false,relayError='',manualError='',relayLastAttempt=0,relayClosed=false,relayGeneration=0;
   const relayConfig=options.usageRelay;
   const relayAuthorized=()=>!relayClosed&&root.isConnected&&relayConfig?.authorized?.()===true;
-  function stopRelay(){relayClosed=true;relayGeneration++;relaySnapshot=null;manualSnapshots={};}
+  const collectorWindows=/(Windows|Win32|Win64)/i.test(navigator.userAgentData?.platform||navigator.platform||navigator.userAgent||'');
+  let windowsRefreshTimer=null,windowsRefreshRequestedAt=null,windowsRefreshBaselineAt=null,windowsRefreshState=null,windowsRefreshController=null;
+  function finishWindowsRefresh(message){
+    clearInterval(windowsRefreshTimer);windowsRefreshTimer=null;windowsRefreshRequestedAt=null;windowsRefreshBaselineAt=null;windowsRefreshState=null;
+    windowsRefreshController?.abort();windowsRefreshController=null;
+    forceButton.disabled=!relayAuthorized()||!collectorWindows;
+    forceButton.textContent='↻ Force Refresh';forceNote.textContent=message;
+  }
+  function checkWindowsRefresh(){
+    if(windowsRefreshRequestedAt===null)return;
+    if(!relayAuthorized()){finishWindowsRefresh('Session ended. Sign in again to check the collector.');return;}
+    if(!windowsRefreshState)return;
+    const outcome=windowsRefreshOutcome(relaySnapshot,windowsRefreshRequestedAt,Date.now(),windowsRefreshBaselineAt,windowsRefreshState);
+    if(outcome==='verified')finishWindowsRefresh('New provider snapshot verified at '+new Date(relaySnapshot.at).toLocaleTimeString()+'. Missing storage or transfer remains unknown.');
+    else if(outcome==='timeout')finishWindowsRefresh('No new verified provider snapshot. Check the existing Windows scheduled task and collector log; use Force Refresh again after recovery.');
+  }
+  forceButton.disabled=!relayAuthorized()||!collectorWindows;
+  if(!collectorWindows)forceNote.textContent='Force Refresh is available on the Windows collector PC. Automatic journal refresh still works here.';
+  forceButton.onclick=async()=>{
+    if(!relayAuthorized()||!collectorWindows||windowsRefreshRequestedAt!==null)return;
+    windowsRefreshBaselineAt=relaySnapshot?.at??null;windowsRefreshRequestedAt=Date.now();
+    forceButton.disabled=true;forceButton.textContent='Requesting collector…';
+    forceNote.textContent='Connecting to the Windows refresh bridge. If Chrome requests local network access, allow it for the BSSC portal only.';
+    const controller=new AbortController();windowsRefreshController=controller;
+    const timeout=setTimeout(()=>controller.abort(),20000);
+    try{
+      const state=await requestWindowsCollector({signal:controller.signal});
+      if(!relayAuthorized()||windowsRefreshController!==controller)return;
+      if(state==='unavailable'){finishWindowsRefresh('Windows bridge reached, but the existing scheduled task is unavailable. Check Task Scheduler.');return;}
+      windowsRefreshState=state;forceButton.textContent='Waiting for collector…';
+      forceNote.textContent=state==='started'?'Windows accepted the start request. Waiting for a new verified provider snapshot.':state==='running'?'Windows collector is already running. Waiting for a new verified provider snapshot.':'Collector ran recently; checking its latest journal row.';
+      if(state!=='recent')windowsRefreshTimer=setInterval(()=>{checkWindowsRefresh();if(windowsRefreshRequestedAt!==null)void refreshRelay();},WINDOWS_REFRESH_POLL_MS);
+      await refreshRelay();
+      if(!relayAuthorized()||windowsRefreshRequestedAt===null)return;
+      checkWindowsRefresh();
+      if(windowsRefreshRequestedAt===null)return;
+      if(state==='recent'){finishWindowsRefresh('Collector ran recently. No new snapshot yet; if still stale, try Force Refresh again in a minute.');return;}
+    }catch{
+      if(relayAuthorized()&&windowsRefreshController===controller)finishWindowsRefresh('Local refresh could not be confirmed. Check the Windows bridge, collector task and browser local network permission before retrying.');
+    }finally{clearTimeout(timeout);}
+  };
+  function stopRelay(){relayClosed=true;relayGeneration++;relaySnapshot=null;manualSnapshots={};clearInterval(windowsRefreshTimer);windowsRefreshTimer=null;windowsRefreshRequestedAt=null;windowsRefreshBaselineAt=null;windowsRefreshState=null;windowsRefreshController?.abort();windowsRefreshController=null;}
   async function refreshRelay(){
     if(!relayAuthorized()||relayBusy)return;
     relayBusy=true;relayLastAttempt=Date.now();const generation=relayGeneration;
@@ -1004,7 +1074,9 @@ export function render(host,options={}) {
   }
   function redraw(){
     refreshModuleBudget();
-    relayNote.textContent=relaySnapshot?'Private Monitoring relay · last checked '+new Date(relaySnapshot.at).toLocaleString()+' · provider through '+new Date(relaySnapshot.through).toLocaleTimeString()+(relayError?' · '+relayError:'')+(Date.now()-relaySnapshot.through>MAX_AGE_MS?' · STALE — restart the interactive relay if needed.':' · refresh target: five minutes during an active session'):(relayBusy?'Reading private Monitoring snapshot…':!relayAuthorized()?'Waiting for authorized OneRoad session.':relayError||'No private Monitoring snapshot yet.')+' Direct billing-required API route remains disabled.';
+    checkWindowsRefresh();
+    forceButton.disabled=windowsRefreshRequestedAt!==null||!relayAuthorized()||!collectorWindows;
+    relayNote.textContent=relaySnapshot?'Private Monitoring relay · last checked '+new Date(relaySnapshot.at).toLocaleString()+' · provider through '+new Date(relaySnapshot.through).toLocaleTimeString()+(relayError?' · '+relayError:'')+(Date.now()-relaySnapshot.through>MAX_AGE_MS?' · STALE — use Force Refresh on the Windows collector PC.':' · refresh target: five minutes during an active session'):(relayBusy?'Reading private Monitoring snapshot…':!relayAuthorized()?'Waiting for authorized OneRoad session.':relayError||'No private Monitoring snapshot yet.')+' Direct billing-required API route remains disabled.';
     relayNote.hidden=displayMode==='rehearsal';
     manualPanel.hidden=displayMode==='rehearsal'||!relayAuthorized();if(manualError)manualNote.textContent=manualError;
     form.hidden=displayMode!=='actual';testBudget.hidden=displayMode!=='rehearsal';refreshBudget.hidden=false;
