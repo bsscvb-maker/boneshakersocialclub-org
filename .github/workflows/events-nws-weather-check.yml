@@ -1,0 +1,52 @@
+name: Events NWS Weather Verification
+on:
+  pull_request:
+    paths:
+      - 'docs/management/ride-weather.mjs'
+      - 'docs/management/event-center.js'
+      - 'docs/management/index.html'
+      - '.github/workflows/events-nws-weather-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate public-only lookup and failure handling
+        run: |
+          node --check docs/management/event-center.js
+          node --check docs/management/ride-weather.mjs
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {publicPoint,loadRideWeather} from './docs/management/ride-weather.mjs';
+          assert.equal(publicPoint('36.8529','-75.9780'),'36.8529,-75.9780');
+          for(const v of [['','-75.9'],['NaN','-75'],['90.1','-75'],['36.8','-180.1'],['36.8?x=secret','-75']])assert.equal(publicPoint(...v),null);
+          await assert.rejects(loadRideWeather(36,-75,{fetcher:async()=>({ok:true,json:async()=>({properties:{forecast:'https://evil.example/forecast'}})})}));
+          await assert.rejects(loadRideWeather(36,-75,{fetcher:async()=>({ok:false,status:429})}));
+          const got=await loadRideWeather(36.8529,-75.978,{fetcher:async(u,o)=>{
+            assert.equal(new URL(u).hostname,'api.weather.gov');assert.equal(o.credentials,'omit');assert.equal(o.referrerPolicy,'no-referrer');assert.equal(o.method,'GET');
+            return {ok:true,json:async()=>u.includes('/points/')?{properties:{forecast:'https://api.weather.gov/gridpoints/AKQ/82,65/forecast'}}:u.includes('/gridpoints/')?{properties:{updated:'2026-12-26T12:00:00Z',periods:[{name:'Today',startTime:'2026-12-26T12:00:00Z',endTime:'2026-12-27T00:00:00Z',temperature:51,temperatureUnit:'F',shortForecast:'Rain',probabilityOfPrecipitation:{value:65}}]}}:{features:[{properties:{event:'Synthetic alert'}}]}};
+          }});
+          assert.equal(got.alertCount,1);assert.equal(got.periods[0].rain,65);
+          console.log('PASS: public waypoint, privacy boundaries, weather and alerts, rejection of invalid or unavailable data');
+          NODE
+      - name: Verify live NWS point forecast and active alerts
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {loadRideWeather} from './docs/management/ride-weather.mjs';
+          const origin='https://boneshakerssocialclub.org';
+          const data=await loadRideWeather(36.8529,-75.978,{timeoutMs:35000,fetcher:async(url,opts)=>{
+            const r=await fetch(url,{...opts,headers:{Origin:origin,'User-Agent':'BSSC public ride-weather verification (boneshakerssocialclub.org)'}});
+            assert(r.ok,'NWS response status '+r.status);
+            assert(['*',origin].includes(r.headers.get('access-control-allow-origin')),'NWS browser CORS unavailable');return r;
+          }});
+          assert(data.periods.length>0);assert(Number.isInteger(data.alertCount));
+          console.log('PASS: NWS public forecast, active alerts and browser CORS');
+          NODE
