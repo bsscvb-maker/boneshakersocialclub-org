@@ -14,3 +14,8 @@ test('report bundle consistently uses exact native fee evidence and all native r
 });
 test('missing native fee and wrong document keys fail closed',()=>{assert.throws(()=>make([{...docs[0],data:{}}]),/fee evidence/);assert.throws(()=>make(docs,{sections:{orders:{rows:[row],keys:['wrong']}}}),/fee evidence/);});
 test('native calculation engine matches versioned frontend report implementation',()=>{const source=fs.readFileSync(__dirname+'/../../docs/management/marketplace-native-reports.mjs','utf8').replace(/export function /g,'function ');assert.ok(code.includes(source));});
+test('projected mutations preserve untouched source metadata and verified fee evidence',()=>{
+ const current=[{name:'doc',updateTime:'v1',data:{sourceRow:2,nativeMarketFee:[100,-1,false],nativeMarketCells:row}}];
+ const projected=JSON.parse(JSON.stringify(ctx.orMarketNativeProjectedDocs_(current,[{name:'doc',fields:{nativeMarketCells:row.slice(),nativeMarketArchived:false}}])));
+ assert.equal(projected[0].data.sourceRow,2);assert.deepEqual(projected[0].data.nativeMarketFee,[100,-1,false]);assert.equal(projected[0].updateTime,'v1');
+});
