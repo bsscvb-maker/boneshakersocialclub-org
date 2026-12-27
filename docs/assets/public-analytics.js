@@ -21,8 +21,13 @@
     const g=window.gtag;
     g('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
     g('js',new Date());
+    // An explicit browser-local preference, never a person or device identifier.
+    // Do not read or send it before opt-in analytics consent is established.
+    let visitClass='unmarked';
+    try{if(localStorage.getItem('bssc-analytics-internal-browser-v1')==='yes')visitClass='marked_internal';}catch{}
+    g('set',{bssc_visit_class:visitClass});
     g('config',id,{send_page_view:false,page_location:page,page_referrer:ref,allow_google_signals:false,allow_ad_personalization_signals:false});
-    g('event','page_view',{send_to:id,page_location:page,page_referrer:ref,page_title:document.title});
+    g('event','page_view',{send_to:id,page_location:page,page_referrer:ref,page_title:document.title,bssc_visit_class:visitClass});
     const script=document.createElement('script');script.async=true;script.referrerPolicy='origin';script.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(script);
   };
   const disable=()=>{window['ga-disable-'+id]=true;};
@@ -32,7 +37,7 @@
     if(notice||blocked)return;
     notice=document.createElement('aside');notice.setAttribute('aria-label','Website analytics privacy preferences');
     notice.style.cssText='position:fixed;z-index:9999;inset:auto 12px 12px;max-width:560px;margin:0 auto;background:#171717;color:#fff;padding:14px;border:1px solid #8b8b8b;border-radius:9px;box-shadow:0 4px 14px #0006;font:14px/1.4 system-ui,sans-serif';
-    const p=document.createElement('p');p.style.margin='0 0 10px';p.textContent='Help BoneShakers understand public website traffic. Optional Google Analytics collects page visits and standard device/referrer information; it does not collect form entries or private member activity.';
+    const p=document.createElement('p');p.style.margin='0 0 10px';p.textContent='Help BoneShakers understand public website traffic. Optional Google Analytics collects page visits and standard device/referrer information and an optional internal-browser marker; it does not collect form entries or private member activity.';
     const controls=document.createElement('div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
     controls.append(makeButton('Allow analytics',()=>choose('allow')),makeButton('No thanks',()=>choose('deny')));
     notice.append(p,controls);document.body.append(notice);
