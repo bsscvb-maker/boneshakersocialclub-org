@@ -41,7 +41,7 @@ const privateRows=[['provider','status','checkedAt','source','dataJson'],
 ['search-console','error',now,'Search Console API',JSON.stringify({reason:'HTTP 403 API_DISABLED'})],
 ['calendar','ok',now,'Google Calendar API',JSON.stringify({next31Count:1,recurringGeneralMeetingVerified:true,verifiedOccurrences:17,bikeNightOccurrences:7,nextMeetingDate:'2027-01-05',calendarTimeZone:'America/New_York',fullySynced:false})],
 ['gmail','ok',now,'Gmail API',JSON.stringify({bounceCount:0,windowDays:7})],
-['drive','ok',now,'Google Drive API',JSON.stringify({verifiedConfigBackup:true,sha256Verified:true,backupSizeBytes:54406,clubDataBackup:false})],
+['drive','ok',now,'Google Drive API',JSON.stringify({verifiedConfigBackup:true,sha256Verified:true,backupSizeBytes:54406,clubDataBackup:false,migrationBackupsVerified:10,ownerOnlyMigrationBackups:6,nonPublicMigrationBackups:10,migrationBackupDate:'2026-12-25'})],
 ['dmarc-dns','ok',now,'DMARC aggregate report',JSON.stringify({reportMessages:0,windowDays:30,parsedReports:0})],
 ['vdot','pending','','VDOT SmarterRoads'],['facebook','pending','','Facebook professional insights']];
 const p=context.parse({values:privateRows});
@@ -52,6 +52,7 @@ assert.match(target.innerHTML,/STATUS:Bounce check verified:green/);
 assert.match(target.innerHTML,/STATUS:Meeting sync verified:amber/);
 assert.match(target.innerHTML,/7 Bike Nights verified/);
 assert.match(target.innerHTML,/STATUS:Configuration backup verified:amber/);
+assert.match(target.innerHTML,/10 dated source migration backups found; 10 non-public, 6 owner-only/);
 assert.match(target.innerHTML,/No DMARC record returned/);
 assert.match(target.innerHTML,/0 matching DMARC report messages/);
 assert.match(target.innerHTML,/GAUGE:5:Private pending · 1 held/);
