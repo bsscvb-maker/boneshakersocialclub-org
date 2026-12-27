@@ -601,6 +601,11 @@ function sectionTabs(page){
 
 let financialCache=null,directoryCache=null,impactCache=null;
 let auth,authSDK,session=null,viewEpoch=0,refreshSequence=0,loginAttempt=null,authorizedUid=null,backgroundRefresh=null;
+// A fresh portal visit or sign-out must never restore a previously opened private section.
+let memberLandingUid=null;
+function memberLandingHistory(){const state=history.state;if(!state||typeof state!=='object'||!Object.hasOwn(state,'bsscMemberRefreshUid'))return state;const {bsscMemberRefreshUid,...rest}=state;return rest;}
+function resetMemberLanding(){memberLandingUid=null;if(location.hash||history.state?.bsscMemberRefreshUid)history.replaceState(memberLandingHistory(),'',location.pathname+location.search);}
+function enterMemberLanding(uid){if(memberLandingUid===uid)return;memberLandingUid=uid;const refresh=history.state?.bsscMemberRefreshUid===uid&&performance.getEntriesByType('navigation')[0]?.type==='reload';history.replaceState(memberLandingHistory(),'',refresh?location.href:'#dashboard');if(!refresh)window.scrollTo(0,0);}
 
 // Keep authentication and private data bounded by actual human interaction.
 const IDLE_LIMIT_MS=15*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
@@ -662,6 +667,7 @@ const sharedAliasSuffix='@member-login.invalid';
 const sharedUser=user=>typeof user?.email==='string'&&user.email.toLowerCase().endsWith(sharedAliasSuffix);
 const personalUsername=user=>sharedUser(user)?user.email.slice(0,-sharedAliasSuffix.length):'';
 function signInPage(status=''){
+ resetMemberLanding();
  releasePatchUrl();
  root.innerHTML='<section class="signin login-with-video"><div class="login-fields"><img src="'+crest+'" alt="BoneShakers Social Club logo"><h1>Member login</h1><p class="muted" style="font-size:12px">Club portal activity may be recorded for member engagement and security. The journal is restricted to the authorized owner; passwords, message contents and private record values are not logged.</p><form id="login"><label for="member-email">Email<input id="member-email" required name="email" type="email" autocomplete="username"></label><label for="member-password">Password</label><div class="password-wrap"><input id="member-password" required name="password" type="password" autocomplete="current-password"><button class="password-toggle" type="button" aria-controls="member-password" aria-label="Show password" aria-pressed="false">Show</button></div><button class="primary" type="submit" '+(!auth?'disabled':'')+'>Sign in</button></form><details class="login-options"><summary>Login options &amp; help</summary><div class="shared-login-toggle"><button id="shared-login-mode" type="button">Share an email address with another member?</button><p id="shared-login-help" hidden>If you and another club member share an email address, sign in with your personal username and password (or the activation code issued by club leadership). Contact leadership if you need help.</p></div><div class="recovery-actions"><button id="forgot-username" type="button" aria-controls="recovery-panel" aria-expanded="false">Forgot username?</button><button id="forgot-password" type="button" aria-controls="recovery-panel" aria-expanded="false" '+(!auth?'disabled':'')+'>Forgot password?</button><button id="setup-member" type="button" aria-controls="recovery-panel" '+(!auth?'disabled':'')+'>Set up member access</button></div><a href="'+club+'">Return to public website</a></details><section id="recovery-panel" class="recovery-panel" hidden aria-labelledby="recovery-title"></section><p role="status" class="status" aria-live="polite">'+esc(status)+'</p></div><p class="ignition-announcement" aria-live="polite" role="status"></p><div class="ignition-stage" data-state="off" data-playing="false" role="img" aria-label="Road Glide motorcycle ignition sequence"><img class="ignition-off" src="'+ignitionMedia+'off.jpg" alt=""><img class="ignition-turn" src="'+ignitionMedia+'turn.jpg" alt=""><img class="ignition-on" src="'+ignitionMedia+'on.jpg" alt=""><video class="ignition-video" aria-hidden="true" muted playsinline webkit-playsinline preload="auto" poster="'+ignitionMedia+'off.jpg" src="'+ignitionMedia+'sequence.mp4"></video></div></section>';
  const form=root.querySelector('#login'),password=form.elements.password,toggle=form.querySelector('.password-toggle');
@@ -1523,7 +1529,7 @@ function bindMemberMenu(){
 let dashboardSelection={uid:null,year:null};
 let lastAuditPage='';
 function logAuditPage(page){if(!session?.auditEnabled||session?.testAccount)return;const key=authorizedUid+':'+page;if(key===lastAuditPage)return;lastAuditPage=key;api('/audit/event',{event:'page',page}).catch(()=>{});}
-function bindPortalNavigation(){const b=root.querySelector('#portal-back'),f=root.querySelector('#portal-forward'),r=root.querySelector('#portal-refresh');if(!b||!f||!r)return;b.onclick=()=>history.back();f.onclick=()=>history.forward();r.onclick=()=>location.reload();}
+function bindPortalNavigation(){const b=root.querySelector('#portal-back'),f=root.querySelector('#portal-forward'),r=root.querySelector('#portal-refresh');if(!b||!f||!r)return;b.onclick=()=>history.back();f.onclick=()=>history.forward();r.onclick=()=>{if(authorizedUid&&session)history.replaceState({...history.state,bsscMemberRefreshUid:authorizedUid},'');location.reload();};}
 function renderMailboxForms(){
  if(location.hash!=='#forms')history.replaceState(history.state,'','#forms');
  const p=session.profile||{},name=[p.firstName,p.lastName].filter(Boolean).join(' ');
@@ -1880,6 +1886,7 @@ async function refresh(ignition=null,quiet=false){
   const unchanged=retain&&session&&JSON.stringify(session)===JSON.stringify(value);
   if(!unchanged){financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;}
   session=value;authorizedUid=uid;lastPolicyCheck=Date.now();
+  enterMemberLanding(uid);
   if(!unchanged)render();
  }catch(err){
   if(ignition)await ignition;
@@ -1902,4 +1909,3 @@ else {
 }
 
 </script></body></html>
-
