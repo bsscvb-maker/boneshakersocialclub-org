@@ -6,7 +6,7 @@ function orStorageFreshRepair_(apply){
  const p=PropertiesService.getScriptProperties(),pre='ONEROAD_STORAGEINVENTORY_',c={key:p.getProperty(pre+'API_KEY'),email:p.getProperty(pre+'SERVICE_EMAIL'),password:p.getProperty(pre+'SERVICE_PASSWORD'),uid:p.getProperty(pre+'SERVICE_UID')};
  orSrAssert_(p.getProperty(pre+'MODE')==='sheets'&&p.getProperty('ONEROAD_PLAN_POLICY')==='spark-only-20261226','Expected staging and Spark plan');
  const plan=orStorageRepairPlan_(),sp=OR_PRIVATE_SOURCE_V1.find(s=>s[0]==='storage'),wb=SpreadsheetApp.openById(sp[1]),g=orPrivateSourceGrid_(wb,'Storage Inventory',11,1130),display=wb.getSheetByName('Storage Inventory').getRange(1,1,g.values.length,11).getDisplayValues(),zone=wb.getSpreadsheetTimeZone();
- orTaskReserve_(p,[192,apply?90:0,0,apply?8*1024*1024:0,32*1024*1024]);
+ orStorageFreshReserve_(p,apply?[192,90,0,8*1024*1024,32*1024*1024]:[91,0,0,0,16*1024*1024]);
  const t=orQuickToken_(c),current=orStorageRawProjection_(t),writes=[],expected=[];let already=0,conflicts=0,changedRevision=0,otherMismatches=0;
  for(const x of plan){
   const d=current.get(x.document),v=d?.fields?.sourceCells?.arrayValue?.values;
@@ -28,3 +28,11 @@ function orStorageFreshRepair_(apply){
 }
 function oneRoadPreviewFreshStoragePhotos(){orStorageFreshRepair_(false);}
 function oneRoadApplyFreshStoragePhotos(){orStorageFreshRepair_(true);}
+
+function orStorageFreshReserve_(p,bound){
+ const cfg=ONEROAD_READONLY,ss=SpreadsheetApp.openById(p.getProperty('ONEROAD_PRIVATE_JOURNAL_ID')),ledger=ss.getSheetByName('Ledger'),now=Date.now(),row=['storage-fresh-'+Utilities.getUuid(),new Date(now).toISOString(),'migration',...bound,'reserved'];
+ const proof=oneRoadEvaluate_(oneRoadRead_(ss,'Firebase Usage Relay',2,cfg.relay),oneRoadRead_(ss,'Verified Usage Snapshots',3,cfg.manual),oneRoadRead_(ss,'Ledger',ledger.getLastRow()-4,cfg.ledger,5,2),now,bound,oneRoadReadByteException_(ss));
+ console.log('STORAGE_QUOTA_PREFLIGHT '+JSON.stringify({ready:proof.quotaExecutionReady,hold:proof.hold,missing:proof.missing,bound}));
+ orSrAssert_(proof.quotaExecutionReady&&proof.hold.length===0&&proof.missing.every(x=>x==='egress'),'Inventory quota hold; no provider request');
+ const target=ledger.getRange(ledger.getLastRow()+1,2,1,row.length);target.setValues([row]);SpreadsheetApp.flush();orSrAssert_(JSON.stringify(target.getValues()[0])===JSON.stringify(row)&&oneRoadDay_(Date.now())===proof.quotaDay,'Reservation not verified');
+}
