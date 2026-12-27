@@ -46,3 +46,57 @@ export function nativeMarketArchiveOrder(view,rowNumber){
  verifyView(view);const key=view.sections.orders.keys[rowNumber-2];if(!key)throw Error('Order missing; refresh before archiving');
  return {revision:view.revision,mutations:[{kind:'orders',op:'archive',key}]};
 }
+
+// The existing workbook can still supply derived/reference views while its
+// replacement is being tested. Native mode never silently falls back for a
+// primary read or write. Existing screens keep working in Sheets mode.
+export function makeMarketplaceNativeBridge({request,readLegacy,batchLegacy,writeLegacy,uuid,source}){
+ let lastView=null,mode=null;
+ async function status(){
+  const r=await request('portalMarketplaceNativeStatus');
+  if(r?.sparkOnly!==true||!['sheets','firestore'].includes(r.source))throw Error('Marketplace source could not be verified');
+  if(mode!==r.source)lastView=null;mode=r.source;return mode;
+ }
+ async function fresh(){
+  const v=verifyView(await request('portalMarketplaceNativeRead'));
+  lastView=v;source?.('firestore');return v;
+ }
+ async function read(range,...options){
+  if(!parseMarketRange(range))return readLegacy(range,...options);
+  if(await status()==='sheets'){source?.('sheets');return readLegacy(range,...options);}
+  return nativeMarketRead(await fresh(),range);
+ }
+ async function batch(ranges,...options){
+  if(!Array.isArray(ranges)||!ranges.some(parseMarketRange))return batchLegacy(ranges,...options);
+  if(await status()==='sheets'){source?.('sheets');return batchLegacy(ranges,...options);}
+  const v=await fresh(),legacy=ranges.filter(r=>!parseMarketRange(r)),remaining=legacy.length?await batchLegacy(legacy,...options):[];
+  if(remaining.length!==legacy.length)throw Error('Marketplace derived views incomplete');
+  let i=0;return ranges.map(r=>parseMarketRange(r)?nativeMarketRead(v,r):remaining[i++]);
+ }
+ async function mutate(build){
+  if(!lastView)throw Error('Refresh Marketplace before saving');
+  const plan=build(lastView),result=await request('portalMarketplaceNativeMutate',plan);
+  if(!Number.isSafeInteger(result?.verifiedWrites)||result.verifiedWrites<0||result.verifiedWrites>plan.mutations.length)throw Error('Marketplace write could not be verified; refresh before retry');
+  lastView=verifyView(result);source?.('firestore');
+  return {source:'firestore',verifiedWrites:result.verifiedWrites,revision:lastView.revision};
+ }
+ async function updates(rows,...args){
+  if(!rows.some(x=>parseMarketRange(x.range)))return writeLegacy('updates',rows,...args);
+  if(await status()==='sheets')return writeLegacy('updates',rows,...args);
+  if(rows.some(x=>!parseMarketRange(x.range)))throw Error('Mixed primary and derived Marketplace updates are not supported');
+  return mutate(v=>nativeMarketUpdates(v,rows));
+ }
+ async function append(sheet,rows,...args){
+  if(!kinds[sheet])return writeLegacy('append',sheet,rows,...args);
+  if(await status()==='sheets')return writeLegacy('append',sheet,rows,...args);
+  // Appending does not depend on a stale row index; obtain a new revision
+  // only if no primary read has occurred in this session.
+  if(!lastView)await fresh();
+  return mutate(v=>nativeMarketAppend(v,sheet,rows,uuid));
+ }
+ async function archive(rowNumber,activityRows=[],...args){
+  if(await status()==='sheets')return writeLegacy('archive',rowNumber,activityRows,...args);
+  return mutate(v=>{const a=nativeMarketArchiveOrder(v,rowNumber);if(activityRows.length)a.mutations.push(...nativeMarketAppend(v,'Merchandise Activity',activityRows,uuid).mutations);return a;});
+ }
+ return {read,batch,updates,append,archive,status,clear(){lastView=null;mode=null;}};
+}
