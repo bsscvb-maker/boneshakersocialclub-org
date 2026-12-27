@@ -2999,7 +2999,7 @@
     const nav = element('nav', '', 'minutes-breadcrumb');
     const heading = element('h2', createMode ? 'Create Meeting Agenda' : 'Meeting Agendas');
     heading.tabIndex = -1;
-    nav.append(button(fromCatalog ? '← Club Records' : '← Meeting Minutes',
+    nav.append(button(fromCatalog ? '← Club Records' : 'Meeting hub',
       () => fromCatalog ? recordsHome() : renderMinutesScreen()));
     if (fromCatalog) nav.append(button('Archived agenda documents', () => originalAgendaDocuments()));
     const hero = element('section', '', 'records-hero');
@@ -4038,6 +4038,14 @@
     grid.append(tile('agenda',agendaCreate,'Create Meeting Agenda','Prepare a Board or General meeting.','board',agendaBrowse),
       tile('minutes',addMinutes,'Create Meeting Minutes','Record a meeting and attach its minutes.','general',refreshMinutes));
     hero.replaceWith(grid);
+    requestAnimationFrame(()=>{
+      if(!grid.isConnected)return;
+      const headerHeight=document.querySelector('.topbar')?.getBoundingClientRect().height||0;
+      const navHeight=host.querySelector('.minutes-breadcrumb')?.getBoundingClientRect().height||0;
+      grid.style.scrollMarginTop=Math.ceil(headerHeight+navHeight+12)+'px';
+      agendaCreate.focus({preventScroll:true});
+      grid.scrollIntoView({block:'start',behavior:'auto'});
+    });
   }
 
   renderMinutesScreen = function () {
