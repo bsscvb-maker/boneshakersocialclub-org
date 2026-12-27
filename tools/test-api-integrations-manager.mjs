@@ -39,7 +39,7 @@ console.log('API Manager rendering: hold, profile-only, quota warning, private p
 
 const privateRows=[['provider','status','checkedAt','source','dataJson'],
 ['search-console','error',now,'Search Console API',JSON.stringify({reason:'HTTP 403 API_DISABLED'})],
-['calendar','ok',now,'Google Calendar API',JSON.stringify({next31Count:1,recurringGeneralMeetingVerified:true,verifiedOccurrences:4,nextMeetingDate:'2027-01-05',calendarTimeZone:'America/New_York',fullySynced:false})],
+['calendar','ok',now,'Google Calendar API',JSON.stringify({next31Count:1,recurringGeneralMeetingVerified:true,verifiedOccurrences:17,bikeNightOccurrences:7,nextMeetingDate:'2027-01-05',calendarTimeZone:'America/New_York',fullySynced:false})],
 ['gmail','ok',now,'Gmail API',JSON.stringify({bounceCount:0,windowDays:7})],
 ['drive','ok',now,'Google Drive API',JSON.stringify({verifiedConfigBackup:true,sha256Verified:true,backupSizeBytes:54406,clubDataBackup:false})],
 ['dmarc-dns','ok',now,'DMARC aggregate report',JSON.stringify({reportMessages:0,windowDays:30,parsedReports:0})],
@@ -50,6 +50,7 @@ assert.match(target.innerHTML,/STATUS:API disabled:red/);
 assert.match(target.innerHTML,/HTTP 403 API_DISABLED/);
 assert.match(target.innerHTML,/STATUS:Bounce check verified:green/);
 assert.match(target.innerHTML,/STATUS:Meeting sync verified:amber/);
+assert.match(target.innerHTML,/7 Bike Nights verified/);
 assert.match(target.innerHTML,/STATUS:Configuration backup verified:amber/);
 assert.match(target.innerHTML,/No DMARC record returned/);
 assert.match(target.innerHTML,/0 matching DMARC report messages/);
