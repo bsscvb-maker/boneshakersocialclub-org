@@ -75,11 +75,11 @@ test('active exception does not waive stale daily ops or full measured Spark lim
  const x=fixture({clock:exceptionStart+1000,mutate:s=>{missingBytes(s);s.Ledger.push(['reserve-bytes',iso(exceptionStart),'migration',0,0,0,900000000,0,'reserved']);}}).call();assert.equal(x.quotaExecutionReady,true);assert(!x.hold.includes('storage'));
 });
 
-test('Owner retired historical estimated egress stop only; measured cap and missing evidence remain',()=>{
+test('Owner retired historical estimated egress and missing-transfer stop; measured limits and other evidence remain',()=>{
  const ledger=s=>s.Ledger.push(['reserve-egress',iso(now-1000),'migration',0,0,0,0,9000000000,'reserved']);
  const low=fixture({mutate:ledger}).call();assert(!low.hold.includes('egress'));assert.equal(low.quotaEvidenceReady,true);
  const high=fixture({mutate:s=>{ledger(s);s['Verified Usage Snapshots'][2][1]=10*1073741824;}}).call();assert(high.hold.includes('egress'));assert.equal(high.quotaExecutionReady,false);
- const unknown=fixture({mutate:s=>{ledger(s);s['Verified Usage Snapshots'][2]=['egress'];}}).call();assert(unknown.missing.includes('egress'));assert(!unknown.hold.includes('egress'));assert.equal(unknown.quotaExecutionReady,false);
+ const unknown=fixture({mutate:s=>{ledger(s);s['Verified Usage Snapshots'][2]=['egress'];}}).call();assert(unknown.missing.includes('egress'));assert(!unknown.hold.includes('egress'));assert.equal(unknown.quotaExecutionReady,true);assert.equal(unknown.quotaEvidenceReady,false);
 });
 
 test('Exact published free limit allowed, projected overflow held, unrelated exhausted metric never blocks operation',()=>{let x=fixture({mutate:s=>s['Firebase Usage Relay'][1][6]=49997}).call();assert.equal(x.quotaExecutionReady,true);x=fixture({mutate:s=>s['Firebase Usage Relay'][1][6]=49998}).call();assert(x.hold.includes('reads'));assert.equal(x.quotaExecutionReady,false);x=fixture({mutate:s=>s['Firebase Usage Relay'][1][8]=20000}).call();assert.equal(x.quotaExecutionReady,true);});

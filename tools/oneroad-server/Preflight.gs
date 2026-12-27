@@ -114,9 +114,9 @@ function oneRoadEvaluate_(relay,manual,ledger,now,planned=ONEROAD_READONLY.plann
  // Full measured Spark limits; historical reservations are audit-only, not another cap.
  const exception=oneRoadByteException_(approvedException,now);
  const waived=exception?missing.filter(m=>m==='storage'||m==='egress'):[];
- const requiredMissing=missing.filter(m=>!waived.includes(m));
+ const requiredMissing=missing.filter(m=>m!=='egress'&&!waived.includes(m));
  return {project:cfg.project,checkedAt:new Date(now).toISOString(),quotaDay:day,missing:missing,hold:hold,
-   // Evidence remains genuinely missing. Only execution gating is temporarily relaxed.
+   // Unknown outbound transfer stays unknown; Todd approved removing only this missing-evidence stop. Other evidence requirements remain.
    quotaEvidenceReady:missing.length===0&&hold.length===0,
    quotaExecutionReady:requiredMissing.length===0&&hold.length===0,
    waivedMissing:waived,exceptionExpiresAt:waived.length?new Date(exception.expiresAt).toISOString():null,
