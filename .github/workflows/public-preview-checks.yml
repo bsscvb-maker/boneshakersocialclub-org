@@ -2,9 +2,9 @@ name: Public website preview checks
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'migration/check-public-services.py', 'migration/redirect-inventory.json', 'tests/ride-weather.test.mjs', '.github/workflows/public-preview-checks.yml']
+    paths: ['docs/**', 'migration/check-public-services.py', 'migration/redirect-inventory.json', 'tests/ride-weather.test.mjs', 'tests/event-weather.test.mjs', '.github/workflows/public-preview-checks.yml']
   pull_request:
-    paths: ['docs/**', 'migration/check-public-services.py', 'migration/redirect-inventory.json', 'tests/ride-weather.test.mjs', '.github/workflows/public-preview-checks.yml']
+    paths: ['docs/**', 'migration/check-public-services.py', 'migration/redirect-inventory.json', 'tests/ride-weather.test.mjs', 'tests/event-weather.test.mjs', '.github/workflows/public-preview-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,4 +20,4 @@ jobs:
         run: node --test tests/public-annual-rollover.test.cjs
 
       - name: Check public weather API isolation and page placement
-        run: node --test tests/ride-weather.test.mjs
+        run: node --test tests/ride-weather.test.mjs tests/event-weather.test.mjs
