@@ -2971,10 +2971,9 @@
     const part = type => parts.find(item=>item.type===type)?.value;
     return part('year')+'-'+part('month')+'-'+part('day');
   }
-  function nearestAgendaRecords(results) {
+  function nearestAgendaRecords(results, today = nextAgendaDate()) {
     if (!results.length || results[0].status === 'rejected') return {error:true,all:[],next:[]};
     const all = results.flatMap(result=>result.status==='fulfilled'?result.value:[]);
-    const today=nextAgendaDate();
     const future=all.filter(record=>/^\d{4}-\d{2}-\d{2}$/.test(String(record.date))&&record.date>=today)
       .sort((a,b)=>String(a.date).localeCompare(String(b.date))||
         Number(b.type==='Board')-Number(a.type==='Board')||
@@ -3057,12 +3056,11 @@
       query = '';
       records = [];
       status.textContent = '';
+      heading.textContent=createMode?'Create Meeting Agenda':'Meeting Agendas';
+      introText.textContent='Choose Board or General agendas to create or view saved agendas.';
       const collections = element('div', '', 'records-collections minutes-collection-grid');
       for (const type of ['Board', 'General']) {
-        const card = button(createMode ? 'Create ' + type + ' Agenda' : type + ' Meeting Agendas', () => {
-          if(createMode){category=type;editAgenda(undefined,undefined,{fromCreateCard:true});}
-          else loadCollection(type);
-        });
+        const card = button(createMode ? 'Create ' + type + ' Agenda' : type + ' Meeting Agendas', () => loadCollection(type));
         card.className = 'collection-card';
         collections.append(card);
       }
@@ -3070,7 +3068,8 @@
     }
 
     async function loadCollection(type, selectedId = '') {
-      if(createMode){createMode=false;heading.textContent='Meeting Agendas';introText.textContent='Find, create, and update Board and General meeting agendas.';}
+      heading.textContent=type+' Meeting Agendas';
+      introText.textContent='Create a new agenda or open a saved agenda.';
       category = type;
       const request = ++loadSequence;
       status.textContent = 'Loading ' + type.toLowerCase() + ' agendas…';
@@ -3133,7 +3132,29 @@
       status.textContent = '';
       const card = element('section', '', 'workspace-card');
       const toolbar = element('div', '', 'minutes-breadcrumb');
-      toolbar.append(button('All agendas', showCollections), button('+ New agenda', () => editAgenda(), true));
+      heading.textContent=category+' Meeting Agendas';
+      introText.textContent='Create a new agenda or open a saved agenda.';
+      toolbar.append(button('All agendas', showCollections), button('+ New '+category+' Agenda', () => editAgenda(), true));
+      let upcoming=null;
+      if(category==='Board'){
+        const next=nearestAgendaRecords([{status:'fulfilled',value:records}]).next;
+        upcoming=element('section','','upcoming-meeting-card current-meeting-card');
+        upcoming.setAttribute('aria-label','Current upcoming board meeting');
+        const header=element('div','','current-meeting-header');
+        const title=element('h2',next.length?'Upcoming Board Meeting':'No upcoming board agenda saved','current-meeting-title');
+        const date=element('p',next.length?upcomingDisplayDate(next[0].date):'Use New Board Agenda to prepare the next meeting.','current-meeting-date');
+        date.setAttribute('role','status');
+        header.append(title,date);upcoming.append(header);
+        if(next.length){
+          const sessions=element('div','','current-meeting-sessions');
+          for(const record of next){
+            const label=['Outgoing','Incoming'].includes(record.session)?record.session+' Board Agenda':record.title;
+            const open=button(label,()=>showAgenda(record),true);
+            open.classList.add('current-meeting-session');sessions.append(open);
+          }
+          upcoming.append(sessions);
+        }
+      }
       const label = element('label', 'Search ' + category.toLowerCase() + ' agendas');
       const search = element('input');
       search.type = 'search';
@@ -3156,8 +3177,8 @@
         status.textContent = matches.length ? '' : 'No matching agendas.';
       }
       search.addEventListener('input', draw);
-      card.append(toolbar, element('h3', category + ' Meeting Agendas'), label, list);
-      body.replaceChildren(card);
+      card.append(element('h3','Saved '+category+' Agendas'),label,list);
+      body.replaceChildren(toolbar,...(upcoming?[upcoming]:[]),card);
       draw();
     }
 
@@ -4074,57 +4095,6 @@
     if (upcomingMode) loadUpcoming(); else showCollections();
   }
 
-  agendaReaderStyles.textContent += "@media screen {#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .minutes-create-main{flex:0 0 auto;min-height:0}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-card{min-width:0;margin:0 16px 16px;padding:16px!important;border-left-width:4px!important;border-radius:10px}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-title{font-size:clamp(1.1rem,1.8vw,1.35rem)!important}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-date{font-size:1rem!important}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-sessions{grid-template-columns:minmax(0,1fr);gap:8px}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--agenda .current-meeting-session{min-height:48px;font-size:1rem;padding:10px}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--minutes .minutes-create-main{justify-content:flex-start}#recordsWorkspace#recordsWorkspace.active .minutes-create-card--minutes .minutes-create-footer{margin-top:auto}}";
-
-  function upcomingEntry(fromCatalog = false) {
-    const card=element('section','','upcoming-meeting-card current-meeting-card');
-    card.tabIndex=-1;
-    card.setAttribute('aria-label','Current upcoming meeting');
-    const header=element('div','','current-meeting-header');
-    const title=element('h2','Upcoming Meeting','current-meeting-title');
-    const date=element('p','Loading the next saved agenda…','current-meeting-date');
-    date.setAttribute('role','status');
-    header.append(title,date);
-    const sessions=element('div','','current-meeting-sessions');
-    card.append(header,sessions);
-    async function display(force=false) {
-      const token=accessToken;
-      const {error,next}=nearestAgendaRecords(await nextAgendaResults(force));
-      if (!card.isConnected || accessToken!==token || !gate.classList.contains('hidden')) return;
-      sessions.replaceChildren();
-      if(error) {
-        title.textContent='Upcoming Meeting';
-        date.textContent='Unable to load the current agenda.';
-        sessions.append(button('Try again',()=>display(true),true));
-        return;
-      }
-      if(!next.length) {
-        title.textContent='No upcoming meeting scheduled';
-        date.textContent='Create an agenda when the next meeting is scheduled.';
-        sessions.append(button('Create Meeting Agenda',()=>openAgendas(fromCatalog,true),true));
-        return;
-      }
-      const kinds=[...new Set(next.map(record=>record.type))];
-      title.textContent=kinds.length===1?'Upcoming '+kinds[0]+' Meeting':'Upcoming Meetings';
-      date.textContent=upcomingDisplayDate(next[0].date);
-      for(const record of next) {
-        const label=record.type==='Board'&&['Outgoing','Incoming'].includes(record.session)?
-          record.session+' Board Agenda':record.title;
-        const open=button(label,()=>openAgendas(fromCatalog,false,true,record.id),true);
-        open.classList.add('current-meeting-session');
-        sessions.append(open);
-      }
-    }
-    display();
-    return {card};
-  }
-
-  function addDashboardUpcoming() {
-    if (!gate.classList.contains('hidden') || !host.querySelector('.records-dashboard-cards') || host.querySelector('.upcoming-meeting-card')) return;
-    const collections = host.querySelector('.records-dashboard-cards');
-    collections.before(upcomingEntry(true).card);
-  }
-
   function addEntry() {
     if (minutesView.type || minutesView.engagement || !host.querySelector('.minutes-collection-grid') ||
         host.querySelector('.minutes-create-grid') || !gate.classList.contains('hidden')) return;
@@ -4141,24 +4111,23 @@
       const icon=element('span','','minutes-create-icon');
       icon.innerHTML=meetingIcon(iconType);
       main.replaceChildren(icon,element('span',title,'minutes-create-title'),element('span',description,'minutes-create-description'));
-      const footer=element('div','','minutes-create-footer');
-      secondary.classList.add('minutes-create-secondary');
-      footer.append(secondary);
-      card.append(main,footer);return card;
+      card.append(main);
+      if(secondary){
+        const footer=element('div','','minutes-create-footer');
+        secondary.classList.add('minutes-create-secondary');
+        footer.append(secondary);card.append(footer);
+      }
+      return card;
     }
     const agendaCreate=button('',()=>openAgendas(false,true));
-    const agendaBrowse=button('View agendas',()=>openAgendas());
-    agendaBrowse.dataset.openAgendas='';
     const priorAdd=addMinutes.onclick;
     addMinutes.onclick=event=>{
       priorAdd?.call(addMinutes,event);
       const title=host.querySelector('dialog.club-dialog[open] h2');
       if(title)title.textContent='Create Meeting Minutes';
     };
-    const agendaTile=tile('agenda',agendaCreate,'Create Meeting Agenda','Prepare a Board or General meeting.','board',agendaBrowse);
-    const upcoming=upcomingEntry();
-    agendaTile.insertBefore(upcoming.card,agendaTile.querySelector('.minutes-create-footer'));
-    grid.append(agendaTile,tile('minutes',addMinutes,'Create Meeting Minutes','Record a meeting and attach its minutes.','general',refreshMinutes));
+    grid.append(tile('agenda',agendaCreate,'Create Meeting Agenda','Create or open a Board or General agenda.','board'),
+      tile('minutes',addMinutes,'Create Meeting Minutes','Record a meeting and attach its minutes.','general',refreshMinutes));
     const history=element('details','','meeting-history-tools');
     history.append(element('summary','Meeting archives & published minutes'));
     hero.replaceWith(grid,history);
@@ -4172,7 +4141,7 @@
       const headerHeight=document.querySelector('.topbar')?.getBoundingClientRect().height||0;
       const navHeight=host.querySelector('.minutes-breadcrumb')?.getBoundingClientRect().height||0;
       grid.style.scrollMarginTop=Math.ceil(headerHeight+navHeight+12)+'px';
-      upcoming.card.focus({preventScroll:true});
+      agendaCreate.focus({preventScroll:true});
       grid.scrollIntoView({block:'start',behavior:'auto'});
     });
   }
@@ -4181,19 +4150,11 @@
     originalRender();
     addEntry();
   };
-  const recordsDashboardRender = renderRecordsDashboard;
-  renderRecordsDashboard = function (...args) {
-    const result = recordsDashboardRender.apply(this,args);
-    addDashboardUpcoming();
-    return result;
-  };
-  addDashboardUpcoming();
-  // The dashboard's Meeting Agendas collection opens the same current-meeting landing view.
-  // Earlier agendas remain available through the archive and creation tools.
+  // Open the agenda library directly from its Club Records collection without showing
+  // upcoming meeting information on the Club Records dashboard or the Minutes hub.
   renderRecordCollection = function (...args) {
     if (recordsCategory === 'Meeting Agendas' && gate.classList.contains('hidden') && accessToken) {
-      minutesView.year='';
-      return openMinutes();
+      return openAgendas(true,true);
     }
     return originalAgendaDocuments.apply(this,args);
   };
