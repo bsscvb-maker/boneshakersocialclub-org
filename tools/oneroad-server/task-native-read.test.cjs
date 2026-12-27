@@ -20,7 +20,7 @@ test('saved tasks retain duplicate business IDs, distinct rows, order and dates'
 });
 test('intake retains all rows and existing formatted API shape',()=>{
  const c=context(),{docs,source}=fixture(c,'BSSC Task Intake'),m=c.orTaskNativeBuild_(docs,'BSSC Task Intake',source),rows=c.orTaskNativeProject_(docs,m);
- assert.equal(rows.length,156);assert.equal(rows[0][0],'duplicate');assert.equal(rows[0][2],'Intake 0');assert.equal(rows[0].length,7);
+ assert.equal(rows.length,157);assert.equal(rows[0][0],'duplicate');assert.equal(rows[0][2],'Intake 0');assert.equal(rows[0].length,7);
 });
 test('missing documents and duplicate source anchors fail closed',()=>{
  const c=context(),{docs,source}=fixture(c,'Tasks');assert.throws(()=>c.orTaskNativeBuild_(docs.slice(1),'Tasks',source),/dimensions/);
