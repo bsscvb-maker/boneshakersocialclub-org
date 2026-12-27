@@ -1060,7 +1060,7 @@
     const p=user?.permissions||{},levels=write?['write']:['read','write'];
     return levels.includes(p.finance)&&levels.includes(p[financeTransactionScope]);
   }
-  window.bsscCatalog66=async(scope,change)=>{
+  function allowBudget68(user,scope,mutate){const levels=mutate?['write']:['read','write'];return ['budget2027','eventbudgets','activity'].includes(scope)&&!(mutate&&scope==='activity')&&(user?.isAdmin===true||['finance','finance/'+scope].every(k=>levels.includes(user?.permissions?.[k])));} window.financeBudget68=async(scope,change)=>{const token=accessToken,user=await identity();if(!token||token!==accessToken||!allowBudget68(user,scope,!!change))throw Error('Budget access denied.');const result=await request(change?'portalFinanceNativeMutate':'portalFinanceNativeRead',{...change,scope,sheet:'Budget68'});if(result.budget!==68||result.scope!==scope||!result.version||!Array.isArray(result.rows)||result.rows.length!==(scope==='budget2027'?40:35)||!result.rows.every(row=>Array.isArray(row)&&row.length===(scope==='activity'?2:scope==='budget2027'?10:6)))throw Error('Budget response could not be verified.');return result;}; window.bsscCatalog66=async(scope,change)=>{
     const token=accessToken,user=await identity(),levels=change?['write']:['read','write'];
     if(!token||token!==accessToken||!['transactions2026','transactionlist','reconciliation'].includes(scope)||
        (user?.isAdmin!==true&&!['finance','finance/'+scope].every(key=>levels.includes(user?.permissions?.[key]))))
@@ -1181,7 +1181,7 @@
         const grant=key=>user?.isAdmin===true||['finance','finance/'+key].every(k=>levels.includes(user?.permissions?.[k]));
         const allowed=sheet==='Transactions-2026'?canNativeFinanceTransaction(user,mutate):
           sheet==='Transactions-2025'?action==='portalFinanceNativeRead'&&grant('transactions2025'):
-          sheet==='Transaction List'&&(mutate||action==='portalFinanceNativeRead')&&
+          sheet==='Budget68'?(mutate||action==='portalFinanceNativeRead')&&allowBudget68(user,scope,mutate):sheet==='Transaction List'&&(mutate||action==='portalFinanceNativeRead')&&
           ['transactionlist','transactions2026','reconciliation'].includes(scope)&&grant(scope);
         if(!allowed)return Promise.reject(Error('This Finance transaction section is restricted for your account.'));
       }
