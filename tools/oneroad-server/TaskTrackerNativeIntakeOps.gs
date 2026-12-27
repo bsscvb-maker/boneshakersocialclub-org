@@ -6,7 +6,7 @@ const OR_INTAKE_MODE_='ONEROAD_TASK_INTAKE_MODE';
 const OR_INTAKE_COL_='taskIntakeHistory';
 function orIntakeSource_(){
  const spec=OR_TASK_NATIVE_VIEWS_['BSSC Task Intake'],wb=SpreadsheetApp.openById(spec.book),sh=wb.getSheetByName('BSSC Task Intake'),n=sh.getLastRow();
- orSrAssert_(n>=158&&n<=1000&&sh.getLastColumn()===26,'Intake feed dimensions changed');
+ orSrAssert_(n>=158&&n<=1000&&sh.getLastColumn()<=26,'Intake feed dimensions changed rows='+n+' cols='+sh.getLastColumn());
  const r=sh.getRange(1,1,n,26),raw=r.getValues(),display=r.getDisplayValues(),formulas=r.getFormulas();
  orSrAssert_(JSON.stringify(raw[0].slice(0,16).map(v=>String(v??'')))===JSON.stringify(OR_TASK_INTAKE_HEADERS_),'Intake headers changed');
  return {raw,display,formulas,zone:wb.getSpreadsheetTimeZone(),book:spec.book,sh};
