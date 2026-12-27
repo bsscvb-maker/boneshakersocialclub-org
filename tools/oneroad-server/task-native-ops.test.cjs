@@ -1,0 +1,16 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const crypto=require('node:crypto');
+const vm=require('node:vm');
+const prefix='projects/test/databases/(default)/documents/';
+const ctx={OR_QUICK_PREFIX_:prefix,orSrAssert_:(ok,msg)=>{if(!ok)throw Error(msg)},orPrivateSourceHash_:s=>crypto.createHash('sha256').update(s).digest('hex'),orQuickFields_:x=>x};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/TaskTrackerNativeOps.gs','utf8'),ctx);
+const evalIn=(code)=>vm.runInContext(code,ctx);
+ctx.docs=evalIn(`[1,2].map(n=>({name:OR_QUICK_PREFIX_+'taskTrackerHistory/row-'+n,updateTime:'v'+n,data:{sourceRow:n+1,nativeTask:orTaskOpNormalize_({id:'same-legacy-id',text:'Example '+n,notes:''}),nativeArchived:false}}))`);
+test('duplicate historical IDs preserve two distinct rows',()=>assert.deepEqual(Array.from(evalIn('orTaskOpRows_(docs).map(x=>x.id)')),['row-1','row-2']));
+test('native creation only, existence precondition',()=>{const p=evalIn(`orTaskOpPlan_(docs,[...orTaskOpRows_(docs),{id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',text:'New test',notes:''}],orTaskOpRevision_(docs))`);assert.equal(p.writes.length,1);assert.equal(p.writes[0].currentDocument.exists,false);});
+test('updates only changed record with version precondition',()=>{const p=evalIn(`orTaskOpPlan_(docs,orTaskOpRows_(docs).map((x,i)=>i===0?{...x,status:'done'}:x),orTaskOpRevision_(docs))`);assert.equal(p.writes.length,1);assert.equal(p.writes[0].currentDocument.updateTime,'v1');assert.equal(p.expected[0].task.id,'same-legacy-id');});
+test('archive retains data and never deletes',()=>{const p=evalIn('orTaskOpPlan_(docs,orTaskOpRows_(docs).slice(1),orTaskOpRevision_(docs))');assert.equal(p.expected[0].archived,true);assert.equal(p.writes[0].delete,undefined);assert.equal(p.expected[0].task.text,'Example 1');});
+test('stale revisions and bulk replacement fail closed',()=>{assert.throws(()=>evalIn('orTaskOpPlan_(docs,orTaskOpRows_(docs),"stale")'),/changed/);assert.throws(()=>evalIn('orTaskOpPlan_(docs,[],orTaskOpRevision_(docs))'),/bulk replacement refused/);});
