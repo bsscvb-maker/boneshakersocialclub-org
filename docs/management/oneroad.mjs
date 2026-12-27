@@ -1,4 +1,4 @@
-import {mountMigrationTracker,parseMigrationTracker} from './migration-status.mjs?v=20261225-compact1';
+import {mountMigrationTracker,parseMigrationTracker} from './migration-status.mjs?v=20261227-evidence2';
 import { BUDGET_METRICS, budgetDay, parseLedger, budgetForDay, budgetRemaining, budgetState, reserveBeforeRun, REHEARSAL_RESERVATION, GIB, MAX_FREE_USAGE, ACTUAL_CAUTION_RATIO } from './oneroad-budget.mjs?v=20261226-spark-full21';
 // BSSC OneRoad: read-only monitoring and migration planning. No cloud data writes or stored monitoring credentials.
 export const METRICS = Object.freeze([
