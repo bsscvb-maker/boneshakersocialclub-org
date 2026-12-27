@@ -7,6 +7,8 @@ function fixture({mode='firestore-native-verified-v36',hold=false,wrongToken=fal
  const calls=[],reservations=[],data=new Map(),cache=new Map(),properties=new Map(),p={getProperty:k=>properties.get(k)||null};
  const set=(k,v)=>properties.set(k,typeof v==='string'?v:JSON.stringify(v));
  set('ONEROAD_PLAN_POLICY','spark-only-20261226');set('ONEROAD_FINANCE_MODE',mode);set('ONEROAD_PRIVATE_JOURNAL_ID','journal');set('ONEROAD_FINANCE_CUTOVER_ACCEPTED_V36',{schema:1,transactionsVerified:true,legacyWritersFenced:true,controlsVerified:true,bankAndTallyVerified:true,livePortalVerified:true,sparkOnly:true});
+ set('ONEROAD_FINANCE_PRIVATE_WRITER_FENCE_V38',zlib.gzipSync(JSON.stringify({schema:1,phase:mode==='sheets'?'open':'native',generation:2,leases:[]})).toString('base64'));
+ set('ONEROAD_FINANCE_WRITER_ACCEPTED_V38',{schema:1,generation:2,verified:true,sparkOnly:true});set('ONEROAD_FINANCE_REPORT_ACCEPTED_V38',{schema:1,generation:2,liveControlsVerified:true,legacyWritersFenced:true,reportParityVerified:true,sparkOnly:true});
  set('ONEROAD_FINANCE_METADATA_V1_INDEX',{count:1073,project:'synthetic',unresolvedSourceAnchors:0,duplicateAnchors:0,digest:'source-digest',sheet:'Map'});set('ONEROAD_FINANCE_NATIVE_READ_PREVIEW_V35',{verified:true,mismatch:0});
  const map=[];
  for(let i=0;i<930;i++){const row=i+2,name=prefix+'old-'+row;map.push(['financeTransactions',name,rev,'Transactions-2026',row,book,'verified-source-anchor']);data.set(name,{name,updateTime:rev,data:{sourceWorkbookId:book,sourceSheet:'Transactions-2026',sourceRow:row,sourceHeaders:headers,sourceCells:cells.slice()}});}
@@ -26,13 +28,13 @@ function fixture({mode='firestore-native-verified-v36',hold=false,wrongToken=fal
   for(const w of payload.writes){const d=data.get(w.update.name),f=Object.fromEntries(Object.entries(w.update.fields).map(([key,val])=>[key,unwrap(val)]));data.set(w.update.name,{name:w.update.name,updateTime:later,data:w.updateMask?{...d.data,...f}:f});}
   return response(200,{writeResults:payload.writes.map(()=>({updateTime:later}))});
  };
- vm.createContext(mock);for(const f of ['FinanceNativeMutationPlan.gs','FinanceNativeAtomicCommit.gs','FinanceNativeLedgerProjection.gs','FinanceNativeLiveContract.gs','FinanceNativeProviderV36.gs'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),mock);
+ vm.createContext(mock);for(const f of ['FinanceNativeMutationPlan.gs','FinanceNativeAtomicCommit.gs','FinanceNativeLedgerProjection.gs','FinanceLegacyWriterFenceV38.gs','FinanceLegacyWriterStoreV38.gs','FinanceCutoverAuthorityV38.gs','FinanceNativeLiveContract.gs','FinanceNativeProviderV36.gs'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),mock);
  const request=(r)=>JSON.parse(JSON.stringify(mock.orFinanceNativeBrokerDispatchV36_({sheet:'Transactions-2026',token:'synthetic-workbook-token',...r},actor)));
  return {request,calls,reservations,data,cache,properties};
 }
 test('native provider remains inactive until explicit coordinated acceptance; no Firebase requests',()=>{
  const x=fixture({mode:'sheets'});assert.equal(x.request({action:'portalFinanceNativeStatus'}).source,'sheets');assert.throws(()=>x.request({action:'portalFinanceNativeRead'}),/not enabled/);assert.equal(x.calls.length,0);
- const y=fixture();y.properties.delete('ONEROAD_FINANCE_CUTOVER_ACCEPTED_V36');assert.equal(y.request({action:'portalFinanceNativeStatus'}).source,'sheets');assert.equal(y.calls.length,0);
+ const y=fixture();y.properties.delete('ONEROAD_FINANCE_CUTOVER_ACCEPTED_V36');assert.equal(y.request({action:'portalFinanceNativeStatus'}).source,'hold');assert.equal(y.calls.length,0);
 });
 test('fails closed if quota held or original workbook authorization expired',()=>{
  const x=fixture({hold:true});assert.throws(()=>x.request({action:'portalFinanceNativeRead'}),/quota held/);assert.deepEqual(x.calls,[]);
@@ -48,3 +50,5 @@ test('mock provider atomic save is reserved, confirmed by actual readback, and e
  const b=x.request(r);assert.equal(b.duplicate,true);assert.equal(x.calls.filter(c=>c[1]===':commit').length,1);
  const next=x.request({action:'portalFinanceNativeRead'});assert.equal(next.records.length,931);assert.equal(next.ledgerRevision,later);
 });
+
+test('missing private writer state or report acceptance prevents all provider traffic',()=>{for(const k of ['ONEROAD_FINANCE_PRIVATE_WRITER_FENCE_V38','ONEROAD_FINANCE_REPORT_ACCEPTED_V38','ONEROAD_FINANCE_WRITER_ACCEPTED_V38']){const x=fixture();x.properties.delete(k);assert.equal(x.request({action:'portalFinanceNativeStatus'}).source,'hold');assert.throws(()=>x.request({action:'portalFinanceNativeRead'}),/not enabled/);assert.deepEqual(x.calls,[]);}});
