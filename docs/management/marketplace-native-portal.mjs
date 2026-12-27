@@ -35,7 +35,7 @@ export function createMarketplacePortalRouting({book,legacy,request,getSession,u
  return {
   read:(range,id,...options)=>id===book&&marketNativeReadable(range)?connection().read(range,id,...options):legacy.read(range,id,...options),
   batch:(ranges,id)=>id===book&&ranges.some(marketNativeReadable)?connection().batch(ranges,id):legacy.batch(ranges,id),
-  updates:(id,updates)=>id===book&&updates.some(x=>parseMarketRange(x.range))?nativeResult(connection().updates(updates),'Updated Marketplace records','Marketplace'):legacy.updates(id,updates),
+  updates:(id,updates)=>id===book&&updates.some(x=>marketNativeReadable(x.range))?nativeResult(connection().updates(updates),'Updated Marketplace records','Marketplace'):legacy.updates(id,updates),
   cell:(id,sheet,row,index,value)=>{
    if(id!==book||!primarySheets.has(sheet))return legacy.cell(id,sheet,row,index,value);
    if(!Number.isSafeInteger(index)||index<0||!Number.isSafeInteger(row)||row<2)throw Error('Invalid Marketplace cell');
