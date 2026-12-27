@@ -101,6 +101,7 @@ export function financeAppendRows(rows){
 export function createFinanceTransactionBridge({getSession,request,legacyRead,uuid,source=()=>{}}){
   fail(typeof getSession==='function'&&typeof request==='function'&&typeof legacyRead==='function'&&typeof uuid==='function','Finance bridge dependencies required.');
   let session=null,nativeSeen=false,statusPending=null,viewPending=null,issuedViews=new WeakSet();const uncertain=new Map();
+  let recovery=null, sending=false;
   function current(){
     const token=getSession();fail(token,'Sign in to Finance.');
     if(token!==session){if(uncertain.size)throw Error('Previous Finance save remains unconfirmed; reconcile before using another session.');session=token;nativeSeen=false;statusPending=null;viewPending=null;issuedViews=new WeakSet();}
@@ -145,6 +146,7 @@ export function createFinanceTransactionBridge({getSession,request,legacyRead,uu
     return true;
   }
   async function mutate(snapshot,kind,value){
+    const previousRecovery=recovery;
     const token=current(),a=await authority();checked(token);
     fail(a.source==='firebase'&&a.rights.write===true,'Native Finance write access is unavailable.');
     fail(snapshot&&issuedViews.has(snapshot)&&snapshot.rights.write===true&&revision(snapshot.ledgerRevision),'Use the verified Finance view captured for this action.');
@@ -153,24 +155,36 @@ export function createFinanceTransactionBridge({getSession,request,legacyRead,uu
     const body=kind==='append'?{rows:financeAppendRows(value)}:kind==='edit'?{targets:financeEditTargets(snapshot,value)}:
       ['archive','restore'].includes(kind)?{targets:financeArchiveTargets(snapshot,value,kind==='restore')}:null;
     fail(body,'Unknown Finance mutation.');
+    fail(previousRecovery===recovery,"Finance save state changed. Refresh before continuing.");
     const semantic=canonical({kind,body});
     let pending=uncertain.get(semantic);
     if(!pending){
       fail(uncertain.size===0,'A previous Finance save is unconfirmed. Retry the original action before submitting another.');
       const operationId=uuid();fail(typeof operationId==='string'&&OP.test(operationId),'Invalid Finance operation reference.');
       pending={sheet:SHEET,mutation:kind,operationId,expectedLedgerRevision:snapshot.ledgerRevision,...body};
+      recovery={snapshot,kind,value:clone(value)};
       uncertain.set(semantic,pending);
     }
+    fail(!sending,"A Finance save is already in progress.");
+    snapshot=recovery.snapshot;
+    sending=true;
     let response;
     try{response=await request(ACTIONS.mutate,clone(pending));checked(token);}
     catch(error){throw Error('Finance save not confirmed. Retry the same action without changing it; the operation reference is retained. '+(error?.message||''));}
+    finally{sending=false;}
     const expected=body.rows?.length??body.targets.length;
     fail(response?.source==='firebase'&&response.verified===true&&response.operationId===pending.operationId&&Array.isArray(response.rowOrdinals)&&response.rowOrdinals.length===expected&&new Set(response.rowOrdinals).size===expected&&response.rowOrdinals.every(n=>Number.isSafeInteger(n)&&n>=2)&&Array.isArray(response.documents)&&response.documents.length===expected&&typeof response.duplicate==='boolean','Finance save receipt not verified; retry the same action.');
     if(kind!=='append')fail(response.documents.every((d,i)=>d===body.targets[i].document)&&response.rowOrdinals.every((n,i)=>snapshot.records.find(r=>r.document===body.targets[i].document)?.sourceRow===n),'Finance receipt target mismatch; reconcile before retrying.');
     else fail(response.documents.every((d,i)=>typeof d==='string'&&d.endsWith('/financeTransactions/native-'+pending.operationId+'-'+i))&&response.rowOrdinals.every((n,i)=>n===snapshot.nextRow+i),'Finance append receipt mismatch; reconcile before retrying.');
     fail(Number.isSafeInteger(response.nextRow)&&response.nextRow>=snapshot.nextRow&&response.nextRow<=10001,'Finance receipt row sequence invalid.');
     if(!response.duplicate)fail(revision(response.ledgerRevision),'Finance save revision missing; retry the same action.');
-    uncertain.delete(semantic);return clone(response);
+    uncertain.delete(semantic);recovery=null;return clone(response);
   }
-  return {authority,view,capture,readRange,legacyWriteAllowed,mutate,hasUnconfirmed:()=>{current();return uncertain.size>0;}};
+  async function retryUnconfirmed(){
+    current();
+    fail(recovery&&!sending,"No pending Finance save available for retry.");
+    return mutate(recovery.snapshot,recovery.kind,clone(recovery.value));
+  }
+  return {authority,view,capture,readRange,legacyWriteAllowed,mutate,retryUnconfirmed,hasUnconfirmed:()=>{current();return uncertain.size>0;}};
 }
+
