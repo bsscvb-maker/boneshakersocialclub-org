@@ -23,3 +23,33 @@ test('rejects fabricated import anchors, missing native row, and duplicate ordin
 test('rejects modified computed balances and invalid overlay',()=>{let ds=docs();ds[0].fields.nativeFinanceCells[10]=999;assert.throws(()=>project(ctx,ds,calculators),/altered calculated/);ds=docs();delete ds[0].fields.nativeFinanceArchived;assert.throws(()=>project(ctx,ds,calculators),/Incomplete/);});
 test('rejects missing, wrong or invalid balance rows',()=>{assert.throws(()=>project(ctx,docs(),{...calculators,legacy:()=>[]}),/Incomplete/);assert.throws(()=>project(ctx,docs(),{...calculators,legacy:()=>[{row:3,clearedCents:0,projectedCents:0}]}),/Unexpected projected/);assert.throws(()=>project(ctx,docs(),{...calculators,legacy:()=>[{row:2,clearedCents:0.2,projectedCents:0}]}),/Invalid projected/);});
 test('holds edited rows without verified balance coverage',()=>{let ds=docs();Object.assign(ds[2].fields,{nativeFinanceCells:cells.slice(),nativeFinanceArchived:false,nativeFinanceOrdinal:2,nativeFinanceLastOperation:'abcdefghijklmnop'});assert.throws(()=>project({...ctx,legacyBalanceRows:[]},ds,calculators),/lacks a verified/);});
+
+test('retains verified legacy helper formula values without expanding editable transaction width',()=>{
+ const ds=docs();ds[1].fields.sourceCells.push(25,'synthetic helper total');ds[1].fields.sourceHeaders=[...headers,'',''];
+ const x=project({...ctx,importWidth:19,importHelperColumnsVerified:true},ds,calculators);
+ assert.equal(x.rows[3].length,17);assert.equal(x.records[1].sourceCells.length,17);
+ assert.deepEqual(x.records[1].originalHelperCells,[25,'synthetic helper total']);
+ assert.equal(ds[1].fields.sourceCells.length,19);
+ assert.throws(()=>project(ctx,ds,calculators),/anchor|Invalid stored/);
+});
+test('rejects nonblank extra headers and unverified columns beyond the two preserved helpers',()=>{
+ let ds=docs();ds[1].fields.sourceHeaders=[...headers,'unexpected'];ds[1].fields.sourceCells.push(25);
+ const c={...ctx,importWidth:19,importHelperColumnsVerified:true};
+ assert.throws(()=>project(c,ds,calculators),/anchor/);
+ ds=docs();ds[1].fields.sourceCells.push(1,2,3);assert.throws(()=>project(c,ds,calculators),/Invalid stored/);
+});
+
+test('supports proof-selected legacy formulas interleaved after the modern anchor',()=>{
+ const c={...ctx,legacyBalanceRows:[2,4]};
+ const calc={...calculators,legacy:()=>[{row:2,clearedCents:2000,projectedCents:3000},{row:4,clearedCents:4100,projectedCents:5100}],modern:()=>[{row:5,clearedCents:6000,projectedCents:7000}]};
+ const x=project(c,docs(),calc);
+ assert.equal(x.rows[3][10],41);assert.equal(x.rows[4][10],60);
+ assert.throws(()=>project(c,docs(),calculators),/Incomplete running-balance/);
+});
+
+test('owner preview is explicitly non-authoritative and returns no writable ledger revision',()=>{
+ const c={...ctx,nativeAuthority:false,previewAuthorized:true,source:'firebase-preview'};
+ const x=project(c,docs(),calculators);assert.equal(x.source,'firebase-preview');assert.equal(x.ledgerRevision,null);
+ assert.throws(()=>project({...c,previewAuthorized:false},docs(),calculators),/authority/);
+ assert.throws(()=>project({...c,source:'firebase'},docs(),calculators),/authority/);
+});
