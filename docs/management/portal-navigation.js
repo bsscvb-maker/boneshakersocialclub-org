@@ -979,6 +979,13 @@
     await window.bsscEmbeddedPortalAccess('marketplace',action==='portalMarketplaceNativeMutate');
     return request(action,data);
   };
+  window.bsscNativeMembershipRequest = async (action,data={}) => {
+    if (!['portalMembershipNativeStatus','portalMembershipNativeRead','portalMembershipNativeMutate'].includes(action)) throw Error('Unknown Membership action.');
+    const user=await identity();
+    const section=membershipPermission(data.sheet);
+    if(!canUse(user,'membership',section,action==='portalMembershipNativeMutate')) throw Error('This Membership section is restricted for your account.');
+    return request(action,data);
+  };
   const portalDataFetch = window.fetch;
   window.fetch = function(input, options) {
     const user = sessionUser;
@@ -1734,4 +1741,52 @@
     try{const status=await window.bsscNativeMarketplaceRequest('portalMarketplaceNativeStatus');if(status.sparkOnly!==true||!['firestore','sheets'].includes(status.source))throw Error('Marketplace authority unavailable');recordSource(status.source);return status.source;}
     catch(e){recordSource('unavailable');throw e;}
   };
+})();
+
+/* OneRoad Membership: verified historical roster tabs only. Current-year
+ * writes and other active workflows remain on their existing source until
+ * their dedicated acceptance checks pass. Never label the whole module native
+ * merely because an archive read passed. */
+(() => {
+ const archiveYears=new Set(['2005','2012','2013','2014','2015','2016','2019','2021','2022','2023','2024']);
+ const sheetOf=range=>typeof range==='string'?/^'([^']+)'!/.exec(range)?.[1]:null;
+ const match=range=>archiveYears.has(sheetOf(range));
+ const oldRead=getSheetValues,oldBatch=getSheetRanges,oldLoad=loadMembershipSheetSource;
+ let token=null,bridgePromise=null;
+ const sources=new Map();
+ async function bridge(){
+  const current=accessToken;if(!current)throw Error('Sign in to Membership.');
+  if(token!==current){token=current;bridgePromise=null;sources.clear();}
+  if(!bridgePromise)bridgePromise=import('./membership-native-adapter.mjs?v=20261226-archive-v1').then(({createMembershipNativeBridge})=>{
+   if(accessToken!==current)throw Error('Membership sign-in changed.');
+   return createMembershipNativeBridge({getSession:()=>accessToken,request:async(action,data)=>{
+    const result=await window.bsscNativeMembershipRequest(action,data);
+    if(action==='portalMembershipNativeStatus')sources.set(data.sheet,result?.source);
+    return result;
+   },legacyRead:(range,render)=>oldRead(range,MEMBERSHIP_SPREADSHEET_ID,render),
+    legacyWrite:()=>{throw Error('Historical Membership archives are read-only.');}});
+  }).catch(error=>{bridgePromise=null;throw error;});
+  return bridgePromise;
+ }
+ getSheetValues=async function(range,id,render='FORMATTED_VALUE',...options){
+  if(id!==MEMBERSHIP_SPREADSHEET_ID||!match(range))return oldRead(range,id,render,...options);
+  return (await bridge()).read(range,render);
+ };
+ getSheetRanges=async function(ranges,id){
+  if(id!==MEMBERSHIP_SPREADSHEET_ID||!Array.isArray(ranges)||!ranges.some(match))return oldBatch(ranges,id);
+  const native=await bridge(),other=ranges.filter(range=>!match(range)),remaining=other.length?await oldBatch(other,id):[];
+  if(remaining.length!==other.length)throw Error('Incomplete Membership legacy ranges.');
+  let i=0;return Promise.all(ranges.map(range=>match(range)?native.read(range):remaining[i++]));
+ };
+ loadMembershipSheetSource=async function(sheet,...args){
+  if(archiveYears.has(sheet))sources.delete(sheet);
+  const result=await oldLoad(sheet,...args);
+  if(archiveYears.has(sheet)&&sources.get(sheet)==='firestore'&&currentMembershipSheet===sheet){
+   const status=document.getElementById('membershipStatus');
+   if(status&&!/could not|unavailable|failed/i.test(status.textContent||''))status.textContent=(status.textContent||'').replace(/Google Sheets/gi,'Firebase').replace(/(?:\s*[·|]\s*)?Source:\s*(?:Firebase|Google Sheets)/gi,'').trim()+' · Source: Firebase';
+   const note=document.querySelector('#membershipContent .membership-system-note');
+   if(note)note.textContent='Protected historical roster. This read-only archive is loaded directly from Firebase.';
+  }
+  return result;
+ };
 })();
