@@ -1764,6 +1764,9 @@
  const shared=(tasks,marker)=>tasks.map(t=>{const m=parseMeta(t,marker);return {title:t.text,due:m.due,owner:m.owner,status:t.tier==='parked'?'done':t.status||'ready',priority:m.priority||t.tier,next:m.nextStep,review:m.needsReview===true,added:t.createdAt,id:t.id}});
  const intake=rows=>rows.map(r=>({id:r[0],title:r[2],due:r[4],status:r[6],added:r[7],priority:r[8],review:r[6]==='Needs review'&&r[12]!=='Accepted',next:r[15]||'',owner:'',intake:true}));
  const pick=(items,day)=>items.filter(t=>t.title&&mine(t.owner)&&!generic(t.title)&&!['done','completed','complete','dismissed','waiting','waiting on others','closed','cancelled','canceled','rejected'].includes(norm(t.status))&&((/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')&&t.due<=day)||(t.review&&Number.isFinite(Date.parse(t.added))&&Date.now()-Date.parse(t.added)<=86400000*2))).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))||((/high|tier1/i.test(b.priority)?1:0)-(/high|tier1/i.test(a.priority)?1:0)));
+ // Background reminder only: avoid re-reading both full Task Tracker collections every minute.
+ // Interactive tracker reads, the initial check, and daily dismissal are unchanged.
+ const CHECK_INTERVAL_MS=15*60*1000;
  let shown='',running=false,last=0,dialog=null;
  const dismissed=()=>{try{return localStorage.getItem(key)===today()}catch{return shown===today()}};
  function remember(){shown=today();try{localStorage.setItem(key,shown)}catch{}}
@@ -1781,7 +1784,7 @@
  }
  async function check(){
   if(!config.authorized()){if(dialog?.open)dialog.close();return}
-  if(document.hidden||config.inTracker()||dismissed()||shown===today()||running||document.querySelector('dialog[open]')||Date.now()-last<60000)return;
+  if(document.hidden||config.inTracker()||dismissed()||shown===today()||running||document.querySelector('dialog[open]')||Date.now()-last<CHECK_INTERVAL_MS)return;
   running=true;last=Date.now();
   try{const records=await config.read({shared,intake});if(config.authorized())display(pick(records,today()),today())}catch(e){console.warn('Task check-in unavailable:',e?.message||e)}finally{running=false}
  }
