@@ -634,11 +634,13 @@
     dialog.showModal();
   }
 
+  let lastIntakeCheck = 0;
   async function refreshIntake() {
     const api = service();
     if (!api?.ready() || intakeLoading || intakeWrites) return;
     const revision = intakeRevision;
     intakeLoading = true;
+    lastIntakeCheck = Date.now();
     renderWork();
     try {
       const rows = await api.read();
@@ -717,7 +719,22 @@
     window.addEventListener('pagehide', () => {
       window.parent.removeEventListener('bssc-task-intake-ready', refreshIntake);
     });
-    window.setInterval(() => { if (!document.hidden) refreshIntake(); }, 60000);
+    // An embedded document can remain visible to the browser after its module is hidden.
+    // Refresh on return or active use, never just because a minute elapsed.
+    const workspace = window.frameElement?.closest('#trackerWorkspace');
+
+    function checkIntakeOnUse() {
+      if (document.hidden || !workspace?.classList.contains('active') ||
+          Date.now() - lastIntakeCheck < 60000 || intakeLoading || intakeWrites ||
+          scanRunning || !service()?.ready()) return;
+      lastIntakeCheck = Date.now();
+      void refreshIntake();
+    }
+    const watchWorkspace = new MutationObserver(checkIntakeOnUse);
+    if (workspace) watchWorkspace.observe(workspace, {attributes:true, attributeFilter:['class']});
+    for (const event of ['click','keyup','scroll','visibilitychange']) {
+      document.addEventListener(event, checkIntakeOnUse, {passive:true});
+    }
     get('workDetails').addEventListener('close', offerCompletion);
   }
 }
