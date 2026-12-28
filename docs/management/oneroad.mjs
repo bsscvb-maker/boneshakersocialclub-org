@@ -757,6 +757,90 @@ let snapshot=null;
 let closeMonitoring=()=>{};
 let plan=Object.fromEntries(METRICS.map(m=>[m.id,'']));
 export function clearSession(){closeMonitoring();clearRetiredNavigation();snapshot=null;plan=Object.fromEntries(METRICS.map(m=>[m.id,'']));}
+// Collapsible, read-only project roadmap. Keep this dated planning snapshot in sync with
+// the approved master implementation roadmap. It does not change the live tracker.
+function renderProjectRoadmap(root) {
+  const roadmap=add(root,'details','or-project-roadmap or-section');
+  const summary=add(roadmap,'summary');
+  const css=add(roadmap,'style');
+  css.textContent=`
+    .oneroad .or-project-roadmap{margin-top:14px}
+    .oneroad .or-project-roadmap>summary{display:inline-flex;align-items:center;gap:9px;cursor:pointer;list-style:none;background:#a82637;border:1px solid #db5a68;color:#fff;padding:10px 15px;border-radius:9px;font-weight:750;max-width:100%}
+    .oneroad .or-project-roadmap>summary::-webkit-details-marker{display:none}
+    .oneroad .or-project-roadmap>summary:focus-visible{outline:3px solid #f5cf70;outline-offset:3px}
+    .oneroad .or-project-roadmap>summary::after{content:'▾';margin-left:7px}
+    .oneroad .or-project-roadmap[open]>summary::after{content:'▴'}
+    .oneroad .or-project-roadmap[open] .or-roadmap-closed,.oneroad .or-project-roadmap:not([open]) .or-roadmap-open{display:none}
+    .oneroad .or-roadmap-content{margin-top:15px;padding:16px;border:1px solid #50535b;border-radius:12px;background:#14161a}
+    .oneroad .or-roadmap-path{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0}
+    .oneroad .or-roadmap-step{font-size:.83rem;border:1px solid #454950;border-radius:8px;padding:6px 10px;font-weight:750}
+    .oneroad .or-roadmap-lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .oneroad .or-roadmap-lane{min-width:0;border:1px solid #454950;border-top:4px solid var(--roadmap-accent);background:#101215;border-radius:10px;padding:14px}
+    .oneroad .or-roadmap-lane h3{color:var(--roadmap-accent);font-size:1.06rem;margin-bottom:4px}
+    .oneroad .or-roadmap-done{--roadmap-accent:#78dba7}
+    .oneroad .or-roadmap-active{--roadmap-accent:#f5cf70}
+    .oneroad .or-roadmap-pending{--roadmap-accent:#ff8a90}
+    .oneroad .or-roadmap-step{color:var(--roadmap-accent)}
+    .oneroad .or-roadmap-item{display:flex;gap:9px;align-items:flex-start;border-top:1px solid #393c42;padding:12px 0}
+    .oneroad .or-roadmap-item:first-of-type{margin-top:12px}
+    .oneroad .or-roadmap-item:last-child{padding-bottom:0}
+    .oneroad .or-roadmap-item strong{display:block;font-size:.92rem;line-height:1.4;margin-bottom:4px}
+    .oneroad .or-roadmap-item p{color:#c0c4cc;font-size:.79rem;line-height:1.5;overflow-wrap:anywhere}
+    .oneroad .or-roadmap-mark{flex:none;width:22px;height:22px;border:1px solid var(--roadmap-accent);border-radius:50%;text-align:center;line-height:20px;color:var(--roadmap-accent);font-size:14px}
+    .oneroad .or-roadmap-foot{margin-top:14px;color:#b8b8c1;font-size:.76rem}
+    @media(max-width:820px){.oneroad .or-roadmap-lanes{grid-template-columns:1fr}.oneroad .or-roadmap-lane.or-roadmap-active{order:-1}}
+  `;
+  add(summary,'span','or-roadmap-closed','Roadmap to Completion');
+  add(summary,'span','or-roadmap-open','Hide Roadmap');
+  const content=add(roadmap,'div','or-roadmap-content');
+  add(content,'h2','','OneRoad project flow');
+  add(content,'p','or-muted','Planning snapshot · December 28, 2026. The existing migration tracker below measures the original milestones; this broader roadmap includes final cleanup, so its completion is separate.');
+  const path=add(content,'div','or-roadmap-path');
+  const stages=[['done','✓ Review & prepare'],['active','◐ Finish migration'],['pending','○ Replace & retire'],['pending','○ Final acceptance']];
+  stages.forEach(([status,label],i)=>{if(i){const arrow=add(path,'span','or-muted','→');arrow.setAttribute('aria-hidden','true');}add(path,'span','or-roadmap-step or-roadmap-'+status,label);});
+  const lanes=add(content,'div','or-roadmap-lanes');
+  const groups=[
+    ['done','Completed','Verified work or completed preparation (not necessarily live cutover).','✓',[
+      ['Original migration progress','Most original milestones are recorded as complete. See the separate live tracker below for evidence and actual progress.'],
+      ['Repository consolidation','Canonical OneRoad repository and unified portal identified.'],
+      ['Automation inventory and review','Review decisions documented; remaining live runners are not yet retired.'],
+      ['Obsolete intake triggers','Redundant detached triggers retired; working canonical intake preserved.'],
+      ['Waiver reconciliation','Current roster evidence reconciled; replacement delivery remains separate.'],
+      ['Mailbox coordinator preparation','Synthetic checks completed; production authorization and verification still required.'],
+      ['Native journal and evidence preparation','Staged adapter tests completed; no production authority change implied.'],
+      ['Election polling cleanup','Redundant polling retired; remaining seasonal reporting needs verification.']
+    ]],
+    ['active','Work on now','Current sequence and deadline protections.','◐',[
+      ['Finish the original tracker','Confirm exact usage and monitoring evidence; unknown measurements are not zero.'],
+      ['Native usage journal','Verify private permissions, quota, reader/writer parity and rollback, then activate.'],
+      ['Integration evidence','After journal acceptance, verify the native evidence path and provider records.'],
+      ['Protect year-end operations','Verify board meeting workflows, annual membership and leadership transition; preserve contingency and rollback.']
+    ]],
+    ['pending','Still to do','Queued or awaiting prerequisites.','○',[
+      ['Complete native core workflows','Verify board records, membership, attendance, training, finance, records, requests, sponsorships and supporting paths.'],
+      ['Consolidate mailbox schedules','Preserve current delivery until the replacement has authorized access and verified parity.'],
+      ['Finish automation replacements','Combine duplicate jobs, maintain required immediate notices, verify seasonal scheduling and payment workflows.'],
+      ['Launch BSSC OneRoad Daily Digest','Deliver clear, role-appropriate daily editions; verify accuracy, access and no duplicates.'],
+      ['Retire Google runtime dependencies','Replace active legacy callers only after parity and rollback; archive source history safely.'],
+      ['Performance verification','Measure desktop and mobile navigation across the three portals and avoid unnecessary usage.'],
+      ['Domain and SEO transition','Preserve email and verify redirects, DNS and domain ownership with separate approval gates.'],
+      ['Member and public experience','Finish approved public and member enhancements after the migration is stable.'],
+      ['Final acceptance and sign-off','Review role permissions, historical processes, links, retired scripts, delivery and usage; preserve history and free-tier operation.']
+    ]]
+  ];
+  for(const [status,label,description,mark,items] of groups){
+    const lane=add(lanes,'section','or-roadmap-lane or-roadmap-'+status);
+    add(lane,'h3','',label);
+    add(lane,'p','or-muted',description);
+    for(const [name,detail] of items){
+      const item=add(lane,'article','or-roadmap-item');
+      add(item,'span','or-roadmap-mark',mark).setAttribute('aria-hidden','true');
+      const text=add(item,'div');add(text,'strong','',name);add(text,'p','',detail);
+    }
+  }
+  add(content,'p','or-roadmap-foot','Work groups summarize the approved project sequence, not individual migration milestones. This view adds no Firebase reads, writes, external requests or paid services.');
+}
+
 export function render(host,options={}) {
   closeMonitoring();
   host.replaceChildren();
@@ -771,7 +855,7 @@ export function render(host,options={}) {
   let closeTracker=()=>{},trackerRows=null,budgetUI=null;
   const trackerAllowed=()=>root.isConnected&&options.tracker?.authorized?.()===true;
   if(!trackerAllowed())clearRetiredNavigation();
-  if(trackerAllowed()){const liveTracker=add(root,'section','or-section or-panel');closeTracker=mountMigrationTracker(liveTracker,{...options.tracker,read:async()=>{try{const raw=await options.tracker.read();if(trackerAllowed()){trackerRows=parseMigrationTracker(raw);refreshModuleBudget();}return raw;}catch(e){trackerRows=null;clearRetiredNavigation();refreshModuleBudget();throw e;}}});}
+  if(trackerAllowed()){renderProjectRoadmap(root);const liveTracker=add(root,'section','or-section or-panel');closeTracker=mountMigrationTracker(liveTracker,{...options.tracker,read:async()=>{try{const raw=await options.tracker.read();if(trackerAllowed()){trackerRows=parseMigrationTracker(raw);refreshModuleBudget();}return raw;}catch(e){trackerRows=null;clearRetiredNavigation();refreshModuleBudget();throw e;}}});}
   const quota=add(root,'section','or-section');
   const quotaHead=add(quota,'div','or-row');add(quotaHead,'h2','','Actual Firebase usage');add(quotaHead,'span','or-status verified','Spark free limits · no custom cap');
   const status=add(quota,'div','or-notice red','Usage readings loading.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
@@ -1158,4 +1242,3 @@ export function render(host,options={}) {
   if(trackerAllowed()){const budgetPanel=add(root,'section','or-section or-panel');budgetUI=makeBudgetTable(budgetPanel);budgetUI.reveal.onclick=()=>{showCompletedModules=!showCompletedModules;refreshModuleBudget();};refreshModuleBudget();}
   const sources=add(gaugeTools,'p','or-muted or-section');const doc=add(sources,'a','','Firestore limits reference');doc.href='https://firebase.google.com/docs/firestore/quotas';doc.target='_blank';doc.rel='noopener noreferrer';
 }
-
