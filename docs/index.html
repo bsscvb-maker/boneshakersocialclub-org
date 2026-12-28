@@ -476,18 +476,19 @@ document.addEventListener('DOMContentLoaded',()=>{
  const slots=[];
  for(const card of document.querySelectorAll('[data-bssc-events] article.tile')){
  const title=card.querySelector('h3')?.textContent||'';
- if(!/\bride\b|bike night/i.test(title))continue;
+ const generalMeeting=/\bgeneral meeting\b/i.test(title);
+ if(!generalMeeting&&!/\bride\b|bike night/i.test(title))continue;
  const date=card.querySelector('.event-date').textContent;
  const time=card.querySelector('h3+p').textContent.trim();
  const m=time.match(/^(\d{1,2})(?::(\d{2}))?\s*(?:[–-]\s*\d{1,2}(?::\d{2})?\s*)?(AM|PM)\b/i);
- if(!m||/confirm|tentative/i.test(time))continue;
+ if(!m||/tentative/i.test(time)||(/confirm/i.test(time)&&!(generalMeeting&&/confirm details on calendar/i.test(time))))continue;
  const day=new Date(date+' 00:00 UTC');
  if(!Number.isFinite(+day))continue;
  const hour=Number(m[1])%12+(/pm/i.test(m[3])?12:0),minute=Number(m[2]||0);
  for(const offset of [4,5]){
  const at=+day+((hour+offset)*60+minute)*60000;
  const p=Object.fromEntries(zone.formatToParts(at).map(x=>[x.type,+x.value]));
- if(p.day===day.getUTCDate()&&p.hour===hour&&p.minute===minute&&at>Date.now())slots.push({title,at,date,time});
+ if(p.day===day.getUTCDate()&&p.hour===hour&&p.minute===minute&&at>Date.now())slots.push({title,at,date,time:m[0]});
  }
  }
  const item=slots.sort((a,b)=>a.at-b.at)[0];
