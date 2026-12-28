@@ -2714,10 +2714,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       const startupToken=accessToken;
       await new Promise(resolve => setTimeout(resolve, 0));
       if (!startupToken || accessToken!==startupToken) return;
-      await Promise.allSettled([
-        loadAdminSystemStatus(),
-        !document.getElementById('dashboard').classList.contains('hidden') ? loadOperationsOverview() : Promise.resolve()
-      ]);
+      // Dashboard totals and health probes are user-requested only.
       // Restoring a module may start its own queued workbook reads.
       const deadline=Date.now()+45000;
       do {
@@ -10980,7 +10977,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       if (financeAdminButton) financeAdminButton.classList.toggle('visible', key === 'finance');
       const membershipAdminButton = document.getElementById('membershipAdminToggle');
       if (membershipAdminButton) membershipAdminButton.classList.toggle('visible', key === 'membership');
-      if (key === 'home') { dashboard.classList.remove('hidden'); detail.classList.remove('active'); setActive('home'); loadAdminSystemStatus(); loadOperationsOverview(); loadSharedPortalAudit(); return; }
+      if (key === 'home') { dashboard.classList.remove('hidden'); detail.classList.remove('active'); setActive('home'); loadSharedPortalAudit(); return; }
       const item = modules[key]; if (!item) return;
       document.getElementById('detailTitle').textContent = item.title;
       document.getElementById('detailDescription').textContent = item.description;
@@ -11010,7 +11007,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         }
       } else if (key === 'websiteAnalytics') { window.BSSCWebsiteAnalytics.render(taskGrid); }
       else if (key === 'firebaseAnalytics') { window.BSSCFirebaseAnalytics.render(taskGrid); }
-      else if (key === 'tracker') { taskGrid.innerHTML='';document.getElementById('trackerWorkspace').classList.add('active');const frame=document.getElementById('taskTrackerFrame');if(!frame.getAttribute('src'))frame.src='task-tracker-command.html?v=20261226-native19&load='+Date.now();
+      else if (key === 'tracker') { taskGrid.innerHTML='';document.getElementById('trackerWorkspace').classList.add('active');const frame=document.getElementById('taskTrackerFrame');if(!frame.getAttribute('src'))frame.src='task-tracker-command.html?v=20261228-demand&load='+Date.now();
       } else if (key === 'shipments') {
         taskGrid.replaceChildren();
         document.getElementById('shipmentsWorkspace').classList.add('active');
@@ -11055,7 +11052,6 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       } else if (key === 'admin') {
         taskGrid.innerHTML = '';
         adminWorkspace.classList.add('active');
-        loadAdminSystemStatus();
       } else if (key === 'membership') {
         taskGrid.innerHTML = '';
         membershipWorkspace.classList.add('active');
@@ -11343,7 +11339,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261227-visitor-module1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261227-budget68"></script>
+<script src="portal-navigation.js?v=20261228-demand"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261202-final-results"></script>
