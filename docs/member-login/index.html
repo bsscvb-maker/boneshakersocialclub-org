@@ -1459,7 +1459,16 @@ function bindMemberRidingProfile(){
  const choice=()=>({role:role.value,ownsMotorcycle:operator()?(ownership.value==='yes'?true:ownership.value==='no'?false:undefined):null});
  const sync=()=>{ownerLabel.hidden=!operator();ownership.disabled=!operator()||saving;ownership.required=operator();role.disabled=saving;const c=choice(),valid=['rider','passenger','both','not-riding'].includes(c.role)&&c.ownsMotorcycle!==undefined;submit.disabled=saving||!valid||(saved?.role===c.role&&saved?.ownsMotorcycle===c.ownsMotorcycle);syncMemberProfileReview();};
  role.onchange=()=>{if(!operator())ownership.value='';status.textContent='';sync();};ownership.onchange=()=>{status.textContent='';sync();};sync();
- form.onsubmit=async ev=>{ev.preventDefault();if(!active()||submit.disabled)return;const c=choice();saving=true;sync();status.textContent='Saving…';try{const r=await api('/member-biography',{action:'ridingSave',...c,expectedUpdated:saved?.updated||''});if(!active())return;const pref=r.ridingPreference;if(!pref?.updated||pref.role!==c.role||pref.ownsMotorcycle!==c.ownsMotorcycle)throw Error('Save could not be verified');saved=pref;session.ridingPreference=pref;const progress=root.querySelector("#profile-progress");if(progress)progress.innerHTML=memberProfileBanner(session,true);syncMemberProfileReview();status.textContent='Riding preference saved.';root.querySelector('#member-bio-editor')?.dispatchEvent(new Event('riding-preference-changed'));}catch{if(active())status.textContent='Could not save. Your selection is still here. Please try again.';}finally{if(active()){saving=false;sync();}}};
+ form.onsubmit=async ev=>{ev.preventDefault();if(!active()||submit.disabled)return;const c=choice();saving=true;sync();status.textContent='Saving…';try{let pref;
+ try{pref=(await api('/member-biography',{action:'ridingSave',...c,expectedUpdated:saved?.updated||''})).ridingPreference;}
+ catch{if(!active())return;}
+ if(!active())return;
+ if(!pref?.updated||pref.role!==c.role||pref.ownsMotorcycle!==c.ownsMotorcycle){
+   status.textContent='Checking whether your preference was saved…';
+   pref=(await api('/session')).ridingPreference;
+   if(!active())return;
+ }
+ if(!pref?.updated||pref.role!==c.role||pref.ownsMotorcycle!==c.ownsMotorcycle)throw Error('Save could not be verified');saved=pref;session.ridingPreference=pref;const progress=root.querySelector("#profile-progress");if(progress)progress.innerHTML=memberProfileBanner(session,true);syncMemberProfileReview();status.textContent='Riding preference saved.';root.querySelector('#member-bio-editor')?.dispatchEvent(new Event('riding-preference-changed'));}catch{if(active())status.textContent='We couldn’t confirm the save. Your selection is still here. Reopen My Profile after refreshing to check your saved preference.';}finally{if(active()){saving=false;sync();}}};
 }
 function route(){const key=location.hash.slice(1);if(key==='card')return 'profile';if(key==='benefits'&&!benefitsEligible())return 'dashboard';if(['garage','club-garage'].includes(key)&&session?.garageEnabled!==true)return 'dashboard';return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
 // Display values come only from the verified metric calculation; final values remain accessible.
