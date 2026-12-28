@@ -1752,6 +1752,47 @@
 })();
 
 
+/* OneRoad quota-conservation switch: temporary, reversible, only optional background database reads.
+ * Keep authorization, manual/module-open reads, writes, submissions, and monitoring gauges intact.
+ * Set paused=false only after reviewing and approving each automatic read path.
+ */
+(()=>{
+ const paused=true;
+ window.BSSCBackgroundReadConservation=paused;
+ if(!paused)return;
+ // Health checks still run on sign-in and explicitly opening Home/Administration.
+ // Stop the 30-second recurring timer, including one recreated by an explicit check.
+ const stopHealthTimer=()=>{
+  if(typeof portalHealthTimer!=='undefined'&&portalHealthTimer!==null){
+   clearInterval(portalHealthTimer);portalHealthTimer=null;
+  }
+ };
+ stopHealthTimer();
+ if(typeof loadAdminSystemStatus==='function'){
+  const manualHealth=loadAdminSystemStatus;
+  loadAdminSystemStatus=function(...args){
+   try{return manualHealth.apply(this,args);}
+   finally{stopHealthTimer();}
+  };
+ }
+ // In the current portal, true is used only by the Finance Control background timer;
+ // the explicit Control tab loader calls readFinanceControl() without that argument.
+ if(typeof readFinanceControl==='function'){
+  const manualFinance=readFinanceControl;
+  readFinanceControl=function(refresh=false,...args){
+   if(refresh===true)return Promise.resolve();
+   return manualFinance.call(this,refresh,...args);
+  };
+ }
+ if(typeof setPortalHealth==='function'){
+  const healthLabel=setPortalHealth;
+  setPortalHealth=function(state,message,...args){
+   const label=typeof message==='string'?message.replace('Checks rotate every 30 seconds','Automatic recheck paused'):message;
+   return healthLabel.call(this,state,label,...args);
+  };
+ }
+})();
+
 /* Task check-in: read-only, per-portal daily dismissal, no stored task contents. */
 (function setupTaskCheckIn(config){
  if(window.top!==window)return;
@@ -1788,7 +1829,7 @@
   running=true;last=Date.now();
   try{const records=await config.read({shared,intake});if(config.authorized())display(pick(records,today()),today())}catch(e){console.warn('Task check-in unavailable:',e?.message||e)}finally{running=false}
  }
- const start=()=>{setTimeout(check,3500);setInterval(check,60000);window.addEventListener('focus',check);document.addEventListener('visibilitychange',check);new MutationObserver(()=>{if(!config.authorized()&&dialog?.open)dialog.close()}).observe(document.body,{attributes:true,attributeFilter:['class','data-portal-authenticated']})};
+ const start=()=>{if(window.BSSCBackgroundReadConservation===true)return;setTimeout(check,3500);setInterval(check,60000);window.addEventListener('focus',check);document.addEventListener('visibilitychange',check);new MutationObserver(()=>{if(!config.authorized()&&dialog?.open)dialog.close()}).observe(document.body,{attributes:true,attributeFilter:['class','data-portal-authenticated']})};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })({name:'bssc',accent:'#a51a35',authorized:()=>typeof accessToken!=='undefined'&&!!accessToken&&document.getElementById('authGate')?.classList.contains('hidden')&&typeof window.bsscEmbeddedPortalAccess==='function',inTracker:()=>document.getElementById('trackerWorkspace')?.classList.contains('active')&&document.getElementById('detail')?.classList.contains('active'),open:()=>document.querySelector('.sidebar [data-module="tracker"]')?.click(),read:async({shared,intake})=>{await window.bsscEmbeddedPortalAccess('tracker',false);const actor=await getPortalAuditActor();if(!['bsscvb@boneshakerssocialclub.com','president@boneshakerssocialclub.com'].includes(String(actor).toLowerCase()))return [];const result=await Promise.allSettled([window.taskIntake.read(),window.bsscNativeTaskRequest('portalTaskNativeRead').then(r=>{if(r.source!=='firestore'||!Array.isArray(r.tasks))throw Error('Task service unavailable');return r.tasks})]);return [...(result[0].status==='fulfilled'?intake(result[0].value):[]),...(result[1].status==='fulfilled'&&Array.isArray(result[1].value)?shared(result[1].value,'[BSSC_TASK_V2]'):[])]}});
 /* OneRoad Bikes for Tykes operational source routing. Broker authority is final. */
