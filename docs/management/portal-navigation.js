@@ -217,7 +217,7 @@
     if(refreshing||restoring)return;commit();pending=null;refreshing=true;update();
     try{
       const root=workspace(),key=moduleKey();let handled=true;
-      if(key==='home'){await Promise.allSettled([loadOperationsOverview(),loadAdminSystemStatus(),loadSharedPortalAudit()]);}
+      if(key==='home'){await Promise.allSettled([loadOperationsOverview(true),loadAdminSystemStatus(true),loadSharedPortalAudit()]);}
       else if(key==='tracker'){const nav=document.getElementById('taskTrackerFrame')?.contentWindow?.portalTaskNavigation;if(nav?.refresh)await nav.refresh();else handled=false;}
       else if(key==='oneroad'){await showModule('oneroad');}
       else{
@@ -226,7 +226,7 @@
         else if(button){if(typeof button.onclick==='function')await button.onclick.call(button,new Event('click'));else button.click();}
         else if(Object.values(window.portalViewAdapters||{}).some(a=>a.module===key&&a.refresh))await Object.values(window.portalViewAdapters).find(a=>a.module===key&&a.refresh).refresh();
         else if(key==='membership')await loadMembershipSheet(currentMembershipSheet,true);
-        else if(key==='bft')await loadBftData();else if(key==='bikenights')await loadBikeNightData();else if(key==='marketplace')await loadMarketplaceData();else if(key==='sponsors')await loadSponsorData();else if(key==='storage')await loadStorage();else if(key==='admin')await loadAdminSystemStatus();else handled=false;
+        else if(key==='bft')await loadBftData();else if(key==='bikenights')await loadBikeNightData();else if(key==='marketplace')await loadMarketplaceData();else if(key==='sponsors')await loadSponsorData();else if(key==='storage')await loadStorage();else if(key==='admin')await loadAdminSystemStatus(true);else handled=false;
       }
       announce(handled?'Refresh requested':'No refresh action is available for this view');
     }catch(error){announce('Could not refresh. '+error.message);}
@@ -1244,7 +1244,7 @@
 
   const originalOverview = loadOperationsOverview;
   loadOperationsOverview = function(...args) {
-    if (!sessionUser?.isAdmin) return Promise.resolve();
+    if (!sessionUser?.isAdmin || args[0] !== true) return Promise.resolve();
     return originalOverview(...args);
   };
   function showAccountHome(user) {
@@ -1261,10 +1261,7 @@
     }
     window.scrollTo({top:0});
     document.getElementById('sidebar')?.classList.remove('open');
-    if (user.isAdmin) {
-      void loadAdminSystemStatus();
-      void loadOperationsOverview();
-    }
+    // The command center loads only on an explicit refresh.
   }
   function updateLinks(user) {
     sessionUser = user;
@@ -1760,7 +1757,16 @@
  const paused=true;
  window.BSSCBackgroundReadConservation=paused;
  if(!paused)return;
- // Health checks still run on sign-in and explicitly opening Home/Administration.
+ // Only explicit health checks may reach the connectors.
+ for(const panel of document.querySelectorAll('[data-portal-health="true"]')){
+  panel.classList.remove('checking','is-working');
+  const status=panel.querySelector('[data-portal-health-status="true"]');if(status)status.textContent='On demand';
+  const detail=panel.querySelector('[data-portal-health-detail="true"]');if(detail)detail.textContent='Select Refresh on Home to check systems.';
+ }
+ const freshness=document.getElementById('operationsOverviewFreshness');
+ if(freshness)freshness.textContent='Select Refresh to load current totals. Returning Home keeps the last snapshot.';
+ const hint=document.querySelector('#operationsOverviewCards .operations-kpi small');
+ if(hint)hint.textContent='Select Refresh to load totals.';
  // Stop the 30-second recurring timer, including one recreated by an explicit check.
  const stopHealthTimer=()=>{
   if(typeof portalHealthTimer!=='undefined'&&portalHealthTimer!==null){
@@ -1771,6 +1777,7 @@
  if(typeof loadAdminSystemStatus==='function'){
   const manualHealth=loadAdminSystemStatus;
   loadAdminSystemStatus=function(...args){
+   if(args[0]!==true)return Promise.resolve();
    try{return manualHealth.apply(this,args);}
    finally{stopHealthTimer();}
   };
