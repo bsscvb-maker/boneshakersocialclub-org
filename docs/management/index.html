@@ -2674,6 +2674,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     }
 
     function clearSession() {
+      if (typeof window.clearFinanceSummary === 'function') window.clearFinanceSummary();
       localStorage.removeItem(SESSION_KEY);
     }
 
@@ -7276,7 +7277,19 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       startEasternClock();
       document.getElementById('financeDashboardStatus').textContent='Executive dashboard connected to verified Firebase Finance.';
     }
-    let currentDashboardRead;
+    let currentDashboardRead, financeSnapshotSession;
+    window.clearFinanceSummary=()=>{
+      financeSnapshotSession=undefined;
+      loadedFinanceTabs.delete('dashboard');
+      document.getElementById('financeDashboard')?.replaceChildren();
+    };
+    function openFinanceView(key, force) {
+      if (key === 'dashboard') {
+        if (!accessToken || financeSnapshotSession !== accessToken) loadedFinanceTabs.delete('dashboard');
+        return loadFinanceTab(key,false);
+      }
+      return loadFinanceTab(key,force);
+    }
     async function loadFinanceDashboard() {
       const token=accessToken;
       if(!token)return;
@@ -7300,8 +7313,11 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           if(restored){rows=await getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID);loadedFinanceTabs.delete('control');transactions=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);}
           return {rows,transactions,controlRows};
         });
+        if(!token || token!==accessToken)return;
         if(result.source==='firebase')renderFinanceNativeDashboard(result.view);
         else renderFinanceDashboard(result.legacy.rows,result.legacy.controlRows,result.legacy.transactions);
+        financeSnapshotSession=token;
+        document.getElementById('financeDashboardStatus').textContent += ' • Loaded '+new Date().toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})+'. Select Refresh for new figures.';
         loadedFinanceTabs.add('dashboard');
       }catch(error){
         if(accessToken!==token)return;
@@ -11031,7 +11047,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       } else if (key === 'finance') {
         taskGrid.innerHTML = '';
         financeWorkspace.classList.add('active');
-        loadFinanceTab(document.querySelector('[data-finance-tab].active')?.dataset.financeTab || 'dashboard',true);
+        openFinanceView(document.querySelector('[data-finance-tab].active')?.dataset.financeTab || 'dashboard',true);
         
       } else if (key === 'sponsors') {
         taskGrid.innerHTML = '';
@@ -11104,7 +11120,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       const selected = button.dataset.financeTab;
       document.querySelectorAll('[data-finance-tab]').forEach(tab => tab.classList.toggle('active', tab === button));
       document.querySelectorAll('[data-finance-panel]').forEach(panel => panel.classList.toggle('active', panel.dataset.financePanel === selected));
-      loadFinanceTab(selected,['control','transactions2026','reconciliation','dashboard','bft'].includes(selected));
+      openFinanceView(selected,['control','transactions2026','reconciliation','bft'].includes(selected));
     }));
     const FINANCE_HIDDEN_TABS_KEY = 'bssc_finance_hidden_tabs';
     const FINANCE_TAB_ORDER_KEY = 'bssc_finance_tab_order';
