@@ -1413,7 +1413,7 @@ let reviewedProfileKey=null;
 // Match the authenticated mailbox only. Roster contact emails and board roles do not identify the login.
 function clubOfficeLogin(){
  const email=String(auth.currentUser?.email||'').trim().toLowerCase();
- return email==='bsscvb@boneshakerssocialclub.com'||email==='treasurer@boneshakerssocialclub.com';
+ return email.endsWith('@boneshakerssocialclub.com');
 }
 function profileReviewKey(){return authorizedUid?'bssc-profile-reviewed-v1:'+authorizedUid:null;}
 function profileRidingReady(s){
