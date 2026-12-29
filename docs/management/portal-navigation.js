@@ -217,7 +217,8 @@
     if(refreshing||restoring)return;commit();pending=null;refreshing=true;update();
     try{
       const root=workspace(),key=moduleKey();let handled=true;
-      if(key==='home'){await Promise.allSettled([loadOperationsOverview(true),loadAdminSystemStatus(true),loadSharedPortalAudit()]);}
+      if(key==='home'){await loadOperationsOverview(true);}
+      else if(key==='admin'){await Promise.allSettled([loadAdminSystemStatus(true),loadSharedPortalAudit(true)]);}
       else if(key==='tracker'){const nav=document.getElementById('taskTrackerFrame')?.contentWindow?.portalTaskNavigation;if(nav?.refresh)await nav.refresh();else handled=false;}
       else if(key==='oneroad'){await showModule('oneroad');}
       else{
@@ -439,7 +440,7 @@
         const view = Object.keys(sponsorViews).find(key => sponsorViews[key] === page);
         if (adapter && view) adapter.restore({...adapter.capture(),view,selected:'',q:'',followFilter:view === 'ask' ? 'due' : 'all'});
       }
-      showModule(key);
+      await showModule(key);
       if (key === 'sponsorsnew' && page) {
         const host = document.getElementById('sponsorshipsNewWorkspace');
         const view = Object.keys(sponsorViews).find(key => sponsorViews[key] === page);
@@ -476,7 +477,8 @@
           }
         } else if (key === 'volunteers' && /^\d{4}$/.test(page || '')) {
           const host = workspace(key);
-          [...host.querySelectorAll('[data-event-year]')].find(node => node.dataset.eventYear === page)?.click();
+          if(window.BSSCEventsOpenYear)await window.BSSCEventsOpenYear(page);
+          else [...host.querySelectorAll('[data-event-year]')].find(node => node.dataset.eventYear === page)?.click();
           if (detail) [...host.querySelectorAll('[data-hub-event]')].find(node => slug(node.querySelector('.hq-picture-name')?.textContent) === detail)?.click();
           if (year) {
             const selectConcertTab = () => {
@@ -895,7 +897,7 @@
     }
   }
   loadBikeNightData = async function() {
-    if(bikeBrokerReady && await loadBrokerBike())return;
+    if(bikeBrokerReady && await loadBrokerBike())return true;
     const user = await identity();
     if (user.isAdmin || presidentOwnsBikeAccess(user) || !Object.hasOwn(user.permissions,bikeKey)) return previousBikeLoader();
     applyBikeTabs(user);
@@ -1343,6 +1345,13 @@
     const token=accessToken,result=await commandRequest(action,data);
     if(token===accessToken){
       if(action==='portalFinanceNativeMutate'&&data.sheet==='Transactions-2026')dirtyCommand('finance');
+      if(action==='portalFinanceNativeMutate')window.BSSCInvalidatePortalDomains?.('finance');
+      if(action==='portalFinanceTally51'&&data.op==='send51'&&result.sent){dirtyCommand('finance');window.BSSCInvalidatePortalDomains?.('finance');}
+      if(action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave')window.BSSCInvalidatePortalDomains?.('membership');
+      if(action==='portalMarketplaceNativeMutate')window.BSSCInvalidatePortalDomains?.('marketplace');
+      if(['portalBikeCutoverSave','portalBikeCutoverCreate','portalBikeWrite'].includes(action))window.BSSCInvalidatePortalDomains?.('bikenights');
+      if(['portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection'].includes(action))window.BSSCInvalidatePortalDomains?.('storage');
+      if(action==='portalEventsSave')window.BSSCInvalidatePortalDomains?.('events');
       if(action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave')dirtyCommand('membership');
       if(action==='portalMarketplaceNativeMutate')dirtyCommand('marketplace');
     }
@@ -2137,7 +2146,7 @@
   return oldWrite(id,updates);
  };
  loadMembershipSheetSource=async function(sheet,...args){
-  if(nativeYear(sheet))sources.delete(sheet);
+  if(nativeYear(sheet)&&args[0]===true)sources.delete(sheet);
   const result=await oldLoad(sheet,...args);
   if(nativeYear(sheet)&&sources.get(sheet)==='firestore'&&currentMembershipSheet===sheet){
    const status=document.getElementById('membershipStatus');
@@ -2297,6 +2306,8 @@
     });
   };
   window.BSSCLoadRecordsOnDemand=function(){sync();return redraw();};
+  window.BSSCRecordsDemandRows=async function(force=false){sync();const token=session;await request('Club Records',force);if(session!==token||accessToken!==token||!ready.has('Club Records'))throw Error('Club Records changed; reopen the event.');return structuredClone(clubCache['Club Records']);};
+  window.BSSCInvalidateRecordsDemand=()=>{sync();invalidate('Club Records');invalidate('Club Decisions');invalidate('Club Actions');};
   writePortalSheetRequest=async function(...args){
     const result=await baseWrite.apply(this,args);
     sync();
@@ -2334,4 +2345,66 @@
     if(response.ok&&token===accessToken&&names.length)window.BSSCCommandCenterInvalidate?.(...names);
     return response;
   };
+})();
+
+
+/* Portal-wide view cache. Only UI navigation uses completed snapshots.
+ * Successful writes invalidate dependent screens; authorization and edit
+ * verification always continue through their existing uncached paths. */
+(()=>{
+ const policy=window.BSSCPortalDemand;
+ if(!policy)return;
+ function invalidate(...domains){
+   const all=new Set(domains);
+   if(all.has('finance'))all.add('bft');
+   if(all.has('bft'))all.add('sponsors');
+   if(all.has('records'))all.add('events');
+   if(!all.size)return;
+   policy.invalidate(...all);
+   if(all.has('finance'))loadedFinanceTabs.clear();
+   if(all.has('storage'))window.BSSCInvalidateStorage?.();
+   if(all.has('records'))window.BSSCInvalidateRecordsDemand?.();
+   if(all.has('sponsors'))window.BSSCInvalidateSponsorView?.();
+   portalSearchCache=null;portalSearchCacheAt=0;portalSearchEpoch++;
+ }
+ window.BSSCInvalidatePortalDomains=invalidate;
+ const bike=loadBikeNightData, market=loadMarketplaceData;
+ loadBikeNightData=function(force=true){return policy.view('bikenights','selected-year',force===true,()=>bike());};
+ loadMarketplaceData=function(force=true){return policy.view('marketplace','shared-native-snapshot',force===true,()=>market());};
+ document.querySelectorAll('[data-bike-tab]').forEach(b=>b.addEventListener('click',()=>{if(accessToken&&moduleLoadingKey==='bikenights')void loadBikeNightData(false).catch(()=>{});}));
+ document.querySelectorAll('[data-market-tab]').forEach(b=>b.addEventListener('click',()=>{if(accessToken&&moduleLoadingKey==='marketplace')void loadMarketplaceData(false).catch(()=>{});}));
+ function sheetDomains(url,body){
+  let u,p;try{u=new URL(typeof url==='string'?url:url?.url||url,location.href);p=decodeURIComponent(u.pathname);}catch{return [];}
+  if(!['https://sheets.googleapis.com','https://www.googleapis.com'].includes(u.origin))return [];
+  const scope=p+' '+String(body||'');
+  if(p.includes('/spreadsheets/'+FINANCE_SPREADSHEET_ID))return /Portal Activity Log/i.test(scope)?[]:['finance'];
+  if(p.includes('/spreadsheets/'+BFT_SPREADSHEET_ID))return ['bft'];
+  if(p.includes('/spreadsheets/'+BIKE_NIGHTS_SPREADSHEET_ID))return ['bikenights'];
+  if(p.includes('/spreadsheets/'+MARKETPLACE_SPREADSHEET_ID))return ['marketplace'];
+  if(p.includes('/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID)){
+   if(/Storage Inventory|Storage Sections/i.test(scope))return ['storage'];
+   if(/Club Records|Club Decisions|Club Actions/i.test(scope))return ['records'];
+   if(/BFT 2026|BFT_2026|BFT-2026/i.test(scope))return ['event-concert'];
+   if(/Club Events|Volunteer Assignments|Event Checklist/i.test(scope))return ['events'];
+   return ['membership'];
+  }
+  if(p.includes('/spreadsheets/'+SPREADSHEET_ID)&&/Sponsor|Contribution|Donor/i.test(scope))return ['sponsors'];
+  return [];
+ }
+ const oldWrite=writePortalSheetRequest;
+ writePortalSheetRequest=async function(url,options,...args){
+   const token=accessToken,result=await oldWrite.call(this,url,options,...args);
+   if(token===accessToken)invalidate(...sheetDomains(url,options?.body));
+   return result;
+ };
+ const oldFetch=window.fetch;
+ window.fetch=async function(input,options){
+   const token=accessToken,method=String(options?.method||input?.method||'GET').toUpperCase();
+   const domains=['POST','PUT','PATCH','DELETE'].includes(method)?sheetDomains(input,options?.body):[];
+   const result=await oldFetch.call(this,input,options);
+   if(token===accessToken&&result.ok&&domains.length)invalidate(...domains);
+   return result;
+ };
+ const gate=document.getElementById('authGate');
+ if(gate)new MutationObserver(()=>{if(!gate.classList.contains('hidden')){policy.reset();loadedFinanceTabs.clear();portalSearchCache=null;portalSearchCacheAt=0;window.BSSCInvalidateStorage?.();window.BSSCInvalidateSponsorView?.();}}).observe(gate,{attributes:true,attributeFilter:['class']});
 })();
