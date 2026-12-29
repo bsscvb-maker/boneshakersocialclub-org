@@ -388,7 +388,7 @@
   let clubLoad;
   const loadClub = loadClubFramework;
   loadClubFramework = function(key) {
-    const result = loadClub(key);
+    const result = key === 'records' && window.BSSCLoadRecordsOnDemand ? window.BSSCLoadRecordsOnDemand() : loadClub(key);
     if (key === 'records' || key === 'volunteers') clubLoad = result;
     return result;
   };
@@ -2066,4 +2066,138 @@
   }
   return oldWrite(id,updates);
  };
+})();
+
+/* OneRoad: Club Records menus are static; fetch only the opened data collection.
+   Auth-scoped memory only; no timers, background refresh, or persistent storage. */
+(() => {
+  const tabs=['Club Records','Club Decisions','Club Actions'];
+  const baseFramework=renderClubFramework, baseDashboard=renderRecordsDashboard,
+    baseCollection=renderRecordCollection, baseMinutes=renderMinutesScreen,
+    baseWrite=writePortalSheetRequest;
+  const staticCategories=new Set(['','Forms and Tools','Bylaws','Archive','Policies & appendices','Code of conduct','Leadership & Elections','Meeting Agendas']);
+  let session=null, generation=0, revision=0;
+  const ready=new Set(), inflight=new Map();
+  function sync(){
+    if(session!==accessToken){
+      session=accessToken;generation++;revision++;ready.clear();inflight.clear();
+      tabs.forEach(t=>delete clubCache[t]);
+      minutesView.query='';
+    }
+  }
+  function needed(){
+    const active=clubFramework.records.active;
+    if(active==='Meeting Minutes') return minutesView.year||minutesView.selected||minutesView.engagement||minutesView.query?'Club Records':null;
+    if(active==='Club Records'&&recordsDashboard) return staticCategories.has(recordsCategory)?null:'Club Records';
+    return tabs.includes(active)?active:null;
+  }
+  function route(){return JSON.stringify([clubFramework.records.active,recordsDashboard,recordsCategory,minutesView.type,minutesView.year,minutesView.selected,minutesView.engagement]);}
+  function host(){return document.getElementById('recordsWorkspace');}
+  function invalidate(tab){ready.delete(tab);inflight.delete(tab);delete clubCache[tab];}
+  function request(tab,force=false){
+    sync();
+    if(!session)return Promise.reject(Error('Sign in with Google to load these records.'));
+    if(!force&&inflight.has(tab))return inflight.get(tab);
+    if(!force&&ready.has(tab))return Promise.resolve();
+    if(force)ready.delete(tab);
+    const epoch=generation,token=session;
+    const task=Promise.resolve().then(()=>getSheetValues("'"+tab+"'!A1:"+columnNumberToLetters(clubSchemas[tab].length)+'2000',MEMBERSHIP_SPREADSHEET_ID)).then(rows=>{
+      if(epoch!==generation||accessToken!==token||inflight.get(tab)!==task)return;
+      if(JSON.stringify(rows[0])!==JSON.stringify(clubSchemas[tab]))throw Error('Unexpected column layout in '+tab);
+      clubCache[tab]=rows;ready.add(tab);
+    }).finally(()=>{if(inflight.get(tab)===task)inflight.delete(tab);});
+    inflight.set(tab,task);
+    return task;
+  }
+  function renderAfter(tab,render,force=false,showLoading=true){
+    sync();
+    if(!force&&ready.has(tab))return render();
+    const current=route(),id=++revision,epoch=generation,workspace=host();
+    if(showLoading)workspace.innerHTML='<div class="data-status" role="status">Loading selected records…</div>';
+    return request(tab,force).then(()=>{
+      if(id!==revision||generation!==epoch||session!==accessToken||current!==route()||!ready.has(tab))return;
+      return render();
+    }).catch(error=>{
+      if(id!==revision||generation!==epoch||current!==route()||session!==accessToken)return;
+      workspace.innerHTML='<div class="data-status" role="alert">'+esc(error.message)+'</div><button class="open-btn" data-demand-retry>Retry</button> <button class="sponsor-tab" data-demand-back>Back to Club Records</button>';
+      workspace.querySelector('[data-demand-retry]').onclick=()=>renderAfter(tab,render,true);
+      workspace.querySelector('[data-demand-back]').onclick=recordsHome;
+    });
+  }
+  function redraw(){return renderClubFramework('records');}
+  function refresh(tab){return renderAfter(tab||needed()||'Club Records',redraw,true);}
+  function bindRefresh(){
+    host().querySelectorAll('[data-record-refresh],[data-minutes-refresh],[data-club-refresh],[data-doc-refresh]').forEach(b=>b.onclick=()=>refresh());
+  }
+  renderRecordsDashboard=function(){
+    sync();revision++;
+    baseDashboard.apply(this,arguments);
+    const grid=host().querySelector('.records-dashboard-cards');
+    if(grid&&!ready.has('Club Records')){
+      // These are navigation categories defined in the existing editor/workflow;
+      // no synthetic database rows or counts are created.
+      for(const [id,label] of [['Meeting Agendas','Meeting Agendas'],['Code of conduct','Code of Conduct'],['Committee records','Committee Records'],['Club history','Club History'],['Other','Other Documents']]){
+        if([...grid.querySelectorAll('h3')].some(h=>h.textContent.trim().toLowerCase()===label.toLowerCase()))continue;
+        const b=document.createElement('button');b.type='button';b.className='collection-card records-dashboard-card';b.dataset.recordCollection=id;
+        b.innerHTML=recordsCollectionArt(id,label,[])+'<div class="dashboard-card-body"><h3>'+esc(label)+'</h3><div class="dashboard-card-footer"><span>Open collection</span></div></div>';
+        b.onclick=()=>{if(id==='Code of conduct')renderCodeOfConduct();else{recordsCategory=id;renderRecordCollection();}};
+        grid.appendChild(b);
+      }
+      grid.querySelectorAll('.dashboard-card-footer span').forEach(s=>{if(/^0 records?$/.test(s.textContent.trim()))s.textContent='Open collection';});
+    }
+    bindRefresh();
+  };
+  renderRecordCollection=function(...args){
+    sync();
+    if(staticCategories.has(recordsCategory)){revision++;return baseCollection.apply(this,args);}
+    return renderAfter('Club Records',()=>{baseCollection.apply(this,args);bindRefresh();});
+  };
+  renderMinutesScreen=function(...args){
+    sync();
+    const paint=()=>{
+      baseMinutes.apply(this,args);bindRefresh();
+      const h=host();
+      h.querySelectorAll('[data-minutes-year-card]').forEach(b=>b.onclick=()=>{minutesView.year=b.dataset.minutesYearCard;clubFramework.records.active='Meeting Minutes';renderMinutesScreen();});
+      if(!ready.has('Club Records')){
+        h.querySelectorAll('[data-minutes-type] > span:last-child').forEach(s=>{s.textContent='Open collection →';});
+        h.querySelectorAll('[data-minutes-year-card]').forEach(b=>{
+          const count=b.querySelector('.year-meeting-count');if(count)count.textContent='Open to load meetings';
+          b.setAttribute('aria-label',b.dataset.minutesYearCard+' meeting archive');
+        });
+        const input=h.querySelector('[data-minutes-concept-search]');
+        if(input)input.oninput=()=>{
+          minutesView.query=input.value;
+          if(!input.value.trim())return;
+          renderAfter('Club Records',()=>{paint();h.querySelector('[data-minutes-concept-search]')?.focus();},false,false);
+        };
+      }
+    };
+    if(minutesView.year||minutesView.selected||minutesView.engagement||minutesView.query)return renderAfter('Club Records',paint);
+    revision++;return paint();
+  };
+  renderClubFramework=function(key,...args){
+    if(key!=='records')return baseFramework.call(this,key,...args);
+    sync();
+    const state=clubFramework.records;
+    if(state.active==='Meeting Minutes')return renderMinutesScreen();
+    if(state.active==='Club Records'&&recordsDashboard)return recordsCategory?renderRecordCollection():renderRecordsDashboard();
+    const tab=needed();
+    if(!tab)return baseFramework.call(this,key,...args);
+    return renderAfter(tab,()=>{
+      baseFramework.call(this,key,...args);bindRefresh();
+      const h=host(),m=h.querySelectorAll('.records-metric strong');
+      if(!ready.has('Club Records'))for(let i=0;i<3;i++)if(m[i])m[i].textContent='—';
+      if(m[3]&&(!ready.has('Club Decisions')||!ready.has('Club Actions')))m[3].textContent=[...tabs.slice(1)].map(t=>ready.has(t)?(clubCache[t]||[]).slice(1).filter(r=>r[0]).length:'—').join(' / ');
+      h.querySelectorAll('[data-club-tab]').forEach(b=>{if(!ready.has(b.dataset.clubTab)){const s=b.querySelector('span');if(s)s.textContent='';}});
+    });
+  };
+  window.BSSCLoadRecordsOnDemand=function(){sync();return redraw();};
+  writePortalSheetRequest=async function(...args){
+    const result=await baseWrite.apply(this,args);
+    sync();
+    const url=String(args[0]||'');let decoded=url;
+    try{decoded=decodeURIComponent(url);}catch{}
+    for(const tab of tabs)if(args[3]===tab||decoded.includes("/values/'"+tab+"'!"))invalidate(tab);
+    return result;
+  };
 })();
