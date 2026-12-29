@@ -3449,10 +3449,10 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         goalPanel.innerHTML = '';
         goalPanel.classList.remove('goal-met');
         if (!goalPanel.hidden) {
-          const percent = Math.round(bftTotals.income / bftGoalNumber * 100);
-          const achieved = bftTotals.income >= bftGoalNumber;
+          const percent = Math.round(bftTotals.available / bftGoalNumber * 100);
+          const achieved = bftTotals.available >= bftGoalNumber;
           goalPanel.classList.toggle('goal-met',achieved);
-          goalPanel.innerHTML = `<div class="command-goal-top"><h3>2026 FUNDRAISING GOAL</h3><div><strong>${esc(bftRaised)}</strong> raised</div><div><strong>${esc(money(bftGoalNumber))}</strong> goal</div><div class="command-goal-percent"><strong>${percent}%</strong> of goal</div></div><div class="command-goal-bottom"><div class="command-goal-track" role="progressbar" aria-label="2026 fundraising goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,percent))}" aria-valuetext="${percent}% of goal${achieved?', goal exceeded':''}"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span></div><span class="command-goal-state">${achieved?'Goal exceeded!':esc(money(bftGoalNumber-bftTotals.income))+' to go'}</span></div>`;
+          goalPanel.innerHTML = `<div class="command-goal-top"><h3>2026 FUNDRAISING GOAL</h3><div><strong>${esc(money(bftTotals.available))}</strong> raised after expenses</div><div><strong>${esc(money(bftGoalNumber))}</strong> goal</div><div class="command-goal-percent"><strong>${percent}%</strong> of goal</div></div><div class="command-goal-bottom"><div class="command-goal-track" role="progressbar" aria-label="2026 fundraising goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,percent))}" aria-valuetext="${percent}% of goal${achieved?', goal exceeded':''}"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span></div><span class="command-goal-state">${achieved?'Goal exceeded!':esc(money(bftGoalNumber-bftTotals.available))+' to go'}</span></div>`;
         }
       }
       if (freshness) freshness.textContent = pending ? 'Refreshing summaries; remaining metrics loading…' : financeUnavailable ? 'Finance summary unavailable; use refresh to retry. Other summaries refreshed.' : `Last refreshed ${new Date().toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',timeZoneName:'short'})}.`;
