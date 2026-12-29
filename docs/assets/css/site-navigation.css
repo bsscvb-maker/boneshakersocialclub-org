@@ -156,3 +156,10 @@ html:has(.sticky){scroll-padding-top:calc(var(--bssc-header-height) + 90px)}
  :root{--bssc-header-height:97px}
  #bssc-migration-nav.nav-ready.menu-open .mn-links{position:absolute;top:100%;left:0;right:0;max-height:calc(100vh - var(--bssc-header-height));max-height:calc(100dvh - var(--bssc-header-height));overflow-y:auto;overscroll-behavior:contain;padding:8px 20px 12px;box-shadow:0 8px 15px #0008}
 }
+
+
+/* Keep the open hamburger menu opaque through the bottom of the mobile viewport. */
+@media(max-width:1180px){
+ #bssc-migration-nav.nav-ready.menu-open .mn-links{height:calc(100vh - var(--bssc-header-height));height:calc(100dvh - var(--bssc-header-height));justify-content:flex-start}
+ #bssc-migration-nav.nav-ready.menu-open .mn-links>*{flex-shrink:0}
+}
