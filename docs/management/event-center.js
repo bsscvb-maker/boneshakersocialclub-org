@@ -67,32 +67,57 @@ function mountEventRideWeather(){
  const mount=document.createElement('div');mount.setAttribute('data-bssc-ride-weather','');parent.append(mount);
  import('./ride-weather.mjs?v=20261226-nws1').then(mod=>{if(accessToken&&mount.isConnected)mod.mountRideWeather(mount);}).catch(()=>{if(accessToken&&mount.isConnected){const p=document.createElement('p');p.textContent='Ride weather unavailable. Verify directly at weather.gov.';mount.append(p);}});
 }
+let eventHubToken=null;
+function eventSession(){
+ if(eventHubToken!==accessToken){eventHubToken=accessToken;hub.generation++;hub.events=[];hub.assignments=[];hub.checklist=[];hub.documents=[];hub.current=null;state.data={};state.sponsors={};}
+ return !!accessToken;
+}
 async function loadHub(){
- const generation=++hub.generation;
- if(!accessToken){H().innerHTML='<div class="bft-hq"><p>Sign in with Google to view events and volunteers.</p></div>';return;}
- H().innerHTML='<div class="bft-hq"><p role="status">Loading events by year…</p></div>';
+ if(!eventSession()){H().innerHTML='<div class="bft-hq"><p>Sign in with Google to view events and volunteers.</p></div>';return;}
+ hub.generation++;hub.current=null;hub.page='years';renderHub();
+}
+async function openEventYear(year,force=false,showYears=false){
+ if(!eventSession())return;
+ const token=accessToken,generation=++hub.generation;
+ H().innerHTML='<div class="bft-hq"><p role="status">Loading event index…</p></div>';
  try{
-  const tabs=['Club Events','Volunteer Assignments','Event Checklist','Club Records'];
-  const data=await getSheetRanges(["'Club Events'!A1:H2000","'Volunteer Assignments'!A1:J2000","'Event Checklist'!A1:H2000","'Club Records'!A1:I2000"],MEMBERSHIP_SPREADSHEET_ID);
-  if(generation!==hub.generation)return;
-  tabs.forEach((t,i)=>clubCache[t]=data[i]||[]);
-  [hub.events,hub.assignments,hub.checklist,hub.documents]=data.map(rs=>(rs||[]).slice(1).filter(r=>r[0]));hub.current=null;hub.page='years';renderHub();
- }catch(e){H().innerHTML='<div class="bft-hq"><p role="alert">'+html(error(e))+'</p>'+btn('Retry','data-hub-retry')+'</div>';H().querySelector('[data-hub-retry]').onclick=loadHub;mountEventRideWeather();}
+  const rows=await window.BSSCPortalDemand.read('events','event-index',force,()=>getSheetValues("'Club Events'!A1:H2000",MEMBERSHIP_SPREADSHEET_ID));
+  if(token!==accessToken||generation!==hub.generation)return;
+  if(!Array.isArray(rows[0]))throw Error('Event index unavailable.');
+  clubCache['Club Events']=rows;hub.events=rows.slice(1).filter(r=>r[0]);hub.current=null;
+  hub.page=showYears?'years':'events';if(!showYears)hub.year=year;renderHub();
+ }catch(err){if(token!==accessToken||generation!==hub.generation)return;H().innerHTML='<div class="bft-hq"><p role="alert">'+html(error(err))+'</p>'+btn('Retry','data-hub-retry')+' '+btn('Back to years','data-hub-back')+'</div>';H().querySelector('[data-hub-retry]').onclick=()=>openEventYear(year,true,showYears);H().querySelector('[data-hub-back]').onclick=loadHub;}
+}
+window.BSSCEventsOpenYear=openEventYear;
+async function loadEventDetails(e,force=false){
+ if(!e||!eventSession())return;
+ const token=accessToken,generation=++hub.generation;
+ H().innerHTML='<div class="bft-hq"><p role="status">Loading selected event details…</p></div>';
+ try{
+  const [details,docs]=await Promise.all([
+   window.BSSCPortalDemand.read('events','detail-records',force,()=>getSheetRanges(["'Volunteer Assignments'!A1:J2000","'Event Checklist'!A1:H2000"],MEMBERSHIP_SPREADSHEET_ID)),
+   window.BSSCRecordsDemandRows?window.BSSCRecordsDemandRows(force):window.BSSCPortalDemand.read('records','event-documents',force,()=>getSheetValues("'Club Records'!A1:I2000",MEMBERSHIP_SPREADSHEET_ID))
+  ]);
+  if(token!==accessToken||generation!==hub.generation)return;
+  if(details.length!==2||!details.every(r=>Array.isArray(r[0]))||!Array.isArray(docs[0]))throw Error('Event detail records unavailable.');
+  clubCache['Volunteer Assignments']=details[0];clubCache['Event Checklist']=details[1];
+  hub.assignments=details[0].slice(1).filter(r=>r[0]);hub.checklist=details[1].slice(1).filter(r=>r[0]);hub.documents=docs.slice(1).filter(r=>r[0]);hub.current=e;renderEventDetails(e);
+ }catch(err){if(token!==accessToken||generation!==hub.generation)return;H().innerHTML='<div class="bft-hq"><p role="alert">'+html(error(err))+'</p>'+btn('Retry','data-hub-retry')+' '+btn('Back to events','data-hub-back')+'</div>';H().querySelector('[data-hub-retry]').onclick=()=>loadEventDetails(e,true);H().querySelector('[data-hub-back]').onclick=()=>{hub.page='events';renderHub();};}
 }
 function renderHub(){
  const years=[...new Set(['2026','2027','2028',...hub.events.map(yearOf).filter(Boolean)])].sort();
  const yearArt=['assets/portal-bikenights.webp','assets/portal-volunteers.webp','assets/club-records/bikes-for-tykes-records-v2.webp'];
  const accents=['#e9394e','#28b5d3','#e9a83d'];
  if(hub.page==='years'){
-  H().innerHTML='<div class="bft-hq hq-daymode"><header class="hq-day-header"><h2>Events & Volunteers</h2></header><div class="hq-grid">'+years.map((y,i)=>'<button class="hq-picture-card hq-year-card" data-event-year="'+y+'" style="--card-accent:'+accents[i%3]+'"><img src="'+yearArt[i%3]+'" alt="" loading="lazy"><span class="hq-picture-shade"></span><span class="hq-picture-name">'+y+'</span></button>').join('')+'</div></div>';
-  H().querySelectorAll('[data-event-year]').forEach(b=>b.onclick=()=>{hub.year=b.dataset.eventYear;hub.page='events';renderHub();});
-  mountEventRideWeather();return;
+  H().innerHTML='<div class="bft-hq hq-daymode"><header class="hq-day-header"><h2>Events & Volunteers</h2>'+btn('Load all event years','data-hub-all-years')+'</header><div class="hq-grid">'+years.map((y,i)=>'<button class="hq-picture-card hq-year-card" data-event-year="'+y+'" style="--card-accent:'+accents[i%3]+'"><img src="'+yearArt[i%3]+'" alt="" loading="lazy"><span class="hq-picture-shade"></span><span class="hq-picture-name">'+y+'</span></button>').join('')+'</div></div>';
+  H().querySelectorAll('[data-event-year]').forEach(b=>b.onclick=()=>openEventYear(b.dataset.eventYear));
+  H().querySelector('[data-hub-all-years]').onclick=()=>openEventYear(hub.year,true,true);return;
  }
- H().innerHTML='<div class="bft-hq hq-daymode"><header class="hq-day-header"><div>'+btn('← Years','data-hub-years')+'<h2>'+html(hub.year)+'</h2></div><div class="hq-header-tools">'+btn('+ Add event','data-hub-add')+'</div></header><div class="hq-grid">'+yearEvents().map((e,i)=>'<button class="hq-picture-card hq-event-card '+(e.kind==='pink'?'hq-pink-card':'')+'" data-hub-event="'+i+'" style="--card-accent:'+(e.kind==='pink'?'#f04c9f':e.kind==='bft'?'#e9394e':'#28b5d3')+'"><img src="'+(e.kind==='pink'?'assets/portal-bikenights.webp':e.kind==='bft'?'assets/portal-bft.webp':'assets/portal-volunteers.webp')+'" alt="" loading="lazy"><span class="hq-picture-shade"></span><span class="hq-picture-name">'+html(e.name)+'</span></button>').join('')+'</div></div>';
+ H().innerHTML='<div class="bft-hq hq-daymode"><header class="hq-day-header"><div>'+btn('← Years','data-hub-years')+'<h2>'+html(hub.year)+'</h2></div><div class="hq-header-tools">'+btn('Refresh events','data-hub-year-refresh')+btn('+ Add event','data-hub-add')+'</div></header><div class="hq-grid">'+yearEvents().map((e,i)=>'<button class="hq-picture-card hq-event-card '+(e.kind==='pink'?'hq-pink-card':'')+'" data-hub-event="'+i+'" style="--card-accent:'+(e.kind==='pink'?'#f04c9f':e.kind==='bft'?'#e9394e':'#28b5d3')+'"><img src="'+(e.kind==='pink'?'assets/portal-bikenights.webp':e.kind==='bft'?'assets/portal-bft.webp':'assets/portal-volunteers.webp')+'" alt="" loading="lazy"><span class="hq-picture-shade"></span><span class="hq-picture-name">'+html(e.name)+'</span></button>').join('')+'</div></div>';
  H().querySelector('[data-hub-years]').onclick=()=>{hub.page='years';renderHub();};
- H().querySelectorAll('[data-hub-event]').forEach(b=>b.onclick=()=>{const e=yearEvents()[Number(b.dataset.hubEvent)];hub.current=e;if(e.kind==='bft'&&hub.year==='2026'){state.tab='Overview';state.query='';state.filter='';load();}else renderEventDetails(e);});
+ H().querySelector('[data-hub-year-refresh]').onclick=()=>openEventYear(hub.year,true);
+ H().querySelectorAll('[data-hub-event]').forEach(b=>b.onclick=()=>{const e=yearEvents()[Number(b.dataset.hubEvent)];hub.current=e;if(e.kind==='bft'&&hub.year==='2026'){state.tab='Overview';state.query='';state.filter='';load();}else loadEventDetails(e);});
  H().querySelector('[data-hub-add]').onclick=()=>{clubFramework.volunteers.active='Club Events';H().insertAdjacentHTML('beforeend','<div data-club-editor></div>');editClubRecord('volunteers');requireEventDate();};
- mountEventRideWeather();
 }
 function requireEventDate(){const field=H().querySelector('dialog [name=c2]');if(field){field.required=true;field.min=hub.year+'-01-01';field.max=hub.year+'-12-31';}}
 function matchingEventRows(rows,e){const ids=new Set(e.ids||[e.id]);ids.add(e.id);return rows.map((v,i)=>({v,row:i+2})).filter(r=>ids.has(r.v[1]));}
@@ -105,7 +130,8 @@ function eventDocuments(e){return hub.documents.filter(v=>{
  });}
 function renderEventDetails(e){
  const assignments=matchingEventRows((clubCache['Volunteer Assignments']||[]).slice(1),e),tasks=matchingEventRows((clubCache['Event Checklist']||[]).slice(1),e),docs=eventDocuments(e);
- H().innerHTML='<div class="bft-hq hq-daymode"><div class="hq-toolbar">'+btn('← '+hub.year+' Events','data-event-back')+(e.kind==='bft'&&hub.year==='2026'?btn('Concert workspace','data-event-concert'):'')+'</div><header class="hq-day-header"><div><div class="hq-kicker">'+html(hub.year)+' EVENT</div><h2>'+html(e.name)+'</h2><p>'+html(e.v?[e.v[2],e.v[3],e.v[4]].filter(Boolean).join(' · '):'Event date and details have not been entered.')+'</p></div></header>'+(e.v?'<section class="hq-card"><h3>Event details</h3><p>'+html(e.v[6]||'')+'</p>'+btn('Edit event details','data-event-edit')+'</section>':'<section class="hq-card"><p>Add the event details when the date and plans are ready.</p>'+btn('Add event details','data-event-create')+'</section>')+'<section><h3>Volunteers</h3><div class="hq-grid">'+assignments.map(r=>'<article class="hq-card"><h3>'+html(r.v[2])+'</h3><p>'+html(r.v[3])+'</p><p>'+html(r.v[6]||'')+'</p>'+btn('Edit assignment','data-event-assignment="'+r.row+'"')+'</article>').join('')+(assignments.length?'':'<p>No volunteer assignments recorded for this event.</p>')+'</div></section><section><h3>Event checklist</h3><div class="hq-grid">'+tasks.map(r=>'<article class="hq-card"><h3>'+html(r.v[2])+'</h3><p>'+html([r.v[3],r.v[5]].filter(Boolean).join(' · '))+'</p>'+btn('Edit checklist item','data-event-task="'+r.row+'"')+'</article>').join('')+(tasks.length?'':'<p>No checklist items recorded for this event.</p>')+'</div></section><section><h3>Receipts & event documents</h3><div class="hq-grid">'+docs.map(v=>'<article class="hq-card"><h3>'+html(v[1])+'</h3><p>'+html(v[3]||'')+'</p><a class="hq-btn" href="'+html(safeURL(v[6]))+'" target="_blank" rel="noopener">Open document ↗</a></article>').join('')+(docs.length?'':'<p>No linked receipts or documents recorded for this year.</p>')+'</div></section><div data-club-editor></div></div>';
+ H().innerHTML='<div class="bft-hq hq-daymode"><div class="hq-toolbar">'+btn('← '+hub.year+' Events','data-event-back')+btn('Refresh event details','data-event-refresh')+(e.kind==='bft'&&hub.year==='2026'?btn('Concert workspace','data-event-concert'):'')+'</div><header class="hq-day-header"><div><div class="hq-kicker">'+html(hub.year)+' EVENT</div><h2>'+html(e.name)+'</h2><p>'+html(e.v?[e.v[2],e.v[3],e.v[4]].filter(Boolean).join(' · '):'Event date and details have not been entered.')+'</p></div></header>'+(e.v?'<section class="hq-card"><h3>Event details</h3><p>'+html(e.v[6]||'')+'</p>'+btn('Edit event details','data-event-edit')+'</section>':'<section class="hq-card"><p>Add the event details when the date and plans are ready.</p>'+btn('Add event details','data-event-create')+'</section>')+'<section><h3>Volunteers</h3><div class="hq-grid">'+assignments.map(r=>'<article class="hq-card"><h3>'+html(r.v[2])+'</h3><p>'+html(r.v[3])+'</p><p>'+html(r.v[6]||'')+'</p>'+btn('Edit assignment','data-event-assignment="'+r.row+'"')+'</article>').join('')+(assignments.length?'':'<p>No volunteer assignments recorded for this event.</p>')+'</div></section><section><h3>Event checklist</h3><div class="hq-grid">'+tasks.map(r=>'<article class="hq-card"><h3>'+html(r.v[2])+'</h3><p>'+html([r.v[3],r.v[5]].filter(Boolean).join(' · '))+'</p>'+btn('Edit checklist item','data-event-task="'+r.row+'"')+'</article>').join('')+(tasks.length?'':'<p>No checklist items recorded for this event.</p>')+'</div></section><section><h3>Receipts & event documents</h3><div class="hq-grid">'+docs.map(v=>'<article class="hq-card"><h3>'+html(v[1])+'</h3><p>'+html(v[3]||'')+'</p><a class="hq-btn" href="'+html(safeURL(v[6]))+'" target="_blank" rel="noopener">Open document ↗</a></article>').join('')+(docs.length?'':'<p>No linked receipts or documents recorded for this year.</p>')+'</div></section><div data-club-editor></div></div>';
+ H().querySelector('[data-event-refresh]').onclick=()=>loadEventDetails(e,true);
  H().querySelector('[data-event-back]').onclick=()=>{hub.current=null;renderHub();};H().querySelector('[data-event-concert]')?.addEventListener('click',()=>load());
  const editGeneric=(tab,row)=>{clubFramework.volunteers.active=tab;editClubRecord('volunteers',row);};
  H().querySelector('[data-event-edit]')?.addEventListener('click',()=>editGeneric('Club Events',(clubCache['Club Events']||[]).findIndex(v=>v[0]===e.v[0])+1));
@@ -115,12 +141,12 @@ function renderEventDetails(e){
  mountEventRideWeather();
 }
 
-async function load(){
+async function load(force=false){
  const gen=++state.generation;
  if(!accessToken){H().innerHTML='<div class="bft-hq"><div class="hq-empty">Sign in with Google to open the shared event command center.</div></div>';return;}
  H().innerHTML='<div class="bft-hq"><div class="hq-empty" role="status">Loading the Bikes for Tykes event command center…</div></div>';
  try{
-  const keys=Object.keys(configs),rows=await getSheetRanges(keys.map(k=>`'${sheet(k)}'!A1:${col(configs[k].headers.length)}2000`),MEMBERSHIP_SPREADSHEET_ID);
+  const keys=Object.keys(configs),rows=await window.BSSCPortalDemand.read('event-concert','2026',force,()=>getSheetRanges(keys.map(k=>`'${sheet(k)}'!A1:${col(configs[k].headers.length)}2000`),MEMBERSHIP_SPREADSHEET_ID));
   if(gen!==state.generation)return;
   keys.forEach((k,i)=>{if(!equal(rows[i][0],configs[k].headers,configs[k].headers.length))throw Error('Unexpected columns in '+sheet(k)+'. No records were changed.');state.data[k]=rows[i];});
   state.loadedAt=new Date();state.notice='';render();
@@ -134,12 +160,12 @@ function render(){
  const full=ss.filter(r=>r.v[3]||r.v[4]).length,checked=vv.filter(r=>r.v[3]==='Here').length;
  H().innerHTML=`<div class="bft-hq hq-daymode"><header class="hq-day-header"><div><div class="hq-kicker">BSSC · EVENT DAY</div><h2>Bikes for Tykes Charity Concert</h2><p>Oct 11 · Elevation 27 · 1–6 PM</p></div><div class="hq-header-tools">${btn('← 2026 Events','data-hq-event-home')}${btn('Event details & checklist','data-hq-event-details')}${btn('Fundraiser results','data-hq-event-results')}${btn('Refresh','data-hq-refresh')}${master()?`<a class="hq-btn" target="_blank" rel="noopener" href="${html(safeURL(master()))}">Master document ↗</a>`:''}</div></header><nav class="hq-tabs" aria-label="Event workspace">${tabs.slice(0,4).map(t=>btn(labels[t],`data-hq-tab="${t}" aria-pressed="${state.tab===t}"`,state.tab===t?'selected':'')).join('')}<details class="hq-more"><summary>More${tabs.slice(4).includes(state.tab)?' · '+labels[state.tab]:''}</summary><div>${tabs.slice(4).map(t=>btn(labels[t]+(t==='Review'&&open?' ('+open+')':''),`data-hq-tab="${t}" aria-pressed="${state.tab===t}"`,state.tab===t?'selected':'')).join('')}</div></details></nav><div class="hq-status" data-hq-status role="status">${html(state.notice||'Shared records · Updated '+(state.loadedAt?.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})||'—'))}</div><div data-hq-body></div><details class="hq-admin-tools"><summary>Documents, exports & other events</summary><div class="hq-toolbar">${btn('Other club events','data-hq-legacy')}${btn('Print live event packet','data-hq-print')}${btn('Export all event records','data-hq-export-all')}</div></details></div>`;
  H().querySelector('[data-hq-event-home]').onclick=()=>{hub.year='2026';renderHub();};
- H().querySelector('[data-hq-event-details]').onclick=()=>renderEventDetails(hub.current||yearEvents().find(e=>e.kind==='bft'));
+ H().querySelector('[data-hq-event-details]').onclick=()=>loadEventDetails(hub.current||yearEvents().find(e=>e.kind==='bft'));
  H().querySelector('[data-hq-event-results]').onclick=()=>{showModule('bft');document.querySelector('[data-bft-tab="results"]')?.click();};
  const body=H().querySelector('[data-hq-body]');
  if(state.tab==='Overview')overview(body);else if(state.tab==='Documents')documents(body);else if(state.tab==='Sponsors')sponsors(body);else list(body);
  H().querySelectorAll('[data-hq-tab]').forEach(b=>b.onclick=()=>go(b.dataset.hqTab));
- H().querySelector('[data-hq-refresh]').onclick=()=>{if(!state.busy){state.sponsors={};load();}};
+ H().querySelector('[data-hq-refresh]').onclick=()=>{if(!state.busy){state.sponsors={};load(true);}};
  H().querySelector('[data-hq-legacy]').onclick=renderHub;
  H().querySelector('[data-hq-print]').onclick=printPacket;
  H().querySelector('[data-hq-export-all]').onclick=()=>download('BFT_2026_All_Event_Records.json',JSON.stringify({event:EVENT,exportedAt:new Date().toISOString(),...state.data},null,2),'application/json');
