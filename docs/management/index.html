@@ -2722,7 +2722,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         await new Promise(resolve => setTimeout(resolve, 100));
         if(accessToken!==startupToken) return;
       } while(Date.now()<deadline && (activeSheetReads || sheetReadQueue.length || sheetReadsInFlight.size));
-      setTimeout(() => { if (accessToken===startupToken) loadSharedPortalAudit(); }, 1500);
+      // Shared activity is loaded only when Administration is opened or refreshed.
     }
 
     function returnToManagementTool(){const q=new URLSearchParams(location.search),page=q.get('returnTo');if(!['members-audit.html','profile-requests.html'].includes(page))return false;const target=new URL(page,location.href),request=q.get('request');if(page==='profile-requests.html'&&/^[a-f0-9-]{36}$/i.test(request||''))target.searchParams.set('request',request);location.replace(target.href);return true;}
@@ -2957,6 +2957,43 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       catch(error){finish(true);throw error;}
     };
 
+/* Display-only demand cache. Never use this API for edit conflict checks,
+   permission/source checks, mutations, or write verification. */
+function createPortalDemand(getToken){
+  let token=null, epoch=0, slots=new Map(), revisions=new Map();
+  function reset(){token=null;epoch++;slots.clear();revisions.clear();}
+  function sync(){const t=getToken();if(t!==token){reset();token=t;}return t;}
+  function revision(domain){return revisions.get(domain)||0;}
+  function invalidate(...domains){
+    sync();
+    for(const domain of new Set(domains)){
+      revisions.set(domain,revision(domain)+1);
+      for(const [key,slot] of slots)if(slot.domain===domain)slots.delete(key);
+    }
+  }
+  function run(domain,key,force,work,{clone=false,success=()=>true}={}){
+    const t=sync();if(!t)return Promise.reject(Error('Sign in to load this section.'));
+    const id=JSON.stringify([domain,key]),ver=revision(domain),session=epoch;
+    const current=slots.get(id);
+    if(current?.task)return current.task.then(v=>clone?structuredClone(v):v);
+    if(!force&&current?.ready)return Promise.resolve(clone?structuredClone(current.value):current.value);
+    const slot={domain,ready:false,task:null,value:undefined};slots.set(id,slot);
+    const task=Promise.resolve().then(work).then(value=>{
+      if(getToken()!==t||epoch!==session)throw Error('Session changed; reopen the section.');
+      if(revision(domain)!==ver)throw Error('Data changed while loading; reopen the section.');
+      if(slots.get(id)===slot&&revision(domain)===ver&&success(value)){
+        slot.ready=true;slot.value=clone?structuredClone(value):value;
+      }
+      return value;
+    }).finally(()=>{if(slots.get(id)===slot){slot.task=null;if(!slot.ready)slots.delete(id);}});
+    slot.task=task;return task.then(v=>clone?structuredClone(v):v);
+  }
+  function read(domain,key,force,work){return run(domain,key,force,work,{clone:true,success:Array.isArray});}
+  function view(domain,key,force,work){return run(domain,key,force,work,{success:v=>v===true});}
+  return {read,view,invalidate,reset};
+}
+
+    window.BSSCPortalDemand=createPortalDemand(()=>accessToken);
     const sheetReadQueue = [];
     const sheetReadsInFlight = new Map();
     let activeSheetReads = 0;
@@ -3052,14 +3089,16 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       return sources;
     }
 
-    let portalSearchLoadPromise = null;
+    let portalSearchLoadPromise = null, portalSearchSession=null,portalSearchEpoch=0;
     async function loadPortalSearchIndex() {
-      if (portalSearchCache && Date.now() - portalSearchCacheAt < 120000) return portalSearchCache;
+      if(portalSearchSession!==accessToken){portalSearchSession=accessToken;portalSearchCache=null;portalSearchLoadPromise=null;portalSearchEpoch++;}
+      if (portalSearchCache) return portalSearchCache;
       if (portalSearchLoadPromise) return portalSearchLoadPromise;
-      portalSearchLoadPromise = buildPortalSearchIndex();
-      try {return await portalSearchLoadPromise;} finally {portalSearchLoadPromise = null;}
+      const pending=buildPortalSearchIndex();portalSearchLoadPromise=pending;
+      try {return await pending;} finally {if(portalSearchLoadPromise===pending)portalSearchLoadPromise=null;}
     }
     async function buildPortalSearchIndex() {
+      const session=accessToken,version=portalSearchEpoch;
       const sources = portalSearchSources();
       const groups = new Map();
       for (const source of sources) {
@@ -3074,6 +3113,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       const settled = await Promise.allSettled(tasks);
       const entries = settled.filter(result => result.status === 'fulfilled').flatMap(result => result.value);
       if (!entries.length) throw new Error('Search could not reach the connected workbooks.');
+      if(!session||session!==accessToken||version!==portalSearchEpoch)throw Error('Session or records changed; search again.');
       portalSearchCache = {entries,unavailable:settled.filter(result => result.status === 'rejected').length};
       portalSearchCacheAt = Date.now();
       return portalSearchCache;
@@ -3138,7 +3178,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           }
         } catch(error) {if (current === request) panel.innerHTML = `<div class="portal-search-status">${esc(error.message || 'Search is unavailable. Please try again.')}</div>`;}
       };
-      input.addEventListener('input',() => {clearTimeout(timer);timer=setTimeout(run,300);});
+      input.addEventListener('input',() => {clearTimeout(timer);request++;const query=input.value.trim();if(query.length<2){close();return;}panel.hidden=false;input.setAttribute('aria-expanded','true');panel.innerHTML='<button type="button" class="portal-search-result">Search connected records</button>';panel.querySelector('button').onclick=run;});
       input.addEventListener('keydown',event => {if(event.key === 'Escape') close();if(event.key === 'Enter') {event.preventDefault();panel.querySelector('.portal-search-result')?.click();}});
       document.addEventListener('pointerdown',event => {if (!event.target.closest('#portalSearch')) close();});
     }
@@ -3175,7 +3215,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       renderPortalAudit();
       if (accessToken) {
         appendSharedPortalAudit(event)
-          .then(() => loadSharedPortalAudit(true))
+          .then(() => { portalAuditLastLoadedAt=0; if(moduleLoadingKey==='admin')return loadSharedPortalAudit(true); portalAuditSharedState='not-loaded';renderPortalAudit(); })
           .catch(error => {
             portalAuditSharedState = 'unavailable';
             portalAuditSharedError = error.message || 'Shared activity log could not be updated.';
@@ -3196,7 +3236,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         status.textContent = useShared ? 'Shared Finance workbook log' :
           (portalAuditSharedState === 'syncing' ? 'Saving activity to the shared log…' :
           (portalAuditSharedState === 'unavailable' ? 'Shared log unavailable' :
-          (portalAuditSharedState === 'not-created' ? 'Shared log ready; waiting for first edit' : 'Checking shared activity log…')));
+          (portalAuditSharedState === 'not-created' ? 'Shared log ready; waiting for first edit' : 'Shared activity loads in Administration.')));
       }
       if (note) {
         note.textContent = useShared
@@ -5698,42 +5738,38 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       }catch(error){message.textContent=error.message;save.disabled=false;target.querySelector('[data-orders-cancel]').disabled=false;}
     }
 
-    async function loadBftData() {
-      const statusIds = ['bftDashboardStatus','bftTicketsStatus','bftDonationsStatus','bftFinanceStatus','bftBudgetStatus'];
-      statusIds.forEach(id => document.getElementById(id).textContent = 'Loading from Google Sheets…');
-      const results = await Promise.allSettled([
-          getSheetValues("'DashBoard'!A1:G40", BFT_SPREADSHEET_ID),
-          getSheetValues("'Ticket Control Ledger'!A1:M100", BFT_SPREADSHEET_ID),
-          getSheetValues("'Tracking Tab'!A1:V1000", BFT_SPREADSHEET_ID),
-          getSheetValues("'Finance Sync'!A1:J250", BFT_SPREADSHEET_ID),
-          getSheetValues("'Purchase Budget'!A1:E46", BFT_SPREADSHEET_ID),
-          (await financeTransactionScreen()).load().then(c=>c.rows),
-          getSheetValues("'Control-2026'!A1:H40", FINANCE_SPREADSHEET_ID),
-          window.bsscFinanceHistory()
-      ]);
-      const [dashboardResult, ticketResult, donationResult, financeResult, budgetResult, cashResult, controlResult] = results;
-      bftHistoricalLedger = results[7].status === 'fulfilled' ? results[7].value : null;
-      bftFinanceControlRows = controlResult.status === 'fulfilled' ? controlResult.value : null;
-      bftCashLedger = cashResult.status === 'fulfilled' ? cashResult.value : null;
-      const donationRows = donationResult.status === 'fulfilled' ? donationResult.value : [];
-      if (dashboardResult.status === 'fulfilled' && bftCashLedger) {
-        const dashboardRows = dashboardResult.value;
-        renderBftDashboard(dashboardRows, donationRows);
-        document.getElementById('bftDashboardStatus').textContent = 'Fundraiser results come from recorded receipts and costs; program purchases and in-kind support are shown separately.';
-      } else {
-        document.getElementById('bftDashboardStatus').textContent = 'Dashboard or Transactions-2026 could not load; cash totals are unavailable.';
-      }
-      const renderResult = (result, targetId, statusId, headerIndex, columns, sheetName) => {
-        if (result.status === 'fulfilled') renderDataTable(targetId, statusId, result.value, headerIndex, columns);
-        else document.getElementById(statusId).textContent = `${sheetName} could not be loaded from Google Sheets.`;
-      };
-      if (ticketResult.status === 'fulfilled') renderDataTable('bftTicketsTable', 'bftTicketsStatus', ticketResult.value, 0, 12, {sheetName:'Ticket Control Ledger'});
-      else document.getElementById('bftTicketsStatus').textContent = 'Ticket Control Ledger could not be loaded from Google Sheets.';
-      if (donationResult.status === 'fulfilled') renderDataTable('bftDonationsTable', 'bftDonationsStatus', donationResult.value, 2, 22, {sheetName:'Tracking Tab'});
-      else document.getElementById('bftDonationsStatus').textContent = 'Tracking Tab could not be loaded from Google Sheets.';
-      renderResult(financeResult, 'bftFinanceTable', 'bftFinanceStatus', 1, 10, 'Finance Sync');
-      if (budgetResult.status === 'fulfilled') renderPurchaseBudget(budgetResult.value);
-      else document.getElementById('bftBudgetStatus').textContent = 'Purchase Budget could not be loaded from Google Sheets.';
+    async function loadBftData(force=true) {
+      const tab=document.querySelector('[data-bft-tab].active')?.dataset.bftTab||'dashboard';
+      const statuses={dashboard:'bftDashboardStatus',tickets:'bftTicketsStatus',donations:'bftDonationsStatus',finance:'bftFinanceStatus',budget:'bftBudgetStatus'};
+      if(!statuses[tab]||!accessToken)return;
+      return window.BSSCPortalDemand.view('bft',tab,force===true,async()=>{
+        const status=document.getElementById(statuses[tab]),token=accessToken;
+        status.textContent='Loading selected section…';
+        const read=range=>window.BSSCPortalDemand.read('bft',['range',range],force===true,()=>getSheetValues(range,BFT_SPREADSHEET_ID));
+        try{
+          if(tab==='dashboard'){
+            const [dashboard,donations,cash,control,history]=await Promise.allSettled([
+              read("'DashBoard'!A1:G40"),read("'Tracking Tab'!A1:V1000"),
+              (await financeTransactionScreen()).load().then(c=>c.rows),
+              getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),window.bsscFinanceHistory()
+            ]);
+            if(token!==accessToken)return false;
+            if(dashboard.status!=='fulfilled'||cash.status!=='fulfilled')throw Error('Dashboard or Transactions-2026 could not load; cash totals are unavailable.');
+            bftHistoricalLedger=history.status==='fulfilled'?history.value:null;
+            bftFinanceControlRows=control.status==='fulfilled'?control.value:null;
+            bftCashLedger=cash.value;
+            renderBftDashboard(dashboard.value,donations.status==='fulfilled'?donations.value:[]);
+            status.textContent='Fundraiser results come from recorded receipts and costs; program purchases and in-kind support are shown separately.';
+            if([donations,control,history].some(r=>r.status!=='fulfilled'))status.textContent+=' Some supporting records were unavailable; refresh to retry.';
+            return true;
+          }
+          if(tab==='tickets'){const rows=await read("'Ticket Control Ledger'!A1:M100");if(token!==accessToken)return false;renderDataTable('bftTicketsTable',statuses[tab],rows,0,12,{sheetName:'Ticket Control Ledger'});}
+          if(tab==='donations'){const rows=await read("'Tracking Tab'!A1:V1000");if(token!==accessToken)return false;renderDataTable('bftDonationsTable',statuses[tab],rows,2,22,{sheetName:'Tracking Tab'});}
+          if(tab==='finance'){const rows=await read("'Finance Sync'!A1:J250");if(token!==accessToken)return false;renderDataTable('bftFinanceTable',statuses[tab],rows,1,10);}
+          if(tab==='budget'){const rows=await read("'Purchase Budget'!A1:E46");if(token!==accessToken)return false;renderPurchaseBudget(rows);}
+          return true;
+        }catch(e){if(token===accessToken)status.textContent=e.message+' Select Refresh to retry.';return false;}
+      });
     }
 
     function renderBikeNightDashboard(dashboardRows, scoreRows = [], rawRows = []) {
@@ -6687,6 +6723,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         renderMarketSummary('marketReferenceSummary',rows.slice(2,7).filter(row => row.some(value => String(value || '').trim())).map(row => [row[0] || row[1],row[2] || row[3] || row[1]]));
         renderDataTable('marketReferenceTable','marketReferenceStatus',rows,7,7);
       } else document.getElementById('marketReferenceStatus').textContent = 'Merchandise Pricing Reference could not be loaded from Google Sheets.';
+      return results.every(result=>result.status==='fulfilled');
     }
 
     const financeTabConfig = {
@@ -7377,14 +7414,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       document.getElementById('financeControlStatus').textContent='Loading control snapshot…';
       try{await readFinanceControl();}catch(error){clearFinanceControlUnavailable();}
     }
-    let financeControlRefreshInFlight=false;
-    window.setInterval(async()=>{
-      if(document.getElementById('bankSyncNow')?.disabled||financeControlRefreshInFlight||financeControlEditMode||document.hidden||!document.querySelector('[data-finance-panel="control"].active'))return;
-      if(financeControlCapture?.source==='firebase'&&Date.now()-financeControlLastRefresh<300000)return;
-      financeControlRefreshInFlight=true;
-      try{await readFinanceControl(true);}catch(error){clearFinanceControlUnavailable();}
-      finally{financeControlRefreshInFlight=false;}
-    },30000);
+    // Finance Control updates on explicit open, confirmed changes, or refresh.
 
     function renderFinanceActivity(rows, activities, transactionRows) {
       const at = (r,c) => String((rows[r] && rows[r][c]) || '—').trim();
@@ -9360,13 +9390,14 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       target.innerHTML = '<div class="empty-state">Loading membership records…</div>';
       try {
         const range = sheetName === '2027' ? roster2027Range : config.range;
-        const reads = [getSheetValues(range,MEMBERSHIP_SPREADSHEET_ID)];
-        if (config.editable) reads.push(getSheetValues(range,MEMBERSHIP_SPREADSHEET_ID,'FORMULA'));
-        if (config.dashboard) reads.push(getSheetValues(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`,MEMBERSHIP_SPREADSHEET_ID));
-        if (config.dashboard) reads.push(getSheetValues("'Officer List'!A1:D17",MEMBERSHIP_SPREADSHEET_ID));
+        const displayRead=(r,opt='FORMATTED_VALUE')=>window.BSSCPortalDemand.read('membership',[r,opt],force===true,()=>getSheetValues(r,MEMBERSHIP_SPREADSHEET_ID,opt));
+        const reads = [displayRead(range)];
+        if (config.editable) reads.push(displayRead(range,'FORMULA'));
+        if (config.dashboard) reads.push(displayRead(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`));
+        if (config.dashboard) reads.push(displayRead("'Officer List'!A1:D17"));
         let [rows,formulasOrRoster = [],officerRows = []] = await Promise.all(reads);
         if (sheetName === '2027' && window.bsscMembershipSource?.('2027') !== 'firestore') {
-          const [previousRows,renewalRows] = await Promise.all([getSheetValues("'2026'!A1:AK900",MEMBERSHIP_SPREADSHEET_ID),getSheetValues("'Vetting_Raw_2027'!A1:BD1000",MEMBERSHIP_SPREADSHEET_ID)]);
+          const [previousRows,renewalRows] = await Promise.all([displayRead("'2026'!A1:AK900"),displayRead("'Vetting_Raw_2027'!A1:BD1000")]);
           rows = buildCurrentRenewalRoster(rows,previousRows,renewalRows,new Date(),formulasOrRoster);
         }
         if (/^\d{4}$/.test(sheetName)) rows = uppercaseRosterRoadNames(rows);
@@ -9767,7 +9798,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       try{
         const capture=await window.financeBudget68('budget2027');budget2027Rows=capture.rows;budget68Version=capture.version;
         budget2027Original=JSON.parse(JSON.stringify(budget2027Rows));
-        renderBudget2027();if(!capture.write)document.querySelectorAll('[data-budget27-row],#budget2027Save').forEach(el=>el.disabled=true);status.textContent='2027 proposal · November 26, 2026 review · Draft';
+        renderBudget2027();if(!capture.write)document.querySelectorAll('[data-budget27-row],#budget2027Save').forEach(el=>el.disabled=true);status.textContent='2027 proposal · November 26, 2026 review · Draft';loadedFinanceTabs.add('budget2027');
       }catch(error){status.textContent='Could not load the 2027 budget draft. Sign in or refresh and try again.';}
     }
 
@@ -9824,8 +9855,8 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       if(document.readyState==='loading' && !window.bsscNativeFinanceAggregateRequest)
         await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
       if(!accessToken)return;
-      if(key==='tally'){try{await loadOneRoadTally()}catch(e){document.getElementById('financeTallyStatus').textContent='Tally unavailable. '+e.message}return;}
-      if (key === "budget2027") { await loadBudget2027(); return; }
+      if(key==='tally'){if(!force&&loadedFinanceTabs.has(key))return;try{await loadOneRoadTally();loadedFinanceTabs.add(key)}catch(e){document.getElementById('financeTallyStatus').textContent='Tally unavailable. '+e.message}return;}
+      if (key === "budget2027") { if(force||!loadedFinanceTabs.has(key))await loadBudget2027(); return; }
       if (!key) return;
       if (key === 'dashboard') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceDashboard(); return; }
       if (key === 'control') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceControl(); return; }
@@ -10189,7 +10220,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         detail.textContent = `${monitor.friendly_name || 'Website monitor'} · ${extras || 'Status received'} · Checked ${lastCheck}`;
         badge.className = `admin-badge ${badgeClass}`;
         badge.textContent = state;
-        if (!uptimeRobotTimer) uptimeRobotTimer = window.setInterval(loadUptimeRobotStatus,300000);
+        // Uptime status is checked only on explicit refresh.
       } catch (error) {
         detail.textContent = `${error.message || 'Could not check monitor'} · Key stays in this browser only.`;
         badge.className = 'admin-badge error';
@@ -10700,12 +10731,15 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         Object.keys(storageState).forEach(key=>storageState[key]='');storageState.category=name;renderStorage();
       }catch(error){document.getElementById('storageMessage').textContent='Unable to add section: '+error.message;button.disabled=false;}
     }
-    async function loadStorage(){
+    let storageDemandToken=null;
+    window.BSSCInvalidateStorage=()=>{storageDemandToken=null;};
+    async function loadStorage(force=true){
+      if(force===false&&storageShared&&storageDemandToken===accessToken){renderStorage();return;}
       if(storageLoading)return;storageLoading=true;storageShared=false;renderStorage();
       try{
         if(!accessToken)throw new Error('Sign in with Google to load and update shared inventory.');
         storageNativeMode=await getStorageMode();
-        if(storageNativeMode==='firestore'){acceptStorageNative(await window.bsscNativeStorageRequest('portalStorageNativeRead'));storageShared=true;storageLoading=false;renderStorage();return;}
+        if(storageNativeMode==='firestore'){acceptStorageNative(await window.bsscNativeStorageRequest('portalStorageNativeRead'));storageShared=true;storageDemandToken=accessToken;storageLoading=false;renderStorage();return;}
         const base='https://sheets.googleapis.com/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID;
         const metaResponse=await fetch(base+'?fields=sheets.properties.title',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(15000)});
         if(!metaResponse.ok)throw new Error('Unable to check shared inventory ('+metaResponse.status+').');
@@ -10717,7 +10751,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
         if(JSON.stringify(rows[0])!==JSON.stringify(storageHeaders))throw new Error('Storage Inventory columns do not match. Existing data was preserved.');
         // Loading is read-only. Display normalization happens in the existing
         // render helpers; inventory changes require an explicit edit.
-        storageRows=rows.slice(1).map(row=>row.slice());window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='sheets';storageShared=true;storageLoading=false;renderModuleLoading();renderStorage();
+        storageRows=rows.slice(1).map(row=>row.slice());window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='sheets';storageShared=true;storageDemandToken=accessToken;storageLoading=false;renderModuleLoading();renderStorage();
       }catch(error){storageLoading=false;window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='unavailable';renderModuleLoading();renderStorage();document.getElementById('storageMessage').textContent=error.message+' Showing '+(storageRows===storageSeed?'':'the last available ')+'inventory; editing is disabled until shared records load.';}
     }
 
@@ -11012,7 +11046,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       if (financeAdminButton) financeAdminButton.classList.toggle('visible', key === 'finance');
       const membershipAdminButton = document.getElementById('membershipAdminToggle');
       if (membershipAdminButton) membershipAdminButton.classList.toggle('visible', key === 'membership');
-      if (key === 'home') { dashboard.classList.remove('hidden'); detail.classList.remove('active'); setActive('home'); loadSharedPortalAudit(); return; }
+      if (key === 'home') { dashboard.classList.remove('hidden'); detail.classList.remove('active'); setActive('home'); return; }
       const item = modules[key]; if (!item) return;
       document.getElementById('detailTitle').textContent = item.title;
       document.getElementById('detailDescription').textContent = item.description;
@@ -11058,7 +11092,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           renderModuleLoading();
           frame.src = 'shipments.html?v=20261226-oneroad';
         }
-      } else if (key === 'storage') { taskGrid.innerHTML='';document.getElementById('storageWorkspace').classList.add('active');loadStorage();
+      } else if (key === 'storage') { taskGrid.innerHTML='';document.getElementById('storageWorkspace').classList.add('active');loadStorage(false);
       } else if (key === 'records' || key === 'volunteers') {
         taskGrid.innerHTML='';
         document.getElementById(key+'Workspace').classList.add('active');
@@ -11066,7 +11100,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       } else if (key === 'finance') {
         taskGrid.innerHTML = '';
         financeWorkspace.classList.add('active');
-        openFinanceView(document.querySelector('[data-finance-tab].active')?.dataset.financeTab || 'dashboard',true);
+        openFinanceView(document.querySelector('[data-finance-tab].active')?.dataset.financeTab || 'dashboard',false);
         
       } else if (key === 'sponsors') {
         taskGrid.innerHTML = '';
@@ -11075,23 +11109,24 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       } else if (key === 'bft') {
         taskGrid.innerHTML = '';
         bftWorkspace.classList.add('active');
-        loadBftData();
+        loadBftData(false);
       } else if (key === 'bikenights') {
         taskGrid.innerHTML = '';
         bikeNightsWorkspace.classList.add('active');
-        loadBikeNightData();
+        loadBikeNightData(false);
       } else if (key === 'marketplace') {
         taskGrid.innerHTML = '';
         marketplaceWorkspace.classList.add('active');
-        loadMarketplaceData();
+        loadMarketplaceData(false);
       } else if (key === 'admin') {
         taskGrid.innerHTML = '';
         adminWorkspace.classList.add('active');
+        void loadSharedPortalAudit();
       } else if (key === 'membership') {
         taskGrid.innerHTML = '';
         membershipWorkspace.classList.add('active');
         initializeMembershipPicker();
-        loadMembershipSheet(currentMembershipSheet,true);
+        loadMembershipSheet(currentMembershipSheet,false);
       } else {
         taskGrid.innerHTML = item.tasks.map((task, i) => `<div class="task"><strong>${task}</strong><span>${i === 0 ? 'First working screen will be added during this module\'s build phase.' : 'Scheduled for a later build phase.'}</span></div>`).join('');
       }
@@ -11124,6 +11159,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       const selected = button.dataset.bftTab;
       document.querySelectorAll('[data-bft-tab]').forEach(tab => tab.classList.toggle('active', tab === button));
       document.querySelectorAll('[data-bft-panel]').forEach(panel => panel.classList.toggle('active', panel.dataset.bftPanel === selected));
+      void loadBftData(false);
     }));
     document.querySelectorAll('[data-bike-tab]').forEach(button => button.addEventListener('click', () => {
       const selected = button.dataset.bikeTab;
@@ -11139,7 +11175,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       const selected = button.dataset.financeTab;
       document.querySelectorAll('[data-finance-tab]').forEach(tab => tab.classList.toggle('active', tab === button));
       document.querySelectorAll('[data-finance-panel]').forEach(panel => panel.classList.toggle('active', panel.dataset.financePanel === selected));
-      openFinanceView(selected,['control','transactions2026','reconciliation','bft'].includes(selected));
+      openFinanceView(selected,false);
     }));
     const FINANCE_HIDDEN_TABS_KEY = 'bssc_finance_hidden_tabs';
     const FINANCE_TAB_ORDER_KEY = 'bssc_finance_tab_order';
@@ -11309,10 +11345,10 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
 
 </script>
 <link rel="stylesheet" href="event-center.css?v=20261011-1">
-<script src="event-center.js?v=20261226-nws1"></script>
+<script src="event-center.js?v=20261229-demand-all1"></script>
 <script src="club-receipts.js?v=20261220-modal-safety"></script>
 <script src="home-refresh.js?v=20261227-performance1"></script>
-<script src="sponsorships-new.js?v=20261226-native-workbook-v16"></script>
+<script src="sponsorships-new.js?v=20261229-demand-all1"></script>
 <script src="bft-results.js?v=20261226-bft-authority"></script>
 <link rel="stylesheet" href="forms-tools-working.css?v=20261019-5">
 <script src="forms-tools-data.js?v=20261019-3"></script>
@@ -11372,17 +11408,17 @@ document.addEventListener('click',function(event){
 </script>
 
 
-<script src="website-analytics.js?v=20261227-visitor-module1"></script>
+<script src="website-analytics.js?v=20261229-demand-all1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261228-demand"></script>
+<script src="portal-navigation.js?v=20261229-demand-all1"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
-<script src="bod-nominations-results.js?v=20261202-final-results"></script>
+<script src="bod-nominations-results.js?v=20261229-demand-all1"></script>
 <script src="bod-election-history-data.js?v=20261027-combined-1"></script>
 <script src="bod-election-history.js?v=20261027-descriptive-1"></script>
 <script src="board-service-records.js?v=20261027-filenames-1"></script>
 <script src="portal-year-selects.js?v=20261027-anchored-1"></script>
-<script src="membership-navigation.js?v=20261220-patch-summary-filters"></script>
+<script src="membership-navigation.js?v=20261229-demand-all1"></script>
 <script src="portal-tab-help.js?v=sidebar-help-2s"></script>
 </body>
 </html>
