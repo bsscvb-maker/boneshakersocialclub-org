@@ -313,11 +313,7 @@
  document.addEventListener('change',event=>{if(event.target.matches('[data-election-report-filter]')){filterElectionReport(event.target);return;}if(event.target.matches('[data-membership-recognition]'))loadMembershipSheet(event.target.value);else if(event.target.matches('[data-membership-renewal-year]'))loadMembershipSheet(event.target.value==='2027'?'2026 - Non Renewal':'2025 - Non Renewal');else if(event.target.matches('[data-membership-custom-year]')){membershipYear=event.target.value;customView(currentMembershipSheet);}});
  document.addEventListener('input',event=>{if(event.target.matches('[data-membership-onboarding-search]'))document.querySelectorAll('[data-onboarding-search]').forEach(r=>r.hidden=!r.dataset.onboardingSearch.includes(event.target.value.toLowerCase()));});
  let queued=false;new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const bar=document.querySelector('#membershipWorkspace .membership-tabs');if(bar&&!bar.dataset.sharedLayout)render();if(document.getElementById('adminWorkspace')?.classList.contains('active'))mountAdmin();});}).observe(document.getElementById('detail'),{childList:true,subtree:true});
- // Refresh the open report when returning to the portal. Other membership views retain their state.
- document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible' && currentMembershipSheet==='Election Participation Report' &&
-     document.querySelector('#membershipWorkspace.active [data-election-report-filter]')) customView(currentMembershipSheet);
- });
+ // Election report updates only on explicit selection or refresh.
  render();mountAdmin();window.BSSCMembershipNavigation={classify,areas,raw,openArea,openLeadership,reconcileElectionReport};
 })();
 
