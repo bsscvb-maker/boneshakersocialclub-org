@@ -3459,6 +3459,23 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       if (!pending) operationsOverviewLoadedAt = Date.now();
     }
 
+    async function loadHomeMarketplaceSummary() {
+      const request=window.bsscNativeMarketplaceRequest;
+      const status=await request('portalMarketplaceNativeStatus');
+      if(status.source==='sheets')return getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false);
+      if(status.source!=='firestore'||status.sparkOnly!==true)throw Error('Marketplace authority unavailable.');
+      const summary=await request('portalMarketplaceNativeRead',{summaryV1:true});
+      if(summary.source!=='firestore')throw Error('Marketplace source changed.');
+      if(summary.summaryV1!==true){
+        const legacy=summary.reports?.Dashboard;
+        if(!Array.isArray(legacy)||!legacy.every(r=>Array.isArray(r)&&r.every(x=>typeof x==='string')))throw Error('Invalid Marketplace dashboard.');
+        return legacy;
+      }
+      if(![summary.due,summary.profit,summary.merchandise].every(x=>typeof x==='string'))throw Error('Invalid Marketplace totals.');
+      const grid=Array.from({length:22},()=>Array(22).fill(''));
+      grid[6][16]=summary.due;grid[6][11]=summary.profit;grid[18][1]=summary.merchandise;
+      return grid;
+    }
     async function loadOperationsOverview(force = false) {
       if (!document.getElementById('operationsOverviewCards') || !accessToken || operationsOverviewLoading) return;
       if (!force && Date.now() - operationsOverviewLoadedAt < 300000) return;
@@ -3496,7 +3513,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           ]))),
           membershipBatch(),
           settle(2,()=>getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false)),
-          settle(3,()=>getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false))
+          settle(3,loadHomeMarketplaceSummary)
         ]);
       } catch (error) {
         const freshness = document.getElementById('operationsOverviewFreshness');
