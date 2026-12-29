@@ -936,7 +936,7 @@
     panel.querySelector('[data-bod-response-refresh]').onclick=refreshResponses;
     panel.querySelector('[data-bod-election-refresh]').onclick=()=>{turnoutCheckedAt=0;refreshResponses();refreshCertification();};
     refreshResponses();
-    const poll=()=>setTimeout(async()=>{if(!panel.isConnected)return;await refreshResponses();poll();},election.hidden?30000:5000);poll();
+    // Ballot responses refresh on explicit action or confirmed local changes; no polling.
     const status=target.querySelector('[data-bod-cleanup-status]');
     target.querySelector('[data-bod-history-all]').onchange=e=>target.querySelectorAll('[data-bod-history-select]:not(:disabled)').forEach(c=>c.checked=e.target.checked);
     let cleaning=false;
