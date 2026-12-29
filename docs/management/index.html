@@ -3513,7 +3513,9 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
           ]))),
           membershipBatch(),
           settle(2,()=>getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false)),
-          settle(3,loadHomeMarketplaceSummary)
+          settle(3,()=>typeof loadHomeMarketplaceSummary==='function'&&typeof window!=='undefined'&&typeof window.bsscNativeMarketplaceRequest==='function'
+            ? loadHomeMarketplaceSummary()
+            : getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false))
         ]);
       } catch (error) {
         const freshness = document.getElementById('operationsOverviewFreshness');
