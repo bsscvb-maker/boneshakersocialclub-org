@@ -1,4 +1,80 @@
 (() => {
+  // Only read the embedded media. Never load or execute a selected HTML document.
+  let projectionWindow, projectionFiles, projectionRevision = 0;
+  async function readProjection(file) {
+    if (file.size > 50000000) throw Error('Choose the BSSC presentation HTML file.');
+    const source = await file.text();
+    function extract(marker, end, mime, signature) {
+      const index = source.indexOf(marker);
+      const start = index + marker.length;
+      const stop = source.indexOf(end, start);
+      if (index < 0 || stop < start) throw Error();
+      const raw = atob(source.slice(start, stop).trim());
+      if (!raw.includes(signature, 0) || raw.indexOf(signature)>4) throw Error();
+      const bytes = new Uint8Array(raw.length);
+      for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+      return new Blob([bytes], {type:mime});
+    }
+    return {
+      qr: extract('data:image/png;base64,','"', 'image/png','PNG'),
+      video: extract('<script id="videoBytes" type="application/octet-stream">','</script>', 'video/mp4','ftyp')
+    };
+  }
+  function projectMeeting(kind) {
+    if (!projectionWindow || projectionWindow.closed) {
+      projectionWindow = window.open('', '_blank','popup=yes,width=1100,height=680,resizable=yes');
+    }
+    const win = projectionWindow;
+    if (!win) { window.alert('Allow pop-ups for the BSSC portal and click again.'); return; }
+    const revision = ++projectionRevision;
+    let doc;
+    try { doc = win.document; } catch { projectionWindow=null; projectMeeting(kind); return; }
+    win.focus();
+    doc.title='BSSC | Board meeting';
+    const body=doc.body;
+    body.querySelector('video')?.pause();
+    const previous=body.querySelector('img,video');
+    if(previous?.src.startsWith('blob:'))win.URL.revokeObjectURL(previous.src);
+    body.replaceChildren();
+    body.style.cssText='margin:0;background:black;color:white;display:grid;place-content:center;height:100vh;text-align:center;font:18px system-ui;gap:16px';
+    function display() {
+      body.replaceChildren();
+      const media=doc.createElement(kind==='qr'?'img':'video');
+      media.style.cssText='width:100vw;height:100vh;object-fit:contain';
+      media.src=win.URL.createObjectURL(projectionFiles[kind]);
+      media.onerror=()=>{body.textContent='Unable to display this file. Close this window and reload the agenda.'};
+      body.append(media);
+      if(kind==='video') {
+        media.controls=true;
+        media.play().catch(()=>{ /* Native Play remains available. */ });
+      } else {
+        media.alt='2027 Board Service Agreement';
+        media.ondblclick=()=>media.requestFullscreen?.();
+      }
+    }
+    if(projectionFiles) {display();return;}
+    const message=doc.createElement('div');
+    message.textContent='Select BSSC-Projector.html or BSSC-Section-2-Offline-Presentation.html once for this session.';
+    const picker=doc.createElement('input');
+    picker.type='file';
+    picker.accept='.html';
+    picker.style.cssText='font:inherit;justify-self:center';
+    picker.onchange=async()=>{
+      const file=picker.files[0];
+      if(!file)return;
+      picker.disabled=true;
+      try {
+        const files=await readProjection(file);
+        if(revision!==projectionRevision || win.closed)return;
+        projectionFiles=files;
+        display();
+      } catch {
+        message.textContent='Choose the original BSSC projector HTML file with both the QR code and video.';
+        picker.disabled=false;picker.value='';
+      }
+    };
+    body.append(message,picker);
+  }
   const types = {general: 'General', board: 'Board', emergency: 'Emergency'};
   const statuses = {draft: 'Draft', secretary: 'Secretary review', president: 'President decision', published: 'Published'};
   let dialog;
@@ -3622,10 +3698,23 @@
         // Meeting presentation resources: open on demand, never preload or fetch in the agenda.
         const media = line.match(/^Meeting media — ([^:\r\n]{1,100}):\s*(https:\/\/chatgpt\.com\/library\?file_id=libfile_[A-Za-z0-9]+&account_id=[A-Fa-f0-9-]{36})$/);
         if (media) {
-          const link = element('a', media[1].trim(), 'agenda-media-link');
-          link.href = media[2];
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
+          const label=media[1].trim();
+          const kind=/board service agreement QR code/i.test(label)?'qr':
+            /Tracy.*2026 Treasurer report/i.test(label)?'video':
+            /offline Section Two presentation/i.test(label)?'setup':'';
+          const link = element('a', kind==='setup'?'Set up projector with saved presentation':
+            kind==='video'?'Play Tracy’s 2026 Treasurer report':label, 'agenda-media-link');
+          if(kind) {
+            link.href='#projector';
+            link.addEventListener('click',event=>{
+              event.preventDefault();
+              projectMeeting(kind==='video'?'video':'qr');
+            });
+          } else {
+            link.href = media[2];
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+          }
           const paragraph = element('p', '', 'agenda-callout');
           paragraph.append(link);
           container.append(paragraph);
