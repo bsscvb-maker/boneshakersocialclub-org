@@ -304,7 +304,7 @@
         realtimeLabels.forEach((label,i)=>drawGauge(liveCards,label,values[i],i));
         liveHasData=true;
         liveStatus.setAttribute('data-state','ok');
-        liveStatus.textContent='Updated '+refreshedAt()+' · Google Analytics Realtime · .org stream only · Auto-refresh 1 min.';
+        liveStatus.textContent='Updated '+refreshedAt()+' · Google Analytics Realtime · .org stream only · Manual refresh.';
       }catch(error){if(section.isConnected&&accessToken===session&&id===liveRequest){liveStatus.setAttribute('data-state','warning');liveStatus.textContent='Realtime report unavailable: '+error.message+(liveHasData?' Last successful figures remain displayed.':'');}}
       finally{if(id===liveRequest)liveButton.disabled=false;}
     };
@@ -336,7 +336,7 @@
         const unavailable=keys.filter((_,i)=>results[i].status==='rejected');
         if(unavailable.includes('totals')&&keepPrevious){
           status.setAttribute('data-state','warning');
-          status.textContent='Historical totals could not refresh: '+results[0].reason.message+' Last successful figures remain displayed. Auto-refresh 5 min while visible.';
+          status.textContent='Historical totals could not refresh: '+results[0].reason.message+' Last successful figures remain displayed. Manual refresh.';
           return;
         }
         const reports=Object.fromEntries(keys.map((key,i)=>[key,results[i].status==='fulfilled'?results[i].value:{rows:[]}]));
@@ -350,7 +350,7 @@
         const historyMessage=unavailable.includes('totals')?'Historical totals unavailable from Google Analytics: '+results[0].reason.message:currentViews>0?'Processed activity loaded. Google Analytics processing can lag.':'No processed page views for this selected period yet. Visitors may decline analytics or Google may still be processing data.';
         status.setAttribute('data-state',unavailable.length?'warning':'ok');
         status.textContent = 'Updated '+refreshedAt()+' · '+sites[site].label+' · '+(requestedTraffic==='hide'?'Marked activity hidden (unclassified traffic retained)':'All measured traffic')+': '+historyMessage+
-          (unavailable.length?' Unavailable sections: '+unavailable.join(', ')+'.':'')+' Auto-refresh 5 min while visible.'+
+          (unavailable.length?' Unavailable sections: '+unavailable.join(', ')+'.':'')+' Manual refresh.'+
           (days ? '' : ' Today’s in-progress totals are compared with all of yesterday.');
         for(let i=0;i<shownBreakdowns.length;i+=3){
           if(!section.isConnected||accessToken!==session||active!==request)return;
@@ -368,10 +368,8 @@
       liveButton.onclick=()=>loadLive();
       realtimeLabels.forEach((label,i)=>drawGauge(liveCards,label,null,i));
       loadLive();
-      const liveTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(liveTimer);return;}if(visible()&&!liveButton.disabled)loadLive();},60000);
     }
     load();
-    const historyTimer=setInterval(()=>{if(!section.isConnected||!accessToken){clearInterval(historyTimer);return;}if(visible()&&!button.disabled)load();},300000);
   }
 
   function fillVisitorClass(section,result){
