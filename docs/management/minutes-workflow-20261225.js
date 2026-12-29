@@ -3566,6 +3566,18 @@
           container.append(element('p', line));
           continue;
         }
+        // Meeting presentation resources: open on demand, never preload or fetch in the agenda.
+        const media = line.match(/^Meeting media — ([^:\r\n]{1,100}):\s*(https:\/\/chatgpt\.com\/library\?file_id=libfile_[A-Za-z0-9]+&account_id=[A-Fa-f0-9-]{36})$/);
+        if (media) {
+          const link = element('a', media[1].trim(), 'agenda-media-link');
+          link.href = media[2];
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          const paragraph = element('p', '', 'agenda-callout');
+          paragraph.append(link);
+          container.append(paragraph);
+          continue;
+        }
         const reference = line.match(/^Original Google Form — editor reference for Todd:\s*(https:\/\/docs\.google\.com\/forms\/d\/[A-Za-z0-9_-]+\/edit)$/);
         if (reference) {
           const link = element('a', 'Original Google Form — editor reference');
