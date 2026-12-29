@@ -3540,9 +3540,62 @@
       const savedFinance = savedAgendaFinanceRows(items);
       const savedLines = new Set(savedFinance?.map(row => row.line) || []);
       let savedCardsRendered = false;
-      for (const text of items) {
-        const line = text.trim();
+      for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+        const line = items[itemIndex].trim();
         if (!line) continue;
+        // Render the existing quarterly pipe-delimited calendar as an accessible table.
+        const quarter = line.match(/^Q[1-4]\s*[—–-]\s*(?:January\s*[—–-]\s*March|April\s*[—–-]\s*June|July\s*[—–-]\s*September|October\s*[—–-]\s*December)$/i);
+        if (quarter) {
+          const heading = element('h3', line, 'agenda-quarter-heading');
+          Object.assign(heading.style, {color:'#d52b3a',fontWeight:'800',margin:'20px 0 10px'});
+          container.append(heading);
+          const header = (items[itemIndex + 1] || '').trim();
+          if (/^Event\s*\|\s*Actual 2026\s*\|\s*Proposed 2027$/i.test(header)) {
+            const rows = [];
+            let cursor = itemIndex + 2;
+            while (cursor < items.length) {
+              const cells = items[cursor].trim().split('|').map(value => value.trim());
+              if (cells.length !== 3 || cells.some(value => !value)) break;
+              rows.push(cells);
+              cursor++;
+            }
+            if (rows.length) {
+              const wrapper = element('div', '', 'agenda-quarter-table-wrap');
+              Object.assign(wrapper.style, {overflowX:'auto',maxWidth:'100%',marginBottom:'24px',borderRadius:'7px',border:'1px solid rgba(128,128,128,.45)'});
+              wrapper.setAttribute('role','region');
+              wrapper.setAttribute('aria-label',line + ' event calendar');
+              wrapper.tabIndex = 0;
+              const table = element('table', '', 'agenda-quarter-table');
+              Object.assign(table.style, {borderCollapse:'collapse',width:'100%',minWidth:'470px',fontSize:'inherit',lineHeight:'1.4'});
+              const thead = element('thead');
+              const headerRow = element('tr');
+              ['Event','Actual 2026','Proposed 2027'].forEach((value, index) => {
+                const th = element('th', value);
+                th.scope = 'col';
+                Object.assign(th.style, {background:'#9d1c2d',color:'#fff',fontWeight:'700',padding:'12px 10px',textAlign:index?'center':'left',border:'1px solid rgba(128,128,128,.45)',width:index?'24%':'52%'});
+                headerRow.append(th);
+              });
+              thead.append(headerRow);
+              const tbody = element('tbody');
+              rows.forEach((cells, rowIndex) => {
+                const tr = element('tr');
+                if (rowIndex % 2) tr.style.background = 'rgba(128,128,128,.10)';
+                cells.forEach((value, index) => {
+                  const td = element(index === 0 ? 'th' : 'td', value);
+                  if (index === 0) td.scope = 'row';
+                  Object.assign(td.style, {padding:'10px',border:'1px solid rgba(128,128,128,.40)',textAlign:index?'center':'left',fontWeight:index===0?'600':'400',verticalAlign:'middle',overflowWrap:'anywhere'});
+                  tr.append(td);
+                });
+                tbody.append(tr);
+              });
+              table.append(thead, tbody);
+              wrapper.append(table);
+              container.append(wrapper);
+              itemIndex = cursor - 1;
+            }
+          }
+          continue;
+        }
         if (savedLines.has(line)) {
           if (!savedCardsRendered) {
             container.append(savedAgendaFinanceCards(savedFinance));
@@ -3564,6 +3617,18 @@
         }
         if (appendBftAgendaArtwork(container, line)) {
           container.append(element('p', line));
+          continue;
+        }
+        // Meeting presentation resources: open on demand, never preload or fetch in the agenda.
+        const media = line.match(/^Meeting media — ([^:\r\n]{1,100}):\s*(https:\/\/chatgpt\.com\/library\?file_id=libfile_[A-Za-z0-9]+&account_id=[A-Fa-f0-9-]{36})$/);
+        if (media) {
+          const link = element('a', media[1].trim(), 'agenda-media-link');
+          link.href = media[2];
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          const paragraph = element('p', '', 'agenda-callout');
+          paragraph.append(link);
+          container.append(paragraph);
           continue;
         }
         const reference = line.match(/^Original Google Form — editor reference for Todd:\s*(https:\/\/docs\.google\.com\/forms\/d\/[A-Za-z0-9_-]+\/edit)$/);
