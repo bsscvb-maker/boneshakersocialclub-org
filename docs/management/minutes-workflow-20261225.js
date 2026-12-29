@@ -3056,6 +3056,118 @@
 
   agendaReaderStyles.textContent += "@media screen {#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser>.records-hero{display:none!important}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser>.minutes-breadcrumb{display:flex;width:fit-content;margin:0 0 16px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card.meeting-collection{--picker-accent:#e5be59;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:14px;min-height:220px;box-sizing:border-box;padding:20px;background:#202226!important;border:1px solid #4a5059!important;border-top:4px solid var(--picker-accent)!important;color:#f2f3f5!important;text-align:left;border-radius:14px}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card[data-agenda-kind=general]{--picker-accent:#27c2d0}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card .collection-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:12px;background:#30333a!important;color:var(--picker-accent)!important}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card .collection-icon svg{width:30px;height:30px}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card h3{font-size:1.2rem;font-weight:800;color:#f2f3f5!important;margin:0}#recordsWorkspace#recordsWorkspace.active .agenda-workspace.agenda-chooser .collection-card:hover{background:#292c31!important}#recordsWorkspace#recordsWorkspace.active .minutes-hub-search{margin:0 0 16px}}";
 
+    // Restricted journals use identical persistence; rehearsal is isolated from official meeting and minutes records.
+    const runRange = rehearsal => rehearsal ? 'RehearsalRuns!A:H' : 'MeetingRuns!A:H';
+    const runDate = () => {
+      const p = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const part = t => p.find(x=>x.type===t)?.value;
+      return part('year')+'-'+part('month')+'-'+part('day');
+    };
+    function runTime() {
+      return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date());
+    }
+    function runHeads(rows, id) {
+      const matching=rows.slice(1).filter(r=>r[0]===id);
+      const parents=new Set(matching.map(r=>r[2]));
+      const heads=matching.filter(r=>!parents.has(r[1]));
+      if(heads.length>1) throw Error('Concurrent meeting changes detected. Do not continue until the Secretary resolves the journal versions.');
+      return heads[0] || null;
+    }
+    async function loadRun(id, rehearsal=false) {
+      return runHeads(await getSheetValues(runRange(rehearsal), confidential, 'UNFORMATTED_VALUE', false), id);
+    }
+    async function saveRun(record, state, parent, rehearsal=false) {
+      if(Boolean(state.rehearsal)!==rehearsal) throw Error('Meeting journal mode mismatch. Nothing saved.');
+      const latest=await loadRun(record.id,rehearsal);
+      if((latest?.[1]||'')!==parent) throw Error('The meeting was updated elsewhere. Return to the agenda and reopen Conduct meeting.');
+      const revision=crypto.randomUUID(), json=JSON.stringify(state);
+      if(json.length>49000) throw Error('Meeting journal exceeds the single-record capacity. Contact the Secretary before continuing.');
+      const url='https://sheets.googleapis.com/v4/spreadsheets/'+confidential+'/values/'+encodeURIComponent(runRange(rehearsal))+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
+      const row=[record.id,revision,parent,record.date,record.session,new Date().toISOString(),json,state.draftSaved?'draft saved':state.end?'adjourned':state.start?'in progress':'not started'];
+      await writePortalSheetRequest(url,{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({majorDimension:'ROWS',values:[row]})},rehearsal?'Saved REHEARSAL journal':'Saved Board meeting journal',rehearsal?'Club Records / Restricted RehearsalRuns':'Club Records / Restricted MeetingRuns',1);
+      const confirmed=await loadRun(record.id,rehearsal);
+      if(confirmed?.[1]!==revision) throw Error('Meeting save could not be confirmed. Reopen before entering more actions.');
+      return revision;
+    }
+  const journalPrefix='bssc.board.pending.v1.';
+  const queuedRuns=()=>Object.keys(localStorage).filter(k=>k.startsWith(journalPrefix)).map(k=>JSON.parse(localStorage.getItem(k))).filter(Boolean);
+  const scopeOf=(actor,id,practice)=>JSON.stringify([actor,id,!!practice]);
+  const waitingFor=scope=>queuedRuns().filter(q=>q.scope===scope);
+  const prepared=new Map(), issues=new Map();
+  let draining=false;
+  function queueHead(scope,current){
+    const pending=waitingFor(scope);
+    if(!pending.length)return current;
+    const head=runHeads([[],...pending.map(q=>q.row)],pending[0].row[0]);
+    if(!head)throw Error('Invalid local journal. Keep this browser profile and contact the Secretary.');
+    return head;
+  }
+  function keepAction(actor,record,state,parent,practice){
+    const json=JSON.stringify(state);
+    if(json.length>49000)throw Error('Meeting journal is too large. Action not saved.');
+    if(state.rehearsal!==practice)throw Error('Meeting mode mismatch.');
+    const scope=scopeOf(actor,record.id,practice), head=queueHead(scope,null);
+    if(head && head[1]!==parent)throw Error('Another meeting tab has newer actions. Reopen this session before recording.');
+    const revision=crypto.randomUUID();
+    const row=[record.id,revision,parent,record.date,record.session,new Date().toISOString(),json,state.draftSaved?'draft saved':state.end?'adjourned':state.start?'in progress':'not started'];
+    const key=journalPrefix+revision;
+    try{localStorage.setItem(key,JSON.stringify({scope,actor,practice,row}));}
+    catch{throw Error('Browser storage unavailable or full. Action NOT recorded. Keep your notes and retry.');}
+    return row;
+  }
+  function notifySync(){window.dispatchEvent(new Event('bssc-journal-sync'));}
+  async function uploadJournal(q,token){
+    const {actor,scope,practice,row}=q;
+    if(scope!==scopeOf(actor,row[0],practice)||JSON.parse(row[6]).rehearsal!==practice||typeof practice!=='boolean')throw Error('Invalid journal mode');
+    const check=()=>{if(token!==accessToken||gate.classList.contains('hidden')===false||!navigator.onLine)throw Error('Reconnect and sign in');};
+    check();
+    let latest=await loadRun(row[0],practice);
+    if(latest?.[1]!==row[1]){
+      if((latest?.[1]||'')!==row[2])throw Error('Journal conflict. Keep this copy and contact the Secretary.');
+      check();
+      const url='https://sheets.googleapis.com/v4/spreadsheets/'+confidential+'/values/'+encodeURIComponent(runRange(practice))+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
+      await writePortalSheetRequest(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({majorDimension:'ROWS',values:[row]})},practice?'Saved REHEARSAL journal':'Saved Board meeting journal',practice?'Club Records / Restricted RehearsalRuns':'Club Records / Restricted MeetingRuns',1);
+      check();
+      latest=await loadRun(row[0],practice);
+    }
+    check();
+    if(latest?.[1]!==row[1]||latest[6]!==row[6])throw Error('Journal confirmation pending');
+    localStorage.removeItem(journalPrefix+row[1]);
+  }
+  async function syncBoard(){
+    if(draining||!navigator.onLine||!accessToken||!gate.classList.contains('hidden'))return;
+    draining=true;
+    try{
+      if(!queuedRuns().length)return;
+      const token=accessToken, actor=await getPortalAuditActor();
+      if(!actor.includes('@')||token!==accessToken)return;
+      const scopes=[...new Set(queuedRuns().filter(q=>q.actor===actor).sort((a,b)=>Number(a.row[4]==='Incoming')-Number(b.row[4]==='Incoming')).map(q=>q.scope))];
+      for(const scope of scopes){
+        try{
+          const drain=async()=>{
+            while(true){
+              const queue=waitingFor(scope);
+              if(!queue.length)break;
+              const roots=queue.filter(q=>!queue.some(other=>other.row[1]===q.row[2]));
+              if(roots.length!==1)throw Error('Conflicting local versions. Contact the Secretary.');
+              const q=roots[0];
+              if(!q.practice&&q.row[4]==='Incoming'&&queuedRuns().some(x=>x.actor===actor&&!x.practice&&x.row[3]===q.row[3]&&x.row[4]==='Outgoing'))throw Error('Waiting for outgoing records');
+              await uploadJournal(q,token);
+              issues.delete(scope);notifySync();
+            }
+          };
+          if(navigator.locks)await navigator.locks.request('bssc-board-sync',drain);else await drain();
+        }catch(err){issues.set(scope,err.message);}
+      }
+    }catch(err){console.warn('Board journal sync paused',err.message);}
+    finally{draining=false;notifySync();}
+  }
+  window.addEventListener('online',syncBoard);
+  window.addEventListener('online',notifySync);
+  window.addEventListener('offline',notifySync);
+  window.addEventListener('storage',e=>{if(e.key?.startsWith(journalPrefix))notifySync()});
+  setInterval(()=>{try{if(Object.keys(localStorage).some(k=>k.startsWith(journalPrefix)))syncBoard()}catch{}},30000);
+
   function openAgendas(fromCatalog = false, createMode = false, upcomingMode = false, upcomingSelection = '') {
     if (!accessToken || !gate.classList.contains('hidden')) return;
     const root = element('div', '', 'agenda-workspace');
@@ -3768,39 +3880,6 @@
     }
 
 
-    // Restricted journals use identical persistence; rehearsal is isolated from official meeting and minutes records.
-    const runRange = rehearsal => rehearsal ? 'RehearsalRuns!A:H' : 'MeetingRuns!A:H';
-    const runDate = () => {
-      const p = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-      const part = t => p.find(x=>x.type===t)?.value;
-      return part('year')+'-'+part('month')+'-'+part('day');
-    };
-    function runTime() {
-      return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date());
-    }
-    function runHeads(rows, id) {
-      const matching=rows.slice(1).filter(r=>r[0]===id);
-      const parents=new Set(matching.map(r=>r[2]));
-      const heads=matching.filter(r=>!parents.has(r[1]));
-      if(heads.length>1) throw Error('Concurrent meeting changes detected. Do not continue until the Secretary resolves the journal versions.');
-      return heads[0] || null;
-    }
-    async function loadRun(id, rehearsal=false) {
-      return runHeads(await getSheetValues(runRange(rehearsal), confidential, 'UNFORMATTED_VALUE', false), id);
-    }
-    async function saveRun(record, state, parent, rehearsal=false) {
-      if(Boolean(state.rehearsal)!==rehearsal) throw Error('Meeting journal mode mismatch. Nothing saved.');
-      const latest=await loadRun(record.id,rehearsal);
-      if((latest?.[1]||'')!==parent) throw Error('The meeting was updated elsewhere. Return to the agenda and reopen Conduct meeting.');
-      const revision=crypto.randomUUID(), json=JSON.stringify(state);
-      if(json.length>49000) throw Error('Meeting journal exceeds the single-record capacity. Contact the Secretary before continuing.');
-      const url='https://sheets.googleapis.com/v4/spreadsheets/'+confidential+'/values/'+encodeURIComponent(runRange(rehearsal))+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
-      const row=[record.id,revision,parent,record.date,record.session,new Date().toISOString(),json,state.draftSaved?'draft saved':state.end?'adjourned':state.start?'in progress':'not started'];
-      await writePortalSheetRequest(url,{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({majorDimension:'ROWS',values:[row]})},rehearsal?'Saved REHEARSAL journal':'Saved Board meeting journal',rehearsal?'Club Records / Restricted RehearsalRuns':'Club Records / Restricted MeetingRuns',1);
-      const confirmed=await loadRun(record.id,rehearsal);
-      if(confirmed?.[1]!==revision) throw Error('Meeting save could not be confirmed. Reopen before entering more actions.');
-      return revision;
-    }
     function voteResult(votes, threshold, present) {
       const yes=Object.values(votes).filter(v=>v==='Aye').length;
       const no=Object.values(votes).filter(v=>v==='Nay').length;
@@ -3842,10 +3921,29 @@
       const isOpen=()=>active()&&request===loadSequence;
       status.textContent='Loading meeting workspace…';
       try {
-        const officerRows=await getSheetValues("'Officer List'!A1:AI17", MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false);
-        const roster=boardSeats(officerRows, rollColumn(record,officerRows));
-        if(!roster.length) throw Error('Seated Board roster unavailable.');
-        let current=await loadRun(record.id,rehearsal);
+        const token=accessToken;
+        const actor=await getPortalAuditActor();
+        if(!actor.includes('@')||token!==accessToken)throw Error('Reconnect and sign in to verify the meeting recorder.');
+        const keyFor=r=>scopeOf(actor,r.id,rehearsal),scope=keyFor(record);
+        const pair=records.filter(r=>r.date===record.date&&r.type===record.type&&['Outgoing','Incoming'].includes(r.session)&&r.id!==record.id);
+        let cache=prepared.get(scope);
+        if(!cache||cache.token!==token||navigator.onLine){
+          try{
+            const [officerRows,rows]=await Promise.all([getSheetValues("'Officer List'!A1:AI17",MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE',false),getSheetValues(runRange(rehearsal),confidential,'UNFORMATTED_VALUE',false)]);
+            if(token!==accessToken||!isOpen())return;
+            for(const r of [record,...pair]){
+              let current;
+              try{current=runHeads(rows,r.id);}catch(e){prepared.delete(keyFor(r));if(r===record)throw e;continue}
+              prepared.set(keyFor(r),{token,roster:boardSeats(officerRows,rollColumn(r,officerRows)),current});
+            }
+            cache=prepared.get(scope);
+          }catch(e){if(!cache||cache.token!==token||navigator.onLine)throw e;}
+        }
+        if(!cache||cache.token!==token)throw Error('Open the meeting online first.');
+        const roster=cache.roster;
+        if(!roster.length)throw Error('Seated Board roster unavailable.');
+        let current=queueHead(scope,cache.current);
+        cache.current=current;
         if(!isOpen()) return;
         let parent=current?.[1]||'';
         const fresh=()=>({rehearsal,agendaRevision:record.revision,seats:roster.map(p=>({...p,status:'Not marked'})),confirmed:false,start:'',end:'',chair:'',secretary:'',entries:[],attendance:[],draftId:crypto.randomUUID(),draftSaved:false});
@@ -3863,7 +3961,7 @@
         const shell=element('section','','agenda-reader conduct-shell');
         const top=element('header','','agenda-reader-top');
         const exit=button('← '+category+' agendas',showList);
-        const notice=element('p',rehearsal?'REHEARSAL — practice actions save to a separate cloud journal. No official records are changed.':writableRun()?'Live meeting — confirmed actions save to the restricted journal. Draft minutes are never automatically published.':'Edit the agenda now. Live roll call and meeting actions unlock on '+record.date+'; use Rehearsal to practice.','conduct-notice');
+        const notice=element('p',rehearsal?'REHEARSAL — practice actions save to a separate cloud journal. No official records are changed.':writableRun()?'Live meeting · Keep this tab open offline. Save each roll call and motion. Draft minutes require separate review.':'Edit the agenda now. Live roll call and meeting actions unlock on '+record.date+'; use Rehearsal to practice.','conduct-notice');
         const statusLine=element('p','','conduct-status');statusLine.setAttribute('role','status');
         if(current) statusLine.textContent='Restored saved '+(rehearsal?'rehearsal':'meeting')+' · '+new Date(current[5]).toLocaleString('en-US',{timeZone:'America/New_York'})+' ET';
         const toolbar=element('div','','agenda-reader-actions');
@@ -3875,6 +3973,19 @@
         if(sibling){const sessions=element('nav','','agenda-session-nav');sessions.setAttribute('aria-label','Board sessions');const selectedSession=element('strong',record.session+' Board','agenda-active-session');selectedSession.setAttribute('aria-current','true');const alternate=button(sibling.session+' Board',()=>openConduct(sibling,rehearsal));sessions.append(...(record.session==='Outgoing'?[selectedSession,alternate]:[alternate,selectedSession]));top.append(sessions);}
         if(!stable&&!rehearsal&&!state.end) top.append(element('p','Agenda section numbering changed since this journal began. The journal retains its original agenda; review the saved versions before editing.','conduct-notice'));
         top.append(notice);statusLine.classList.add('conduct-feedback');
+        const syncLine=element('div','','conduct-feedback');
+        syncLine.setAttribute('role','status');
+        const syncLabel=element('strong','');
+        syncLine.append(syncLabel,button('Sync now',()=>{notifySync();syncBoard()}));
+        top.append(syncLine);
+        function updateSync(){
+          if(!isOpen()){window.removeEventListener('bssc-journal-sync',updateSync);return}
+          const n=waitingFor(scope).length,total=queuedRuns().filter(q=>q.actor===actor).length;
+          syncLabel.textContent=(navigator.onLine?'Online':'Offline')+' · '+(n?n+' saved locally, awaiting sync'+(issues.has(scope)?' · '+issues.get(scope):''): 'No pending actions here')+(total>n?' · '+(total-n)+' pending elsewhere':'')+'  ';
+          syncLine.style.color=total?'#ffc65c':'#73dfae';
+        }
+        window.addEventListener('bssc-journal-sync',updateSync);
+        updateSync();syncBoard();
         const content=element('div','','conduct-content');
         shell.append(top,content,statusLine);body.replaceChildren(shell);status.textContent='';
         let selected=focusItem||state.lastItem||items[0]?.number||'1',busy=false;
@@ -3893,13 +4004,17 @@
           if(record.conflict){statusLine.textContent='Review conflicting agenda versions before continuing.';return;}
           if(content.querySelector('.conduct-agenda-item .agenda-item-editor')||content.querySelector('.conduct-add-item[open]')){statusLine.textContent='Save or cancel the open agenda edit before recording a meeting action.';return;}
           busy=true;
-          statusLine.textContent='Saving to cloud… Keep the portal open until saved.';
+          statusLine.textContent='Saving on this device…';
           try {
             if(!rehearsal && runDate()!==record.date) throw Error('Live changes are only allowed on the scheduled meeting date. Use Rehearsal today.');
-            next.lastItem=selected;parent=await saveRun(record,next,parent,rehearsal);
+            if(token!==accessToken)throw Error('Sign-in changed. Reopen the meeting.');
+            next.lastItem=selected;
+            cache.current=keepAction(actor,record,next,parent,rehearsal);
+            parent=cache.current[1];
             if(!isOpen())return;
             state=next;agenda=record.history.find(v=>v.revision===state.agendaRevision)||record;items=splitAgenda(agenda.body).slice(1);
-            statusLine.textContent=(rehearsal?'Rehearsal — saved to cloud · ':'Saved to cloud · ')+message;draw(selected);
+            statusLine.textContent=(rehearsal?'Rehearsal · ':'')+message+' Saved locally. Check sync status above.';
+            updateSync();syncBoard();draw(selected);
           } catch(e){statusLine.textContent=e.message; }
           finally{busy=false;}
         }
@@ -3988,7 +4103,7 @@
             summary.append(makeField('Chair',chair),makeField('Recording secretary',secretary),button('Call to order',async()=>{selected=items.find(i=>/call to order/i.test(i.name))?.number||selected;
               if(!chair.value.trim()||!secretary.value.trim()){statusLine.textContent='Enter chair and recording secretary.';return;}
               if(!rehearsal&&runDate()!==record.date){statusLine.textContent='Live meeting start is only available on its scheduled date. Use Rehearsal today.';return;}
-              if(!rehearsal&&record.session==='Incoming'){try{const sibling=records.find(r=>r.date===record.date&&r.session==='Outgoing');const outgoing=sibling?await loadRun(sibling.id):null;if(!outgoing||!JSON.parse(outgoing[6]).end){statusLine.textContent='Record outgoing adjournment before calling the incoming Board to order.';return;}}catch(e){statusLine.textContent='Could not verify outgoing adjournment. '+e.message;return;}}
+              if(!rehearsal&&record.session==='Incoming'){try{const sibling=records.find(r=>r.date===record.date&&r.session==='Outgoing');const outgoing=sibling?queueHead(keyFor(sibling),navigator.onLine&&!waitingFor(keyFor(sibling)).length?await loadRun(sibling.id):prepared.get(keyFor(sibling))?.current):null;if(!outgoing||!JSON.parse(outgoing[6]).end){statusLine.textContent='Record outgoing adjournment before calling the incoming Board to order.';return;}}catch(e){statusLine.textContent='Could not verify outgoing adjournment. '+e.message;return;}}
               const next=clone(state);next.start=runTime();next.chair=chair.value.trim();next.secretary=secretary.value.trim();if(state.confirmed&&state.seats.every(p=>p.status!=='Not marked'))next.initialSeats=clone(state.seats);commit(next,'Called to order.');
             },true));
             if(!writableRun()) summary.lastElementChild.disabled=true;
@@ -4109,13 +4224,14 @@
           const preview=element('pre',state.rehearsal&&state.finalMinutes?state.finalMinutes:runMinutes(record,state),'conduct-preview');mins.append(preview);
           if(!state.end&&writableRun()) mins.append(button('Record adjournment',()=>{if(!window.confirm('Record the actual adjournment now?'))return;const next=clone(state);next.end=runTime();commit(next,'Adjournment recorded.');}));
           if(state.end&&!rehearsal&&!state.draftSaved) mins.append(button('Save draft to Minutes review',async()=>{
+            if(!navigator.onLine||waitingFor(scope).length){statusLine.textContent='Reconnect and finish syncing before sending minutes to review.';syncBoard();return;}
             if(busy)return;if(!window.confirm('Save this draft to the existing Minutes review queue? Confidential actions stay in the restricted journal. Nothing will be published.'))return;
             busy=true;statusLine.textContent='Creating minutes draft…';
             try{
               const title='BSSC '+record.session+' Board Minutes '+record.date;
               const result=await window.bsscMinutesWorkflow.createConductDraft({id:state.draftId,date:record.date,title,text:runMinutes(record,state)});
               if(!result?.record?.id)throw Error('Draft creation was not confirmed.');
-              const next=clone(state);next.draftSaved=true;parent=await saveRun(record,next,parent);state=next;statusLine.textContent='Draft saved to Minutes review. Not published.';draw();
+              const next=clone(state);next.draftSaved=true;parent=await saveRun(record,next,parent);cache.current=[record.id,parent,'',record.date,record.session,new Date().toISOString(),JSON.stringify(next)];state=next;statusLine.textContent='Draft saved to Minutes review. Not published.';draw();
             }catch(e){statusLine.textContent=e.message+' Reopen Minutes review to check for the draft before retrying.';}finally{busy=false;}
           },true));
           if(rehearsal&&state.end&&!state.draftSaved)mins.append(button('Save final rehearsal minutes',()=>{if(busy)return;const next=clone(state);next.finalMinutes=runMinutes(record,state);next.draftSaved=true;commit(next,'Final rehearsal minutes saved.');},true));
