@@ -68,7 +68,15 @@ jobs:
                       with urllib.request.urlopen(req, timeout=40) as response:
                           return json.load(response)
                   except (urllib.error.URLError, TimeoutError) as e:
-                      if isinstance(e,urllib.error.HTTPError) and e.code not in (429,500,502,503,504): raise
+                      if isinstance(e,urllib.error.HTTPError):
+                          if service=='pagespeed' and e.code==429:
+                              detail=json.loads(e.read(65536)).get('error',{})
+                              if detail.get('code')==429 and 'queries per day' in str(detail.get('message','')).lower():
+                                  print('::warning::PageSpeed API unavailable (HTTP 429 daily quota). Use only the separate required Lighthouse audit for mobile scores.')
+                                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+                                      out.write('PageSpeed API **unavailable** (429 daily quota). Check the separate Lighthouse job for measured scores. No API scores returned.\n')
+                                  raise SystemExit(0)
+                          if e.code not in (429,500,502,503,504): raise
                       if attempt: raise
                       time.sleep(3)
           service=os.environ['SERVICE']
@@ -93,10 +101,18 @@ jobs:
                   assert d['Count']>0 and isinstance(d['Results'],list)
               elif service=='dmarc-dns':
                   d=get('https://dns.google/resolve?name=_dmarc.boneshakerssocialclub.com&type=TXT')
-                  assert d.get('Status')==0 and any('v=DMARC1' in x.get('data','') for x in d.get('Answer',[]))
+                  status=d.get('Status')
+                  if status==3:
+                      raise ValueError('NXDOMAIN: _dmarc.boneshakerssocialclub.com does not exist')
+                  if status!=0 or d.get('TC'):
+                      raise ValueError('DNS lookup incomplete or failed')
+                  records=[x['data'] for x in d.get('Answer',[]) if x.get('type')==16 and x.get('data','').strip('" ').startswith('v=DMARC1;')]
+                  if len(records)!=1:
+                      raise ValueError('Expected one DMARC policy, found '+str(len(records)))
               else: raise ValueError('Unknown service')
           except Exception as e:
-              print('Public probe failed: '+type(e).__name__)
+              reason='HTTP '+str(e.code) if isinstance(e,urllib.error.HTTPError) else str(e) if service=='dmarc-dns' and type(e) is ValueError else type(e).__name__
+              print('::error::'+service+' public check failed: '+reason)
               raise SystemExit(1)
           print('Public endpoint and expected response verified at '+datetime.now(timezone.utc).isoformat())
           PY
