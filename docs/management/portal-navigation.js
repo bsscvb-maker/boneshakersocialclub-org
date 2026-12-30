@@ -2585,13 +2585,29 @@
       .map(v=>({id:v[0],title:v[1],type:minutesType(v),date:v[3],notes:v[7],updated:v[8]||''}))
       .sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(a.title).localeCompare(String(b.title)));
   }
-  function paper(text){
-    const p=el('section','','minutes-document-sheet');p.style.cssText='background:#fff;color:#242424;padding:clamp(18px,4vw,42px);border-radius:8px;max-width:900px;margin:auto;line-height:1.65;overflow-wrap:anywhere';
-    for(const line of String(text).split('\n')){
-      const h=/^\d+\.\s+\S/.test(line.trim());const n=el(h?'h3':'p',line||' ');
-      n.style.cssText=h?'font-size:1.06rem;color:#25334b;margin:1.4rem 0 .5rem;border-bottom:1px solid #d7dbe0;':'margin:.35rem 0;white-space:pre-wrap;color:#242424';
-      n.style.setProperty('color',h?'#25334b':'#242424','important');p.append(n);
-    }return p;
+  // Match the member reader's publishedMinutesPage and server's minutesPublishedLayout.
+  // This is a pure local draft view: no read tracking, download or backend request.
+  function memberDocument(record){
+    const page=el('article','','minutes-member-page minutes-editor-document');
+    const masthead=el('header','','minutes-member-masthead'),logos=el('div','','minutes-editor-logos');
+    const logo=el('img');logo.src='assets/club-skull.webp';logo.alt='BoneShakers Social Club';logo.width=logo.height=90;
+    const programLogo=el('img');programLogo.src='assets/bft-logo.webp';programLogo.alt='Bikes for Tykes';programLogo.width=programLogo.height=90;
+    logos.append(logo,programLogo);
+    const heading=el('div');heading.style.gridColumn='1 / -1';
+    const date=new Date(record.date+'T12:00:00Z'),shown=Number.isFinite(date.getTime())?new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'America/New_York'}).format(date):String(record.date||'');
+    heading.append(el('p','BoneShakers Social Club','minutes-member-brand'),el('h2',record.title),el('p',(record.type==='board'?'Board':record.type==='general'?'General':'Emergency')+' meeting · '+shown,'minutes-member-meta'));
+    masthead.append(logos,heading);
+    const content=el('section','','minutes-member-content');page.append(masthead,content);return {page,content};
+  }
+  function paper(record,text){
+    const {page,content}=memberDocument(record);
+    const lines=String(text||'').split('\n').map(line=>line.trim()).filter(line=>line&&!/^---+$/.test(line));
+    while(/^(?:BoneShakers Social Club|(?:General|Board|Emergency) Meeting Minutes)$/i.test(lines[0]||''))lines.shift();
+    for(const line of lines){
+      const heading=/^\s*(?:\d{1,2}[.)]?\s+[^.!?]{2,80}|call to order|adjournment|old business|new business|treasurer.s report|officer reports)\s*$/i.test(line);
+      content.append(el(heading?'h3':'p',line));
+    }
+    return page;
   }
   // Agenda cards and structured attendance are local draft transformations.
   const reviewModes={'':'Not confirmed','In person':'In person','Virtual':'Virtual','Hybrid':'Hybrid (in person and remote)'};
@@ -2680,6 +2696,24 @@
       .president-minutes-body .minutes-attendee-row{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(150px,.8fr) minmax(200px,1fr) minmax(220px,1.5fr) auto;gap:14px;align-items:end;padding:16px 0;border-bottom:1px solid #515864}
       .president-minutes-body .minutes-attendee-row button{align-self:end}
       .president-minutes-body .minutes-master-actions{position:sticky;top:-1px;z-index:2;background:#202328;border:1px solid #454b55;border-radius:10px;padding:14px;box-shadow:0 5px 15px #0004}
+      /* Match the same member reader page in the portal's dark workspace. */
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document{max-width:860px;width:100%;margin:12px auto 24px;background:#fff!important;color:#242424!important;border-radius:16px;overflow:hidden;box-shadow:0 5px 22px #17171722;color-scheme:light;font:16px/1.52 system-ui,sans-serif}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-masthead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;background:#101012!important;color:white!important;border-bottom:5px solid #c8102e;padding:clamp(20px,5vw,44px)}
+      .minutes-editor-document .minutes-editor-logos{display:flex;justify-content:space-between;align-items:center;gap:24px;grid-column:1/-1}.minutes-editor-document .minutes-editor-logos img{width:clamp(52px,11vw,90px);height:auto;object-fit:contain}.minutes-editor-document .minutes-editor-logos img:last-child{background:#e1e5e8;border-radius:8px;padding:6px;box-sizing:content-box}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-brand{color:#ffb8c3!important;font-weight:750;letter-spacing:.075em;text-transform:uppercase;font-size:.8rem!important;margin:0 0 6px}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-masthead h2{font-size:clamp(1.3rem,3.4vw,2.3rem)!important;line-height:1.17;margin:0;color:#fff!important}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-meta{margin:8px 0 0;color:#ece6e7!important}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content{padding:clamp(20px,4vw,40px);font-size:1rem;line-height:1.52;white-space:pre-wrap;overflow-wrap:anywhere;color:#242424!important;background:#fff!important}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content :is(p,label,strong,h4){color:#242424!important;line-height:1.52}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content p{margin:0 0 7px}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content h3{color:#a61029!important;border-bottom:1px solid #ead7db;font-size:1.08rem!important;margin:14px 0 5px;padding-bottom:4px;line-height:1.52}
+      .minutes-editor-document .minutes-inline-section{margin:0 0 18px;scroll-margin-top:90px}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document :is(input:not([type=checkbox]),select,textarea){background:#fff!important;color:#242424!important;border:1px solid #aeb9c5!important;font:16px/1.52 system-ui,sans-serif!important;min-width:0}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document textarea{min-height:100px;padding:10px 12px!important}
+      .minutes-editor-document .minutes-overview-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.minutes-editor-document .minutes-attendee-row{grid-template-columns:repeat(2,minmax(0,1fr));border-color:#d9dce0!important}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-attendance-tally{color:#a61029!important}
+      .minutes-editor-document .minutes-inline-section .club-toolbar button{color:#161616;background:#f5f6f7;border:1px solid #b9bdc4}.minutes-editor-document .minutes-inline-section .club-toolbar .open-btn{background:#c8102e;color:#fff}
+      @media(max-width:650px){.minutes-editor-document .minutes-member-masthead{gap:14px!important}.minutes-editor-document .minutes-overview-fields,.minutes-editor-document .minutes-attendee-row{grid-template-columns:1fr}}
       .president-minutes-status{margin:0!important;min-height:54px;padding:12px 30px;background:#25292f;border-top:1px solid #41464e;flex:none;color:#e2e7ed!important;font-size:15px!important;line-height:1.5}
       @media(max-width:1180px){.president-minutes-body .minutes-attendee-row{grid-template-columns:repeat(2,minmax(0,1fr))}.president-minutes-body .minutes-attendee-row button{justify-self:start}}
       @media(max-width:650px){.president-minutes-workspace{width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}.president-minutes-header{padding:12px 16px}.president-minutes-body{padding:16px}.president-minutes-body .minutes-overview-fields,.president-minutes-body .minutes-attendee-row{grid-template-columns:1fr}.president-minutes-body .workspace-card{padding:16px!important}.president-minutes-status{padding:10px 16px}.president-minutes-body textarea{min-height:160px}}
@@ -2782,11 +2816,13 @@
         if(!force&&!guardEdits())return;dirtyInputs=()=>false;cache.resume={id:r.id,view:mode};try{persist();}catch(e){tell('Local save failed: '+e.message);}view.replaceChildren();
         if(mode==='agenda'){
           const parts=agendaParts(w.text),overview=parts[0],readonly=!!w.handoff,baseText=w.text;
-          let editing=false;
+          let editing=false,previewChanges=false;
           const controls=[],editActions=el('div','','club-toolbar minutes-master-actions'),meta=overview.lines.join('\n');
-          const panel=el('section','','workspace-card');panel.style.cssText='margin:12px 0;padding:18px';
-          panel.append(el('h3','Meeting overview'),el('p',r.title+' · '+r.date));
-          view.append(editActions,panel);
+          const {page:editPage,content:editContent}=memberDocument(r);
+          const savedPreview=el('div');savedPreview.append(paper(r,w.text));
+          const panel=el('section','','minutes-inline-section');
+          panel.append(el('h3','Meeting overview'));
+          editContent.append(panel);view.append(editActions,savedPreview,editPage);
           const format=chooser(reviewModes,meta.match(/^Meeting format:[ \t]*([^\r\n]*)$/m)?.[1]||'');
           const storedVenue=meta.match(/^Venue \/ platform:[ \t]*([^\r\n]*)$/m)?.[1]?.trim()||'';
           // Only infer a preset from an explicit dated agenda header, never from a meeting type.
@@ -2812,7 +2848,9 @@
           dirtyInputs=()=>editing&&snapshot()!==original;
           function setEnabled(){
             for(const control of controls)control.disabled=readonly||!editing;
-            editButton.hidden=readonly||editing;saveButton.hidden=cancelButton.hidden=!editing;
+            editButton.hidden=readonly||editing;saveButton.hidden=cancelButton.hidden=previewButton.hidden=!editing;
+            savedPreview.hidden=editing&&!previewChanges;editPage.hidden=!editing||previewChanges;
+            previewButton.textContent=previewChanges?'Back to editing':'Preview unsaved changes';
           }
           function attendanceEditor(card){
             const list=el('div');let rowControls=[];
@@ -2851,22 +2889,16 @@
           }
           if(rollIndex<0)attendanceEditor(panel);
           parts.slice(1).forEach((part,index)=>{
-            const card=el('section','','workspace-card');card.style.cssText='margin:14px 0;padding:18px;border-inline-start:4px solid var(--meeting-color,#c6a24e)';
-            const header=el('div');header.style.cssText='display:flex;gap:10px;align-items:baseline;flex-wrap:wrap';
-            const match=part.heading.match(/^(\d+)\.\s+(.*)$/);header.append(el('strong',match?.[1]||String(index+1)),el('h3',match?.[2]||part.heading));card.append(header);
-            if(index+1===rollIndex)attendanceEditor(card);
+            const card=el('section','','minutes-inline-section');
+            const match=part.heading.match(/^(\d+)\.\s+(.*)$/);card.append(el('h3',part.heading.trim()));
+
             const field=el('textarea');field.value=removeAttendance(part.lines.join('\n')).trim();field.rows=Math.max(7,Math.min(20,field.value.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/105)),0)+2));field.style.cssText='width:100%;resize:vertical;line-height:1.55';
             field.setAttribute('aria-label','Edit agenda item '+(match?.[1]||index+1)+' minutes');
-            controls.push(field);sectionEditors.push({heading:part.heading,field});card.append(labelled('Minutes for this agenda item',field));view.append(card);
+            controls.push(field);sectionEditors.push({heading:part.heading,field});card.append(field);if(index+1===rollIndex)attendanceEditor(card);editContent.append(card);
           });
           const editButton=btn('Edit all meeting minutes & attendance',()=>{if(readonly)return;editing=true;setEnabled();tell('Editing all fields locally. Select Save all changes when ready. No Firebase calls are made by this editor.');format.focus();},true);
           const cancelButton=btn('Cancel edits',()=>{if(!dirtyInputs()||confirm('Discard the unsaved changes to this meeting?'))draw('agenda',true);});
-          const saveButton=btn('Save all changes',()=>{
-            if(readonly||!editing)return;
-            if(w.text!==baseText){tell('Working draft changed. Reopen the agenda before saving.');return;}
-            if(venue.value==='__other__'&&!cleanLine(customVenue.value)){tell('Enter the custom venue or select another venue.');customVenue.focus();return;}
-            if(!Object.hasOwn(reviewModes,format.value)||rows.some(row=>!cleanLine(row.name)||!Object.hasOwn(attendanceModes,row.status))||new Set(rows.map(row=>cleanLine(row.name).toLowerCase())).size!==rows.length){tell('Enter a unique name and valid participation for each attendance row.');return;}
-            if([overviewText.value,...sectionEditors.map(x=>x.field.value)].some(t=>outline(t).length)){tell('Keep the original agenda headings; edit only the text within each section.');return;}
+          function composeText(){
             const next=agendaParts(baseText);
             const lines=overviewText.value.trim().split('\n').filter(x=>!/^Meeting format:|^Venue \/ platform:/.test(x));
             let at=lines.findIndex(x=>/\b(?:December|January|February|March|April|May|June|July|August|September|October|November)\b|\d{4}-\d{2}-\d{2}/.test(x));if(at<0)at=0;
@@ -2874,15 +2906,29 @@
             lines.splice(at+1,0,...values);next[0].lines=lines;
             sectionEditors.forEach(({field},i)=>{next[i+1].lines=['',...removeAttendance(field.value).trim().split('\n'),''];});
             const index=rollIndex<0?0:rollIndex;next[index].lines=(removeAttendance(next[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows)+'\n').trimStart().split('\n');
-            const candidate=agendaText(next);
+            return agendaText(next);
+          }
+          const previewButton=btn('Preview unsaved changes',()=>{
+            if(!editing||readonly)return;
+            previewChanges=!previewChanges;
+            if(previewChanges)savedPreview.replaceChildren(paper(r,composeText()));
+            setEnabled();tell(previewChanges?'Unsaved member-page preview. Save all changes to keep the draft, or return to editing.':'Editing locally; no Firebase calls.');
+          });
+          const saveButton=btn('Save all changes',()=>{
+            if(readonly||!editing)return;
+            if(w.text!==baseText){tell('Working draft changed. Reopen the agenda before saving.');return;}
+            if(venue.value==='__other__'&&!cleanLine(customVenue.value)){tell('Enter the custom venue or select another venue.');customVenue.focus();return;}
+            if(!Object.hasOwn(reviewModes,format.value)||rows.some(row=>!cleanLine(row.name)||!Object.hasOwn(attendanceModes,row.status))||new Set(rows.map(row=>cleanLine(row.name).toLowerCase())).size!==rows.length){tell('Enter a unique name and valid participation for each attendance row.');return;}
+            if([overviewText.value,...sectionEditors.map(x=>x.field.value)].some(t=>outline(t).length)){tell('Keep the original agenda headings; edit only the text within each section.');return;}
+            const candidate=composeText();
             if(JSON.stringify(outline(candidate))!==JSON.stringify(outline(baseText))){tell('Agenda heading order changed; nothing was saved.');return;}
             const prior={text:w.text,verified:w.verified};w.text=candidate;w.verified=false;
             try{persist();}catch(e){w.text=prior.text;w.verified=prior.verified;tell('Local save failed: '+e.message+' — edits remain open.');return;}
             editing=false;draw('agenda',true);tell('All meeting changes saved on this device. No Firebase reads or writes.');
           },true);
-          editActions.append(editButton,saveButton,cancelButton);setEnabled();
+          editActions.append(editButton,saveButton,previewButton,cancelButton);setEnabled();
         }
-        if(mode==='preview'){view.append(el('p','Exact reviewed text; this local page groups the agenda headings for readability. The existing secretary service may use different typography.'),paper(w.text));}
+        if(mode==='preview'){view.append(el('p','Member-page preview of your saved working draft. No email, publication, tracking or data refresh.'),paper(r,w.text));}
         if(mode==='edit'){
           const ta=el('textarea');ta.value=w.text;ta.rows=22;ta.style.cssText='width:100%;min-height:45vh;font-size:1rem;line-height:1.6';ta.setAttribute('aria-label','Edit meeting minutes');ta.oninput=()=>setText(ta.value);if(w.handoff)ta.readOnly=true;
           view.append(el('p','Edit here. Changes are saved locally as you type; the original shared record is not overwritten.'),ta,btn('Save checkpoint',()=>{w.history=[...(w.history||[]),{at:new Date().toISOString(),text:w.text}].slice(-10);save();},true));
