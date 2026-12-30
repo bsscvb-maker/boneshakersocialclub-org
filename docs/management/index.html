@@ -4064,7 +4064,7 @@ function createPortalDemand(getToken){
       button.disabled = true;
       button.textContent = 'Loading expense details…';
       try {
-        const ledger = await (await financeTransactionScreen()).load().then(c=>c.rows);
+        const ledger = await financeReportRows();
         const eventName = 'Bikes For Tykes Fundraiser 2026';
         const expenses = ledger.slice(1).filter(row => {
           const activity = String(row[7] || '').trim();
@@ -5750,8 +5750,8 @@ function createPortalDemand(getToken){
           if(tab==='dashboard'){
             const [dashboard,donations,cash,control,history]=await Promise.allSettled([
               read("'DashBoard'!A1:G40"),read("'Tracking Tab'!A1:V1000"),
-              (await financeTransactionScreen()).load().then(c=>c.rows),
-              getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),window.bsscFinanceHistory()
+              financeReportRows(force),
+              getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),window.bsscFinanceHistory(false,force===true)
             ]);
             if(token!==accessToken)return false;
             if(dashboard.status!=='fulfilled'||cash.status!=='fulfilled')throw Error('Dashboard or Transactions-2026 could not load; cash totals are unavailable.');
@@ -6774,6 +6774,18 @@ function createPortalDemand(getToken){
       }).catch(error=>{financeTransactionScreenLoad=null;throw error;});
       return financeTransactionScreenLoad;
     }
+    // Read-only reports reuse a verified ledger for the authenticated session.
+    // Edit, reconciliation and undo paths still acquire their own fresh capture.
+    function financeReportRows(force=false){
+      return window.BSSCPortalDemand.read('finance-ledger','report-rows-2026',force===true,
+        async()=> (await (await financeTransactionScreen()).load()).rows);
+    }
+    async function rememberFinanceReportRows(captured,token){
+      if(token!==accessToken||captured.source!=='firebase')return;
+      const demand=window.BSSCPortalDemand;
+      demand.invalidate('finance-ledger');
+      await demand.read('finance-ledger','report-rows-2026',false,()=>captured.rows);
+    }
     let reconciliationCapture=null;
     async function liveReconciliationRows(){
       const captured=await (await financeTransactionScreen()).load();
@@ -7397,9 +7409,10 @@ function createPortalDemand(getToken){
         ]);
         if(!rows.length)throw Error('Control snapshot missing');
         return {rows,transactions,priorYear};
-      },{refresh});
+      },{refresh:true});
+      // On explicit reopen, the native reader compares revisions before scanning
+      // the ledger. A matching snapshot can be rendered without a full read.
       financeControlCapture=capture;financeControlLastRefresh=Date.now();
-      if(capture.unchanged)return;
       financePriorYearRows=capture.priorYear;
       renderFinanceControl(capture.rows,capture.transactions);
       loadedFinanceTabs.add('control');
@@ -7483,7 +7496,7 @@ function createPortalDemand(getToken){
       document.getElementById('financeActivityStatus').textContent = 'Choose an activity to see its budget, spending, and remaining amount.';
     }
 
-    async function loadFinanceActivity() {
+    async function loadFinanceActivity(force=false) {
       try {
         const [rows,eventRows] = await Promise.all([
           getSheetValues("'Control-2026'!A1:H30",FINANCE_SPREADSHEET_ID),
@@ -7492,8 +7505,8 @@ function createPortalDemand(getToken){
         const year = String(rows[4]?.[7] || '2026').trim();
         const years = year === 'All Years' ? ['2025','2026'] : [year];
         const ledgers = await Promise.all(years.map(async value=>{
-          if(value==='2025')return window.bsscFinanceHistory();
-          if(value==='2026')return (await (await financeTransactionScreen()).load()).rows;
+          if(value==='2025')return window.bsscFinanceHistory(false,force===true);
+          if(value==='2026')return financeReportRows(force);
           throw Error('Unknown Finance year');
         }));
         // Historical ledgers place Type before the running-balance columns.
@@ -7684,14 +7697,14 @@ function createPortalDemand(getToken){
       document.getElementById('financeBftStatus').textContent = 'Fundraiser figures match the Bikes for Tykes Dashboard. Program expenses include purchases paid from General Fund. Transactions are listed newest first.';
     }
 
-    async function loadFinanceBft() {
+    async function loadFinanceBft(force=false) {
       document.getElementById('financeBftStatus').textContent = 'Loading Bikes for Tykes finance…';
       try {
         const [budgetRows,budgetFormulas,controlRows,transactionRows] = await Promise.all([
           getSheetValues("'Bikes for Tykes (BFT)'!A1:I21",FINANCE_SPREADSHEET_ID),
           getSheetValues("'Bikes for Tykes (BFT)'!A1:I21",FINANCE_SPREADSHEET_ID,'FORMULA'),
           getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID),
-          (await financeTransactionScreen()).load().then(c=>c.rows)
+          financeReportRows(force)
         ]);
         renderFinanceBft(budgetRows,budgetFormulas,controlRows,transactionRows);
         loadedFinanceTabs.add('bft');
@@ -9860,8 +9873,8 @@ function createPortalDemand(getToken){
       if (!key) return;
       if (key === 'dashboard') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceDashboard(); return; }
       if (key === 'control') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceControl(); return; }
-      if (key === 'activity') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceActivity(); return; }
-      if (key === 'bft') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceBft(); return; }
+      if (key === 'activity') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceActivity(force); return; }
+      if (key === 'bft') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceBft(force); return; }
       if (key === 'reconciliation') { if (force || !loadedFinanceTabs.has(key)) await loadFinanceReconciliation(); return; }
       if (!force && loadedFinanceTabs.has(key)) return;
       const config = financeTabConfig[key];
@@ -9870,8 +9883,11 @@ function createPortalDemand(getToken){
       try {
         let rows,formulas=[],listRows=[],historicalRows=[],catalogVersion,canEdit=config.editable;
         if(key==='transactions2026'){
-          const controller=await financeTransactionScreen();
+          const token=accessToken,controller=await financeTransactionScreen();
           const [capture,list,history]=await Promise.all([controller.load(),window.bsscCatalog66('transactions2026').then(x=>x.rows),window.bsscFinanceHistory(true)]);
+          if(token!==accessToken)throw Error('Finance sign-in changed; reload.');
+          await rememberFinanceReportRows(capture,token);
+          if(token!==accessToken)throw Error('Finance sign-in changed; reload.');
           financeTransactionScreenCapture=capture;refreshFinanceReconciliationCount(capture.rows);
           ({rows,formulas}=capture);listRows=list;historicalRows=history;canEdit=config.editable&&capture.write;
          }else if(key==='eventbudgets'){const capture=await window.financeBudget68('eventbudgets');rows=capture.rows;canEdit=capture.write;catalogVersion=capture.version;formulas=rows.map(r=>r.map(()=>''));}else if(key==='transactionlist'){
@@ -9879,7 +9895,7 @@ function createPortalDemand(getToken){
           rows=catalog.rows;canEdit=catalog.write;formulas=rows.map(row=>row.map(()=>''));
           if(canEdit)catalogVersion=catalog.version;
         }else{
-          const reads=[key==='transactions2025'?window.bsscFinanceHistory():getSheetValues(config.range,FINANCE_SPREADSHEET_ID)];
+          const reads=[key==='transactions2025'?window.bsscFinanceHistory(false,force===true):getSheetValues(config.range,FINANCE_SPREADSHEET_ID)];
           if(config.editable)reads.push(getSheetValues(config.range,FINANCE_SPREADSHEET_ID,'FORMULA'));
           [rows,formulas=[]]=await Promise.all(reads);
         }
@@ -11422,7 +11438,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261229-demand-all1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261230-minutes-read-conservation2"></script>
+<script src="portal-navigation.js?v=20261230-finance-read-conservation3"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261229-demand-all1"></script>
