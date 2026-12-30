@@ -861,9 +861,9 @@ export function render(host,options={}) {
   const status=add(quota,'div','or-notice red','Usage readings loading.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const quotaActions=add(quota,'div','or-row or-quota-actions');
   const actualActions=add(quotaActions,'div','or-actions');
-  const forceButton=add(actualActions,'button','or-secondary','↻ Force Refresh');forceButton.type='button';
-  forceButton.title='Start the existing OneRoad Windows collector and wait for a new provider reading.';
-  const forceNote=add(quota,'p','or-muted or-compact-status','Run on the Windows PC that hosts the existing OneRoad collector.');forceNote.setAttribute('role','status');forceNote.setAttribute('aria-live','polite');
+  const forceButton=add(actualActions,'button','or-secondary','↻ Start Firebase Refresh');forceButton.type='button';
+  forceButton.title='Open the local BSSC Firebase Refresh launcher for Google authentication and a verified collector run.';
+  const forceNote=add(quota,'p','or-muted or-compact-status','On the Windows collector PC, open the installed BSSC Firebase Refresh launcher, complete Google sign-in, and wait for verification.');forceNote.setAttribute('role','status');forceNote.setAttribute('aria-live','polite');
   const toolsButton=add(actualActions,'button','or-secondary or-usage-toggle','Usage tools');toolsButton.type='button';toolsButton.setAttribute('aria-controls','oneroad-usage-tools');toolsButton.setAttribute('aria-expanded','false');
   const gaugeTools=add(quota,'details','or-details or-dashboard-tools or-collapsed-tools');gaugeTools.id='oneroad-usage-tools';const toolsSummary=add(gaugeTools,'summary','','Usage controls');
   toolsButton.onclick=()=>{gaugeTools.open=!gaugeTools.open;if(gaugeTools.open)toolsSummary.focus();};
@@ -898,7 +898,7 @@ export function render(host,options={}) {
     clearInterval(windowsRefreshTimer);windowsRefreshTimer=null;windowsRefreshRequestedAt=null;windowsRefreshBaselineAt=null;windowsRefreshState=null;
     windowsRefreshController?.abort();windowsRefreshController=null;
     forceButton.disabled=!relayAuthorized()||!collectorWindows;
-    forceButton.textContent='↻ Force Refresh';forceNote.textContent=message;
+    forceButton.textContent='↻ Start Firebase Refresh';forceNote.textContent=message;
   }
   function checkWindowsRefresh(){
     if(windowsRefreshRequestedAt===null)return;
@@ -910,32 +910,24 @@ export function render(host,options={}) {
       const missing=DAILY_METRICS.filter(m=>!relayMetricFresh(relaySnapshot,m)).map(m=>metricDisplayName(m)).join(', ');
       finishWindowsRefresh('New partial provider snapshot verified at '+new Date(relaySnapshot.at).toLocaleTimeString()+'. No provider observation for '+missing+'; shown as unknown, not zero.');
     }
-    else if(outcome==='timeout')finishWindowsRefresh('No new verified provider snapshot. Check the existing Windows scheduled task and collector log; use Force Refresh again after recovery.');
+    else if(outcome==='timeout')finishWindowsRefresh('No new verified provider snapshot yet. Finish any Google sign-in prompts, check the local launcher output, or click Start Firebase Refresh again after recovery.');
   }
   forceButton.disabled=!relayAuthorized()||!collectorWindows;
-  if(!collectorWindows)forceNote.textContent='Force Refresh is available on the Windows collector PC. Automatic journal refresh still works here.';
-  forceButton.onclick=async()=>{
+  if(!collectorWindows)forceNote.textContent='Start Firebase Refresh is available on the Windows collector PC. Automatic journal refresh still works here.';
+  forceButton.onclick=()=>{
     if(!relayAuthorized()||!collectorWindows||windowsRefreshRequestedAt!==null)return;
-    windowsRefreshBaselineAt=relaySnapshot?.at??null;windowsRefreshRequestedAt=Date.now();
-    forceButton.disabled=true;forceButton.textContent='Requesting collector…';
-    forceNote.textContent='Connecting to the Windows refresh bridge. If Chrome requests local network access, allow it for the BSSC portal only.';
-    const controller=new AbortController();windowsRefreshController=controller;
-    const timeout=setTimeout(()=>controller.abort(),20000);
+    windowsRefreshBaselineAt=relaySnapshot?.at??null;windowsRefreshRequestedAt=Date.now();windowsRefreshState='started';
+    forceButton.disabled=true;forceButton.textContent='Waiting for Firebase refresh…';
+    forceNote.textContent='Open the BSSC Firebase Refresh launcher if prompted, complete both Google sign-ins, then return here. Waiting for a new verified provider snapshot.';
     try{
-      const state=await requestWindowsCollector({signal:controller.signal});
-      if(!relayAuthorized()||windowsRefreshController!==controller)return;
-      if(state==='unavailable'){finishWindowsRefresh('Windows bridge reached, but the existing scheduled task is unavailable. Check Task Scheduler.');return;}
-      windowsRefreshState=state;forceButton.textContent='Waiting for collector…';
-      forceNote.textContent=state==='started'?'Windows accepted the start request. Waiting for a new verified provider snapshot.':state==='running'?'Windows collector is already running. Waiting for a new verified provider snapshot.':'Collector ran recently; checking its latest journal row.';
-      if(state!=='recent')windowsRefreshTimer=setInterval(()=>{checkWindowsRefresh();if(windowsRefreshRequestedAt!==null)void refreshRelay();},WINDOWS_REFRESH_POLL_MS);
-      await refreshRelay();
-      if(!relayAuthorized()||windowsRefreshRequestedAt===null)return;
-      checkWindowsRefresh();
-      if(windowsRefreshRequestedAt===null)return;
-      if(state==='recent'){finishWindowsRefresh('Collector ran recently. No new snapshot yet; if still stale, try Force Refresh again in a minute.');return;}
+      // Fixed local action; no command, credentials, or URL parameters are supplied by the website.
+      window.location.href='bssc-firebase-refresh:launch';
     }catch{
-      if(relayAuthorized()&&windowsRefreshController===controller)finishWindowsRefresh('Local refresh could not be confirmed. Check the Windows bridge, collector task and browser local network permission before retrying.');
-    }finally{clearTimeout(timeout);}
+      finishWindowsRefresh('Could not open the local BSSC Firebase Refresh launcher. Check its one-time Windows setup.');
+      return;
+    }
+    windowsRefreshTimer=setInterval(()=>{checkWindowsRefresh();if(windowsRefreshRequestedAt!==null)void refreshRelay();},WINDOWS_REFRESH_POLL_MS);
+    void refreshRelay();
   };
   function stopRelay(){relayClosed=true;relayGeneration++;relaySnapshot=null;manualSnapshots={};clearInterval(windowsRefreshTimer);windowsRefreshTimer=null;windowsRefreshRequestedAt=null;windowsRefreshBaselineAt=null;windowsRefreshState=null;windowsRefreshController?.abort();windowsRefreshController=null;}
   async function refreshRelay(){
@@ -1172,7 +1164,7 @@ export function render(host,options={}) {
     refreshModuleBudget();
     checkWindowsRefresh();
     forceButton.disabled=windowsRefreshRequestedAt!==null||!relayAuthorized()||!collectorWindows;
-    relayNote.textContent=relaySnapshot?'Private Monitoring relay · last checked '+new Date(relaySnapshot.at).toLocaleString()+' · provider through '+new Date(relaySnapshot.through).toLocaleTimeString()+(relayError?' · '+relayError:'')+(Date.now()-relaySnapshot.through>MAX_AGE_MS?' · STALE — use Force Refresh on the Windows collector PC.':' · refresh target: five minutes during an active session'):(relayBusy?'Reading private Monitoring snapshot…':!relayAuthorized()?'Waiting for authorized OneRoad session.':relayError||'No private Monitoring snapshot yet.')+' Direct billing-required API route remains disabled.';
+    relayNote.textContent=relaySnapshot?'Private Monitoring relay · last checked '+new Date(relaySnapshot.at).toLocaleString()+' · provider through '+new Date(relaySnapshot.through).toLocaleTimeString()+(relayError?' · '+relayError:'')+(Date.now()-relaySnapshot.through>MAX_AGE_MS?' · STALE — use Start Firebase Refresh on the Windows collector PC.':' · refresh target: five minutes during an active session'):(relayBusy?'Reading private Monitoring snapshot…':!relayAuthorized()?'Waiting for authorized OneRoad session.':relayError||'No private Monitoring snapshot yet.')+' Direct billing-required API route remains disabled.';
     relayNote.hidden=displayMode==='rehearsal';
     manualPanel.hidden=displayMode==='rehearsal'||!relayAuthorized();if(manualError)manualNote.textContent=manualError;
     form.hidden=displayMode!=='actual';testBudget.hidden=displayMode!=='rehearsal';refreshBudget.hidden=false;
