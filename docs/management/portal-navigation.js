@@ -2493,7 +2493,7 @@
  if(gate)new MutationObserver(()=>{if(!gate.classList.contains('hidden')){policy.reset();loadedFinanceTabs.clear();portalSearchCache=null;portalSearchCacheAt=0;window.BSSCInvalidateStorage?.();window.BSSCInvalidateSponsorView?.();}}).observe(gate,{attributes:true,attributeFilter:['class']});
 })();
 
-/* President review: explicit, device-local working sessions, no background provider reads. */
+/* President review: local-first editing with explicit private Google Drive checkpoints. */
 (()=>{
   const reviewOwners=new Set(['president@boneshakerssocialclub.com','bsscvb@boneshakerssocialclub.com']);
   const gate=document.getElementById('authGate');
@@ -2511,6 +2511,58 @@
   const key=actor=>'bssc:president-minutes-review:v1:'+actor;
   function getLocal(actor){try{const value=JSON.parse(localStorage.getItem(key(actor))||'null');return value&&Array.isArray(value.records)?value:{records:[],working:{},loaded:false};}catch{return {records:[],working:{},loaded:false};}}
   function saveLocal(actor,data){localStorage.setItem(key(actor),JSON.stringify(data));}
+  const cloudMarker='bsscPresidentMinutesCheckpointV1', cloudLimit=4*1024*1024;
+  const views=new Set(['agenda','preview','edit','compare','verify','history']);
+  async function driveJson(token,url,options={}){
+    const r=await fetch(url,{...options,headers:{Authorization:'Bearer '+token,...options.headers},signal:AbortSignal.timeout(30000)});
+    if(!r.ok)throw Error('Google Drive request failed ('+r.status+'). No automatic retry.');
+    return r.json();
+  }
+  async function cloudToken(actor){
+    const token=await new Promise((resolve,reject)=>{
+      const client=google.accounts.oauth2.initTokenClient({
+        client_id:GOOGLE_CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email',
+        include_granted_scopes:true,hint:actor,callback:r=>r.error?reject(Error('Google Drive permission was not granted.')):resolve(r.access_token),
+        error_callback:()=>reject(Error('Google authorization was closed or unavailable.'))
+      });client.requestAccessToken({prompt:''});
+    });
+    const user=await driveJson(token,'https://www.googleapis.com/oauth2/v2/userinfo');
+    if(String(user.email||'').toLowerCase()!==actor||user.verified_email!==true)throw Error('Use the same verified club Google account as your portal login.');
+    return token;
+  }
+  function validateCloud(p,actor){
+    const c=p?.cache, str=x=>typeof x==='string'&&x.length<=cloudLimit, date=x=>Number.isFinite(Date.parse(x));
+    if(p?.schema!==1||p.actor!==actor||!date(p.savedAt)||!c||c.loaded!==true||!Array.isArray(c.records)||c.records.length>250||!c.working||typeof c.working!=='object'||Array.isArray(c.working))throw Error('Invalid checkpoint or different club account.');
+    const ids=new Set(),records=[],working=Object.create(null);
+    for(const r of c.records){
+      if(!r||!str(r.id)||!r.id||['__proto__','constructor','prototype'].includes(r.id)||ids.has(r.id)||!str(r.title)||!str(r.date)||!str(r.notes)||!['board','general'].includes(r.type))throw Error('Invalid source draft.');
+      ids.add(r.id);records.push({id:r.id,title:r.title,type:r.type,date:r.date,notes:r.notes,updated:String(r.updated||'')});
+    }
+    for(const [id,w] of Object.entries(c.working)){
+      if(!ids.has(id)||!w||!str(w.text)||!str(w.source)||typeof w.verified!=='boolean'||!Array.isArray(w.history)||w.history.length>10||w.history.some(h=>!h||!str(h.text)||!date(h.at)))throw Error('Invalid working draft.');
+      if(w.handoff&&(!str(w.handoff.id)||w.handoff.id!==id||!str(w.handoff.text)||!date(w.handoff.at)))throw Error('Invalid secretary handoff.');
+      working[id]={text:w.text,source:w.source,verified:w.verified,history:w.history.map(h=>({text:h.text,at:h.at})),...(w.handoff?{handoff:{id:w.handoff.id,at:w.handoff.at,text:w.handoff.text}}:{})};
+    }
+    const resume=c.resume&&ids.has(c.resume.id)&&views.has(c.resume.view)?{id:c.resume.id,view:c.resume.view}:null;
+    return {records,working,loaded:true,loadedAt:String(c.loadedAt||''),resume,cloudSavedAt:p.savedAt};
+  }
+  async function saveCloud(token,p){
+    const json=JSON.stringify(p);if(new TextEncoder().encode(json).length>cloudLimit)throw Error('Checkpoint exceeds 4 MB.');
+    const boundary='bssc_'+crypto.randomUUID().replace(/-/g,'');
+    const meta={name:'BSSC President Minutes checkpoint '+p.savedAt+'.json',mimeType:'application/json',appProperties:{[cloudMarker]:'1'}};
+    const body=['--'+boundary,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(meta),'--'+boundary,'Content-Type: application/json; charset=UTF-8','',json,'--'+boundary+'--',''].join('\r\n');
+    const result=await driveJson(token,'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,createdTime',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+    if(!result.id)throw Error('Drive did not confirm the save.');
+  }
+  async function listCloud(token){
+    const q="trashed = false and 'me' in owners and appProperties has { key='"+cloudMarker+"' and value='1' }";
+    const params=new URLSearchParams({q,fields:'files(id,createdTime,size),nextPageToken',orderBy:'createdTime desc',pageSize:'20',spaces:'drive'});
+    return (await driveJson(token,'https://www.googleapis.com/drive/v3/files?'+params)).files||[];
+  }
+  async function loadCloud(token,file,actor){
+    if(!file.id||Number(file.size)>cloudLimit)throw Error('Checkpoint exceeds 4 MB or is unavailable.');
+    return validateCloud(await driveJson(token,'https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(file.id)+'?alt=media'),actor);
+  }
   function splitSource(notes){
     const lines=String(notes||'').replace(/\r\n?/g,'\n').split('\n');
     const flag=lines.findIndex(line=>/^REVIEW NOTES:/i.test(line.trim()));
@@ -2580,64 +2632,104 @@
     activeDialog?.close();const d=el('dialog');activeDialog=d;
     d.className='club-dialog';d.style.cssText='width:min(1100px,calc(100vw - 24px));max-width:1100px;max-height:91vh;padding:24px;overflow:auto';
     const body=el('div'),status=el('p');status.setAttribute('role','status');
-    const close=btn('Close',()=>d.close());
+    const close=btn('Close',()=>{if(guardEdits())d.close();});
     d.append(close,body,status);document.body.append(d);d.addEventListener('close',()=>{d.remove();if(activeDialog===d)activeDialog=null;});
-    d.showModal();
+    d.showModal();d.addEventListener('cancel',e=>{if(!guardEdits())e.preventDefault();});
     let cache=getLocal(actor);cache.working=cache.working||{};
     const ok=()=>d.open&&allowed()&&accessToken===token;
     const ensure=()=>{if(!ok())throw Error('Sign-in changed. Reopen the review queue.');};
     const tell=t=>status.textContent=t;
     const persist=()=>{ensure();saveLocal(actor,cache);};
+    let busy=false,dirtyInputs=()=>false;
+    const guardEdits=()=>{if(dirtyInputs()){tell('Save changed agenda items, meeting details and attendance before continuing.');return false;}return true;};
+    function resume(){const r=cache.records.find(r=>r.id===cache.resume?.id);if(r)review(r,cache.resume.view);else list();}
+    function cloudControls(){
+      const bar=el('div','','club-toolbar');
+      const info=el('p',cache.cloudSavedAt?'Last cloud checkpoint: '+new Date(cache.cloudSavedAt).toLocaleString():'No cloud checkpoint saved on this device yet.');
+      const save=btn('Save cloud checkpoint',async()=>{
+        if(busy||!guardEdits())return;if(!cache.loaded||!cache.records.length){tell('Load source drafts first.');return;}
+        busy=true;save.disabled=load.disabled=true;tell('Saving private Google Drive checkpoint…');
+        try{
+          ensure();const savedAt=new Date().toISOString(),p={schema:1,actor,savedAt,cache:JSON.parse(JSON.stringify(cache))};
+          validateCloud(p,actor);const t=await cloudToken(actor);ensure();await saveCloud(t,p);ensure();
+          cache.cloudSavedAt=savedAt;persist();info.textContent='Last cloud checkpoint: '+new Date(savedAt).toLocaleString();
+          tell('Cloud checkpoint saved. No Firebase reads or writes.');
+        }catch(e){if(ok())tell(e.message+' Existing device copy remains intact.');}finally{busy=false;save.disabled=load.disabled=false;}
+      },true);
+      const load=btn('Load cloud checkpoint',async()=>{
+        if(busy||!guardEdits())return;
+        if(Object.keys(cache.working).length&&!confirm('Load a cloud checkpoint? The current device working copy will be preserved as a local recovery backup.'))return;
+        busy=true;save.disabled=load.disabled=true;tell('Finding your private Google Drive checkpoints…');
+        try{
+          ensure();const t=await cloudToken(actor);ensure();const files=await listCloud(t);ensure();
+          if(!files.length){tell('No cloud checkpoints found for this account.');return;}
+          const panel=el('section','','workspace-card');panel.append(el('h3','Choose cloud checkpoint'),el('p','Newest first. Google Drive only; no Firebase reads.'));
+          for(const [i,file] of files.entries()){
+            const b=btn((i===0?'Load latest — ':'Load — ')+new Date(file.createdTime).toLocaleString(),async()=>{
+              if(busy||!guardEdits())return;busy=true;b.disabled=true;tell('Restoring checkpoint…');
+              try{
+                ensure();const restored=await loadCloud(t,file,actor);ensure();
+                if(Object.keys(cache.working).length)localStorage.setItem(key(actor)+':before-cloud-load',JSON.stringify(cache));
+                saveLocal(actor,restored);cache=restored;resume();tell('Cloud checkpoint restored. All editing and previews remain local.');
+              }catch(e){if(ok())tell(e.message+' Existing device copy remains intact.');}finally{busy=false;b.disabled=false;}
+            },i===0);panel.append(b);
+          }
+          panel.append(btn('Cancel',()=>panel.remove()));bar.append(panel);tell('Choose your saved checkpoint.');
+        }catch(e){if(ok())tell(e.message+' Existing device copy remains intact.');}finally{busy=false;save.disabled=load.disabled=false;}
+      });
+      bar.append(save,load,info);return bar;
+    }
     const refresh=async(force=false)=>{
       tell('Loading saved draft records once…');
       try{const rows=await window.BSSCRecordsDemandRows(force);ensure();cache.records=draftRows(rows);cache.loaded=true;cache.loadedAt=new Date().toISOString();persist();list();tell('Drafts loaded. All preview and editing operations are local.');}
       catch(e){if(ok())tell(e.message+' — use Refresh source to retry.');}
     };
     function list(){
-      body.replaceChildren(el('h2','President’s Minutes Review'),el('p','Open a draft, review its final appearance and work through corrections. Editing, previews and checkpoints use this browser only; no Firebase requests are made while you work.'));
+      dirtyInputs=()=>false;cache.resume=null;body.replaceChildren(el('h2','President’s Minutes Review'),el('p','Edit locally. Save a private cloud checkpoint before switching computers, then load it using the same club Google account. There is no background sync.'),cloudControls());
       const toolbar=el('div','','club-toolbar');
-      toolbar.append(btn('Refresh source records',()=>refresh(true)),btn('Clear local review cache',()=>{if(confirm('Clear saved working copies and checkpoints from this browser? The shared source minutes remain unchanged.')){cache={records:[],working:{},loaded:false};persist();list();tell('Local review cache cleared. Click Refresh source records when ready.');}}));
+      toolbar.append(btn('Refresh source records',()=>refresh(true)),btn('Restore previous device copy',()=>{try{const raw=localStorage.getItem(key(actor)+':before-cloud-load');if(!raw){tell('No device backup available.');return;}if(!confirm('Restore the previous device copy? Save a cloud checkpoint first if needed.'))return;const restored=JSON.parse(raw);saveLocal(actor,restored);cache=restored;resume();tell('Previous device copy restored.');}catch(e){tell('Device backup could not be restored.');}}),btn('Clear local review cache',()=>{if(confirm('Clear saved working copies and checkpoints from this browser? The shared source minutes remain unchanged.')){cache={records:[],working:{},loaded:false};persist();list();tell('Local review cache cleared. Click Refresh source records when ready.');}}));
       body.append(toolbar);
       if(cache.loadedAt)body.append(el('p','Source snapshot: '+new Date(cache.loadedAt).toLocaleString()+' · explicit refresh only'));
       for(const r of cache.records){
         const w=cache.working[r.id];const card=el('section','','workspace-card');card.style.margin='12px 0';
         card.append(el('h3',r.title),el('p',r.date+' · '+(w?.handoff?'Secretary draft prepared':w?.text?'In progress · local working copy':'Awaiting President review')+' · '+outline(r.notes).length+' agenda sections'),btn('Open review',()=>review(r),true));body.append(card);
       }
-      if(!cache.records.length)body.append(el('p','No cached drafts. Click Refresh source records to find agenda-ordered Board and General drafts.'));
+      if(!cache.records.length)body.append(el('p','No cached drafts. Load a cloud checkpoint or explicitly refresh source records.'));
     }
-    function review(r){
+    function review(r,initialMode='agenda'){
       ensure();const src=splitSource(r.notes);
       const w=cache.working[r.id]||(cache.working[r.id]={text:src.text,source:r.notes,history:[],verified:false});
       const changed=w.source!==r.notes;
       body.replaceChildren(el('h2',r.title),el('p',r.date+' · President review · private working copy'));
-      const nav=el('div','','club-toolbar');body.append(nav);
+      body.append(cloudControls());const nav=el('div','','club-toolbar');body.append(nav);
       const view=el('div');body.append(view);
       const save=()=>{try{persist();tell('Working copy saved on this device. No Firebase reads or writes.');}catch(e){tell('Local save failed: '+e.message);}};
       const setText=t=>{w.text=t;w.verified=false;save();};
-      nav.append(btn('Back to review queue',()=>{save();list();}),btn('Agenda view',()=>draw('agenda'),true),btn('Final preview',()=>draw('preview')),btn('Edit full minutes',()=>draw('edit')),btn('Agenda comparison',()=>draw('compare')),btn('Verification',()=>draw('verify')),btn('Checkpoints',()=>draw('history')));
+      nav.append(btn('Back to review queue',()=>{if(!guardEdits())return;cache.resume=null;save();list();}),btn('Agenda view',()=>draw('agenda'),true),btn('Final preview',()=>draw('preview')),btn('Edit full minutes',()=>draw('edit')),btn('Agenda comparison',()=>draw('compare')),btn('Verification',()=>draw('verify')),btn('Checkpoints',()=>draw('history')));
       if(changed)body.append(el('p','The shared source has changed since this local copy was started. Compare with the latest source before proceeding.'));
-      function draw(mode){
-        view.replaceChildren();
+      function draw(mode,force=false){
+        if(!force&&!guardEdits())return;dirtyInputs=()=>false;cache.resume={id:r.id,view:mode};try{persist();}catch(e){tell('Local save failed: '+e.message);}view.replaceChildren();
         if(mode==='agenda'){
-          const parts=agendaParts(w.text),overview=parts[0],readonly=!!w.handoff;
+          const parts=agendaParts(w.text),overview=parts[0],readonly=!!w.handoff,checks=[];dirtyInputs=()=>checks.some(f=>f());
           const panel=el('section','','workspace-card');panel.style.cssText='margin:12px 0;padding:18px';
           panel.append(el('h3','Meeting overview'),el('p',r.title+' · '+r.date));
           const meta=overview.lines.join('\n'),format=chooser(reviewModes,meta.match(/^Meeting format:\s*(.*)$/m)?.[1]||'');
           const venue=fieldInput(meta.match(/^Venue \/ platform:\s*(.*)$/m)?.[1]||'','Venue, platform or conference call');
           const fields=el('div');fields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px';
           fields.append(labelled('Meeting format',format),labelled('Venue / platform',venue));panel.append(fields);
+          const originalMeta=[format.value,venue.value];checks.push(()=>format.value!==originalMeta[0]||venue.value!==originalMeta[1]);
           const saveMeta=btn('Save meeting details',()=>{
             if(readonly)return;const current=agendaParts(w.text);
             const lines=current[0].lines.filter(x=>!/^Meeting format:|^Venue \/ platform:/.test(x));
             let at=lines.findIndex(x=>/\b(?:December|January|February|March|April|May|June|July|August|September|October|November)\b|\d{4}-\d{2}-\d{2}/.test(x));
             if(at<0)at=0;
             const values=[];if(format.value)values.push('Meeting format: '+format.value);if(cleanLine(venue.value))values.push('Venue / platform: '+cleanLine(venue.value));
-            lines.splice(at+1,0,...values);current[0].lines=lines;setText(agendaText(current));draw('agenda');
+            lines.splice(at+1,0,...values);current[0].lines=lines;setText(agendaText(current));originalMeta[0]=format.value;originalMeta[1]=venue.value;
           },true);
           format.disabled=venue.disabled=saveMeta.disabled=readonly;panel.append(saveMeta);view.append(panel);
           const rollIndex=parts.findIndex(p=>/roll call|attendance|quorum/i.test(p.heading));
           function attendanceEditor(card){
-            const list=el('div');const rows=readAttendance(w.text,src.text);
+            const list=el('div');const rows=readAttendance(w.text,src.text);let savedRows=JSON.stringify(rows);checks.push(()=>JSON.stringify(rows)!==savedRows);
             card.append(el('h4','Attendance'),el('p','Record each member’s participation. Unverified entries stay unverified; no attendance or quorum is inferred from the recording.'));
             function showRows(){
               list.replaceChildren();
@@ -2656,7 +2748,7 @@
               if(new Set(rows.map(row=>cleanLine(row.name).toLowerCase())).size!==rows.length){tell('Each member must appear only once.');return;}
               const current=agendaParts(w.text),at=current.findIndex(p=>/roll call|attendance|quorum/i.test(p.heading));
               const index=at<0?0:at;
-              current[index].lines=(removeAttendance(current[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows)+'\n').trimStart().split('\n');setText(agendaText(current));draw('agenda');
+              current[index].lines=(removeAttendance(current[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows)+'\n').trimStart().split('\n');setText(agendaText(current));savedRows=JSON.stringify(rows);
             },true);add.disabled=store.disabled=readonly;card.append(add,store);
           }
           if(rollIndex<0)attendanceEditor(panel);
@@ -2667,11 +2759,12 @@
             if(index+1===rollIndex)attendanceEditor(card);
             const bodyText=el('textarea');bodyText.value=part.lines.join('\n').trim();bodyText.rows=Math.max(3,Math.min(12,Math.ceil(bodyText.value.length/120)));bodyText.style.cssText='width:100%;resize:vertical;line-height:1.55';bodyText.readOnly=readonly;
             bodyText.setAttribute('aria-label','Edit agenda item '+(match?.[1]||index+1)+' minutes');
+            let savedItem=bodyText.value;checks.push(()=>savedItem!==bodyText.value);
             const saveItem=btn('Save agenda item',()=>{
               if(readonly)return;const current=agendaParts(w.text),target=current[index+1];
               if(!target||target.heading!==part.heading){tell('Agenda changed. Reopen the agenda view.');return;}
               if(outline(bodyText.value).length){tell('Keep agenda heading numbers unchanged; edit only this item’s text.');return;}
-              target.lines=['',...bodyText.value.trim().split('\n'),''];setText(agendaText(current));draw('agenda');
+              target.lines=['',...bodyText.value.trim().split('\n'),''];if(index+1===rollIndex){const block=w.text.match(/^Attendance record:\n[\s\S]*?^Attendance totals:.*$/m);if(block)target.lines=(removeAttendance(target.lines.join('\n'))+'\n\n'+block[0]+'\n').split('\n');}setText(agendaText(current));savedItem=bodyText.value;
             },true);saveItem.disabled=readonly;
             card.append(labelled('Minutes for this agenda item',bodyText),saveItem);view.append(card);
           });
@@ -2706,9 +2799,9 @@
           for(const v of [...(w.history||[])].reverse())view.append(el('p',new Date(v.at).toLocaleString()),btn('Restore checkpoint',()=>{if(!w.handoff&&confirm('Restore this checkpoint as the working copy?')){setText(v.text);draw('preview');}}));
           if(!w.history?.length)view.append(el('p','No manual checkpoints yet. Save one from Edit minutes.'));
         }
-      }draw('agenda');
+      }draw(views.has(initialMode)?initialMode:'agenda',true);
     }
-    list();if(!cache.loaded)await refresh(false);
+    if(!target&&cache.resume)resume();else list();
     if(target&&ok()){
       const found=cache.records.find(r=>r.date===target.date&&String(r.title).toLowerCase().includes(String(target.session||'').toLowerCase()));
       if(found)review(found);else tell('No matching draft in the cached queue. Refresh source records or open the matching draft manually.');
