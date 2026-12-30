@@ -1247,16 +1247,76 @@
   document.addEventListener('click',event=>{if(event.target.closest('.mobile-app-nav,.mobile-more-sheet'))queueMicrotask(()=>syncFirebaseAnalyticsMobile());});
   new MutationObserver(()=>syncFirebaseAnalyticsMobile()).observe(document.getElementById('detailTasks'),{childList:true});
 
-  /* Command Center: one authenticated in-memory snapshot per source group.
-     No expiry timers, listeners to Firestore, or browser persistence of club totals. */
+  /* Command Center: authenticated, tab-scoped display totals. No raw records, expiry timers or Firestore listeners. */
   const commandGroups=['finance','membership','goal','marketplace'];
   const commandPending={status:'pending'},commandUnavailable={status:'rejected'};
   let commandToken=null,commandEmail=null,commandEpoch=0,commandState=new Map();
   const commandCards=()=>document.getElementById('operationsOverviewCards');
   const commandHome=()=>moduleLoadingKey==='home'&&!document.getElementById('dashboard')?.classList.contains('hidden');
-  const commandAuthorized=()=>!!accessToken&&sessionUser?.isAdmin===true&&gate.classList.contains('hidden');
+  const commandAuthorized=()=>!!accessToken&&sessionUser?.isAdmin===true&&typeof sessionUser.email==='string'&&gate.classList.contains('hidden');
   const commandLabels={finance:'Finance totals',membership:'Membership',goal:'Fundraising goal',marketplace:'Marketplace'};
-  function clearCommand(){
+  // Store only validated aggregate numbers and observation times, never source rows.
+  const commandStorageKey='bssc-command-display-v1';
+  const financeFields=['cash','general','bft','lifetime','impact2025','impact2026'];
+  const exact=(v,k)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.hasOwn(v,x));
+  const validAmount=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=Number.MAX_SAFE_INTEGER/100;
+  function commandAmount(v){
+    if(v==null||String(v).trim()==='')return null;
+    const t=String(v).replace(/[▲▼△▽↑↓⬆⬇↗↘🔺🔻\uFE0E\uFE0F]/gu,'').trim().replace(/[$,]/g,'');
+    if(!/^-?\d+(?:\.\d+)?$/.test(t))return null;
+    const n=Number(t);return validAmount(n)?n:null;
+  }
+  function validCommandValue(name,v){
+    if(name==='finance')return exact(v,[...financeFields,'fundraiser'])&&financeFields.every(k=>v[k]===null||validAmount(v[k]))&&v.cash!==null&&(v.fundraiser===null||exact(v.fundraiser,['income','expenses','available'])&&Object.values(v.fundraiser).every(validAmount));
+    if(name==='membership')return exact(v,['active','prospects'])&&[v.active,v.prospects].every(n=>Number.isSafeInteger(n)&&n>=0);
+    if(name==='goal')return exact(v,['amount'])&&validAmount(v.amount)&&v.amount>=0;
+    return exact(v,['due','profit','merchandise'])&&v.due!==null&&Object.values(v).every(n=>n===null||validAmount(n));
+  }
+  function commandProject(name,value){
+    let v;
+    if(name==='finance'){
+      if(value?.source==='firebase'&&value.view){
+        const f=value.view;
+        v=Object.fromEntries(financeFields.map(k=>[k,commandAmount(f[k])]));
+        v.fundraiser=f.fundraiser?{income:f.fundraiser.income,expenses:f.fundraiser.expenses,available:f.fundraiser.available}:null;
+      }else if(value?.source==='sheets'&&Array.isArray(value.legacy)&&value.legacy.length===3&&value.legacy.every(r=>r.status==='fulfilled'&&Array.isArray(r.value))){
+        const [r,c,l]=value.legacy.map(x=>x.value),f=l.length>1?bftFundraiserTotals(l,c):null;
+        v={cash:commandAmount(r[6]?.[1]),general:commandAmount(r[11]?.[1]),bft:commandAmount(r[11]?.[5]),lifetime:commandAmount(r[6]?.[5]),impact2025:commandAmount(c[25]?.[4]),impact2026:commandAmount(c[27]?.[1]),fundraiser:f?{income:f.income,expenses:f.expenses,available:f.available}:null};
+      }
+    }else if(name==='membership'&&Array.isArray(value)&&value.length===2&&value.every(Array.isArray)){
+      const [summary,rows]=value,active=String(summary[15]?.[2]??'').trim(),status=(rows[0]||[]).findIndex(x=>String(x).trim().toLowerCase()==='status');
+      if(active&&status>=0)v={active:Number(active.replace(/,/g,'')),prospects:rows.slice(1).filter(r=>String(r[status]||'').trim().toLowerCase()==='prospect').length};
+    }else if(name==='goal'&&Array.isArray(value)){
+      const amount=commandAmount(findCommandValue(value,'Goal Amount'));if(amount!==null)v={amount};
+    }else if(name==='marketplace'&&Array.isArray(value))v={due:commandAmount(value[6]?.[16]),profit:commandAmount(value[6]?.[11]),merchandise:commandAmount(value[18]?.[1])};
+    if(!validCommandValue(name,v))throw Error('Summary unavailable');return v;
+  }
+  function forgetCommand(){try{sessionStorage.removeItem(commandStorageKey);}catch{}}
+  window.BSSCClearCommandSnapshot=forgetCommand;
+  function saveCommand(){
+    if(!commandAuthorized()||commandToken!==accessToken||commandEmail!==sessionUser.email)return;
+    const groups={};
+    for(const [name,x] of commandState){
+      if(x.result?.status==='fulfilled'&&validCommandValue(name,x.result.value))groups[name]={value:x.result.value,at:x.at,dirty:x.settled!==x.revision,failed:x.failed};
+      else if(x.failed&&x.settled===x.revision)groups[name]={value:null,at:0,dirty:false,failed:true};
+    }
+    try{sessionStorage.setItem(commandStorageKey,JSON.stringify({schema:1,account:commandEmail,groups}));}catch{}
+  }
+  function restoreCommand(){
+    let cached;
+    try{const raw=sessionStorage.getItem(commandStorageKey);if(!raw)return;if(raw.length>8192)throw Error('Invalid snapshot');cached=JSON.parse(raw);}catch{forgetCommand();return;}
+    if(!exact(cached,['schema','account','groups'])||cached.schema!==1||cached.account!==commandEmail||!cached.groups||typeof cached.groups!=='object'||Array.isArray(cached.groups)){forgetCommand();return;}
+    for(const name of commandGroups){
+      const e=cached.groups[name],x=commandState.get(name);
+      if(!exact(e,['value','at','dirty','failed'])||typeof e.dirty!=='boolean'||typeof e.failed!=='boolean'||!Number.isSafeInteger(e.at)||e.at<0||e.at>Date.now())continue;
+      if(e.at>0&&validCommandValue(name,e.value)){
+        x.result={status:'fulfilled',value:e.value};x.at=e.at;x.failed=e.failed;x.settled=e.dirty?-1:0;x.restored=true;
+      }else if(e.value===null&&e.at===0&&e.failed&&!e.dirty){x.result=commandUnavailable;x.failed=true;x.settled=0;}
+    }
+  }
+  let commandPaintKey=null;
+  function clearCommand(dropStored=false){
+    if(dropStored)forgetCommand();commandPaintKey=null;
     commandEpoch++;commandToken=null;commandEmail=null;commandState=new Map();
     commandCards()?.replaceChildren();
     const goal=document.getElementById('commandGoal');if(goal){goal.hidden=true;goal.replaceChildren();}
@@ -1266,8 +1326,9 @@
   function commandSession(){
     if(!commandAuthorized())return false;
     if(commandToken!==accessToken||commandEmail!==sessionUser.email){
-      clearCommand();commandToken=accessToken;commandEmail=sessionUser.email;
-      for(const name of commandGroups)commandState.set(name,{revision:0,settled:-1,result:null,at:0,task:null,failed:false});
+      clearCommand(Boolean(commandEmail&&commandEmail!==sessionUser.email));commandToken=accessToken;commandEmail=sessionUser.email;
+      for(const name of commandGroups)commandState.set(name,{revision:0,settled:-1,result:null,at:0,task:null,failed:false,restored:false});
+      restoreCommand();
     }
     return true;
   }
@@ -1285,23 +1346,25 @@
   function commandPaint(){
     if(!commandAuthorized()||!commandHome()||commandToken!==accessToken||commandEmail!==sessionUser.email)return;
     const finance=commandResult('finance'),members=commandResult('membership'),bft=commandResult('goal'),market=commandResult('marketplace');
-    const legacy=finance.status==='fulfilled'&&finance.value.source==='sheets'?finance.value.legacy:null;
-    const native=finance.status==='fulfilled'&&finance.value.source==='firebase'?finance.value.view:null;
-    const fallback=finance.status==='pending'?commandPending:commandUnavailable;
-    const membership=members.status==='fulfilled'?{status:'fulfilled',value:members.value[0]}:members;
-    const roster=members.status==='fulfilled'?{status:'fulfilled',value:members.value[1]}:members;
-    renderOperationsOverview([legacy?.[0]||fallback,membership,bft,market,roster,legacy?.[1]||fallback,legacy?.[2]||fallback],native,finance.status!=='pending'&&!native&&(!legacy||legacy.some(r=>r.status!=='fulfilled')),[...commandState.values()].some(x=>x.task));
+    const empty=r=>({status:r.status,value:[]}),f=finance.status==='fulfilled'?finance.value:null;
+    const native=f?{...Object.fromEntries(financeFields.map(k=>[k,f[k]===null?'—':money(f[k])])),fundraiser:f.fundraiser}:null;
+    const display={membership:members.status==='fulfilled'?members.value:null,goal:bft.status==='fulfilled'?bft.value:null,marketplace:market.status==='fulfilled'?market.value:null};
+    const key=JSON.stringify([finance,members,bft,market]);
+    if(key!==commandPaintKey||!commandCards()?.childElementCount){
+      commandPaintKey=key;const fallback=empty(finance);
+      renderOperationsOverview([fallback,empty(members),empty(bft),empty(market),empty(members),fallback,fallback],native,finance.status==='rejected',[...commandState.values()].some(x=>x.task),display);
+    }
     const fresh=document.getElementById('operationsOverviewFreshness');if(!fresh)return;
     const time=ms=>new Date(ms).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    const parts=commandGroups.map(name=>{const x=commandState.get(name);return commandLabels[name]+': '+(x.task?'updating':x.failed?(x.at?'last known '+time(x.at)+'; refresh failed':'unavailable; refresh to retry'):x.settled!==x.revision?'change pending':x.at?time(x.at):'not loaded');});
-    fresh.textContent=parts.join(' · ')+'. Updates on relevant portal changes; no background polling. Use the buttons below for changes made elsewhere.';
+    const parts=commandGroups.map(name=>{const x=commandState.get(name);return commandLabels[name]+': '+(x.task?(x.at?'showing '+time(x.at)+'; updating':'loading once'):x.failed?(x.at?'last known '+time(x.at)+'; refresh failed':'unavailable; refresh to retry'):x.settled!==x.revision?(x.at?'last known '+time(x.at)+'; change pending':'change pending'):x.at?(x.restored?'cached ':'')+time(x.at):'not loaded');});
+    fresh.textContent=parts.join(' · ')+'. Last known totals stay visible. Only affected widgets update after changes here; use Refresh for changes made elsewhere. No background polling.';
     let controls=document.getElementById('commandRefreshGroups');
     if(!controls){controls=document.createElement('div');controls.id='commandRefreshGroups';controls.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';fresh.after(controls);}
-    controls.replaceChildren();
-    for(const name of commandGroups){
-      const button=document.createElement('button');button.type='button';button.className='sponsor-tab';button.textContent='Refresh '+commandLabels[name];button.disabled=!!commandState.get(name).task;
+    if(!controls.childElementCount)for(const name of commandGroups){
+      const button=document.createElement('button');button.type='button';button.className='sponsor-tab';button.textContent='Refresh '+commandLabels[name];button.dataset.commandRefresh=name;
       button.onclick=()=>loadOperationsOverview(false,name);controls.append(button);
     }
+    for(const button of controls.querySelectorAll('[data-command-refresh]'))button.disabled=!!commandState.get(button.dataset.commandRefresh)?.task;
   }
   function commandStart(name,force){
     const state=commandState.get(name);
@@ -1310,18 +1373,16 @@
     const epoch=commandEpoch,token=commandToken,revision=state.revision;
     state.task=Promise.resolve().then(()=>commandRead(name,force)).then(value=>{
       if(epoch!==commandEpoch||token!==accessToken||!commandAuthorized())return;
-      // A partial legacy finance report is not a verified fresh snapshot.
-      if(name==='finance'&&(!value||!['sheets','firebase'].includes(value.source)||value.source==='firebase'&&!value.view||value.source==='sheets'&&(!Array.isArray(value.legacy)||value.legacy.some(r=>r.status!=='fulfilled'))))throw Error('Finance summary unavailable');
-      if(name==='membership'&&(!Array.isArray(value)||value.length!==2||!value.every(Array.isArray)))throw Error('Membership summary unavailable');
-      if((name==='goal'||name==='marketplace')&&!Array.isArray(value))throw Error('Summary unavailable');
-      state.result={status:'fulfilled',value};state.at=Date.now();state.failed=false;
+      if(state.revision!==revision)return;
+      state.result={status:'fulfilled',value:commandProject(name,value)};state.at=Date.now();state.failed=false;state.restored=false;
     }).catch(()=>{
       if(epoch!==commandEpoch||token!==accessToken||!commandAuthorized())return;
+      if(state.revision!==revision)return;
       if(!state.result)state.result=commandUnavailable;
       state.failed=true;
     }).finally(()=>{
       if(epoch!==commandEpoch||token!==accessToken)return;
-      state.settled=revision;state.task=null;commandPaint();
+      state.settled=revision;state.task=null;saveCommand();commandPaint();
       // If a verified write overlapped an in-flight request, fetch the new revision
       // only while Home is open. Never retry failures on a timer.
       if(state.revision!==revision&&commandAuthorized()&&commandHome())void loadOperationsOverview();
@@ -1330,14 +1391,16 @@
   }
   loadOperationsOverview=function(force=false,only=null){
     if(!commandAuthorized()||!commandHome()||!commandSession())return Promise.resolve();
+    commandPaint(); // show authenticated cached numbers synchronously before any provider request
     const names=commandGroups.includes(only)?[only]:commandGroups;
     const tasks=names.map(name=>commandStart(name,force===true||only===name));
     commandPaint();return Promise.allSettled(tasks);
   };
   function dirtyCommand(...names){
-    if(!commandAuthorized()||commandToken!==accessToken||commandEmail!==sessionUser.email)return;
+    if(!commandAuthorized()||!commandSession())return;
     const touched=[...new Set(names)].filter(name=>commandState.has(name));if(!touched.length)return;
     for(const name of touched)commandState.get(name).revision++;
+    saveCommand(); // retain dirty markers if the tab reloads before returning Home
     // Most writes happen inside another module. Refresh only when Home is
     // opened again, or immediately if the administrator is already there.
     if(commandHome())queueMicrotask(()=>void loadOperationsOverview());
@@ -1360,7 +1423,8 @@
     }
     return result;
   };
-  new MutationObserver(()=>{if(!gate.classList.contains('hidden'))clearCommand();}).observe(gate,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{if(!gate.classList.contains('hidden')&&commandToken)clearCommand(true);}).observe(gate,{attributes:true,attributeFilter:['class']});
+  document.getElementById('signOut')?.addEventListener('click',()=>clearCommand(true));
   window.addEventListener('portalviewrestored',event=>{if(event.detail?.module==='home')void loadOperationsOverview();});
 
   function showAccountHome(user) {
@@ -1380,6 +1444,7 @@
     void loadOperationsOverview();
   }
   function updateLinks(user) {
+    if(!user.isAdmin||(commandEmail&&commandEmail!==user.email))clearCommand(true);
     sessionUser = user;
     const dashboard = document.getElementById('dashboard');
     for (const node of dashboard.querySelectorAll('#operationsOverviewCards, #commandGoal, .operations-overview-meta, .operations-lower')) {
