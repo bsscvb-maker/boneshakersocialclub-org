@@ -2419,3 +2419,147 @@
  const gate=document.getElementById('authGate');
  if(gate)new MutationObserver(()=>{if(!gate.classList.contains('hidden')){policy.reset();loadedFinanceTabs.clear();portalSearchCache=null;portalSearchCacheAt=0;window.BSSCInvalidateStorage?.();window.BSSCInvalidateSponsorView?.();}}).observe(gate,{attributes:true,attributeFilter:['class']});
 })();
+
+/* President review: explicit, device-local working sessions, no background provider reads. */
+(()=>{
+  const reviewOwners=new Set(['president@boneshakerssocialclub.com','bsscvb@boneshakerssocialclub.com']);
+  const gate=document.getElementById('authGate');
+  const originalRender=renderMinutesScreen;
+  let activeDialog=null, identityToken=null, identityPromise=null;
+  const allowed=()=>!!accessToken&&gate?.classList.contains('hidden');
+  function identify(){
+    if(!allowed())return Promise.resolve('');
+    if(identityToken!==accessToken){identityToken=accessToken;identityPromise=Promise.resolve(getPortalAuditActor()).then(x=>String(x||'').toLowerCase());}
+    return identityPromise;
+  }
+  const el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
+  const btn=(label,fn,primary=false)=>{const n=el('button',label,primary?'open-btn':'sponsor-tab');n.type='button';n.onclick=fn;return n;};
+  const outline=text=>String(text).split(/\r?\n/).map(x=>x.trim()).filter(x=>/^\d+\.\s+\S/.test(x));
+  const key=actor=>'bssc:president-minutes-review:v1:'+actor;
+  function getLocal(actor){try{const value=JSON.parse(localStorage.getItem(key(actor))||'null');return value&&Array.isArray(value.records)?value:{records:[],working:{},loaded:false};}catch{return {records:[],working:{},loaded:false};}}
+  function saveLocal(actor,data){localStorage.setItem(key(actor),JSON.stringify(data));}
+  function splitSource(notes){
+    const lines=String(notes||'').replace(/\r\n?/g,'\n').split('\n');
+    const flag=lines.findIndex(line=>/^REVIEW NOTES:/i.test(line.trim()));
+    return {text:(flag<0?lines:lines.slice(0,flag)).join('\n').replace(/ *\| *Draft for Secretary review/ig,'').trim(),flags:flag<0?'':lines.slice(flag).join('\n').replace(/^REVIEW NOTES:\s*/i,'').trim()};
+  }
+  function draftRows(rows){
+    return rows.slice(1).filter(v=>v[0]&&['board','general'].includes(minutesType(v))&&String(v[4]||'').toLowerCase()==='draft'&&outline(v[7]).length>=2)
+      .map(v=>({id:v[0],title:v[1],type:minutesType(v),date:v[3],notes:v[7],updated:v[8]||''}))
+      .sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(a.title).localeCompare(String(b.title)));
+  }
+  function paper(text){
+    const p=el('section','','minutes-document-sheet');p.style.cssText='background:#fff;color:#242424;padding:clamp(18px,4vw,42px);border-radius:8px;max-width:900px;margin:auto;line-height:1.65;overflow-wrap:anywhere';
+    for(const line of String(text).split('\n')){
+      const h=/^\d+\.\s+\S/.test(line.trim());const n=el(h?'h3':'p',line||' ');
+      n.style.cssText=h?'font-size:1.06rem;color:#25334b;margin:1.4rem 0 .5rem;border-bottom:1px solid #d7dbe0;':'margin:.35rem 0;white-space:pre-wrap;color:#242424';
+      n.style.setProperty('color',h?'#25334b':'#242424','important');p.append(n);
+    }return p;
+  }
+  async function handoff(record,text){
+    const endpoint=document.querySelector('meta[name="bssc-minutes-service"]')?.content||'';
+    if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/s|macros\/s)\/[\w-]+\/exec$/.test(endpoint))throw Error('Secretary review service is not activated.');
+    const token=accessToken;
+    async function request(action,values){
+      if(token!==accessToken||!allowed())throw Error('Sign-in changed. Reopen review.');
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...values,token}),signal:AbortSignal.timeout(45000)});
+      if(!response.ok)throw Error('Secretary service could not confirm the request.');
+      const result=await response.json();if(!result.ok)throw Error(result.error||'Secretary service did not accept the request.');return result;
+    }
+    // Reuse the archive UUID for an idempotent handoff. There is no automatic retry.
+    const bytes=new TextEncoder().encode(text);let binary='';
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    const result=await request('create',{id:record.id,date:record.date,type:record.type,title:record.title.slice(0,120),name:record.title.slice(0,100)+'.txt',data:btoa(binary),text:''});
+    if(!result.record?.id||result.record.id!==record.id||result.record.draft!==text.trim()||result.record.status!=='draft')throw Error('The secretary draft could not be verified as the exact reviewed text. Open Review & published minutes before retrying.');
+    return result.record;
+  }
+  async function openQueue(){
+    const actor=await identify(),token=accessToken;
+    if(!reviewOwners.has(actor)||!allowed()){alert('President or Web Administrator access is required.');return;}
+    activeDialog?.close();const d=el('dialog');activeDialog=d;
+    d.className='club-dialog';d.style.cssText='width:min(1100px,calc(100vw - 24px));max-width:1100px;max-height:91vh;padding:24px;overflow:auto';
+    const body=el('div'),status=el('p');status.setAttribute('role','status');
+    const close=btn('Close',()=>d.close());
+    d.append(close,body,status);document.body.append(d);d.addEventListener('close',()=>{d.remove();if(activeDialog===d)activeDialog=null;});
+    d.showModal();
+    let cache=getLocal(actor);cache.working=cache.working||{};
+    const ok=()=>d.open&&allowed()&&accessToken===token;
+    const ensure=()=>{if(!ok())throw Error('Sign-in changed. Reopen the review queue.');};
+    const tell=t=>status.textContent=t;
+    const persist=()=>{ensure();saveLocal(actor,cache);};
+    const refresh=async(force=false)=>{
+      tell('Loading saved draft records once…');
+      try{const rows=await window.BSSCRecordsDemandRows(force);ensure();cache.records=draftRows(rows);cache.loaded=true;cache.loadedAt=new Date().toISOString();persist();list();tell('Drafts loaded. All preview and editing operations are local.');}
+      catch(e){if(ok())tell(e.message+' — use Refresh source to retry.');}
+    };
+    function list(){
+      body.replaceChildren(el('h2','President’s Minutes Review'),el('p','Open a draft, review its final appearance and work through corrections. Editing, previews and checkpoints use this browser only; no Firebase requests are made while you work.'));
+      const toolbar=el('div','','club-toolbar');
+      toolbar.append(btn('Refresh source records',()=>refresh(true)),btn('Clear local review cache',()=>{if(confirm('Clear saved working copies and checkpoints from this browser? The shared source minutes remain unchanged.')){cache={records:[],working:{},loaded:false};persist();list();tell('Local review cache cleared. Click Refresh source records when ready.');}}));
+      body.append(toolbar);
+      if(cache.loadedAt)body.append(el('p','Source snapshot: '+new Date(cache.loadedAt).toLocaleString()+' · explicit refresh only'));
+      for(const r of cache.records){
+        const w=cache.working[r.id];const card=el('section','','workspace-card');card.style.margin='12px 0';
+        card.append(el('h3',r.title),el('p',r.date+' · '+(w?.handoff?'Secretary draft prepared':w?.text?'In progress · local working copy':'Awaiting President review')+' · '+outline(r.notes).length+' agenda sections'),btn('Open review',()=>review(r),true));body.append(card);
+      }
+      if(!cache.records.length)body.append(el('p','No cached drafts. Click Refresh source records to find agenda-ordered Board and General drafts.'));
+    }
+    function review(r){
+      ensure();const src=splitSource(r.notes);
+      const w=cache.working[r.id]||(cache.working[r.id]={text:src.text,source:r.notes,history:[],verified:false});
+      const changed=w.source!==r.notes;
+      body.replaceChildren(el('h2',r.title),el('p',r.date+' · President review · private working copy'));
+      const nav=el('div','','club-toolbar');body.append(nav);
+      const view=el('div');body.append(view);
+      const save=()=>{try{persist();tell('Working copy saved on this device. No Firebase reads or writes.');}catch(e){tell('Local save failed: '+e.message);}};
+      const setText=t=>{w.text=t;w.verified=false;save();};
+      nav.append(btn('Back to review queue',()=>{save();list();}),btn('Final preview',()=>draw('preview'),true),btn('Edit minutes',()=>draw('edit')),btn('Agenda comparison',()=>draw('compare')),btn('Verification',()=>draw('verify')),btn('Checkpoints',()=>draw('history')));
+      if(changed)body.append(el('p','The shared source has changed since this local copy was started. Compare with the latest source before proceeding.'));
+      function draw(mode){
+        view.replaceChildren();
+        if(mode==='preview'){view.append(el('p','Exact reviewed text; this local page groups the agenda headings for readability. The existing secretary service may use different typography.'),paper(w.text));}
+        if(mode==='edit'){
+          const ta=el('textarea');ta.value=w.text;ta.rows=22;ta.style.cssText='width:100%;min-height:45vh;font-size:1rem;line-height:1.6';ta.setAttribute('aria-label','Edit meeting minutes');ta.oninput=()=>setText(ta.value);if(w.handoff)ta.readOnly=true;
+          view.append(el('p','Edit here. Changes are saved locally as you type; the original shared record is not overwritten.'),ta,btn('Save checkpoint',()=>{w.history=[...(w.history||[]),{at:new Date().toISOString(),text:w.text}].slice(-10);save();},true));
+        }
+        if(mode==='compare'){
+          const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px';
+          for(const [title,lines] of [['Source agenda headings (from saved draft)',outline(src.text)],['Working minutes headings',outline(w.text)]]){
+            const c=el('section','','workspace-card');c.append(el('h3',title));lines.forEach(line=>c.append(el('p',line)));grid.append(c);
+          }view.append(el('p','Compare the trusted outline saved with the draft to the current text. Open the original agenda from Meeting Agendas for verbatim agenda content.'),grid);
+        }
+        if(mode==='verify'){
+          const headings=outline(w.text),matches=JSON.stringify(headings)===JSON.stringify(outline(src.text));
+          view.append(el('h3','Verification'),el('p',matches?'✓ Agenda heading order matches the saved source.':'⚠ Agenda headings differ from the saved source. Review the changes.'),el('p',src.flags||'No review notes were supplied by the draft preparer.'),el('p','Confirm names, votes, financial amounts and adjournment details against the agenda and recording. Review notes are excluded from the handoff text.'));
+          const lab=el('label',' I reviewed the source and resolved or deliberately retained all outstanding issues.');const check=el('input');check.type='checkbox';check.checked=!!w.verified;check.onchange=()=>{w.verified=check.checked;save();};lab.prepend(check);view.append(lab);
+          const go=btn('Approve & prepare Amy’s review draft',async()=>{
+            if(!w.verified||changed||!w.text.trim()||!matches){tell('Resolve verification, source changes and agenda heading discrepancies before approving.');return;}
+            if(w.handoff){tell('A secretary draft has already been prepared. Open Review & published minutes.');return;}
+            if(!confirm('Create a secretary-review draft containing the exact text you approved? This does NOT send email or publish. You will send it from Review & published minutes when ready.'))return;
+            go.disabled=true;tell('Preparing the secretary-review draft…');
+            try{ensure();const approved=w.text.trim();const record=await handoff(r,approved);ensure();w.handoff={id:record.id,at:new Date().toISOString(),text:approved};save();tell('Approved text is in the existing secretary workflow. No email sent. Open Review & published minutes when you are ready to send.');}
+            catch(e){tell(e.message+' Do not retry until you check the existing review queue.');}finally{go.disabled=false;}
+          },true);view.append(go);
+          if(changed&&!w.handoff)view.append(btn('Use latest shared source (keeps checkpoint)',()=>{if(!confirm('Replace this working copy with the latest shared source? Your current draft will be kept as a checkpoint.'))return;w.history=[...(w.history||[]),{at:new Date().toISOString(),text:w.text}].slice(-10);w.source=r.notes;w.text=src.text;w.verified=false;w.handoff=null;save();review(r);}));
+        }
+        if(mode==='history'){
+          view.append(el('p','Up to ten manual checkpoints are retained on this browser.'));
+          for(const v of [...(w.history||[])].reverse())view.append(el('p',new Date(v.at).toLocaleString()),btn('Restore checkpoint',()=>{if(!w.handoff&&confirm('Restore this checkpoint as the working copy?')){setText(v.text);draw('preview');}}));
+          if(!w.history?.length)view.append(el('p','No manual checkpoints yet. Save one from Edit minutes.'));
+        }
+      }draw('preview');
+    }
+    list();if(!cache.loaded)await refresh(false);
+  }
+  function decorate(){
+    const h=document.getElementById('recordsWorkspace'),nav=h?.querySelector('nav[aria-label="Minutes navigation"]');
+    if(!nav||nav.querySelector('[data-president-minutes-review]')||!allowed())return;
+    const token=accessToken;
+    identify().then(actor=>{if(!reviewOwners.has(actor)||token!==accessToken||!nav.isConnected||nav.querySelector('[data-president-minutes-review]'))return;
+      const b=btn('President’s Review Queue',()=>openQueue(),true);b.dataset.presidentMinutesReview='';nav.append(b);
+    });
+  }
+  renderMinutesScreen=function(...args){const result=originalRender.apply(this,args);if(result?.then)return result.then(value=>{decorate();return value;});decorate();return result;};
+  if(gate)new MutationObserver(()=>{if(!allowed()){activeDialog?.close();identityToken=null;identityPromise=null;}}).observe(gate,{attributes:true,attributeFilter:['class']});
+  decorate();
+})();
