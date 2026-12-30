@@ -804,3 +804,8 @@ body[data-minutes-guest]{background:#111113}
 .club-email-masthead img { width: 100%; }
 .club-email-masthead img:first-child { width: 80%; justify-self: center; }
 .club-email-heading { text-align: center; overflow-wrap: anywhere; }
+
+.minutes-member-content .minutes-readable-list{list-style:disc outside;margin:0 0 1.2em;padding-left:1.55em;line-height:1.75}
+.minutes-member-content .minutes-readable-list li{margin:0 0 .65em;padding-left:.2em;line-height:1.75}
+.minutes-member-content .minutes-readable-subheading{color:#242424;font-size:1.06rem;margin:1.15em 0 .55em;font-weight:750;border-bottom:1px solid #e4e5e8;padding-bottom:.3em}
+.minutes-member-content .minutes-quorum-statement{border-left:4px solid #a61029;background:#faf0f2;color:#242424;font-weight:750;padding:12px 15px;margin:1em 0;line-height:1.55;white-space:normal}

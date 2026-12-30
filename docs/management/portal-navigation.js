@@ -2599,14 +2599,60 @@
     masthead.append(logos,heading);
     const content=el('section','','minutes-member-content');page.append(masthead,content);return {page,content};
   }
+  // Display-only formatting; retain every source sentence, number and agenda heading.
+  function minutesReadableLines(lines){
+    const out=[];let inSection=false,attendance=false;
+    for(const row of lines){
+      const text=String(row.text||'').trim();if(!text||/^---+$/.test(text))continue;
+      if(row.heading){inSection=true;attendance=false;out.push({text,kind:'heading'});continue;}
+      if(/^Attendance record:$/i.test(text)){attendance=true;out.push({text,kind:'subheading'});continue;}
+      if(/^Attendance totals:/i.test(text)){attendance=false;out.push({text,kind:'paragraph'});continue;}
+      if(/^Quorum status:/i.test(text)){out.push({text,kind:'quorum'});continue;}
+      if(attendance&&/^•\s/.test(text)){out.push({text,kind:'attendance'});continue;}
+      const blocks=text.replace(/([.!?])\s+(?=(?:[A-Z]\.\s+\S|(?:Motion|Vote|Result|Decision|Action(?: items?)?|Recorded attendance|Attendance|Other prospects|Quorum requirement):))/g,'$1\n').split('\n');
+      for(let block of blocks){
+        block=block.trim();if(!block)continue;
+        if(/^[•\-]\s+/.test(block)){out.push({text:block.replace(/^[•\-]\s+/,''),kind:'bullet'});continue;}
+        const letter=block.match(/^([A-Z]\.\s+[^;.!?]+?)(\s+—\s+)(.+)$/);
+        if(letter){out.push({text:letter[1],kind:'subheading'});block=letter[3];}
+        if(/^[A-Z]\.\s+[^.!?]{2,90}$/.test(block)){out.push({text:block,kind:'subheading'});continue;}
+        if(!inSection){out.push({text:block,kind:'paragraph'});continue;}
+        // Sentence boundaries keep prose readable; semicolons separate figures, outcomes and tasks.
+        const sentences=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(block)].map(x=>x.segment.trim()):block.split(/(?<=[.!?])\s+(?=[A-Z])/);
+        for(const sentence of sentences){
+          const list=sentence.match(/^((?:Verified saved [^:]+ snapshot|2027 roster snapshot|Back-patch transition|(?:Treasurer.s )?Report|Financial summary|Balances|Budget|Other prospects):)\s*(.+)$/i);
+          if(list&&list[2].includes(';')){
+            out.push({text:list[1],kind:'subheading'});
+            for(const item of list[2].split(/;\s*/))if(item.trim())out.push({text:item.trim(),kind:'bullet'});
+          }else{
+            // Keep a motion/decision as one coherent item; split other enumerated clauses.
+            const items=/^(?:Motion|Vote|Result|Decision):/i.test(sentence)?[sentence]:sentence.split(/(?<=;)\s+/);
+            for(const item of items)if(item.trim())out.push({text:item.trim(),kind:'bullet'});
+          }
+        }
+      }
+    }return out;
+  }
+  function appendReadableMinutes(container,lines,make){
+    let list=null;
+    for(const item of minutesReadableLines(lines)){
+      const {kind,text}=item;
+      if(kind==='bullet'||kind==='attendance'){
+        if(!list){list=make('ul','','minutes-readable-list');container.append(list);}
+        if(kind==='attendance'){
+          const [name,role,status,note]=text.replace(/^•\s*/,'').split(' | ');
+          const li=make('li');li.append(make('strong',name||''));li.append(make('span',[role,status,note].filter(Boolean).join(' · ').replace(/^/,' — ')));list.append(li);
+        }else list.append(make('li',text));
+      }else{
+        list=null;container.append(make(kind==='heading'?'h3':kind==='subheading'?'h4':'p',text,kind==='quorum'?'minutes-quorum-statement':kind==='subheading'?'minutes-readable-subheading':''));
+      }
+    }
+  }
   function paper(record,text){
     const {page,content}=memberDocument(record);
     const lines=String(text||'').split('\n').map(line=>line.trim()).filter(line=>line&&!/^---+$/.test(line));
     while(/^(?:BoneShakers Social Club|(?:General|Board|Emergency) Meeting Minutes)$/i.test(lines[0]||''))lines.shift();
-    for(const line of lines){
-      const heading=/^\s*(?:\d{1,2}[.)]?\s+[^.!?]{2,80}|call to order|adjournment|old business|new business|treasurer.s report|officer reports)\s*$/i.test(line);
-      content.append(el(heading?'h3':'p',line));
-    }
+    appendReadableMinutes(content,lines.map(line=>({text:line,heading:/^\s*(?:\d{1,2}[.)]?\s+[^.!?]{2,80}|call to order|adjournment|old business|new business|treasurer.s report|officer reports)\s*$/i.test(line)})),el);
     return page;
   }
   // Agenda cards and structured attendance are local draft transformations.
@@ -2637,12 +2683,34 @@
     if(!block)return readRoster(source);
     return block[1].split('\n').filter(Boolean).map(line=>{const [name,role,status,note]=line.replace(/^• /,'').split(' | ');return {name:name||'',role:role||'',status:Object.hasOwn(attendanceModes,status)?status:'Not verified',note:note||''};});
   }
-  function attendanceBlock(rows){
+  function bulletizedBody(heading,text){
+    const lines=minutesReadableLines([{text:heading,heading:true},...String(text).split('\n').map(text=>({text}))]).slice(1);
+    return lines.map(x=>x.kind==='bullet'?'• '+x.text:x.text).join('\n\n');
+  }
+  function quorumStatement(rows,source){
+    const roster=readRoster(source),words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+    const threshold=String(source).match(/Quorum requirement:\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:of|out of)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i);
+    const number=x=>words[x.toLowerCase()]||Number(x);
+    if(!threshold||number(threshold[1])<1||number(threshold[1])>roster.length||roster.length!==number(threshold[2])||new Set(roster.map(x=>cleanLine(x.name).toLowerCase())).size!==roster.length)return 'Quorum status: Not confirmed — verify the voting roster and required threshold.';
+    const required=number(threshold[1]),eligible=roster.map(member=>rows.filter(row=>cleanLine(row.name).toLowerCase()===cleanLine(member.name).toLowerCase()));
+    const confirmed=eligible.filter(matches=>matches.length===1&&matches[0].status==='Present — in person').length;
+    const uncertain=eligible.filter(matches=>matches.length!==1||!['Present — in person','Absent','Excused'].includes(matches[0].status)).length;
+    const facts=confirmed+' of '+roster.length+' seated voting members confirmed present in person; '+required+' required.';
+    if(confirmed>=required)return 'Quorum status: MET — '+facts;
+    if(confirmed+uncertain<required)return 'Quorum status: NOT MET — '+facts;
+    return 'Quorum status: Not confirmed — '+facts+' Verify remaining attendance and remote voting eligibility.';
+  }
+  function addQuorumToSaved(text,source){
+    if(!/^Attendance record:\n/m.test(text))return text;
+    const statement=quorumStatement(readAttendance(text,source),source);
+    return String(text).replace(/\n?^Quorum status:.*(?:\n|$)/m,'\n').replace(/^(Attendance totals:.*)$/m,'$1\n'+statement);
+  }
+  function attendanceBlock(rows,source){
     const total=rows.filter(x=>x.status.startsWith('Present')).length,absent=rows.filter(x=>['Absent','Excused'].includes(x.status)).length;
     return ['Attendance record:',...rows.map(x=>'• '+[cleanLine(x.name),cleanLine(x.role),x.status,cleanLine(x.note)].join(' | ')),
-      'Attendance totals: '+total+' present; '+absent+' absent or excused; '+(rows.length-total-absent)+' not verified. Remote participation and quorum eligibility must be verified under applicable club rules.'].join('\n');
+      'Attendance totals: '+total+' present; '+absent+' absent or excused; '+(rows.length-total-absent)+' not verified.',quorumStatement(rows,source)].join('\n');
   }
-  const removeAttendance=text=>String(text).replace(/^Attendance record:\n[\s\S]*?^Attendance totals:.*(?:\n|$)/m,'').trimEnd();
+  const removeAttendance=text=>String(text).replace(/^Attendance record:\n[\s\S]*?^Attendance totals:.*(?:\n|$)/m,'').replace(/^Quorum status:.*(?:\n|$)/m,'').trimEnd();
   function labelled(label,control){const field=el('label',label);field.style.cssText='display:grid;gap:5px;min-width:0';field.append(control);return field;}
   function chooser(choices,value){const select=el('select');for(const [v,l] of Object.entries(choices)){const o=el('option',l);o.value=v;select.append(o);}select.value=value;select.style.width='100%';return select;}
   function fieldInput(value,placeholder){const input=el('input');input.type='text';input.value=value||'';input.placeholder=placeholder||'';input.style.width='100%';return input;}
@@ -2707,6 +2775,14 @@
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content :is(p,label,strong,h4){color:#242424!important;line-height:1.75}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content p{margin:0 0 1em!important}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content h3{color:#a61029!important;border-bottom:1px solid #ead7db;font-size:1.08rem!important;margin:1.6em 0 .65em;padding-bottom:6px;line-height:1.4}
+
+.minutes-member-content .minutes-readable-list{list-style:disc outside;margin:0 0 1.2em;padding-left:1.55em;line-height:1.75}
+.minutes-member-content .minutes-readable-list li{margin:0 0 .65em;padding-left:.2em;line-height:1.75}
+.minutes-member-content .minutes-readable-subheading{color:#242424;font-size:1.06rem;margin:1.15em 0 .55em;font-weight:750;border-bottom:1px solid #e4e5e8;padding-bottom:.3em}
+.minutes-member-content .minutes-quorum-statement{border-left:4px solid #a61029;background:#faf0f2;color:#242424;font-weight:750;padding:12px 15px;margin:1em 0;line-height:1.55;white-space:normal}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content :is(li,.minutes-readable-subheading,.minutes-quorum-statement){color:#242424!important}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content .minutes-readable-subheading{margin:1.15em 0 .55em!important;font-size:1.06rem!important}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content .minutes-quorum-statement{margin:1em 0!important;background:#faf0f2!important}
       .minutes-editor-document .minutes-inline-section{margin:0 0 18px;scroll-margin-top:90px}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document :is(input:not([type=checkbox]),select,textarea){background:#fff!important;color:#242424!important;border:1px solid #aeb9c5!important;font:16px/1.75 system-ui,sans-serif!important;min-width:0}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document textarea{min-height:100px;padding:10px 12px!important}
@@ -2796,6 +2872,7 @@
     function review(r,initialMode='agenda'){
       ensure();const src=splitSource(r.notes);
       const w=cache.working[r.id]||(cache.working[r.id]={text:src.text,source:r.notes,history:[],verified:false});
+      if(!w.handoff&&r.type==='board'){const updated=addQuorumToSaved(w.text,src.text);if(updated!==w.text){w.text=updated;w.verified=false;}}
       const changed=w.source!==r.notes;
       body.replaceChildren(el('h2',r.title),el('p',r.date+' · President review · private working copy'));
       body.append(cloudControls());const nav=el('div','','club-toolbar');body.append(nav);
@@ -2843,7 +2920,7 @@
           controls.push(format,venue,customVenue,overviewText);
           const rollIndex=parts.findIndex(p=>/roll call|attendance|quorum/i.test(p.heading));
           const rows=readAttendance(w.text,src.text),sectionEditors=[];
-          const original=JSON.stringify([format.value,venue.value,customVenue.value,overviewText.value,rows,parts.slice(1).map(p=>removeAttendance(p.lines.join('\n')).trim())]);
+          const original=JSON.stringify([format.value,venue.value,customVenue.value,overviewText.value,rows,parts.slice(1).map(p=>bulletizedBody(p.heading,removeAttendance(p.lines.join('\n')).trim()))]);
           const snapshot=()=>JSON.stringify([format.value,venue.value,customVenue.value,overviewText.value,rows,sectionEditors.map(x=>x.field.value)]);
           dirtyInputs=()=>editing&&snapshot()!==original;
           function setEnabled(){
@@ -2855,8 +2932,8 @@
           function attendanceEditor(card){
             const list=el('div');let rowControls=[];
             const roster=readRoster(src.text),nameKey=x=>cleanLine(x).toLowerCase(),rosterNames=new Set(roster.map(x=>nameKey(x.name)));
-            const tally=el('p','','minutes-attendance-tally'),bulk=el('div','','club-toolbar');
-            const updateTally=()=>{const present=rows.filter(x=>x.status.startsWith('Present')).length,absent=rows.filter(x=>['Absent','Excused'].includes(x.status)).length;tally.textContent=present+' present · '+absent+' absent / excused · '+(rows.length-present-absent)+' not verified · '+rows.length+' listed';};
+            const tally=el('p','','minutes-attendance-tally'),quorum=el('p','','minutes-quorum-statement'),bulk=el('div','','club-toolbar');
+            const updateTally=()=>{const present=rows.filter(x=>x.status.startsWith('Present')).length,absent=rows.filter(x=>['Absent','Excused'].includes(x.status)).length;tally.textContent=present+' present · '+absent+' absent / excused · '+(rows.length-present-absent)+' not verified · '+rows.length+' listed';quorum.textContent=quorumStatement(rows,src.text);};
             const everyone=btn('Everyone present',()=>{
               if(!editing||readonly)return;
               const existing=new Set(rows.map(x=>nameKey(x.name)));
@@ -2868,14 +2945,14 @@
             },true);
             const reset=btn('Reset all to not verified',()=>{if(!editing||readonly)return;for(const row of rows)row.status='Not verified';showRows();});
             controls.push(everyone,reset);bulk.append(everyone,reset,tally);
-            card.append(el('h4','Attendance'),el('p','Mark everyone present in one click, then change only the exceptions. Absent people stay in the record; quorum eligibility is verified separately.'),bulk);
+            card.append(el('h4','Attendance'),el('p','Mark everyone present in one click, then change only the exceptions. Absent people stay in the record; only confirmed eligible voting members count toward quorum.'),bulk,quorum);
             function showRows(){
               rowControls.forEach(control=>{const i=controls.indexOf(control);if(i>=0)controls.splice(i,1);});rowControls=[];
               list.replaceChildren();
               for(const row of rows){
                 const line=el('div','','minutes-attendee-row');
                 const name=fieldInput(row.name,'Name'),role=fieldInput(row.role,'Role / seat'),mode=chooser(attendanceModes,row.status),note=fieldInput(row.note,'Arrival, departure or other note');
-                name.oninput=()=>row.name=name.value;role.oninput=()=>row.role=role.value;mode.onchange=()=>{row.status=mode.value;updateTally();};note.oninput=()=>row.note=note.value;
+                name.oninput=()=>{row.name=name.value;updateTally();};role.oninput=()=>row.role=role.value;mode.onchange=()=>{row.status=mode.value;updateTally();};note.oninput=()=>row.note=note.value;
                 const seated=rosterNames.has(nameKey(row.name));
                 const remove=btn(seated?'Mark absent':'Remove row',()=>{if(seated){row.status='Absent';showRows();}else{rows.splice(rows.indexOf(row),1);showRows();}});
                 rowControls.push(name,role,mode,note,remove);controls.push(name,role,mode,note,remove);
@@ -2892,7 +2969,7 @@
             const card=el('section','','minutes-inline-section');
             const match=part.heading.match(/^(\d+)\.\s+(.*)$/);card.append(el('h3',part.heading.trim()));
 
-            const field=el('textarea');field.value=removeAttendance(part.lines.join('\n')).trim();field.rows=Math.max(7,Math.min(20,field.value.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/105)),0)+2));field.style.cssText='width:100%;resize:vertical;line-height:1.75';
+            const field=el('textarea');field.value=bulletizedBody(part.heading,removeAttendance(part.lines.join('\n')).trim());field.rows=Math.max(4,Math.min(120,field.value.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/75)),0)+2));field.style.cssText='width:100%;resize:vertical;line-height:1.75';
             field.setAttribute('aria-label','Edit agenda item '+(match?.[1]||index+1)+' minutes');
             controls.push(field);sectionEditors.push({heading:part.heading,field});card.append(field);if(index+1===rollIndex)attendanceEditor(card);editContent.append(card);
           });
@@ -2905,7 +2982,7 @@
             const values=[];if(format.value)values.push('Meeting format: '+format.value);if(venueValue())values.push('Venue / platform: '+venueValue());
             lines.splice(at+1,0,...values);next[0].lines=lines;
             sectionEditors.forEach(({field},i)=>{next[i+1].lines=['',...removeAttendance(field.value).trim().split('\n'),''];});
-            const index=rollIndex<0?0:rollIndex;next[index].lines=(removeAttendance(next[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows)+'\n').trimStart().split('\n');
+            const index=rollIndex<0?0:rollIndex;next[index].lines=(removeAttendance(next[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows,src.text)+'\n').trimStart().split('\n');
             return agendaText(next);
           }
           const previewButton=btn('Preview unsaved changes',()=>{

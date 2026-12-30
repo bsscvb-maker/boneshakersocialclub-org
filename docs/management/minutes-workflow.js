@@ -1556,6 +1556,55 @@
     if (!reader) message('PDF ready.', false, true);
   }
 
+  // Display-only formatting; retain every source sentence, number and agenda heading.
+  function minutesReadableLines(lines){
+    const out=[];let inSection=false,attendance=false;
+    for(const row of lines){
+      const text=String(row.text||'').trim();if(!text||/^---+$/.test(text))continue;
+      if(row.heading){inSection=true;attendance=false;out.push({text,kind:'heading'});continue;}
+      if(/^Attendance record:$/i.test(text)){attendance=true;out.push({text,kind:'subheading'});continue;}
+      if(/^Attendance totals:/i.test(text)){attendance=false;out.push({text,kind:'paragraph'});continue;}
+      if(/^Quorum status:/i.test(text)){out.push({text,kind:'quorum'});continue;}
+      if(attendance&&/^•\s/.test(text)){out.push({text,kind:'attendance'});continue;}
+      const blocks=text.replace(/([.!?])\s+(?=(?:[A-Z]\.\s+\S|(?:Motion|Vote|Result|Decision|Action(?: items?)?|Recorded attendance|Attendance|Other prospects|Quorum requirement):))/g,'$1\n').split('\n');
+      for(let block of blocks){
+        block=block.trim();if(!block)continue;
+        if(/^[•\-]\s+/.test(block)){out.push({text:block.replace(/^[•\-]\s+/,''),kind:'bullet'});continue;}
+        const letter=block.match(/^([A-Z]\.\s+[^;.!?]+?)(\s+—\s+)(.+)$/);
+        if(letter){out.push({text:letter[1],kind:'subheading'});block=letter[3];}
+        if(/^[A-Z]\.\s+[^.!?]{2,90}$/.test(block)){out.push({text:block,kind:'subheading'});continue;}
+        if(!inSection){out.push({text:block,kind:'paragraph'});continue;}
+        // Sentence boundaries keep prose readable; semicolons separate figures, outcomes and tasks.
+        const sentences=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(block)].map(x=>x.segment.trim()):block.split(/(?<=[.!?])\s+(?=[A-Z])/);
+        for(const sentence of sentences){
+          const list=sentence.match(/^((?:Verified saved [^:]+ snapshot|2027 roster snapshot|Back-patch transition|(?:Treasurer.s )?Report|Financial summary|Balances|Budget|Other prospects):)\s*(.+)$/i);
+          if(list&&list[2].includes(';')){
+            out.push({text:list[1],kind:'subheading'});
+            for(const item of list[2].split(/;\s*/))if(item.trim())out.push({text:item.trim(),kind:'bullet'});
+          }else{
+            // Keep a motion/decision as one coherent item; split other enumerated clauses.
+            const items=/^(?:Motion|Vote|Result|Decision):/i.test(sentence)?[sentence]:sentence.split(/(?<=;)\s+/);
+            for(const item of items)if(item.trim())out.push({text:item.trim(),kind:'bullet'});
+          }
+        }
+      }
+    }return out;
+  }
+  function appendReadableMinutes(container,lines,make){
+    let list=null;
+    for(const item of minutesReadableLines(lines)){
+      const {kind,text}=item;
+      if(kind==='bullet'||kind==='attendance'){
+        if(!list){list=make('ul','','minutes-readable-list');container.append(list);}
+        if(kind==='attendance'){
+          const [name,role,status,note]=text.replace(/^•\s*/,'').split(' | ');
+          const li=make('li');li.append(make('strong',name||''));li.append(make('span',[role,status,note].filter(Boolean).join(' · ').replace(/^/,' — ')));list.append(li);
+        }else list.append(make('li',text));
+      }else{
+        list=null;container.append(make(kind==='heading'?'h3':kind==='subheading'?'h4':'p',text,kind==='quorum'?'minutes-quorum-statement':kind==='subheading'?'minutes-readable-subheading':''));
+      }
+    }
+  }
   function publishedMinutesPage(record, allowDownload = true) {
     const page = element('article', '', record.sender ? 'minutes-member-page club-email-reader' : 'minutes-member-page');
     const masthead = element('header', '', 'minutes-member-masthead');
@@ -1587,7 +1636,7 @@
     const paper = element('section', '', 'minutes-member-content');
     const lines = record.publishedLayout || record.publishedText.split('\n').map(text => text.trim()).filter(Boolean).map(text => ({text}));
     if (record.sender && record.bodyHtml) paper.append(emailRichFragment(parseEmailRich(record.bodyHtml)));
-    else lines.forEach(line => paper.append(element(line.heading ? 'h3' : 'p', line.text || ' ')));
+    else appendReadableMinutes(paper,lines.map(line=>({...line,heading:line.heading||/^\d+\.\s+\S/.test(line.text||'')})),element);
     page.append(masthead);
     if (allowDownload) {
       const pdfStatus = emailReader ? element('span') : null;
