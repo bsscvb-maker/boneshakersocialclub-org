@@ -573,7 +573,7 @@
     [...grid.children].forEach(card=>{
       const label=card.querySelector('h3')?.textContent?.trim();if(!label)return;
       if(label==='Vendor Receipts')card.querySelector('h3').textContent='Vendors';
-      const art=card.querySelector('.dashboard-art'),file=arts[label]||'archive-records-v1.webp';
+      const art=card.querySelector('.dashboard-art'),file=arts[label]||arts[card.dataset.recordCollection]||'archive-records-v1.webp';
       if(art)art.innerHTML='<img src="assets/club-records/'+file+'" alt="" loading="lazy" decoding="async">';
       const body=card.querySelector('.dashboard-card-body');if(!body)return;
       const p=document.createElement('p');p.className='rx-description';p.textContent=descriptions[label]||'Club documents and original reference files.';body.querySelector('h3').after(p);
@@ -643,7 +643,7 @@
   renderRecordCollection=function(){
     if(!managed.has(recordsCategory))return priorCollection.apply(this,arguments);
     const host=document.getElementById('recordsWorkspace'),category=recordsCategory;
-    const allRows=(clubCache['Club Records']||[]).slice(1).map((v,i)=>({v,row:i+2})).filter(r=>r.v[0]&&r.v[2]===category);
+    const allRows=(clubCache['Club Records']||[]).slice(1).map((v,i)=>({v,row:i+2})).filter(r=>r.v[0]&&String(r.v[2]||'Other').toLowerCase()===category.toLowerCase());
     if(category==='Vendor Receipts'&&!selectedVendor){renderVendorFolders(host,allRows);return;}
     const rows=allRows.filter(r=>category!=='Vendor Receipts'||String(r.v[7]||'').split(' · ')[0]===selectedVendor);
     host.innerHTML='<nav class="minutes-breadcrumb"><button class="sponsor-tab" data-doc-back>← Club Records</button><button class="sponsor-tab" data-doc-refresh>Refresh</button></nav><section class="records-hero"><div><h2>'+esc(category==='Vendor Receipts'?selectedVendor+' — Receipts & Files':category)+'</h2><p style="display:block">'+esc(descriptions[category])+'</p></div></section><div class="rx-toolbar"><label class="rx-search">Find a document<input data-doc-query type="search" placeholder="Search titles, descriptions, or notes"></label><label>Status<select data-doc-status><option value="">All statuses</option>'+[...new Set(rows.map(r=>r.v[4]||'Needs review'))].sort().map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></label><label>Sort<select data-doc-sort><option value="title">Title A–Z</option><option value="newest">Newest date first</option><option value="oldest">Oldest date first</option></select></label></div><p data-doc-count role="status"></p><div class="rx-grid" data-doc-results></div><div data-club-editor></div>';
@@ -737,7 +737,8 @@
     const b=document.createElement('button');b.type='button';b.className='sponsor-tab';b.dataset.deleteCollection=category;b.style.cssText='color:#a00;border-color:#bd7a7a;margin-left:auto';b.textContent='Delete collection';b.onclick=()=>removeCollection(category,b);container.append(b);
   }
   const dashboard=renderRecordsDashboard;
-  renderRecordsDashboard=function(){dashboard.apply(this,arguments);filterCards();settings(true).then(filterCards).catch(()=>{});};
+  // The overview is navigation only. Do not request collection settings in the background.
+  renderRecordsDashboard=function(){dashboard.apply(this,arguments);filterCards();};
   const storageRenderer=renderStorage;
   renderStorage=function(){storageRenderer.apply(this,arguments);filterCards();settings().then(filterCards).catch(()=>{});};
   const collection=renderRecordCollection;

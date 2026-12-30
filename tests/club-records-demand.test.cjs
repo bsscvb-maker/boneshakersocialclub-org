@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict');const vm=require('node:vm');
+const fs=require('node:fs'),path=require('node:path');
+const read=file=>fs.readFileSync(path.join(__dirname,'..','docs','management',file),'utf8');
+const between=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start);assert.ok(start>=0&&end>start);return s.slice(start,end)};
+const snippets={base:between(read('index.html'),'    function renderRecordsDashboard(){','    const BSSC_CODE_OF_CONDUCT_TEXT='),demand:between(read('portal-navigation.js'),'/* OneRoad: Club Records menus','/* Mark only relevant Command Center'),settings:between(read('operations-records.js'),'// The overview is navigation only.','  const storageRenderer=')};
+(async()=>{
+const placeholder={onclick:null};const host={innerHTML:'',querySelectorAll:()=>[],querySelector:()=>placeholder};
+const base=vm.createContext({document:{getElementById:()=>host},get clubCache(){throw Error('Overview read cache')},recordsCollectionArt:()=>'<div></div>',esc:String,BSSC_APPENDIX:[]});
+vm.runInContext(snippets.base+'\nrenderRecordsDashboard();',base);
+for(const id of ['Committee records','Club History','Other','Meeting Agendas','Corporate & Tax Documents','Vendor Receipts','Membership Certificates','Banking Records','Bikes for Tykes','minutes','Fund Requests'])assert.ok(host.innerHTML.includes('data-record-collection="'+id+'"'),id);
+assert.ok(!host.innerHTML.includes('0 records'));assert.ok(!host.innerHTML.includes('data-record-refresh'));
+let reads=[],painted=[],buttons=[];let ctx;
+const ids=['Meeting Agendas','minutes','Club History','Other','Receipts'];
+const footer={textContent:'0 documents'}; const controls={};
+const grid={querySelectorAll:()=>buttons};const h={innerHTML:'',classList:{contains:()=>true},querySelector:(q)=>q==='.records-dashboard-cards'?grid:controls[q]||null,querySelectorAll:()=>[]};
+const renderBase=()=>{buttons=ids.map(id=>({dataset:{recordCollection:id},querySelector:()=>footer,onclick:()=>{if(id==='Receipts'){painted.push('receipts');return;}if(id==='minutes'){ctx.clubFramework.records.active='Meeting Minutes';return ctx.renderMinutesScreen();}ctx.recordsCategory=id;return ctx.renderRecordCollection()}}));for(const [selector,tab] of [['[data-record-library]','Club Records'],['[data-record-decisions]','Club Decisions'],['[data-record-actions]','Club Actions']])controls[selector]={onclick:()=>{ctx.recordsDashboard=false;ctx.clubFramework.records.active=tab;return ctx.renderClubFramework('records')}};};
+ctx=vm.createContext({window:{},document:{getElementById:()=>h},accessToken:'session',clubCache:{},clubSchemas:{'Club Records':['ID'],'Club Decisions':['ID'],'Club Actions':['ID']},clubFramework:{records:{active:'Club Records'}},recordsDashboard:true,recordsCategory:'',minutesView:{},renderRecordsDashboard:renderBase,renderRecordCollection:()=>painted.push(ctx.recordsCategory),renderMinutesScreen:()=>painted.push('minutes'),renderClubFramework:()=>painted.push(ctx.clubFramework.records.active),writePortalSheetRequest:async()=>{},getSheetValues:async range=>{reads.push(range);return [['ID'],['1']]},columnNumberToLetters:()=> 'A',MEMBERSHIP_SPREADSHEET_ID:'book',esc:String,recordsHome:()=>{},structuredClone});
+vm.runInContext(snippets.demand,ctx);
+await ctx.renderRecordsDashboard();assert.equal(reads.length,0);assert.equal(footer.textContent,'Open collection');
+await buttons.find(x=>x.dataset.recordCollection==='Meeting Agendas').onclick();assert.equal(reads.length,0);
+ctx.recordsCategory='';await ctx.renderRecordsDashboard();await buttons.find(x=>x.dataset.recordCollection==='Club History').onclick();assert.equal(reads.length,1);assert.equal(painted.at(-1),'Club History');
+ctx.recordsCategory='';await ctx.renderRecordsDashboard();assert.equal(reads.length,1);await buttons.find(x=>x.dataset.recordCollection==='Other').onclick();assert.equal(reads.length,2);assert.equal(painted.at(-1),'Other');
+ctx.recordsCategory='';await ctx.renderRecordsDashboard();await buttons.find(x=>x.dataset.recordCollection==='Receipts').onclick();assert.equal(reads.length,3);assert.equal(painted.at(-1),'receipts');
+ctx.recordsCategory='';await ctx.renderRecordsDashboard();await buttons.find(x=>x.dataset.recordCollection==='minutes').onclick();assert.equal(reads.length,3);ctx.minutesView.year='2026';await ctx.renderMinutesScreen();assert.equal(reads.length,4);
+ctx.recordsCategory='';ctx.clubFramework.records.active='Club Records';ctx.minutesView.year='';await ctx.renderRecordsDashboard();await controls['[data-record-decisions]'].onclick();assert.equal(reads.length,5);assert.ok(reads.at(-1).includes('Club Decisions'));
+assert.ok(!snippets.settings.includes('settings(')); console.log('PASS: static catalog, no menu data reads, deferred agendas/minutes, collection/receipt/decision drill-down and fresh reopen.');
+})().catch(e=>{console.error(e);process.exitCode=1});

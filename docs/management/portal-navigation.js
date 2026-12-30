@@ -2229,10 +2229,10 @@
     const current=route(),id=++revision,epoch=generation,workspace=host();
     if(showLoading)workspace.innerHTML='<div class="data-status" role="status">Loading selected records…</div>';
     return request(tab,force).then(()=>{
-      if(id!==revision||generation!==epoch||session!==accessToken||current!==route()||!ready.has(tab))return;
+      if(id!==revision||generation!==epoch||session!==accessToken||current!==route()||!ready.has(tab)||!workspace.classList.contains('active'))return;
       return render();
     }).catch(error=>{
-      if(id!==revision||generation!==epoch||current!==route()||session!==accessToken)return;
+      if(id!==revision||generation!==epoch||current!==route()||session!==accessToken||!workspace.classList.contains('active'))return;
       workspace.innerHTML='<div class="data-status" role="alert">'+esc(error.message)+'</div><button class="open-btn" data-demand-retry>Retry</button> <button class="sponsor-tab" data-demand-back>Back to Club Records</button>';
       workspace.querySelector('[data-demand-retry]').onclick=()=>renderAfter(tab,render,true);
       workspace.querySelector('[data-demand-back]').onclick=recordsHome;
@@ -2247,17 +2247,28 @@
     sync();revision++;
     baseDashboard.apply(this,arguments);
     const grid=host().querySelector('.records-dashboard-cards');
-    if(grid&&!ready.has('Club Records')){
-      // These are navigation categories defined in the existing editor/workflow;
-      // no synthetic database rows or counts are created.
-      for(const [id,label] of [['Meeting Agendas','Meeting Agendas'],['Code of conduct','Code of Conduct'],['Committee records','Committee Records'],['Club history','Club History'],['Other','Other Documents']]){
-        if([...grid.querySelectorAll('h3')].some(h=>h.textContent.trim().toLowerCase()===label.toLowerCase()))continue;
-        const b=document.createElement('button');b.type='button';b.className='collection-card records-dashboard-card';b.dataset.recordCollection=id;
-        b.innerHTML=recordsCollectionArt(id,label,[])+'<div class="dashboard-card-body"><h3>'+esc(label)+'</h3><div class="dashboard-card-footer"><span>Open collection</span></div></div>';
-        b.onclick=()=>{if(id==='Code of conduct')renderCodeOfConduct();else{recordsCategory=id;renderRecordCollection();}};
-        grid.appendChild(b);
+    if(grid){
+      // Cards already exist in the static catalog. Preserve each specialized
+      // handler (governance, contacts, minutes, receipts) rather than replacing it.
+      for(const card of grid.querySelectorAll('[data-record-collection]')){
+        const id=card.dataset.recordCollection,open=card.onclick;
+        if(!open)continue;
+        if(id==='Receipts'){
+          const footer=card.querySelector('.dashboard-card-footer span');
+          if(footer)footer.textContent='Open collection';
+          card.onclick=function(event){return renderAfter('Club Records',()=>open.call(this,event),true);};
+        }else if(id==='minutes'){
+          // Minutes type/year menus stay static. The first actual drill-down
+          // should refresh, not use a previously visited collection's rows.
+          card.onclick=function(event){ready.delete('Club Records');return open.call(this,event);};
+        }else if(!staticCategories.has(id)){
+          card.onclick=function(event){ready.delete('Club Records');return open.call(this,event);};
+        }
       }
-      grid.querySelectorAll('.dashboard-card-footer span').forEach(s=>{if(/^0 records?$/.test(s.textContent.trim()))s.textContent='Open collection';});
+      for(const [selector,tab] of [['[data-record-library]','Club Records'],['[data-record-decisions]','Club Decisions'],['[data-record-actions]','Club Actions']]){
+        const button=host().querySelector(selector),open=button?.onclick;
+        if(open)button.onclick=function(event){ready.delete(tab);return open.call(this,event);};
+      }
     }
     bindRefresh();
   };
