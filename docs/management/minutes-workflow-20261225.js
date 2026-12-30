@@ -3976,7 +3976,13 @@
         const sibling=records.find(other=>other.id!==record.id&&other.date===record.date&&other.type===record.type&&((record.session==='Outgoing'&&other.session==='Incoming')||(record.session==='Incoming'&&other.session==='Outgoing')));
         if(sibling){const sessions=element('nav','','agenda-session-nav');sessions.setAttribute('aria-label','Board sessions');const selectedSession=element('strong',record.session+' Board','agenda-active-session');selectedSession.setAttribute('aria-current','true');const alternate=button(sibling.session+' Board',()=>openConduct(sibling,rehearsal));sessions.append(...(record.session==='Outgoing'?[selectedSession,alternate]:[alternate,selectedSession]));top.append(sessions);}
         if(!stable&&!rehearsal&&!state.end) top.append(element('p','Agenda section numbering changed since this journal began. The journal retains its original agenda; review the saved versions before editing.','conduct-notice'));
-        top.append(notice);statusLine.classList.add('conduct-feedback');
+        top.append(notice);
+        if(!rehearsal&&(!writableRun()||state.end)){
+          const correct=()=>{if(typeof window.BSSCOpenPresidentMinutesReview==='function')window.BSSCOpenPresidentMinutesReview({date:record.date,session:record.session});else statusLine.textContent='Open Club Records → Minutes → President’s Review Queue to edit the draft.';};
+          top.append(button('Edit meeting minutes & attendance',correct,true));
+          top.append(element('p','Corrections after the meeting belong in the President’s draft review. The original live meeting and voting journal stays unchanged.','conduct-notice'));
+        }
+        statusLine.classList.add('conduct-feedback');
         const syncLine=element('div','','conduct-feedback');
         syncLine.setAttribute('role','status');
         const syncLabel=element('strong','');
