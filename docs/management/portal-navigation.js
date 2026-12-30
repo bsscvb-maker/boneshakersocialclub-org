@@ -2584,6 +2584,15 @@
   }
   // Agenda cards and structured attendance are local draft transformations.
   const reviewModes={'':'Not confirmed','In person':'In person','Virtual':'Virtual','Hybrid':'Hybrid (in person and remote)'};
+  const meetingVenues=Object.freeze({
+    'Courthouse Horizons':'961 S Birdneck Road, Virginia Beach, VA 23451',
+    'AJ Gators Redmill':'1993 Sandbridge Road, Virginia Beach, VA 23456',
+    'Fusion Cycles':'6353 Indian River Road, Virginia Beach, VA 23464',
+    'Google Meet':''
+  });
+  const venueOptions={'':'Select venue',...Object.fromEntries(Object.keys(meetingVenues).map(n=>[n,n])),'__other__':'Other — enter manually'};
+  const namedVenue=value=>Object.keys(meetingVenues).find(n=>[n,n+' — '+meetingVenues[n]].some(v=>v.toLowerCase()===String(value||'').trim().toLowerCase()))||(String(value||'').trim().toLowerCase()==='google meets'?'Google Meet':'');
+  const venueText=name=>meetingVenues[name]?name+' — '+meetingVenues[name]:name;
   const attendanceModes={'Not verified':'Not verified','Present — in person':'Present — in person','Present — virtual':'Present — virtual','Present — phone':'Present — phone','Present — mode not verified':'Present — mode not verified','Absent':'Absent','Excused':'Excused'};
   function agendaParts(text){
     const parts=[{heading:'',lines:[]}];for(const line of String(text||'').split(/\r?\n/)){
@@ -2656,7 +2665,7 @@
       .president-minutes-body :is(input:not([type=checkbox]),select,textarea):focus{outline:2px solid #d5aa58;outline-offset:2px}
       .president-minutes-body :is(input,select,textarea):disabled{background:#30353d!important;color:#e2e6ea!important;cursor:default;border-color:#505963!important}
       .president-minutes-body textarea{min-height:170px;resize:vertical}
-      .president-minutes-body .minutes-overview-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,2fr);gap:20px;margin:12px 0 22px}
+      .president-minutes-body .minutes-venue-detail{font-size:14px;color:#c9d0da;margin:7px 0 0}.president-minutes-body [hidden]{display:none!important}.president-minutes-body .minutes-overview-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,2fr);gap:20px;margin:12px 0 22px}
       .president-minutes-body .minutes-attendee-row{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(150px,.8fr) minmax(200px,1fr) minmax(220px,1.5fr) auto;gap:14px;align-items:end;padding:16px 0;border-bottom:1px solid #515864}
       .president-minutes-body .minutes-attendee-row button{align-self:end}
       .president-minutes-body .minutes-master-actions{position:sticky;top:-1px;z-index:2;background:#202328;border:1px solid #454b55;border-radius:10px;padding:14px;box-shadow:0 5px 15px #0004}
@@ -2749,16 +2758,27 @@
           panel.append(el('h3','Meeting overview'),el('p',r.title+' · '+r.date));
           view.append(editActions,panel);
           const format=chooser(reviewModes,meta.match(/^Meeting format:[ \t]*([^\r\n]*)$/m)?.[1]||'');
-          const venue=fieldInput(meta.match(/^Venue \/ platform:[ \t]*([^\r\n]*)$/m)?.[1]||'','Venue, platform or conference call');
+          const storedVenue=meta.match(/^Venue \/ platform:[ \t]*([^\r\n]*)$/m)?.[1]?.trim()||'';
+          // Only infer a preset from an explicit dated agenda header, never from a meeting type.
+          const headerVenue=meta.split('\n').filter(l=>/\b20\d{2}\b/.test(l)&&l.includes('|')).map(l=>namedVenue(l.split('|').at(-1))).find(Boolean)||'';
+          const initialVenue=namedVenue(storedVenue)||(storedVenue?'__other__':headerVenue);
+          const venue=chooser(venueOptions,initialVenue);
+          const customVenue=fieldInput(storedVenue&&!namedVenue(storedVenue)?storedVenue:'','Venue name, address or meeting platform');
+          const customVenueField=labelled('Custom venue / address',customVenue);
+          const venueDetail=el('p','','minutes-venue-detail');
+          const venueWrap=el('div');venueWrap.append(labelled('Venue / platform',venue),venueDetail,customVenueField);
+          const venueValue=()=>venue.value==='__other__'?cleanLine(customVenue.value):venueText(venue.value);
+          function showVenue(){customVenueField.hidden=venue.value!=='__other__';venueDetail.textContent=meetingVenues[venue.value]||(venue.value==='Google Meet'?'Virtual meeting platform':'');venueDetail.hidden=!venueDetail.textContent;}
+          venue.onchange=showVenue;showVenue();
           const overviewText=el('textarea');overviewText.value=removeAttendance(meta).split('\n').filter(x=>!/^Meeting format:|^Venue \/ platform:/.test(x)).join('\n').trim();
           overviewText.rows=7;overviewText.style.width='100%';overviewText.setAttribute('aria-label','Meeting overview notes');
           const fields=el('div','','minutes-overview-fields');
-          fields.append(labelled('Meeting format',format),labelled('Venue / platform',venue));panel.append(fields,labelled('Overview notes',overviewText));
-          controls.push(format,venue,overviewText);
+          fields.append(labelled('Meeting format',format),venueWrap);panel.append(fields,labelled('Overview notes',overviewText));
+          controls.push(format,venue,customVenue,overviewText);
           const rollIndex=parts.findIndex(p=>/roll call|attendance|quorum/i.test(p.heading));
           const rows=readAttendance(w.text,src.text),sectionEditors=[];
-          const original=JSON.stringify([format.value,venue.value,overviewText.value,rows,parts.slice(1).map(p=>removeAttendance(p.lines.join('\n')).trim())]);
-          const snapshot=()=>JSON.stringify([format.value,venue.value,overviewText.value,rows,sectionEditors.map(x=>x.field.value)]);
+          const original=JSON.stringify([format.value,venue.value,customVenue.value,overviewText.value,rows,parts.slice(1).map(p=>removeAttendance(p.lines.join('\n')).trim())]);
+          const snapshot=()=>JSON.stringify([format.value,venue.value,customVenue.value,overviewText.value,rows,sectionEditors.map(x=>x.field.value)]);
           dirtyInputs=()=>editing&&snapshot()!==original;
           function setEnabled(){
             for(const control of controls)control.disabled=readonly||!editing;
@@ -2799,12 +2819,13 @@
           const saveButton=btn('Save all changes',()=>{
             if(readonly||!editing)return;
             if(w.text!==baseText){tell('Working draft changed. Reopen the agenda before saving.');return;}
+            if(venue.value==='__other__'&&!cleanLine(customVenue.value)){tell('Enter the custom venue or select another venue.');customVenue.focus();return;}
             if(!Object.hasOwn(reviewModes,format.value)||rows.some(row=>!cleanLine(row.name)||!Object.hasOwn(attendanceModes,row.status))||new Set(rows.map(row=>cleanLine(row.name).toLowerCase())).size!==rows.length){tell('Enter a unique name and valid participation for each attendance row.');return;}
             if([overviewText.value,...sectionEditors.map(x=>x.field.value)].some(t=>outline(t).length)){tell('Keep the original agenda headings; edit only the text within each section.');return;}
             const next=agendaParts(baseText);
             const lines=overviewText.value.trim().split('\n').filter(x=>!/^Meeting format:|^Venue \/ platform:/.test(x));
             let at=lines.findIndex(x=>/\b(?:December|January|February|March|April|May|June|July|August|September|October|November)\b|\d{4}-\d{2}-\d{2}/.test(x));if(at<0)at=0;
-            const values=[];if(format.value)values.push('Meeting format: '+format.value);if(cleanLine(venue.value))values.push('Venue / platform: '+cleanLine(venue.value));
+            const values=[];if(format.value)values.push('Meeting format: '+format.value);if(venueValue())values.push('Venue / platform: '+venueValue());
             lines.splice(at+1,0,...values);next[0].lines=lines;
             sectionEditors.forEach(({field},i)=>{next[i+1].lines=['',...removeAttendance(field.value).trim().split('\n'),''];});
             const index=rollIndex<0?0:rollIndex;next[index].lines=(removeAttendance(next[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows)+'\n').trimStart().split('\n');
