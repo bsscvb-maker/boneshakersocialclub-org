@@ -343,6 +343,7 @@ try{const saved=new URLSearchParams(location.search).get('reauth')==='1'?null:JS
     .module-loading.is-working .module-loading-orb{border-top-color:transparent;animation:portal-health-spin .85s linear infinite}
     .module-loading.is-working{background:#d9a514;border-color:#986b00;color:#302100}
     .module-loading.is-working .module-loading-orb{border-color:#624300;border-top-color:transparent;box-shadow:0 0 0 4px #62430026}
+    .module-loading.is-idle{background:#e7e9ed;border-color:#aeb3bd;color:#414b5b}.module-loading.is-idle .module-loading-orb{border-color:#697586;box-shadow:none}
     .module-loading.has-error{background:#fdebed;border-color:#e38995;color:#b11930}
     .module-loading.has-error .module-loading-orb{border-color:#c8102e;box-shadow:0 0 0 4px #c8102e1a}
     .portal-health-copy { min-width:0; }
@@ -2674,6 +2675,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     }
 
     function clearSession() {
+      try{sessionStorage.removeItem('bssc-command-display-v1');}catch{}
       if (typeof window.clearFinanceSummary === 'function') window.clearFinanceSummary();
       localStorage.removeItem(SESSION_KEY);
     }
@@ -2899,14 +2901,13 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
     const moduleLoadingStates=new Map();
     function renderModuleLoading(){
       const p=document.getElementById('moduleLoading');if(!p)return;
-      p.hidden=moduleLoadingKey==='home';
+      p.hidden=moduleLoadingKey==='home'||moduleLoadingKey==='records';
       const s=moduleLoadingStates.get(moduleLoadingKey)||{pending:0,error:false,loaded:false};
-      p.classList.toggle('is-working',s.pending>0);p.classList.toggle('has-error',!s.pending&&(s.error||!s.loaded));
+      p.classList.toggle('is-working',s.pending>0);p.classList.toggle('has-error',!s.pending&&s.error);p.classList.toggle('is-idle',!s.pending&&!s.error&&!s.loaded);
       p.setAttribute('aria-busy',String(s.pending>0));
-      p.querySelector('strong').textContent=s.pending?'Loading…':s.error?'Load error':s.loaded?'Ready':'Not synced';
+      p.querySelector('strong').textContent=s.pending?'Loading…':s.error?'Load error':s.loaded?'Ready':'On demand';
       const provider=window.BSSCOperationalSources?.[moduleLoadingKey];
-      const operational=['bikenights','volunteers','storage'].includes(moduleLoadingKey);
-      const source=provider==='firestore'?'Cloud Firestore':provider==='sheets'?'Google Sheets':provider==='unavailable'?'Source unavailable':operational?'Checking source…':'Google Sheets';
+      const source=provider==='firestore'?'Cloud Firestore':provider==='sheets'?'Google Sheets':provider==='unavailable'?'Source unavailable':'Source not checked';
       p.querySelector('small').textContent=moduleLoadingKey==='merchandiseCatalog'?'Catalog · Live review':(modules[moduleLoadingKey]?.title||'Module')+' · '+source;
     }
     window.addEventListener('message', event => {
@@ -3421,7 +3422,7 @@ function createPortalDemand(getToken){
       }).catch(error=>{financeAggregateReaderLoad=null;throw error;});
       return financeAggregateReaderLoad;
     }
-    function renderOperationsOverview(results,nativeFinance=null,financeUnavailable=false,pending=false) {
+    function renderOperationsOverview(results,nativeFinance=null,financeUnavailable=false,pending=false,display={}) {
       const target = document.getElementById('operationsOverviewCards');
       const freshness = document.getElementById('operationsOverviewFreshness');
       if (!target) return;
@@ -3435,10 +3436,10 @@ function createPortalDemand(getToken){
       const bftRows = rowsOrEmpty(bft);
       const marketRows = rowsOrEmpty(marketplace);
       const rosterRows = rowsOrEmpty(roster);
-      const membershipValue = String(membershipRows[15]?.[2] || '').trim();
+      const membershipValue = display.membership?String(display.membership.active):String(membershipRows[15]?.[2] || '').trim();
       const activeCount = Number(membershipValue.replace(/,/g,''));
       const statusIndex = (rosterRows[0] || []).findIndex(value => String(value).trim().toLowerCase() === 'status');
-      const prospectCount = statusIndex < 0 ? null : rosterRows.slice(1).filter(row => String(row[statusIndex] || '').trim().toLowerCase() === 'prospect').length;
+      const prospectCount = display.membership?display.membership.prospects:statusIndex < 0 ? null : rosterRows.slice(1).filter(row => String(row[statusIndex] || '').trim().toLowerCase() === 'prospect').length;
       const membershipCard = Number.isFinite(activeCount) && membershipValue && prospectCount !== null
         ? `<article class="operations-kpi"><span>Member count</span><strong>${esc(String(activeCount + prospectCount))}</strong><div class="operations-membership-breakdown"><span>Active members <b>${esc(String(activeCount))}</b></span><span>Prospects <b>${esc(String(prospectCount))}</b></span></div></article>`
         : card('Active Members',membership.status==='pending' || roster.status==='pending' ? 'Loading…' : membershipValue || '—',membership.status==='pending' || roster.status==='pending' ? '' : prospectCount === null ? 'Prospect count unavailable · refresh to retry' : '');
@@ -3447,9 +3448,9 @@ function createPortalDemand(getToken){
       const bftLedgerRows = ledger ? rowsOrEmpty(ledger) : [];
       const bftTotals = nativeFinance ? nativeFinance.fundraiser : bftLedgerRows.length > 1 ? bftFundraiserTotals(bftLedgerRows,impactRows) : null;
       const bftRaised = bftTotals ? money(bftTotals.income) : '';
-      const bftGoal = findCommandValue(bftRows,'Goal Amount');
+      const bftGoal = display.goal?String(display.goal.amount):findCommandValue(bftRows,'Goal Amount');
       const bftGoalNumber = Number(String(bftGoal).replace(/[$,]/g,''));
-      const marketplaceDue = String(marketRows[6]?.[16] || '').trim();
+      const marketplaceDue = display.marketplace?(display.marketplace.due===null?'':String(display.marketplace.due)):String(marketRows[6]?.[16] || '').trim();
       // Dashboard L7 is realized profit; B19 is paid merchandise revenue before tax/fees.
       // Match the Marketplace module's profit / merchandise revenue margin definition.
       const marketNumber = value => {
@@ -3457,8 +3458,8 @@ function createPortalDemand(getToken){
         const parsed = Number(String(value).replace(/[$,]/g,''));
         return Number.isFinite(parsed) ? parsed : null;
       };
-      const marketplaceProfit = marketNumber(marketRows[6]?.[11]);
-      const marketplaceMerchandise = marketNumber(marketRows[18]?.[1]);
+      const marketplaceProfit = display.marketplace?display.marketplace.profit:marketNumber(marketRows[6]?.[11]);
+      const marketplaceMerchandise = display.marketplace?display.marketplace.merchandise:marketNumber(marketRows[18]?.[1]);
       const marketplaceMargin = marketplaceProfit !== null && marketplaceMerchandise !== null
         ? (marketplaceMerchandise > 0 ? (marketplaceProfit / marketplaceMerchandise * 100).toFixed(1) + '%' : marketplaceMerchandise === 0 && marketplaceProfit === 0 ? '0.0%' : '—')
         : '—';
@@ -11456,7 +11457,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261229-demand-all1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261230-agenda-review3"></script>
+<script src="portal-navigation.js?v=20261230-command-snapshot1-agenda-review3"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261229-demand-all1"></script>
