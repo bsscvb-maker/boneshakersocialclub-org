@@ -1609,7 +1609,34 @@
           }
         }
       }
-    }return out;
+    }
+    // Prospect profiles are facts, observations, and outcomes, not a wall of bullets.
+    const polished=[];let prospectSection=false,person=false;
+    for(const item of out){
+      if(item.kind==='heading'){prospectSection=/prospect review/i.test(item.text);person=false;polished.push(item);continue;}
+      if(item.kind==='subheading'){person=prospectSection&&/^[A-Z]\.\s+/.test(item.text);polished.push(item);continue;}
+      if(!person||item.kind!=='bullet'){polished.push(item);continue;}
+      const fact=/^(?:eligible\b|prospect since\b|sponsor\b|Foundations\b)/i.test(item.text);
+      const last=polished.at(-1);
+      if(fact){const value=item.text.replace(/;$/,'');if(last?.kind==='facts')last.text+=' · '+value;else polished.push({kind:'facts',text:value});continue;}
+      if(/^Motion:/i.test(item.text)){polished.push({kind:'motion',text:item.text});continue;}
+      if(/^(?:Motion (?:made|and second)|roll.call result|result announced|Mover, seconder)/i.test(item.text)){
+        if(last?.kind==='result')last.text+=' '+item.text;else polished.push({kind:'result',text:item.text});continue;
+      }
+      if(/^(?:Recorded attendance|Attendance):/i.test(item.text)){polished.push({kind:'paragraph',text:item.text});continue;}
+      if(last?.kind==='paragraph'&&!/^(?:Recorded attendance|Attendance):/i.test(last.text))last.text+=' '+item.text;
+      else polished.push({kind:'paragraph',text:item.text});
+    }return polished;
+  }
+  // Only these fixed inline markers are recognized; arbitrary HTML is never rendered.
+  function minutesInline(node,text,make){
+    const tokens=String(text).split(/(\*\*[^*\n]+\*\*|\[color=(?:red|blue|green|gray)\][^\n]*?\[\/color\])/g);
+    for(const token of tokens){if(!token)continue;
+      const color=token.match(/^\[color=(red|blue|green|gray)\]([\s\S]*?)\[\/color\]$/);
+      if(color){const span=make('span','','minutes-font-'+color[1]);minutesInline(span,color[2],make);node.append(span);}
+      else if(/^\*\*[^*\n]+\*\*$/.test(token))node.append(make('strong',token.slice(2,-2)));
+      else node.append(make('span',token));
+    }
   }
   function appendReadableMinutes(container,lines,make){
     let list=null;
@@ -1622,10 +1649,14 @@
           const li=make('li',name||'','minutes-attendance-item');li.textContent='';li.setAttribute('role','listitem');li.append(make('strong',name||''));const detail=[role,status,note].filter(Boolean).join(' · ');if(detail)li.append(make('span',' — '+detail));list.append(li);
         }else{
           const label=text.match(/^((?:Motion|Decision|Vote|Result|Action(?: items?)?|Recorded attendance|Attendance|Quorum requirement|Seated roster per agenda|General Fund|Bikes for Tykes Fund|Total cash available|2026 community impact|Lifetime community impact):)\s*(.+)$/i);
-          if(label){const li=make('li');li.setAttribute('role','listitem');li.append(make('strong',label[1]),make('span',' '+label[2]));list.append(li);}else list.append(make('li',text));
+          const li=make('li');li.setAttribute('role','listitem');
+          if(label){const labelNode=make('strong',label[1]);labelNode.setAttribute('data-minutes-auto-label','');li.append(labelNode);minutesInline(li,' '+label[2],make);}else minutesInline(li,text,make);list.append(li);
         }
       }else{
-        list=null;container.append(make(kind==='heading'?'h3':kind==='subheading'?'h4':'p',text,kind==='quorum'?'minutes-quorum-statement':kind==='subheading'?'minutes-readable-subheading':''));
+        list=null;const cls=kind==='quorum'?'minutes-quorum-statement':kind==='subheading'?'minutes-readable-subheading':kind==='facts'?'minutes-prospect-facts':kind==='motion'?'minutes-prospect-motion':kind==='result'?'minutes-prospect-result':'';
+        const node=make(kind==='heading'?'h3':kind==='subheading'?'h4':'p','',cls);
+        if(kind==='heading'||kind==='subheading'||kind==='quorum'){node.textContent=text;}else if(kind==='motion'){const labelNode=make('strong','Motion: ');labelNode.setAttribute('data-minutes-auto-label','');node.append(labelNode);minutesInline(node,text.replace(/^Motion:\s*/i,''),make);}else minutesInline(node,text,make);
+        container.append(node);
       }
     }
   }

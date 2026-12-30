@@ -811,3 +811,13 @@ body[data-minutes-guest]{background:#111113}
 .minutes-member-content .minutes-quorum-statement{border-left:4px solid #a61029;background:#faf0f2;color:#242424;font-weight:750;padding:12px 15px;margin:1em 0;line-height:1.55;white-space:normal}
 
 .minutes-member-content .minutes-attendance-item{display:list-item!important;list-style-type:disc!important}
+
+.minutes-member-content .minutes-prospect-facts{background:#f1f4f6;border-left:3px solid #a61029;padding:10px 12px;font-weight:600;line-height:1.5;white-space:normal}
+.minutes-member-content .minutes-prospect-motion{background:#f8f5f5;border-left:3px solid #a61029;padding:10px 12px;line-height:1.55}
+.minutes-member-content .minutes-prospect-result{padding:4px 0 8px;font-size:.95rem;border-bottom:1px solid #e4e5e8}
+.minutes-member-content .minutes-font-red{color:#a61029!important}.minutes-member-content .minutes-font-blue{color:#1759a6!important}.minutes-member-content .minutes-font-green{color:#176b42!important}.minutes-member-content .minutes-font-gray{color:#525d69!important}
+.minutes-rich-section{background:transparent;min-height:2em;outline:1px dashed transparent;border-radius:4px;cursor:text}
+.minutes-rich-section[contenteditable=true]:focus{outline:2px solid #8da9c5;outline-offset:5px}
+.minutes-rich-toolbar{gap:6px!important;margin:0!important;padding:0!important;align-items:center}
+.minutes-rich-toolbar[hidden]{display:none!important}
+.minutes-rich-toolbar button{background:#f5f6f8!important;border:1px solid #bdc5ce!important;font-weight:700!important;min-height:35px!important;padding:5px 10px!important}
