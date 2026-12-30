@@ -2602,6 +2602,22 @@
   // Display-only formatting; retain every source sentence, number and agenda heading.
   function minutesReadableLines(lines){
     const out=[];let inSection=false,attendance=false;
+    const subheading=/^(?:Verified saved [^:]+ snapshot|2027 roster snapshot|Back-patch transition|(?:Treasurer.s )?Report|Financial summary|Balances|Budget|Other prospects):$/i;
+    const balance=t=>[...t].reduce((n,c)=>n+(c==='('?1:c===')'?-1:0),0);
+    const pushBullet=text=>{
+      const prev=out.at(-1);
+      if(prev?.kind==='bullet'&&balance(prev.text)>0){prev.text+=(prev.text.endsWith(';')?' ':'; ')+text;return;}
+      out.push({text,kind:'bullet'});
+    };
+    function splitClauses(text){
+      let depth=0,start=0;const parts=[];
+      for(let j=0;j<text.length;j++){
+        if(text[j]==='(')depth++;
+        if(text[j]===')')depth=Math.max(0,depth-1);
+        if(text[j]===';'&&!depth){parts.push(text.slice(start,j+1).trim());start=j+1;}
+      }
+      parts.push(text.slice(start).trim());return parts.filter(Boolean);
+    }
     for(const row of lines){
       const text=String(row.text||'').trim();if(!text||/^---+$/.test(text))continue;
       if(row.heading){inSection=true;attendance=false;out.push({text,kind:'heading'});continue;}
@@ -2612,7 +2628,12 @@
       const blocks=text.replace(/([.!?])\s+(?=(?:[A-Z]\.\s+\S|(?:Motion|Vote|Result|Decision|Action(?: items?)?|Recorded attendance|Attendance|Other prospects|Quorum requirement):))/g,'$1\n').split('\n');
       for(let block of blocks){
         block=block.trim();if(!block)continue;
-        if(/^[•\-]\s+/.test(block)){out.push({text:block.replace(/^[•\-]\s+/,''),kind:'bullet'});continue;}
+        if(subheading.test(block)){out.push({text:block,kind:'subheading'});continue;}
+        if(/^[•\-]\s+/.test(block)){
+          const value=block.replace(/^[•\-]\s+/,'');
+          if(subheading.test(value))out.push({text:value,kind:'subheading'});else pushBullet(value);
+          continue;
+        }
         const letter=block.match(/^([A-Z]\.\s+[^;.!?]+?)(\s+—\s+)(.+)$/);
         if(letter){out.push({text:letter[1],kind:'subheading'});block=letter[3];}
         if(/^[A-Z]\.\s+[^.!?]{2,90}$/.test(block)){out.push({text:block,kind:'subheading'});continue;}
@@ -2623,11 +2644,11 @@
           const list=sentence.match(/^((?:Verified saved [^:]+ snapshot|2027 roster snapshot|Back-patch transition|(?:Treasurer.s )?Report|Financial summary|Balances|Budget|Other prospects):)\s*(.+)$/i);
           if(list&&list[2].includes(';')){
             out.push({text:list[1],kind:'subheading'});
-            for(const item of list[2].split(/;\s*/))if(item.trim())out.push({text:item.trim(),kind:'bullet'});
+            for(const item of splitClauses(list[2]))pushBullet(item.replace(/;$/,''));
           }else{
             // Keep a motion/decision as one coherent item; split other enumerated clauses.
-            const items=/^(?:Motion|Vote|Result|Decision):/i.test(sentence)?[sentence]:sentence.split(/(?<=;)\s+/);
-            for(const item of items)if(item.trim())out.push({text:item.trim(),kind:'bullet'});
+            const items=letter&&/^(?:eligible|prospect since|sponsor|Foundations)/i.test(sentence)?splitClauses(sentence):[sentence];
+            for(const item of items)if(item.trim())pushBullet(item.trim());
           }
         }
       }
@@ -2640,9 +2661,12 @@
       if(kind==='bullet'||kind==='attendance'){
         if(!list){list=make('ul','','minutes-readable-list');container.append(list);}
         if(kind==='attendance'){
-          const [name,role,status,note]=text.replace(/^•\s*/,'').split(' | ');
-          const li=make('li');li.append(make('strong',name||''));li.append(make('span',[role,status,note].filter(Boolean).join(' · ').replace(/^/,' — ')));list.append(li);
-        }else list.append(make('li',text));
+          const [name,role,status,note]=text.replace(/^•\s*/,'').split(/\s*\|\s*/);
+          const li=make('li',name||'','minutes-attendance-item');li.textContent='';li.setAttribute('role','listitem');li.append(make('strong',name||''));const detail=[role,status,note].filter(Boolean).join(' · ');if(detail)li.append(make('span',' — '+detail));list.append(li);
+        }else{
+          const label=text.match(/^((?:Motion|Decision|Vote|Result|Action(?: items?)?|Recorded attendance|Attendance|Quorum requirement|Seated roster per agenda|General Fund|Bikes for Tykes Fund|Total cash available|2026 community impact|Lifetime community impact):)\s*(.+)$/i);
+          if(label){const li=make('li');li.setAttribute('role','listitem');li.append(make('strong',label[1]),make('span',' '+label[2]));list.append(li);}else list.append(make('li',text));
+        }
       }else{
         list=null;container.append(make(kind==='heading'?'h3':kind==='subheading'?'h4':'p',text,kind==='quorum'?'minutes-quorum-statement':kind==='subheading'?'minutes-readable-subheading':''));
       }
@@ -2783,6 +2807,7 @@
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content :is(li,.minutes-readable-subheading,.minutes-quorum-statement){color:#242424!important}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content .minutes-readable-subheading{margin:1.15em 0 .55em!important;font-size:1.06rem!important}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content .minutes-quorum-statement{margin:1em 0!important;background:#faf0f2!important}
+      .minutes-editor-document .minutes-attendance-item{display:list-item!important;list-style-type:disc!important}
       .minutes-editor-document .minutes-inline-section{margin:0 0 18px;scroll-margin-top:90px}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document :is(input:not([type=checkbox]),select,textarea){background:#fff!important;color:#242424!important;border:1px solid #aeb9c5!important;font:16px/1.75 system-ui,sans-serif!important;min-width:0}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document textarea{min-height:100px;padding:10px 12px!important}
