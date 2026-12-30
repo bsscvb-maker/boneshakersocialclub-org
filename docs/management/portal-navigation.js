@@ -1272,7 +1272,7 @@
     return true;
   }
   function commandResult(name){const x=commandState.get(name);return x?.result||((x?.task||x?.settled===-1)?commandPending:commandUnavailable);}
-  function commandRead(name){
+  function commandRead(name,force=false){
     if(name==='finance')return financeAggregateReader().then(reader=>reader.read('home',()=>Promise.allSettled([
       getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
       getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
@@ -1280,7 +1280,7 @@
     ])));
     if(name==='membership')return getSheetRanges(["'Dashboard 2026'!A1:Z80","'2026'!A1:AH855"],MEMBERSHIP_SPREADSHEET_ID,false);
     if(name==='goal')return getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false);
-    return typeof window.bsscNativeMarketplaceRequest==='function'?loadHomeMarketplaceSummary():getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false);
+    return typeof window.bsscNativeMarketplaceRequest==='function'?loadHomeMarketplaceSummary(force):getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false);
   }
   function commandPaint(){
     if(!commandAuthorized()||!commandHome()||commandToken!==accessToken||commandEmail!==sessionUser.email)return;
@@ -1308,7 +1308,7 @@
     if(state.task)return state.task;
     if(!force&&state.settled===state.revision)return Promise.resolve();
     const epoch=commandEpoch,token=commandToken,revision=state.revision;
-    state.task=Promise.resolve().then(()=>commandRead(name)).then(value=>{
+    state.task=Promise.resolve().then(()=>commandRead(name,force)).then(value=>{
       if(epoch!==commandEpoch||token!==accessToken||!commandAuthorized())return;
       // A partial legacy finance report is not a verified fresh snapshot.
       if(name==='finance'&&(!value||!['sheets','firebase'].includes(value.source)||value.source==='firebase'&&!value.view||value.source==='sheets'&&(!Array.isArray(value.legacy)||value.legacy.some(r=>r.status!=='fulfilled'))))throw Error('Finance summary unavailable');
@@ -2066,7 +2066,7 @@
   async function wiring(){
     const token=accessToken;if(!token)throw Error('Sign in to the BSSC portal.');
     if(session!==token){session=token;pending=null;source=null;}
-    if(!pending)pending=import('./marketplace-native-portal.mjs?v=20261226-native-v2').then(({createMarketplacePortalRouting})=>{
+    if(!pending)pending=import('./marketplace-native-portal.mjs?v=20261230-confirmed-display1').then(({createMarketplacePortalRouting})=>{
       if(accessToken!==token)throw Error('Your sign-in changed.');
       return createMarketplacePortalRouting({book,legacy,request:window.bsscNativeMarketplaceRequest,getSession:()=>accessToken,uuid:()=>crypto.randomUUID(),source:recordSource,
         getWriteTab:()=>document.querySelector('[data-market-tab].active')?.getAttribute('data-market-tab')||'',
@@ -2083,6 +2083,7 @@
   }
   getSheetValues=async function(range,id,...options){if(id!==book||!matches(range))return legacy.read(range,id,...options);return (await wiring()).read(range,id,...options);};
   getSheetRanges=async function(ranges,id){if(id!==book||!ranges.some(matches))return legacy.batch(ranges,id);return (await wiring()).batch(ranges,id);};
+  window.bsscMarketplaceDisplayAfterSave=async ranges=>(await wiring()).batchAfterVerified(ranges,book);
   updateSheetRanges=async function(id,updates){if(id!==book||!updates.some(x=>matches(x.range)))return legacy.updates(id,updates);return (await wiring()).updates(id,updates);};
   updateSheetCell=async function(id,sheet,row,index,value){if(id!==book||!nativeTabs.includes(sheet))return legacy.cell(id,sheet,row,index,value);return (await wiring()).cell(id,sheet,row,index,value);};
   appendSheetRow=async function(id,sheet,row){if(id!==book||!nativeTabs.includes(sheet))return legacy.appendRow(id,sheet,row);return (await wiring()).appendRow(id,sheet,row);};
@@ -2384,7 +2385,7 @@
  window.BSSCInvalidatePortalDomains=invalidate;
  const bike=loadBikeNightData, market=loadMarketplaceData;
  loadBikeNightData=function(force=true){return policy.view('bikenights','selected-year',force===true,()=>bike());};
- loadMarketplaceData=function(force=true){return policy.view('marketplace','shared-native-snapshot',force===true,()=>market());};
+ loadMarketplaceData=function(force=true,afterVerifiedWrite=false){return policy.view('marketplace','shared-native-snapshot',force===true,()=>market(force,afterVerifiedWrite===true));};
  document.querySelectorAll('[data-bike-tab]').forEach(b=>b.addEventListener('click',()=>{if(accessToken&&moduleLoadingKey==='bikenights')void loadBikeNightData(false).catch(()=>{});}));
  document.querySelectorAll('[data-market-tab]').forEach(b=>b.addEventListener('click',()=>{if(accessToken&&moduleLoadingKey==='marketplace')void loadMarketplaceData(false).catch(()=>{});}));
  function sheetDomains(url,body){
