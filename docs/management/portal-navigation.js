@@ -14,7 +14,7 @@
     const h=document.createElement('div');h.className='nav-group-label';h.textContent=label;h.setAttribute('aria-hidden','true');
     buttons[0].before(group);group.append(h,...buttons);
   }
-  modules.oneroad={title:'BSSC One Road 1.0 · Archive',description:'Service status and Firebase usage',tasks:[]};
+  modules.oneroad={title:'BSSC OneRoad 1.0',description:'Service status and Firebase usage',tasks:[]};
   const admin=sidebar.querySelector('[data-module="admin"]');
   if(admin&&!sidebar.querySelector('[data-module="oneroad"]')){
     const b=document.createElement('button');b.type='button';b.dataset.module='oneroad';
