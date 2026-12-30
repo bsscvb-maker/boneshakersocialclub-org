@@ -832,3 +832,15 @@ body[data-minutes-guest]{background:#111113}
 .minutes-member-content .minutes-explicit-blank{min-height:1.75em;margin:0!important;line-height:1.75}
 .minutes-member-content :is(.minutes-rich-section,p,li,span){white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:480px){.minutes-board-masthead .minutes-identity-row{gap:7px;margin-bottom:15px}.minutes-board-masthead .minutes-identity-heading h2{font-size:1.28rem}}
+
+.minutes-member-content .minutes-prospect-profile{border:1px solid #d9dde2;border-top:4px solid #a61029;border-radius:10px;padding:clamp(14px,2vw,23px);margin:22px 0 26px;background:#fff;break-inside:avoid}
+.minutes-member-content .minutes-prospect-name{font-size:1.35rem;font-weight:750;line-height:1.25;color:#a61029;margin:0 0 15px;padding:0 0 10px;border-bottom:1px solid #e5e7eb}
+.minutes-member-content .minutes-prospect-field{display:grid;grid-template-columns:minmax(120px,34%) 1fr;align-items:baseline;gap:8px;font-size:1rem;line-height:1.45;margin:0!important;padding:7px 0;border-bottom:1px solid #eceef0}
+.minutes-member-content .minutes-prospect-field strong{font-weight:700;color:#242424}
+.minutes-member-content .minutes-prospect-subheading{font-size:1rem;font-weight:800;margin:18px 0 8px;line-height:1.4;color:#242424}
+.minutes-member-content .minutes-prospect-profile .minutes-readable-list{margin:0 0 12px;padding-left:1.4em}
+.minutes-member-content .minutes-prospect-profile .minutes-readable-list li{margin:0 0 5px;line-height:1.5}
+.minutes-member-content .minutes-prospect-profile .minutes-prospect-motion,.minutes-member-content .minutes-prospect-profile .minutes-prospect-result{display:grid;gap:5px;padding:12px 14px;margin:12px 0 0!important;border-radius:4px;line-height:1.5}
+.minutes-member-content .minutes-prospect-profile .minutes-prospect-motion{background:#f8f0f2;border-left:3px solid #a61029}
+.minutes-member-content .minutes-prospect-profile .minutes-prospect-result{background:#f2f5f3;border-left:3px solid #36734e;border-bottom:0}
+@media(max-width:480px){.minutes-member-content .minutes-prospect-field{grid-template-columns:1fr;gap:2px;padding:8px 0}}

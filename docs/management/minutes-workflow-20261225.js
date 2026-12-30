@@ -1558,17 +1558,17 @@
 
   // Display-only formatting; retain every source sentence, number and agenda heading.
   // Invisible format tokens survive the existing plain-text handoff. No HTML or remote data is stored.
-  const minutesKinds=['paragraph','bullet','subheading','facts','motion','result','blank'];
+  const minutesKinds=['paragraph','bullet','subheading','facts','motion','result','blank','candidate','profile-field','profile-subheading'];
   function encodeMinutesLine(kind,text){
     const index=minutesKinds.indexOf(kind);
     return '\u2063'+'\u200B'.repeat((index<0?0:index)+1)+'\u2063'+String(text).replace(/\r?\n/g,'\u2028')+'\u2063';
   }
   function decodeMinutesLine(raw){
-    const match=String(raw).match(/^\u2063(\u200B{1,7})\u2063([\s\S]*)\u2063$/);
+    const match=String(raw).match(/^\u2063(\u200B{1,10})\u2063([\s\S]*)\u2063$/);
     return match?{kind:minutesKinds[match[1].length-1],text:match[2],explicit:true}:null;
   }
   function minutesReadableLines(lines){
-    const out=[];let inSection=false,attendance=false;
+    const out=[];let inSection=false,attendance=false,profile=false;
     const subheading=/^(?:Verified saved [^:]+ snapshot|2027 roster snapshot|Back-patch transition|(?:Treasurer.s )?Report|Financial summary|Balances|Budget|Other prospects):$/i;
     const balance=t=>[...t].reduce((n,c)=>n+(c==='('?1:c===')'?-1:0),0);
     const pushBullet=text=>{
@@ -1586,9 +1586,22 @@
       parts.push(text.slice(start).trim());return parts.filter(Boolean);
     }
     for(const row of lines){
-      const raw=String(row.text||'');const explicit=decodeMinutesLine(raw.trim());if(explicit){out.push(explicit);continue;}
+      const raw=String(row.text||'');const explicit=decodeMinutesLine(raw.trim());if(explicit){if(explicit.kind==='candidate')profile=true;out.push(explicit);continue;}
       const text=raw.trim();if(!text||/^---+$/.test(text))continue;
-      if(row.heading){inSection=true;attendance=false;out.push({text,kind:'heading'});continue;}
+      if(row.heading){inSection=true;attendance=false;profile=false;out.push({text,kind:'heading'});continue;}
+      const unbullet=text.replace(/^[•\-]\s+/,'');
+      const candidate=unbullet.match(/^Prospect:\s*(.+)$/i);
+      if(candidate){profile=true;out.push({text:candidate[1],kind:'candidate'});continue;}
+      if(profile&&/^Other prospects:$/i.test(unbullet)){profile=false;out.push({text:unbullet,kind:'subheading'});continue;}
+      if(profile){
+        if(/^(?:Eligibility Date|Prospect Since|Sponsor|Foundations Training Verified):\s*.+$/i.test(unbullet))out.push({text:unbullet,kind:'profile-field'});
+        else if(/^(?:Recorded Attendance|Board Observations):/i.test(unbullet))out.push({text:unbullet,kind:'profile-subheading'});
+        else if(/^Motion:/i.test(unbullet))out.push({text:unbullet,kind:'motion'});
+        else if(/^Voting Result:/i.test(unbullet))out.push({text:unbullet,kind:'result'});
+        else if(/^[•\-]\s+/.test(text))out.push({text:unbullet,kind:'bullet'});
+        else out.push({text:unbullet,kind:'paragraph'});
+        continue;
+      }
       if(/^Attendance record:$/i.test(text)){attendance=true;out.push({text,kind:'subheading'});continue;}
       if(/^Attendance totals:/i.test(text)){attendance=false;out.push({text,kind:'paragraph'});continue;}
       if(/^Quorum status:/i.test(text)){out.push({text,kind:'quorum'});continue;}
@@ -1625,6 +1638,7 @@
     const polished=[];let prospectSection=false,person=false;
     for(const item of out){
       if(item.kind==='heading'){prospectSection=/prospect review/i.test(item.text);person=false;polished.push(item);continue;}
+      if(item.kind==='candidate'){person=false;polished.push(item);continue;}
       if(item.kind==='subheading'){person=prospectSection&&/^[A-Z]\.\s+/.test(item.text);polished.push(item);continue;}
       if(item.explicit){polished.push(item);continue;}
       if(item.kind==='bullet'&&/^(?:Motion|Proposed motion):/i.test(item.text)){polished.push({kind:'motion',text:item.text});continue;}
@@ -1653,11 +1667,14 @@
     }
   }
   function appendReadableMinutes(container,lines,make){
-    let list=null;
+    let list=null,target=container;
     for(const item of minutesReadableLines(lines)){
       const {kind,text}=item;
+      if(kind==='candidate'){
+        list=null;target=make('section','','minutes-prospect-profile');target.setAttribute('data-minutes-profile','true');container.append(target);
+      }else if(kind==='heading'||kind==='subheading'&&/^Other prospects:/i.test(text)){list=null;target=container;}
       if(kind==='bullet'||kind==='attendance'){
-        if(!list){list=make('ul','','minutes-readable-list');container.append(list);}
+        if(!list){list=make('ul','','minutes-readable-list');target.append(list);}
         if(kind==='attendance'){
           const [name,role,status,note]=text.replace(/^•\s*/,'').split(/\s*\|\s*/);
           const li=make('li',name||'','minutes-attendance-item');li.textContent='';li.setAttribute('role','listitem');li.append(make('strong',name||''));const detail=[role,status,note].filter(Boolean).join(' · ');if(detail)li.append(make('span',' — '+detail));list.append(li);
@@ -1667,10 +1684,16 @@
           if(label){const labelNode=make('strong',label[1]);labelNode.setAttribute('data-minutes-auto-label','');li.append(labelNode);minutesInline(li,' '+label[2],make);}else minutesInline(li,text,make);list.append(li);
         }
       }else{
-        list=null;const cls=kind==='quorum'?'minutes-quorum-statement':kind==='subheading'?'minutes-readable-subheading':kind==='facts'?'minutes-prospect-facts':kind==='motion'?'minutes-prospect-motion':kind==='result'?'minutes-prospect-result':'';
-        const node=make(kind==='heading'?'h3':kind==='subheading'?'h4':'p','',kind==='blank'?'minutes-explicit-blank':cls);node.setAttribute('data-minutes-kind',kind);
-        if(kind==='blank'){node.textContent='\u00a0';}else if(kind==='heading'||kind==='subheading'||kind==='quorum'){node.textContent=text;}else if(kind==='motion'&&/^Motion:/i.test(text)){const labelNode=make('strong','Motion: ');labelNode.setAttribute('data-minutes-auto-label','');node.append(labelNode);minutesInline(node,text.replace(/^Motion:\s*/i,''),make);}else minutesInline(node,text,make);
-        container.append(node);
+        list=null;const cls=kind==='quorum'?'minutes-quorum-statement':kind==='subheading'?'minutes-readable-subheading':kind==='facts'?'minutes-prospect-facts':kind==='motion'?'minutes-prospect-motion':kind==='result'?'minutes-prospect-result':kind==='candidate'?'minutes-prospect-name':kind==='profile-field'?'minutes-prospect-field':kind==='profile-subheading'?'minutes-prospect-subheading':'';
+        const node=make(kind==='heading'?'h3':['subheading','candidate','profile-subheading'].includes(kind)?'h4':'p','',kind==='blank'?'minutes-explicit-blank':cls);node.setAttribute('data-minutes-kind',kind);
+        if(kind==='blank'){node.textContent='\u00a0';}
+        else if(['heading','subheading','quorum','candidate','profile-subheading'].includes(kind)){node.textContent=text;}
+        else if(kind==='profile-field'||kind==='motion'||kind==='result'){
+          const match=text.match(/^([^:]+:)\s*([\s\S]*)$/);
+          if(match){const labelNode=make('strong',match[1]);labelNode.setAttribute('data-minutes-auto-label','');node.append(labelNode);const value=make('span', '', 'minutes-profile-value');minutesInline(value,match[2],make);node.append(value);}
+          else minutesInline(node,text,make);
+        }else minutesInline(node,text,make);
+        target.append(node);
       }
     }
   }
