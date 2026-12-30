@@ -3,7 +3,7 @@ import {readPortalSession} from './management-session.mjs';
 const OWNER='bsscvb@boneshakerssocialclub.com';
 const API='https://script.google.com/macros/s/AKfycbxC4Bi2YvRNid9UFk_nkUzVt86ZOQ-00R2mX2rCTNMdR4zqvcCkeEBxz-diog9rlHw/exec';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sections=[['overview','◉','Executive Command Center'],['activation','✓','Membership Activation'],['profiles','▤','Profile Requests'],['activity','≡','Activity & Diagnostics'],['security','⚿','Access & Security'],['systems','▣','Systems & Connections'],['health','◈','Integration Health'],['integrations','⇄','API & Integrations Manager'],['leadership','◇','Leadership Readiness'],['club','▦','Club Admin Tools'],['analytics','▥','Website Analytics'],['visitors','◎','Visitor Intelligence']];
+const sections=[['overview','◉','Executive Command Center'],['road2','↗','BSSC One Road 2.0'],['road1','◷','One Road 1.0 · Archive'],['activation','✓','Membership Activation'],['profiles','▤','Profile Requests'],['activity','≡','Activity & Diagnostics'],['security','⚿','Access & Security'],['systems','▣','Systems & Connections'],['health','◈','Integration Health'],['integrations','⇄','API & Integrations Manager'],['leadership','◇','Leadership Readiness'],['club','▦','Club Admin Tools'],['analytics','▥','Website Analytics'],['visitors','◎','Visitor Intelligence']];
 const css=`
 #sidebar .admin-side-nav{display:none}
 #sidebar.admin-mode .admin-side-nav{display:flex;flex-direction:column;gap:4px}
@@ -58,7 +58,7 @@ const css=`
 @media(max-width:760px){#adminCommandCenter .ac-mobile-shell{display:block;border:1px solid #53515b;border-radius:10px;background:#16191f;margin:0 0 14px}#adminCommandCenter .ac-mobile-shell summary{padding:13px 12px;cursor:pointer;font-weight:700;min-height:44px;list-style-position:inside}#adminCommandCenter .ac-mobile{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0 10px 10px;margin:0}#adminCommandCenter .ac-mobile button{white-space:normal;overflow-wrap:anywhere;min-height:44px;text-align:left;padding:8px;font-size:13px}#adminCommandCenter .ac-mobile button[data-admin-section=back]{grid-column:1/-1}#adminCommandCenter .ac-mobile button[aria-current=page]{background:linear-gradient(#a82435,#580e19);border-color:#df5366}#adminCommandCenter .ex-grid{grid-template-columns:1fr;gap:10px}#adminCommandCenter .ex-card,#adminCommandCenter .ex-hero{padding:12px}#adminCommandCenter .ex-gauges{gap:6px}#adminCommandCenter .ex-gauge{padding:8px 4px;gap:6px}#adminCommandCenter .ex-gauge small{font-size:11px}#adminCommandCenter .ex-ring{width:min(100%,76px);padding:5px}#adminCommandCenter .ex-ring strong{font-size:20px}#adminCommandCenter .ex-item{flex-wrap:wrap;gap:7px}#adminCommandCenter .ex-item>div{flex-basis:65%}#adminCommandCenter .ex-link button{flex:1 1 42%;font-size:13px}}
 @media(max-width:350px){#adminCommandCenter .ex-gauges{grid-template-columns:1fr}#adminCommandCenter .ex-gauge{flex-direction:row;justify-content:flex-start;padding:8px 12px}#adminCommandCenter .ex-ring{width:64px;flex-shrink:0}}
 `;
-export function installAdminWorkspace({isOwner,getToken,openModule,getCurrentModule,getAccessAudit}){
+export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModule,getCurrentModule,getAccessAudit}){
  if(window.BSSCAdminWorkspace)return;
  const style=document.createElement('style');style.id='bssc-admin-workspace-style';style.textContent=css;document.head.append(style);
  let section='overview',filter='followup',member='',initialView='',active=false,epoch=0,cache=null,pending=null,token='',host=null,side=null,frameObserver=null,route=new URL(location.href).searchParams.get('adminSection'),queued=false;
@@ -237,8 +237,34 @@ export function installAdminWorkspace({isOwner,getToken,openModule,getCurrentMod
 
  async function render(force=false){
    if(!live())return;clearHost();const g=epoch,k=section;
-   const titles={overview:['Executive Command Center','Your priority actions, operational health and leadership readiness.'],activation:['Membership Activation','Track verified access and follow up with members.'],profiles:['Profile Requests','Review pending roster corrections.'],activity:['Activity & Diagnostics','Detailed records when you need to investigate.'],security:['Access & Security','SSO evidence, roster role changes and existing permission controls.'],systems:['Systems & Connections','Source workbooks, status and monitoring.'],health:['Integration Health','Operational connections and cloud analytics monitoring.'],integrations:['API & Integrations Manager','Cloud service health and verified connection readiness.'],leadership:['Leadership Readiness','Annual role assignments, signed acceptances and verified access.'],club:['Club Admin Tools','Membership source records and club administration.'],analytics:['Website Analytics','Website traffic and activity.'],visitors:['Visitor Intelligence','Public website visitor classification, devices and locations.']};
+   const titles={road2:['BSSC One Road 2.0','Development workspace · Google Sheets roadmap'],road1:['BSSC One Road 1.0','Archived reference'],overview:['Executive Command Center','Your priority actions, operational health and leadership readiness.'],activation:['Membership Activation','Track verified access and follow up with members.'],profiles:['Profile Requests','Review pending roster corrections.'],activity:['Activity & Diagnostics','Detailed records when you need to investigate.'],security:['Access & Security','SSO evidence, roster role changes and existing permission controls.'],systems:['Systems & Connections','Source workbooks, status and monitoring.'],health:['Integration Health','Operational connections and cloud analytics monitoring.'],integrations:['API & Integrations Manager','Cloud service health and verified connection readiness.'],leadership:['Leadership Readiness','Annual role assignments, signed acceptances and verified access.'],club:['Club Admin Tools','Membership source records and club administration.'],analytics:['Website Analytics','Website traffic and activity.'],visitors:['Visitor Intelligence','Public website visitor classification, devices and locations.']};
    host.innerHTML=head(...titles[k],['overview','activation','security','leadership','integrations'].includes(k));syncNav();setGroups(workspace());const target=host.querySelector('#adminCenterBody'),current=()=>live()&&g===epoch&&section===k&&target.isConnected;
+   if(k==='road1'){
+     target.innerHTML='<section class="ac-panel"><h3>Version 1.0 archive</h3><p>Original migration tracker, history and Firebase usage.</p><button type="button" data-admin-section="openArchive">Open Version 1.0 ↗</button></section>';
+     return;
+   }
+   if(k==='road2'){
+     target.innerHTML=`<section class="ac-panel"><h3>Working roadmap</h3>
+       <nav aria-label="Google Sheets roadmap" style="display:flex;gap:12px;flex-wrap:wrap"><a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit#gid=978893785" target="_blank" rel="noopener noreferrer">Overview ↗</a>
+<a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit#gid=558281199" target="_blank" rel="noopener noreferrer">Module Requirements ↗</a>
+<a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit#gid=1291658841" target="_blank" rel="noopener noreferrer">Work Plan ↗</a>
+<a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit#gid=493710890" target="_blank" rel="noopener noreferrer">Decisions ↗</a></nav>
+       </section><div data-road-gauges role="region" aria-label="Firebase usage">Loading gauges…</div>`;
+     const gauges=target.querySelector('[data-road-gauges]');
+     try{
+       const dashboard=await import('./oneroad.mjs?v=20261227-live52');
+       if(!current())return;
+       // Share the original gauge renderer and relay with no tracker or journal credentials.
+       dashboard.render(gauges,getGaugeOptions(current));
+       const cards=gauges.querySelector('.or-current-gauges');
+       const quota=cards.parentElement;
+       const root=quota.parentElement;
+       // Keep the live dial nodes attached to the original refresh lifecycle.
+       root.replaceChildren(root.querySelector('style'),quota);
+       quota.replaceChildren(quota.firstElementChild,cards,cards.nextElementSibling);
+     }catch(error){if(current())gauges.textContent='Firebase gauges unavailable. Reopen One Road 2.0 to retry.'}
+     return;
+   }
    if(k==='overview'){executive(null,target);try{const d=await report(force);if(current())executive(d,target)}catch{if(current())executive(null,target,true)}return}
    if(k==='health'){health(target);return}
    if(k==='integrations'){await apiManager(target,current);return}
@@ -264,6 +290,7 @@ export function installAdminWorkspace({isOwner,getToken,openModule,getCurrentMod
    if(b.dataset.exAnalytics){const selector=b.dataset.exAnalytics==='firebase'?'[data-firebase-analytics-section]':'[data-groupme-analytics-section]';const tab=side?.querySelector(selector);if(tab)tab.click();else{const note=document.createElement('p');note.className='ac-muted';note.setAttribute('role','status');note.textContent='Analytics tab has not loaded. Refresh the portal and retry.';b.after(note)}return}
    if(b.hasAttribute('data-ex-security-log')){select('activity',{initialView:'security'});return}
    if(b.hasAttribute('data-ex-leadership')){if(window.BSSCMembershipNavigation?.openLeadership)await window.BSSCMembershipNavigation.openLeadership();else select('club');return}
+   if(b.dataset.adminSection==='openArchive'){await openModule('oneroad');schedule();return}
    if(b.dataset.adminSection==='back'){await openModule('home');schedule();return}
    if(b.dataset.adminSection){select(b.dataset.adminSection);return}
    if(b.hasAttribute('data-admin-refresh')){render(true);return}
