@@ -2703,12 +2703,12 @@
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-brand{color:#ffb8c3!important;font-weight:750;letter-spacing:.075em;text-transform:uppercase;font-size:.8rem!important;margin:0 0 6px}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-masthead h2{font-size:clamp(1.3rem,3.4vw,2.3rem)!important;line-height:1.17;margin:0;color:#fff!important}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-meta{margin:8px 0 0;color:#ece6e7!important}
-      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content{padding:clamp(20px,4vw,40px);font-size:1rem;line-height:1.52;white-space:pre-wrap;overflow-wrap:anywhere;color:#242424!important;background:#fff!important}
-      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content :is(p,label,strong,h4){color:#242424!important;line-height:1.52}
-      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content p{margin:0 0 7px}
-      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content h3{color:#a61029!important;border-bottom:1px solid #ead7db;font-size:1.08rem!important;margin:14px 0 5px;padding-bottom:4px;line-height:1.52}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content{padding:clamp(20px,4vw,40px);font-size:1rem;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;color:#242424!important;background:#fff!important}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content :is(p,label,strong,h4){color:#242424!important;line-height:1.75}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content p{margin:0 0 1em!important}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-member-content h3{color:#a61029!important;border-bottom:1px solid #ead7db;font-size:1.08rem!important;margin:1.6em 0 .65em;padding-bottom:6px;line-height:1.4}
       .minutes-editor-document .minutes-inline-section{margin:0 0 18px;scroll-margin-top:90px}
-      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document :is(input:not([type=checkbox]),select,textarea){background:#fff!important;color:#242424!important;border:1px solid #aeb9c5!important;font:16px/1.52 system-ui,sans-serif!important;min-width:0}
+      body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document :is(input:not([type=checkbox]),select,textarea){background:#fff!important;color:#242424!important;border:1px solid #aeb9c5!important;font:16px/1.75 system-ui,sans-serif!important;min-width:0}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document textarea{min-height:100px;padding:10px 12px!important}
       .minutes-editor-document .minutes-overview-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.minutes-editor-document .minutes-attendee-row{grid-template-columns:repeat(2,minmax(0,1fr));border-color:#d9dce0!important}
       body:has(#recordsWorkspace#recordsWorkspace) dialog[open].president-minutes-workspace .minutes-editor-document .minutes-attendance-tally{color:#a61029!important}
@@ -2892,7 +2892,7 @@
             const card=el('section','','minutes-inline-section');
             const match=part.heading.match(/^(\d+)\.\s+(.*)$/);card.append(el('h3',part.heading.trim()));
 
-            const field=el('textarea');field.value=removeAttendance(part.lines.join('\n')).trim();field.rows=Math.max(7,Math.min(20,field.value.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/105)),0)+2));field.style.cssText='width:100%;resize:vertical;line-height:1.55';
+            const field=el('textarea');field.value=removeAttendance(part.lines.join('\n')).trim();field.rows=Math.max(7,Math.min(20,field.value.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/105)),0)+2));field.style.cssText='width:100%;resize:vertical;line-height:1.75';
             field.setAttribute('aria-label','Edit agenda item '+(match?.[1]||index+1)+' minutes');
             controls.push(field);sectionEditors.push({heading:part.heading,field});card.append(field);if(index+1===rollIndex)attendanceEditor(card);editContent.append(card);
           });
