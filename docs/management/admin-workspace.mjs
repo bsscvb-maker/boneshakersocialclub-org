@@ -3,7 +3,7 @@ import {readPortalSession} from './management-session.mjs';
 const OWNER='bsscvb@boneshakerssocialclub.com';
 const API='https://script.google.com/macros/s/AKfycbxC4Bi2YvRNid9UFk_nkUzVt86ZOQ-00R2mX2rCTNMdR4zqvcCkeEBxz-diog9rlHw/exec';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sections=[['overview','◉','Executive Command Center'],['road2','↗','BSSC One Road 2.0'],['road1','◷','BSSC OneRoad 1.0'],['activation','✓','Membership Activation'],['profiles','▤','Profile Requests'],['activity','≡','Activity & Diagnostics'],['security','⚿','Access & Security'],['systems','▣','Systems & Connections'],['health','◈','Integration Health'],['integrations','⇄','API & Integrations Manager'],['leadership','◇','Leadership Readiness'],['club','▦','Club Admin Tools'],['analytics','▥','Website Analytics'],['visitors','◎','Visitor Intelligence']];
+const sections=[['overview','◉','Executive Command Center'],['command','▦','Command Center'],['road2','↗','BSSC ONERoad 2.0'],['road1','◷','BSSC ONERoad 1.0'],['activation','✓','Membership Activation'],['profiles','▤','Profile Requests'],['activity','≡','Activity & Diagnostics'],['security','⚿','Access & Security'],['systems','▣','Systems & Connections'],['health','◈','Integration Health'],['integrations','⇄','API & Integrations Manager'],['leadership','◇','Leadership Readiness'],['club','▦','Club Admin Tools'],['analytics','▥','Website Analytics'],['visitors','◎','Visitor Intelligence']];
 const css=`
 #sidebar .admin-side-nav{display:none}
 #sidebar.admin-mode .admin-side-nav{display:flex;flex-direction:column;gap:4px}
@@ -237,8 +237,17 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
 
  async function render(force=false){
    if(!live())return;clearHost();const g=epoch,k=section;
-   const titles={road2:['BSSC One Road 2.0','Development workspace · Google Sheets roadmap'],road1:['BSSC OneRoad 1.0','Archived reference'],overview:['Executive Command Center','Your priority actions, operational health and leadership readiness.'],activation:['Membership Activation','Track verified access and follow up with members.'],profiles:['Profile Requests','Review pending roster corrections.'],activity:['Activity & Diagnostics','Detailed records when you need to investigate.'],security:['Access & Security','SSO evidence, roster role changes and existing permission controls.'],systems:['Systems & Connections','Source workbooks, status and monitoring.'],health:['Integration Health','Operational connections and cloud analytics monitoring.'],integrations:['API & Integrations Manager','Cloud service health and verified connection readiness.'],leadership:['Leadership Readiness','Annual role assignments, signed acceptances and verified access.'],club:['Club Admin Tools','Membership source records and club administration.'],analytics:['Website Analytics','Website traffic and activity.'],visitors:['Visitor Intelligence','Public website visitor classification, devices and locations.']};
+   const titles={command:['Command Center','Private administration'],road2:['BSSC ONERoad 2.0','Development workspace · Google Sheets roadmap'],road1:['BSSC ONERoad 1.0','Archived reference'],overview:['Executive Command Center','Your priority actions, operational health and leadership readiness.'],activation:['Membership Activation','Track verified access and follow up with members.'],profiles:['Profile Requests','Review pending roster corrections.'],activity:['Activity & Diagnostics','Detailed records when you need to investigate.'],security:['Access & Security','SSO evidence, roster role changes and existing permission controls.'],systems:['Systems & Connections','Source workbooks, status and monitoring.'],health:['Integration Health','Operational connections and cloud analytics monitoring.'],integrations:['API & Integrations Manager','Cloud service health and verified connection readiness.'],leadership:['Leadership Readiness','Annual role assignments, signed acceptances and verified access.'],club:['Club Admin Tools','Membership source records and club administration.'],analytics:['Website Analytics','Website traffic and activity.'],visitors:['Visitor Intelligence','Public website visitor classification, devices and locations.']};
    host.innerHTML=head(...titles[k],['overview','activation','security','leadership','integrations'].includes(k));syncNav();setGroups(workspace());const target=host.querySelector('#adminCenterBody'),current=()=>live()&&g===epoch&&section===k&&target.isConnected;
+   if(k==='command'){
+     target.innerHTML=`<section class="records-hero ac-panel"><div><h3>Dashboard</h3><p class="ac-muted">No widgets selected yet.</p></div></section>
+       <h3>Folders</h3><div class="records-card-grid">`+
+       sections.filter(([id])=>id==='road2'||id==='road1').map(([id,,name])=>
+         `<button type="button" class="record-card ac-panel" style="text-align:left;color:inherit;cursor:pointer;border-top:4px solid ${id==='road2'?'#c8102e':'#8292a5'}" data-admin-section="${id}">
+           <svg width="32" height="26" viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 23V3h10l4 4h14v16zM2 10h28"/></svg>
+           <strong>${name}</strong><span class="ac-muted">${id==='road2'?'Working roadmap and Firebase usage':'Archived migration tracker and history'}</span></button>`).join('')+'</div>';
+     return;
+   }
    if(k==='road1'){
      target.innerHTML='<section class="ac-panel"><h3>Version 1.0 archive</h3><p>Original migration tracker, history and Firebase usage.</p><button type="button" data-admin-section="openArchive">Open Version 1.0 ↗</button></section>';
      return;
@@ -252,17 +261,17 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
        </section><div data-road-gauges role="region" aria-label="Firebase usage">Loading gauges…</div>`;
      const gauges=target.querySelector('[data-road-gauges]');
      try{
-       const dashboard=await import('./oneroad.mjs?v=20261227-live52');
+       const dashboard=await import('./oneroad.mjs?v=20261230-sheet60');
        if(!current())return;
        // Share the original gauge renderer and relay with no tracker or journal credentials.
-       dashboard.render(gauges,getGaugeOptions(current));
+       dashboard.render(gauges,{...getGaugeOptions(current),minuteSheetRefresh:true});
        const cards=gauges.querySelector('.or-current-gauges');
        const quota=cards.parentElement;
        const root=quota.parentElement;
        // Keep the live dial nodes attached to the original refresh lifecycle.
        root.replaceChildren(root.querySelector('style'),quota);
        quota.replaceChildren(quota.firstElementChild,cards,cards.nextElementSibling);
-     }catch(error){if(current())gauges.textContent='Firebase gauges unavailable. Reopen One Road 2.0 to retry.'}
+     }catch(error){if(current())gauges.textContent='Firebase gauges unavailable. Reopen BSSC ONERoad 2.0 to retry.'}
      return;
    }
    if(k==='overview'){executive(null,target);try{const d=await report(force);if(current())executive(d,target)}catch{if(current())executive(null,target,true)}return}
