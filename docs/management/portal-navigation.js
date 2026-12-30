@@ -1073,18 +1073,21 @@
        (change?.activity&&!result.activity))throw Error('Could not confirm Finance list.');
     return result;
   };
-  window.bsscFinanceHistory=async(optional=false)=>{
+  window.bsscFinanceHistory=async(optional=false,force=false)=>{
     const token=accessToken,user=await identity();
     if(!token||token!==accessToken)throw Error('Sign in again to view Finance history.');
     if(user?.isAdmin!==true&&!['finance','finance/transactions2025'].every(key=>['read','write'].includes(user?.permissions?.[key]))){
       if(optional)return [];
       throw Error('This Finance history is restricted for your account.');
     }
-    const data=await request('portalFinanceNativeRead',{sheet:'Transactions-2025'});
-    if(data.source!=='firebase'||data.sheet!=='Transactions-2025'||data.write!==false||
-       !Array.isArray(data.rows)||data.rows.length<144||!data.rows.every(row=>Array.isArray(row)&&row.length===16))
-      throw Error('Could not verify Finance history.');
-    return data.rows;
+    // History is display-only. Preserve permission checks before any cache hit.
+    return window.BSSCPortalDemand.read('finance-history','transactions-2025',force===true,async()=>{
+      const data=await request('portalFinanceNativeRead',{sheet:'Transactions-2025'});
+      if(token!==accessToken||data.source!=='firebase'||data.sheet!=='Transactions-2025'||data.write!==false||
+         !Array.isArray(data.rows)||data.rows.length<144||!data.rows.every(row=>Array.isArray(row)&&row.length===16))
+        throw Error('Could not verify Finance history.');
+      return data.rows;
+    });
   };
   const financeTransactionRpcActions=['portalFinanceNativeStatus','portalFinanceNativeRead','portalFinanceNativeMutate'];
   window.bsscNativeFinanceTransactionRequest=async(action,data={})=>{
@@ -2329,6 +2332,8 @@
     let u;try{u=new URL(typeof url==='string'?url:url?.url||url,location.href);}catch{return [];}
     if(!['https://sheets.googleapis.com','https://www.googleapis.com'].includes(u.origin))return [];
     let path;try{path=decodeURIComponent(u.pathname);}catch{return [];}const ranges=path+' '+String(body||'');
+    // These three Activity selector/budget cells do not alter ledger or Home cash totals.
+    if(path.includes('/spreadsheets/'+FINANCE_SPREADSHEET_ID)&&/\/values\/'Control-2026'!H[567]$/i.test(path))return [];
     if(path.includes('/spreadsheets/'+FINANCE_SPREADSHEET_ID)&&/Transactions-2026|Transactions-2025|Control-2026|Dashboard-2026|Reconciliation/i.test(ranges))return ['finance'];
     if(path.includes('/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID)&&/['"](?:2026|2027|Dashboard 2026|Dashboard 2027|Renewal Decisions)['"]!?/i.test(ranges))return ['membership'];
     if(path.includes('/spreadsheets/'+BFT_SPREADSHEET_ID))return ['goal'];
@@ -2360,7 +2365,12 @@
  if(!policy)return;
  function invalidate(...domains){
    const all=new Set(domains);
-   if(all.has('finance'))all.add('bft');
+   const controlOnly=all.delete('finance-control-only');
+   if(all.has('finance')){
+    all.add('bft');
+    // Selector/budget cells change the Activity view, not the transaction ledger.
+    if(!controlOnly){all.add('finance-ledger');all.add('finance-history');}
+   }
    if(all.has('bft'))all.add('sponsors');
    if(all.has('records'))all.add('events');
    if(!all.size)return;
@@ -2381,7 +2391,11 @@
   let u,p;try{u=new URL(typeof url==='string'?url:url?.url||url,location.href);p=decodeURIComponent(u.pathname);}catch{return [];}
   if(!['https://sheets.googleapis.com','https://www.googleapis.com'].includes(u.origin))return [];
   const scope=p+' '+String(body||'');
-  if(p.includes('/spreadsheets/'+FINANCE_SPREADSHEET_ID))return /Portal Activity Log/i.test(scope)?[]:['finance'];
+  if(p.includes('/spreadsheets/'+FINANCE_SPREADSHEET_ID)){
+   if(/Portal Activity Log/i.test(scope))return [];
+   if(/\/values\/'Control-2026'!H[567]$/i.test(p))return ['finance','finance-control-only'];
+   return ['finance'];
+  }
   if(p.includes('/spreadsheets/'+BFT_SPREADSHEET_ID))return ['bft'];
   if(p.includes('/spreadsheets/'+BIKE_NIGHTS_SPREADSHEET_ID))return ['bikenights'];
   if(p.includes('/spreadsheets/'+MARKETPLACE_SPREADSHEET_ID))return ['marketplace'];
