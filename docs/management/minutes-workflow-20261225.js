@@ -3166,7 +3166,9 @@
   window.addEventListener('online',notifySync);
   window.addEventListener('offline',notifySync);
   window.addEventListener('storage',e=>{if(e.key?.startsWith(journalPrefix))notifySync()});
-  setInterval(()=>{try{if(Object.keys(localStorage).some(k=>k.startsWith(journalPrefix)))syncBoard()}catch{}},30000);
+  // No recurring cloud retry. Actions, the explicit Sync now button and a genuine
+  // network reconnect trigger sync; waiting/conflicted entries remain local.
+  // This avoids endless journal scans when a revision cannot be confirmed.
 
   function openAgendas(fromCatalog = false, createMode = false, upcomingMode = false, upcomingSelection = '') {
     if (!accessToken || !gate.classList.contains('hidden')) return;
