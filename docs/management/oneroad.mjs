@@ -942,8 +942,9 @@ export function render(host,options={}) {
     finally{if(relayAuthorized()&&generation===relayGeneration){try{manualSnapshots=parseManualSnapshots(await options.manualUsage.read());manualError='';}catch{manualSnapshots={};manualError='Manual snapshot journal unavailable or invalid.';}}relayBusy=false;if(relayAuthorized()&&generation===relayGeneration)redraw();}
   }
   function pollRelay(){
+    if(options.minuteSheetRefresh && document.hidden)return;
     if(!relayAuthorized()){relaySnapshot=null;manualSnapshots={};relayLastAttempt=0;return;}
-    if(!relayLastAttempt||Date.now()-relayLastAttempt>=(relayError?60000:RELAY_REFRESH))void refreshRelay();
+    if(!relayLastAttempt||Date.now()-relayLastAttempt>=(relayError||options.minuteSheetRefresh?60000:RELAY_REFRESH))void refreshRelay();
   }
   const authorized=()=>root.isConnected&&monitorConfig?.authorized?.()===true;
   function stopMonitor(){
