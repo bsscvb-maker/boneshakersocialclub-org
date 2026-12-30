@@ -2768,7 +2768,7 @@
   function agendaText(parts){return parts.map(p=>[p.heading,...p.lines].filter((x,i)=>i!==0||x!=='').join('\n')).join('\n');}
   const cleanLine=value=>String(value||'').replace(/[\r\n|]/g,' ').trim();
   function readRoster(text){
-    const match=String(text).match(/Seated roster per agenda:\s*([^\n.]+)\./i);if(!match)return [];
+    const match=String(text).match(/Seated roster per agenda:\s*([^\n.]+)\./i)||String(text).match(/Officer List\s*[—–-]\s*([^\n.]+)\./i);if(!match)return [];
     const roster=match[1].replace(/\s+and\s+/g,', ').split(/,\s*/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(.+?)\s*\(([^()]*)\)$/);return {name:m?m[1]:x,role:m?m[2]:'',status:'Not verified',note:''};});
     // Term-specific assignments from the dated Officer List; match existing roster entries only.
     const term=/INCOMING 2027 BOARD OF DIRECTORS/i.test(text)||/\b2027 Board of Directors\b/i.test(text)?2027:/OUTGOING 2026 BOARD OF DIRECTORS/i.test(text)?2026:null;
@@ -2890,29 +2890,48 @@
     }
     return {page,getText};
   }
-  function quorumStatement(rows,source){
+  // Verified against the dated incoming Board agenda, Section 1: seven listed seats,
+  // four present makes quorum. Scope this basis exclusively to the 2026-12-29 incoming session.
+  const incoming2027Basis=record=>record?.date==='2026-12-29'&&transitionKind(record)==='incoming';
+  const quorumNameKey=name=>{let h=2166136261;for(const c of cleanLine(name).toLowerCase().replace(/\s+/g,' '))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16);};
+  const incoming2027Seats=Object.freeze(['ea2506f2','a8b4d3ed','7b125011','bb9307bd','c43d703f','df7fcaa1','3bf8bd52']);
+  function attendanceIdentity(name,record){
+    if(!incoming2027Basis(record))return cleanLine(name).toLowerCase();
+    const key=quorumNameKey(name);
+    // The saved agenda and roster use three spellings of the same Director 2 name.
+    return incoming2027Basis(record)&&['f00b8431','cb518a7a','df7fcaa1'].includes(key)?'df7fcaa1':key;
+  }
+  function quorumStatement(rows,source,record){
     const roster=readRoster(source),words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
     const threshold=String(source).match(/Quorum requirement:\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:of|out of)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i);
     const number=x=>words[x.toLowerCase()]||Number(x);
-    if(!threshold||number(threshold[1])<1||number(threshold[1])>roster.length||roster.length!==number(threshold[2])||new Set(roster.map(x=>cleanLine(x.name).toLowerCase())).size!==roster.length)return 'Quorum status: Not confirmed — verify the voting roster and required threshold.';
-    const required=number(threshold[1]),eligible=roster.map(member=>rows.filter(row=>cleanLine(row.name).toLowerCase()===cleanLine(member.name).toLowerCase()));
+    const unknown='Quorum status: Not confirmed — verify the voting roster and required threshold.';
+    let required,keys;
+    if(incoming2027Basis(record)){
+      if(threshold&&(number(threshold[1])!==4||number(threshold[2])!==7))return unknown;
+      required=4;keys=incoming2027Seats;
+    }else{
+      if(!threshold||number(threshold[1])<1||number(threshold[1])>roster.length||roster.length!==number(threshold[2])||new Set(roster.map(x=>attendanceIdentity(x.name,record))).size!==roster.length)return unknown;
+      required=number(threshold[1]);keys=roster.map(member=>attendanceIdentity(member.name,record));
+    }
+    const eligible=keys.map(key=>rows.filter(row=>attendanceIdentity(row.name,record)===key));
     const confirmed=eligible.filter(matches=>matches.length===1&&matches[0].status==='Present — in person').length;
     const uncertain=eligible.filter(matches=>matches.length!==1||!['Present — in person','Absent','Excused'].includes(matches[0].status)).length;
-    const facts=confirmed+' of '+roster.length+' seated voting members confirmed present in person; '+required+' required.';
+    const facts=confirmed+' of '+keys.length+' seated voting members confirmed present in person; '+required+' required.';
     if(confirmed>=required)return 'Quorum status: MET — '+facts;
     if(confirmed+uncertain<required)return 'Quorum status: NOT MET — '+facts;
     return 'Quorum status: Not confirmed — '+facts+' Verify remaining attendance and remote voting eligibility.';
   }
-  function addQuorumToSaved(text,source){
+  function addQuorumToSaved(text,source,record){
     if(!/^Attendance record:\n/m.test(text))return text;
     // Update known seats in the saved attendance block without changing participation or notes.
     const rows=readAttendance(text,source);
-    return String(text).replace(/^Attendance record:\n[\s\S]*?^Attendance totals:.*(?:\nQuorum status:.*)?/m,()=>attendanceBlock(rows,source));
+    return String(text).replace(/^Attendance record:\n[\s\S]*?^Attendance totals:.*(?:\nQuorum status:.*)?/m,()=>attendanceBlock(rows,source,record));
   }
-  function attendanceBlock(rows,source){
+  function attendanceBlock(rows,source,record){
     const total=rows.filter(x=>x.status.startsWith('Present')).length,absent=rows.filter(x=>['Absent','Excused'].includes(x.status)).length;
     return ['Attendance record:',...rows.map(x=>'• '+[cleanLine(x.name),cleanLine(x.role),x.status,cleanLine(x.note)].join(' | ')),
-      'Attendance totals: '+total+' present; '+absent+' absent or excused; '+(rows.length-total-absent)+' not verified.',quorumStatement(rows,source)].join('\n');
+      'Attendance totals: '+total+' present; '+absent+' absent or excused; '+(rows.length-total-absent)+' not verified.',quorumStatement(rows,source,record)].join('\n');
   }
   const removeAttendance=text=>String(text).replace(/^Attendance record:\n[\s\S]*?^Attendance totals:.*(?:\n|$)/m,'').replace(/^Quorum status:.*(?:\n|$)/m,'').trimEnd();
   function labelled(label,control){const field=el('label',label);field.style.cssText='display:grid;gap:5px;min-width:0';field.append(control);return field;}
@@ -3123,7 +3142,7 @@
     function review(r,initialMode='agenda'){
       ensure();const src=splitSource(r.notes);
       const w=cache.working[r.id]||(cache.working[r.id]={text:src.text,source:r.notes,history:[],verified:false});
-      if(!w.handoff&&r.type==='board'){const updated=addQuorumToSaved(w.text,src.text);if(updated!==w.text){w.text=updated;w.verified=false;}}
+      if(!w.handoff&&r.type==='board'){const updated=addQuorumToSaved(w.text,src.text,r);if(updated!==w.text){w.text=updated;w.verified=false;}}
       const changed=w.source!==r.notes;
       body.replaceChildren(el('h2',r.title),el('p',r.date+' · President review · private working copy'));
       body.append(cloudControls());const nav=el('div','','club-toolbar');body.append(nav);
@@ -3175,9 +3194,13 @@
           }
           const bold=btn('Bold',()=>style('bold',null));bold.onmousedown=e=>e.preventDefault();formatting.append(bold);
           for(const [label,color] of [['Red','#a61029'],['Blue','#1759a6'],['Green','#176b42'],['Gray','#525d69'],['Black','#242424']]){const b=btn(label,()=>style('foreColor',color));b.onmousedown=e=>e.preventDefault();b.style.color=color;formatting.append(b);}
+          const openAttendance=()=>{if(pending){commit();if(pending)return;}draw('details');body.scrollTop=0;};
+          const editAttendance=btn('Edit attendance & venue',openAttendance,true);
+          const rollHeading=[...editor.page.querySelector('.minutes-member-content').children].find(node=>node.tagName==='H3'&&/roll call|attendance|quorum/i.test(node.textContent));
+          if(rollHeading){const jump=btn('Edit attendance',openAttendance,true);jump.setAttribute('contenteditable','false');jump.style.cssText='margin:0 0 14px;min-height:42px;background:#a61029;color:white;border:1px solid #a61029';rollHeading.after(jump);}
           const checkpoint=btn('Save checkpoint',()=>{if(pending){commit();if(pending)return;}w.history=[...(w.history||[]),{at:new Date().toISOString(),text:w.text}].slice(-10);save();});
           discard=btn('Discard unsaved edits',()=>{if(pending&&confirm('Discard only the changes that could not be saved?'))draw('agenda',true);});discard.hidden=true;
-          bar.append(el('p','Click any paragraph, bullet or prospect detail to edit. Changes save locally as you type.'),formatting,checkpoint,discard);
+          bar.append(editAttendance,formatting,checkpoint,discard);bar.setAttribute('aria-label','Minutes editing and attendance controls');
           view.append(bar,editor.page);tell('Ready to edit directly on the member-style page. No Firebase calls are made by this editor.');
         }
         if(mode==='details'){
@@ -3220,9 +3243,9 @@
           }
           function attendanceEditor(card){
             const list=el('div');let rowControls=[];
-            const roster=readRoster(src.text),nameKey=x=>cleanLine(x).toLowerCase(),rosterNames=new Set(roster.map(x=>nameKey(x.name)));
+            const nameKey=x=>attendanceIdentity(x,r),roster=readRoster(src.text).filter(x=>!incoming2027Basis(r)||incoming2027Seats.includes(nameKey(x.name))),rosterNames=new Set(incoming2027Basis(r)?incoming2027Seats:roster.map(x=>nameKey(x.name)));
             const tally=el('p','','minutes-attendance-tally'),quorum=el('p','','minutes-quorum-statement'),bulk=el('div','','club-toolbar');
-            const updateTally=()=>{const present=rows.filter(x=>x.status.startsWith('Present')).length,absent=rows.filter(x=>['Absent','Excused'].includes(x.status)).length;tally.textContent=present+' present · '+absent+' absent / excused · '+(rows.length-present-absent)+' not verified · '+rows.length+' listed';quorum.textContent=quorumStatement(rows,src.text);};
+            const updateTally=()=>{const present=rows.filter(x=>x.status.startsWith('Present')).length,absent=rows.filter(x=>['Absent','Excused'].includes(x.status)).length;tally.textContent=present+' present · '+absent+' absent / excused · '+(rows.length-present-absent)+' not verified · '+rows.length+' listed';quorum.textContent=quorumStatement(rows,src.text,r);};
             const everyone=btn('Everyone present',()=>{
               if(!editing||readonly)return;
               const existing=new Set(rows.map(x=>nameKey(x.name)));
@@ -3272,7 +3295,7 @@
             lines.splice(at+1,0,...values);next[0].lines=lines;
             // Only the structured meeting details change here; leave every narrative section untouched.
             if(rollIndex>=0)next[rollIndex].lines=removeAttendance(next[rollIndex].lines.join('\n')).split('\n');
-            const index=rollIndex<0?0:rollIndex;next[index].lines=(removeAttendance(next[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows,src.text)+'\n').trimStart().split('\n');
+            const index=rollIndex<0?0:rollIndex;next[index].lines=(removeAttendance(next[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows,src.text,r)+'\n').trimStart().split('\n');
             return agendaText(next);
           }
           const previewButton=btn('Preview unsaved changes',()=>{
@@ -3285,7 +3308,7 @@
             if(readonly||!editing)return;
             if(w.text!==baseText){tell('Working draft changed. Reopen the agenda before saving.');return;}
             if(venue.value==='__other__'&&!cleanLine(customVenue.value)){tell('Enter the custom venue or select another venue.');customVenue.focus();return;}
-            if(!Object.hasOwn(reviewModes,format.value)||rows.some(row=>!cleanLine(row.name)||!Object.hasOwn(attendanceModes,row.status))||new Set(rows.map(row=>cleanLine(row.name).toLowerCase())).size!==rows.length){tell('Enter a unique name and valid participation for each attendance row.');return;}
+            if(!Object.hasOwn(reviewModes,format.value)||rows.some(row=>!cleanLine(row.name)||!Object.hasOwn(attendanceModes,row.status))||new Set(rows.map(row=>attendanceIdentity(row.name,r))).size!==rows.length){tell('Enter a unique name and valid participation for each attendance row.');return;}
             
             const candidate=composeText();
             if(JSON.stringify(outline(candidate))!==JSON.stringify(outline(baseText))){tell('Agenda heading order changed; nothing was saved.');return;}
