@@ -3499,7 +3499,8 @@ function createPortalDemand(getToken){
       if (!pending) operationsOverviewLoadedAt = Date.now();
     }
 
-    async function loadHomeMarketplaceSummary() {
+    async function loadHomeMarketplaceSummary(force=false) {
+      return window.BSSCPortalDemand.read('marketplace','home-dashboard',force===true,async()=>{
       const request=window.bsscNativeMarketplaceRequest;
       const status=await request('portalMarketplaceNativeStatus');
       if(status.source==='sheets')return getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false);
@@ -3515,6 +3516,7 @@ function createPortalDemand(getToken){
       const grid=Array.from({length:22},()=>Array(22).fill(''));
       grid[6][16]=summary.due;grid[6][11]=summary.profit;grid[18][1]=summary.merchandise;
       return grid;
+      });
     }
     async function loadOperationsOverview(force = false) {
       if (!document.getElementById('operationsOverviewCards') || !accessToken || operationsOverviewLoading) return;
@@ -3554,7 +3556,7 @@ function createPortalDemand(getToken){
           membershipBatch(),
           settle(2,()=>getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false)),
           settle(3,()=>typeof loadHomeMarketplaceSummary==='function'&&typeof window!=='undefined'&&typeof window.bsscNativeMarketplaceRequest==='function'
-            ? loadHomeMarketplaceSummary()
+            ? loadHomeMarketplaceSummary(force)
             : getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false))
         ]);
       } catch (error) {
@@ -5562,7 +5564,7 @@ function createPortalDemand(getToken){
         tablePendingEdits[targetId] = new Map();
         if (targetId === 'membershipContent') await loadMembershipSheet(currentMembershipSheet, true);
         else if (targetId.startsWith('finance')) await loadFinanceTab(financeTargetToKey[targetId], true);
-        else if (targetId.startsWith('market')) await loadMarketplaceData();
+        else if (targetId.startsWith('market')) await loadMarketplaceData(true,targetId==='marketOrdersTable'&&edits.length>0);
         else if (targetId.startsWith('bike')) await loadBikeNightData();
         else await loadBftData();
       } catch (error) {
@@ -6367,7 +6369,7 @@ function createPortalDemand(getToken){
         lastMerchandiseTickets = tickets;
         document.getElementById('receiveOrderDialog').close();
         document.getElementById('receiveQuantity').value = '';
-        await loadMarketplaceData();
+        await loadMarketplaceData(true,true);
         if (tickets.length && printWindow) merchandisePrintTickets(tickets,printWindow);
         else if (printWindow) {printWindow.document.body.innerHTML = '<p>All pieces were recorded as unassigned stock. No customer tickets to print.</p>'; }
         if (!printWindow && tickets.length) alert('Items were saved. Allow pop-ups for this portal, then use Reprint Last Tickets.');
@@ -6459,7 +6461,7 @@ function createPortalDemand(getToken){
         if (printWindow) merchandisePrintTickets(lastMerchandiseTickets,printWindow);
         else alert('Allow pop-ups for this portal to print the tickets.');
       });
-      target.querySelector('[data-receive-refresh]').addEventListener('click',loadMarketplaceData);
+      target.querySelector('[data-receive-refresh]').addEventListener('click',()=>loadMarketplaceData(true));
       target.querySelectorAll('[data-receive-item]').forEach(button => button.addEventListener('click',() => receiveMerchandiseItem(button)));
       target.querySelectorAll('[data-handout-order]').forEach(button => button.addEventListener('click',() => handOutMerchandiseOrder(button)));
       target.querySelectorAll('[data-manage-order]').forEach(button => button.addEventListener('click',() => openOrderAction(button.dataset.order)));
@@ -6510,7 +6512,7 @@ function createPortalDemand(getToken){
             {range:`'Orders'!T${rowNumber}`,value:'Ready for Pickup'}
           ]);
         }
-        await loadMarketplaceData();
+        await loadMarketplaceData(true,true);
       } catch (error) {
         alert('Receiving could not finish: '+error.message+' Refresh the page and check the activity log before trying again.');
       } finally { merchandiseBusy = false; }
@@ -6535,7 +6537,7 @@ function createPortalDemand(getToken){
           {range:`'Orders'!T${rowNumber}`,value:'Handed Out'}
         ]);
         await appendSheetRow(MARKETPLACE_SPREADSHEET_ID,MERCH_ACTIVITY_SHEET,[new Date().toISOString(),'Handed Out',id,'',0,await getPortalAuditActor(),'']);
-        await loadMarketplaceData();
+        await loadMarketplaceData(true,true);
       } catch (error) {
         alert('Handout could not finish: '+error.message+' Refresh and check the order before trying again.');
       } finally { merchandiseBusy = false; }
@@ -6649,7 +6651,7 @@ function createPortalDemand(getToken){
         saved = true;
         if (type === 'Damaged') await updateSheetRanges(MARKETPLACE_SPREADSHEET_ID,[{range:`'Orders'!O${orderIndex+1}`,value:false},{range:`'Orders'!Q${orderIndex+1}`,value:''},{range:`'Orders'!T${orderIndex+1}`,value:'Awaiting Replacement'}]);
         document.getElementById('orderActionDialog').close();
-        await loadMarketplaceData();
+        await loadMarketplaceData(true,true);
         if (type === 'Refunded') alert('Refund recorded. Reconcile the actual payment and financial workbook separately.');
         if (type === 'Deleted' || type === 'Cancelled') alert('Order removed from the Marketplace workbook. If payment was collected, issue and reconcile any refund separately.');
       } catch (error) {
@@ -6657,7 +6659,9 @@ function createPortalDemand(getToken){
       } finally { merchandiseBusy = false; save.disabled = false; }
     });
 
-    async function loadMarketplaceData() {
+    async function loadMarketplaceData(force=true,afterVerifiedWrite=false) {
+      const token=accessToken;
+      if(!token)return false;
       const statusIds = ['marketDashboardStatus','marketFulfillmentStatus','marketManufacturerStatus','marketFinancialsStatus','marketOrdersStatus','marketPricingStatus','marketHistoryStatus','marketReferenceStatus'];
       statusIds.forEach(id => document.getElementById(id).textContent = 'Loading from Google Sheets…');
       const ranges = [
@@ -6667,13 +6671,24 @@ function createPortalDemand(getToken){
       ];
       let results;
       try {
-        results = (await getSheetRanges(ranges,MARKETPLACE_SPREADSHEET_ID)).map(value => ({status:'fulfilled',value}));
+        const rows=afterVerifiedWrite===true&&typeof window.bsscMarketplaceDisplayAfterSave==='function'
+          ?await window.bsscMarketplaceDisplayAfterSave(ranges)
+          :await getSheetRanges(ranges,MARKETPLACE_SPREADSHEET_ID);
+        results = rows.map(value => ({status:'fulfilled',value}));
         if (results.length !== ranges.length) throw new Error('Incomplete Marketplace response');
       } catch (error) {
         results = ranges.map(() => ({status:'rejected',reason:error}));
       }
 
+      if(token!==accessToken)return false;
       const [dashboardResult, fulfillmentResult, manufacturerResult, financialsResult, ordersResult, pricingResult, historyResult, referenceResult, activityResult] = results;
+      if(dashboardResult.status==='fulfilled'){
+        // Seed the Command Center's display-only cache from this already-read
+        // dashboard, avoiding a second native summary query on return to Home.
+        await window.BSSCPortalDemand.read('marketplace','home-dashboard',true,()=>dashboardResult.value);
+        if(token!==accessToken)return false;
+        window.BSSCCommandCenterInvalidate?.('marketplace');
+      }
       if (dashboardResult.status === 'fulfilled') { renderMarketplaceDashboard(dashboardResult.value, ordersResult.status === 'fulfilled' ? ordersResult.value : [], historyResult.status === 'fulfilled' ? historyResult.value : [], financialsResult.status === 'fulfilled' ? financialsResult.value : []); document.getElementById('marketDashboardStatus').textContent = 'Marketplace dashboard connected to Google Sheets.'; }
       else document.getElementById('marketDashboardStatus').textContent = 'Dashboard could not be loaded from Google Sheets.';
       if (fulfillmentResult.status === 'fulfilled') renderDataTable('marketFulfillmentTable','marketFulfillmentStatus',fulfillmentResult.value,3,12);
@@ -9403,7 +9418,10 @@ function createPortalDemand(getToken){
       target.innerHTML = '<div class="empty-state">Loading membership records…</div>';
       try {
         const range = sheetName === '2027' ? roster2027Range : config.range;
-        const displayRead=(r,opt='FORMATTED_VALUE')=>window.BSSCPortalDemand.read('membership',[r,opt],force===true,()=>getSheetValues(r,MEMBERSHIP_SPREADSHEET_ID,opt));
+        // Protected archive rows do not change when current membership is edited.
+        // The archive remains session-scoped and can be refreshed explicitly.
+        const nativeArchive=['2005','2012','2013','2014','2015','2016','2019','2021','2022','2023','2024'].includes(sheetName)&&!config.editable;
+        const displayRead=(r,opt='FORMATTED_VALUE')=>window.BSSCPortalDemand.read(nativeArchive?'membership-archive':'membership',[r,opt],force===true,()=>getSheetValues(r,MEMBERSHIP_SPREADSHEET_ID,opt));
         const reads = [displayRead(range)];
         if (config.editable) reads.push(displayRead(range,'FORMULA'));
         if (config.dashboard) reads.push(displayRead(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`));
@@ -11438,7 +11456,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261229-demand-all1"></script>
 <script src="firebase-analytics.js?v=20261226-compact-privacy1"></script>
-<script src="portal-navigation.js?v=20261230-finance-read-conservation3"></script>
+<script src="portal-navigation.js?v=20261230-market-read-conservation4"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261229-demand-all1"></script>
