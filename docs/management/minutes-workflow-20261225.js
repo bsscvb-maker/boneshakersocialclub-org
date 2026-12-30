@@ -144,6 +144,7 @@
     body.querySelector('[data-minutes-comment-panel]')?.dispose();
     body.replaceChildren(element('h2', title), element('p', subtitle, 'minutes-flow-subtitle'));
     body.firstElementChild.id = 'minutes-flow-title';
+    dialog.scrollTop = 0;
     return body;
   }
 
@@ -1849,7 +1850,11 @@
     }
     const canComment = actor.secretary && record.status === 'secretary' && (guest ? record.anchoredComments : state.anchoredComments);
     const paper = element('section', '', 'minutes-document-sheet');
-    const draft = documentPage(record, record.status === 'published' ? record.publishedText : record.draft);
+    // Show the President the same formatted document members will see. Keep the exact-text
+    // document renderer for anchored secretary comments and the secretary preview.
+    const draft = record.status === 'draft' && actor.president && !preview
+      ? publishedMinutesPage({...record, publishedText: record.draft, publishedLayout: undefined}, false)
+      : documentPage(record, record.status === 'published' ? record.publishedText : record.draft);
     paper.append(draft);
     if (record.status === 'secretary' && actor.secretary && !canComment) {
       paper.prepend(element('p', 'Refresh to load the document review workspace.'));
@@ -2880,6 +2885,13 @@
     })();
   }
 
+  // Open an already prepared draft without submitting or emailing it.
+  function openPreparedDraft(id) {
+    if (guest || reader || !accessToken || !endpoint() || !/^[0-9a-f-]{36}$/.test(String(id)) || dialog?.dataset.busy) return false;
+    open(id);
+    return true;
+  }
+
   function restore() {
     const params = new URLSearchParams(location.search);
     const id = params.get('minutes');
@@ -2996,7 +3008,7 @@
     for (let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
     return request('create',{id:data.id,date:data.date,type:'board',title:data.title,name:data.title+'.txt',data:btoa(binary),text:''});
   }
-  window.bsscMinutesWorkflow = {attach, restore, renderEngagement, createConductDraft};
+  window.bsscMinutesWorkflow = {attach, restore, renderEngagement, createConductDraft, openPreparedDraft};
   const authGate = document.getElementById('authGate');
   if (authGate) {
     const emailButton = document.getElementById('clubEmailButton');

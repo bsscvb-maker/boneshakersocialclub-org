@@ -844,3 +844,28 @@ body[data-minutes-guest]{background:#111113}
 .minutes-member-content .minutes-prospect-profile .minutes-prospect-motion{background:#f8f0f2;border-left:3px solid #a61029}
 .minutes-member-content .minutes-prospect-profile .minutes-prospect-result{background:#f2f5f3;border-left:3px solid #36734e;border-bottom:0}
 @media(max-width:480px){.minutes-member-content .minutes-prospect-field{grid-template-columns:1fr;gap:2px;padding:8px 0}}
+
+/* Portal review queue: dark matching cards; the document itself stays white and readable. */
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog:not(.club-mail-dialog) .minutes-flow-record{
+  background:#292d34!important;color:#f5f6f8!important;border:1px solid #59616b!important;
+  padding:18px 20px;gap:16px;border-radius:10px
+}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog:not(.club-mail-dialog) .minutes-flow-record h3{
+  color:#f5f6f8!important;font-size:1.06rem!important;font-weight:750;line-height:1.45;margin:0 0 5px
+}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog:not(.club-mail-dialog) .minutes-flow-record p{color:#cbd2dc!important;font-size:.94rem;line-height:1.5}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog:not(.club-mail-dialog) .minutes-flow-record .minutes-flow-status{color:#8e1026!important;background:#fce8ec!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog:not(.club-mail-dialog) .minutes-flow-record button{color:#f5f6f8!important;background:#383e46!important;border-color:#79828c!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-document-page{background:#fff!important;color:#242424!important;font:16px/1.75 system-ui,sans-serif}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-document-page :is(p,span,strong){color:#242424!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-page{background:#fff!important;color:#242424!important;color-scheme:light}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-masthead{background:#101012!important;color:#fff!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-masthead h2{color:#fff!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-brand{color:#ffb8c3!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-meta{color:#ece6e7!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-content{background:#fff!important;color:#242424!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-content :is(p,span,strong,h4,li){color:#242424!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-content :is(h3,.minutes-prospect-name,.minutes-font-red){color:#a61029!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-content .minutes-font-blue{color:#1759a6!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-content .minutes-font-green{color:#176b42!important}
+body:has(#recordsWorkspace#recordsWorkspace) dialog.minutes-flow-dialog .minutes-member-content .minutes-font-gray{color:#525d69!important}

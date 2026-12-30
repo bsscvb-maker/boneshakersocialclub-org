@@ -3323,13 +3323,24 @@
           const headings=outline(w.text),matches=JSON.stringify(headings)===JSON.stringify(outline(src.text));
           view.append(el('h3','Verification'),el('p',matches?'✓ Agenda heading order matches the saved source.':'⚠ Agenda headings differ from the saved source. Review the changes.'),el('p',src.flags||'No review notes were supplied by the draft preparer.'),el('p','Confirm names, votes, financial amounts and adjournment details against the agenda and recording. Review notes are excluded from the handoff text.'));
           const lab=el('label',' I reviewed the source and resolved or deliberately retained all outstanding issues.');const check=el('input');check.type='checkbox';check.checked=!!w.verified;check.onchange=()=>{w.verified=check.checked;save();};lab.prepend(check);view.append(lab);
-          const go=btn('Approve & prepare Amy’s review draft',async()=>{
+          function proceedToSecretaryDraft(id){
+            try{
+              if(window.bsscMinutesWorkflow?.openPreparedDraft?.(id)){d.close();return true;}
+            }catch(e){tell('Draft prepared. Could not open the review screen: '+e.message);return false;}
+            tell('Draft prepared. No email sent. Use Review & published minutes to open it.');return false;
+          }
+          const go=btn(w.handoff?'Open Amy’s prepared review draft':'Approve & prepare Amy’s review draft',async()=>{
+            if(w.handoff){proceedToSecretaryDraft(w.handoff.id);return;}
             if(!w.verified||changed||!w.text.trim()||!matches){tell('Resolve verification, source changes and agenda heading discrepancies before approving.');return;}
-            if(w.handoff){tell('A secretary draft has already been prepared. Open Review & published minutes.');return;}
-            if(!confirm('Create a secretary-review draft containing the exact text you approved? This does NOT send email or publish. You will send it from Review & published minutes when ready.'))return;
+            if(!confirm('Create the secretary-review draft with the exact text you approved, then open it for your final review? This does NOT send email or publish.'))return;
             go.disabled=true;tell('Preparing the secretary-review draft…');
-            try{ensure();const approved=w.text.trim();const record=await handoff(r,approved);ensure();w.handoff={id:record.id,at:new Date().toISOString(),text:approved};save();tell('Approved text is in the existing secretary workflow. No email sent. Open Review & published minutes when you are ready to send.');}
-            catch(e){tell(e.message+' Do not retry until you check the existing review queue.');}finally{go.disabled=false;}
+            try{
+              ensure();const approved=w.text.trim();const record=await handoff(r,approved);ensure();
+              w.handoff={id:record.id,at:new Date().toISOString(),text:approved};go.textContent='Open Amy’s prepared review draft';
+              // Do not leave the private workspace until the draft receipt is saved locally.
+              try{persist();}catch(e){tell('Draft prepared but local receipt could not be saved: '+e.message+' — open the existing draft; do not prepare again.');return;}
+              proceedToSecretaryDraft(record.id);
+            }catch(e){tell(e.message+' Do not retry until you check the existing review queue.');}finally{go.disabled=false;}
           },true);view.append(go);
           if(changed&&!w.handoff)view.append(btn('Use latest shared source (keeps checkpoint)',()=>{if(!confirm('Replace this working copy with the latest shared source? Your current draft will be kept as a checkpoint.'))return;w.history=[...(w.history||[]),{at:new Date().toISOString(),text:w.text}].slice(-10);w.source=r.notes;w.text=src.text;w.verified=false;w.handoff=null;save();review(r);}));
         }
