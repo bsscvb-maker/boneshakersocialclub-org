@@ -2256,19 +2256,12 @@
         if(id==='Receipts'){
           const footer=card.querySelector('.dashboard-card-footer span');
           if(footer)footer.textContent='Open collection';
-          card.onclick=function(event){return renderAfter('Club Records',()=>open.call(this,event),true);};
-        }else if(id==='minutes'){
-          // Minutes type/year menus stay static. The first actual drill-down
-          // should refresh, not use a previously visited collection's rows.
-          card.onclick=function(event){ready.delete('Club Records');return open.call(this,event);};
-        }else if(!staticCategories.has(id)){
-          card.onclick=function(event){ready.delete('Club Records');return open.call(this,event);};
+          card.onclick=function(event){return renderAfter('Club Records',()=>open.call(this,event));};
         }
+        // Ordinary navigation reuses the authenticated session's loaded rows.
+        // Explicit refresh, confirmed writes and identity changes invalidate them.
       }
-      for(const [selector,tab] of [['[data-record-library]','Club Records'],['[data-record-decisions]','Club Decisions'],['[data-record-actions]','Club Actions']]){
-        const button=host().querySelector(selector),open=button?.onclick;
-        if(open)button.onclick=function(event){ready.delete(tab);return open.call(this,event);};
-      }
+      // Library, decision and action cards retain their existing on-demand handlers.
     }
     bindRefresh();
   };
