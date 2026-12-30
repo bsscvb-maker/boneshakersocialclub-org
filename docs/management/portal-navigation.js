@@ -2509,7 +2509,7 @@
     if(!result.record?.id||result.record.id!==record.id||result.record.draft!==text.trim()||result.record.status!=='draft')throw Error('The secretary draft could not be verified as the exact reviewed text. Open Review & published minutes before retrying.');
     return result.record;
   }
-  async function openQueue(){
+  async function openQueue(target){
     const actor=await identify(),token=accessToken;
     if(!reviewOwners.has(actor)||!allowed()){alert('President or Web Administrator access is required.');return;}
     activeDialog?.close();const d=el('dialog');activeDialog=d;
@@ -2644,7 +2644,12 @@
       }draw('agenda');
     }
     list();if(!cache.loaded)await refresh(false);
+    if(target&&ok()){
+      const found=cache.records.find(r=>r.date===target.date&&String(r.title).toLowerCase().includes(String(target.session||'').toLowerCase()));
+      if(found)review(found);else tell('No matching draft in the cached queue. Refresh source records or open the matching draft manually.');
+    }
   }
+  window.BSSCOpenPresidentMinutesReview=target=>openQueue(target);
   function decorate(){
     const h=document.getElementById('recordsWorkspace'),nav=h?.querySelector('nav[aria-label="Minutes navigation"]');
     if(!nav||nav.querySelector('[data-president-minutes-review]')||!allowed())return;
