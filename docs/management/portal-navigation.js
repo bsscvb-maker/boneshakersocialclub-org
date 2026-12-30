@@ -2569,6 +2569,17 @@
     const flag=lines.findIndex(line=>/^REVIEW NOTES:/i.test(line.trim()));
     return {text:(flag<0?lines:lines.slice(0,flag)).join('\n').replace(/ *\| *Draft for Secretary review/ig,'').trim(),flags:flag<0?'':lines.slice(flag).join('\n').replace(/^REVIEW NOTES:\s*/i,'').trim()};
   }
+  const transitionKind=r=>r?.type==='board'&&/\boutgoing\b/i.test(String(r.title))?'outgoing':r?.type==='board'&&/\bincoming\b/i.test(String(r.title))?'incoming':'';
+  function transitionPair(records,r){
+    if(!transitionKind(r))return null;
+    const same=records.filter(x=>x.date===r.date);
+    const outgoing=same.filter(x=>transitionKind(x)==='outgoing'),incoming=same.filter(x=>transitionKind(x)==='incoming');
+    return outgoing.length===1&&incoming.length===1?{outgoing:outgoing[0],incoming:incoming[0]}:null;
+  }
+  function orderedMinutes(records){
+    const rank=r=>transitionKind(r)==='outgoing'?0:transitionKind(r)==='incoming'?1:2;
+    return [...records].sort((a,b)=>String(b.date).localeCompare(String(a.date))||rank(a)-rank(b)||String(a.title).localeCompare(String(b.title)));
+  }
   function draftRows(rows){
     return rows.slice(1).filter(v=>v[0]&&['board','general'].includes(minutesType(v))&&String(v[4]||'').toLowerCase()==='draft'&&outline(v[7]).length>=2)
       .map(v=>({id:v[0],title:v[1],type:minutesType(v),date:v[3],notes:v[7],updated:v[8]||''}))
@@ -2665,7 +2676,7 @@
       .president-minutes-body :is(input:not([type=checkbox]),select,textarea):focus{outline:2px solid #d5aa58;outline-offset:2px}
       .president-minutes-body :is(input,select,textarea):disabled{background:#30353d!important;color:#e2e6ea!important;cursor:default;border-color:#505963!important}
       .president-minutes-body textarea{min-height:170px;resize:vertical}
-      .president-minutes-body .minutes-venue-detail{font-size:14px;color:#c9d0da;margin:7px 0 0}.president-minutes-body [hidden]{display:none!important}.president-minutes-body .minutes-overview-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,2fr);gap:20px;margin:12px 0 22px;align-items:start}.president-minutes-body .minutes-overview-fields label{align-content:start;grid-auto-rows:min-content;align-self:start}.president-minutes-body .minutes-overview-fields select{height:48px!important;min-height:48px!important;max-height:48px!important;align-self:start}
+      .president-minutes-body .minutes-transition-group{border:1px solid #59606b;border-radius:14px;padding:20px;margin:22px 0}.president-minutes-body .minutes-transition-step{font-weight:700;color:#e2bc73;margin:0 0 8px}.president-minutes-body .minutes-transition-banner{border:1px solid #59606b;border-radius:12px;padding:16px 20px;margin:16px 0;background:#292d34}.president-minutes-body .minutes-transition-banner p{margin:4px 0 12px}.president-minutes-body .minutes-attendance-tally{font-weight:700;margin:0;color:#e2bc73}.president-minutes-body .minutes-venue-detail{font-size:14px;color:#c9d0da;margin:7px 0 0}.president-minutes-body [hidden]{display:none!important}.president-minutes-body .minutes-overview-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,2fr);gap:20px;margin:12px 0 22px;align-items:start}.president-minutes-body .minutes-overview-fields label{align-content:start;grid-auto-rows:min-content;align-self:start}.president-minutes-body .minutes-overview-fields select{height:48px!important;min-height:48px!important;max-height:48px!important;align-self:start}
       .president-minutes-body .minutes-attendee-row{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(150px,.8fr) minmax(200px,1fr) minmax(220px,1.5fr) auto;gap:14px;align-items:end;padding:16px 0;border-bottom:1px solid #515864}
       .president-minutes-body .minutes-attendee-row button{align-self:end}
       .president-minutes-body .minutes-master-actions{position:sticky;top:-1px;z-index:2;background:#202328;border:1px solid #454b55;border-radius:10px;padding:14px;box-shadow:0 5px 15px #0004}
@@ -2731,9 +2742,20 @@
       toolbar.append(btn('Refresh source records',()=>{if(confirm('Load the Club Records collection once? If Firebase is the active source, the server may bill document reads; the exact count is not available before loading. Editing and saving the working copy afterwards are local only.'))refresh(true);}),btn('Restore previous device copy',()=>{try{const raw=localStorage.getItem(key(actor)+':before-cloud-load');if(!raw){tell('No device backup available.');return;}if(!confirm('Restore the previous device copy? Save a cloud checkpoint first if needed.'))return;const restored=JSON.parse(raw);saveLocal(actor,restored);cache=restored;resume();tell('Previous device copy restored.');}catch(e){tell('Device backup could not be restored.');}}),btn('Clear local review cache',()=>{if(confirm('Clear saved working copies and checkpoints from this browser? The shared source minutes remain unchanged.')){cache={records:[],working:{},loaded:false};persist();list();tell('Local review cache cleared. Click Refresh source records when ready.');}}));
       body.append(toolbar);
       if(cache.loadedAt)body.append(el('p','Source snapshot: '+new Date(cache.loadedAt).toLocaleString()+' · explicit refresh only'));
-      for(const r of cache.records){
+      const displayed=new Set();
+      function reviewCard(r,label=''){
         const w=cache.working[r.id];const card=el('section','','workspace-card');card.style.margin='12px 0';
-        card.append(el('h3',r.title),el('p',r.date+' · '+(w?.handoff?'Secretary draft prepared':w?.text?'In progress · local working copy':'Awaiting President review')+' · '+outline(r.notes).length+' agenda sections'),btn('Open review',()=>review(r),true));body.append(card);
+        if(label)card.append(el('p',label,'minutes-transition-step'));
+        card.append(el('h3',r.title),el('p',r.date+' · '+(w?.handoff?'Secretary draft prepared':w?.verified?'President verified':w?.text?'In progress · local working copy':'Awaiting President review')+' · '+outline(r.notes).length+' agenda sections'),btn(label==='1. Outgoing board'?'Open outgoing review':label==='2. Incoming board'?'Open incoming review':'Open review',()=>review(r),true));return card;
+      }
+      for(const r of orderedMinutes(cache.records)){
+        if(displayed.has(r.id))continue;
+        const pair=transitionPair(cache.records,r);
+        if(pair){
+          const section=el('section','','minutes-transition-group');
+          section.append(el('h3','Annual board transition · '+r.date),el('p','Review the outgoing board first, then the incoming board. Each session has its own minutes, attendance and approval.'),reviewCard(pair.outgoing,'1. Outgoing board'),reviewCard(pair.incoming,'2. Incoming board'));
+          body.append(section);displayed.add(pair.outgoing.id);displayed.add(pair.incoming.id);
+        }else{body.append(reviewCard(r));displayed.add(r.id);}
       }
       if(!cache.records.length)body.append(el('p','No cached drafts. Load a cloud checkpoint or explicitly refresh source records.'));
     }
@@ -2747,6 +2769,14 @@
       const save=()=>{try{persist();tell('Working copy saved on this device. No Firebase reads or writes.');}catch(e){tell('Local save failed: '+e.message);}};
       const setText=t=>{w.text=t;w.verified=false;save();};
       nav.append(btn('Back to review queue',()=>{if(!guardEdits())return;cache.resume=null;save();list();}),btn('Agenda view',()=>draw('agenda'),true),btn('Final preview',()=>draw('preview')),btn('Edit full minutes',()=>draw('edit')),btn('Agenda comparison',()=>draw('compare')),btn('Verification',()=>draw('verify')),btn('Checkpoints',()=>draw('history')));
+      const pair=transitionPair(cache.records,r);
+      if(pair){
+        const outgoing=transitionKind(r)==='outgoing';
+        const banner=el('div','','minutes-transition-banner');
+        banner.append(el('strong',outgoing?'1 of 2 · Outgoing board':'2 of 2 · Incoming board'),el('p','Separate session · independent draft and attendance'));
+        banner.append(btn(outgoing?'Next: Incoming board review':'Previous: Outgoing board review',()=>{if(!guardEdits())return;try{persist();review(outgoing?pair.incoming:pair.outgoing);}catch(e){tell('Local save failed: '+e.message);}},true));
+        body.insertBefore(banner,view);
+      }
       if(changed)body.append(el('p','The shared source has changed since this local copy was started. Compare with the latest source before proceeding.'));
       function draw(mode,force=false){
         if(!force&&!guardEdits())return;dirtyInputs=()=>false;cache.resume={id:r.id,view:mode};try{persist();}catch(e){tell('Local save failed: '+e.message);}view.replaceChildren();
@@ -2786,19 +2816,34 @@
           }
           function attendanceEditor(card){
             const list=el('div');let rowControls=[];
-            card.append(el('h4','Attendance'),el('p','Select each member’s participation. Unverified entries stay unverified; quorum eligibility must be checked separately.'));
+            const roster=readRoster(src.text),nameKey=x=>cleanLine(x).toLowerCase(),rosterNames=new Set(roster.map(x=>nameKey(x.name)));
+            const tally=el('p','','minutes-attendance-tally'),bulk=el('div','','club-toolbar');
+            const updateTally=()=>{const present=rows.filter(x=>x.status.startsWith('Present')).length,absent=rows.filter(x=>['Absent','Excused'].includes(x.status)).length;tally.textContent=present+' present · '+absent+' absent / excused · '+(rows.length-present-absent)+' not verified · '+rows.length+' listed';};
+            const everyone=btn('Everyone present',()=>{
+              if(!editing||readonly)return;
+              const existing=new Set(rows.map(x=>nameKey(x.name)));
+              for(const member of roster)if(!existing.has(nameKey(member.name))){rows.push({...member});existing.add(nameKey(member.name));}
+              if(!rows.length){tell('No roster is listed in the saved agenda. Add attendees first.');return;}
+              const status=format.value==='In person'?'Present — in person':format.value==='Virtual'?'Present — virtual':'Present — mode not verified';
+              for(const row of rows)row.status=status;
+              showRows();tell('Everyone listed marked present. Adjust any absent, excused, telephone or virtual exceptions; then Save all changes.');
+            },true);
+            const reset=btn('Reset all to not verified',()=>{if(!editing||readonly)return;for(const row of rows)row.status='Not verified';showRows();});
+            controls.push(everyone,reset);bulk.append(everyone,reset,tally);
+            card.append(el('h4','Attendance'),el('p','Mark everyone present in one click, then change only the exceptions. Absent people stay in the record; quorum eligibility is verified separately.'),bulk);
             function showRows(){
               rowControls.forEach(control=>{const i=controls.indexOf(control);if(i>=0)controls.splice(i,1);});rowControls=[];
               list.replaceChildren();
               for(const row of rows){
                 const line=el('div','','minutes-attendee-row');
                 const name=fieldInput(row.name,'Name'),role=fieldInput(row.role,'Role / seat'),mode=chooser(attendanceModes,row.status),note=fieldInput(row.note,'Arrival, departure or other note');
-                name.oninput=()=>row.name=name.value;role.oninput=()=>row.role=role.value;mode.onchange=()=>row.status=mode.value;note.oninput=()=>row.note=note.value;
-                const remove=btn('Remove row',()=>{rows.splice(rows.indexOf(row),1);showRows();});
+                name.oninput=()=>row.name=name.value;role.oninput=()=>row.role=role.value;mode.onchange=()=>{row.status=mode.value;updateTally();};note.oninput=()=>row.note=note.value;
+                const seated=rosterNames.has(nameKey(row.name));
+                const remove=btn(seated?'Mark absent':'Remove row',()=>{if(seated){row.status='Absent';showRows();}else{rows.splice(rows.indexOf(row),1);showRows();}});
                 rowControls.push(name,role,mode,note,remove);controls.push(name,role,mode,note,remove);
                 [name,role,mode,note,remove].forEach(n=>n.disabled=readonly||!editing);
                 line.append(labelled('Name',name),labelled('Role',role),labelled('Participation',mode),labelled('Attendance note',note),remove);list.append(line);
-              }
+              }updateTally();
             }
             showRows();card.append(list);
             const add=btn('+ Add attendee',()=>{if(editing&&!readonly){rows.push({name:'',role:'',status:'Not verified',note:''});showRows();}});
