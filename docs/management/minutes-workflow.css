@@ -821,3 +821,14 @@ body[data-minutes-guest]{background:#111113}
 .minutes-rich-toolbar{gap:6px!important;margin:0!important;padding:0!important;align-items:center}
 .minutes-rich-toolbar[hidden]{display:none!important}
 .minutes-rich-toolbar button{background:#f5f6f8!important;border:1px solid #bdc5ce!important;font-weight:700!important;min-height:35px!important;padding:5px 10px!important}
+
+.minutes-board-masthead{display:block;gap:0;text-align:center;padding:clamp(20px,4vw,36px);background:#101012;color:white}
+.minutes-board-masthead .minutes-identity-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);align-items:center;justify-items:center;gap:clamp(8px,2vw,24px);width:100%;margin:0 0 22px}
+.minutes-board-masthead .minutes-identity-row img{background:transparent!important;padding:0!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;height:auto;max-width:100%;object-fit:contain}
+.minutes-board-masthead .minutes-skull-mark{width:clamp(60px,12vw,112px)}
+.minutes-board-masthead .minutes-club-wordmark{width:clamp(100px,26vw,240px)}
+.minutes-board-masthead .minutes-program-mark{width:clamp(90px,19vw,177px)}
+.minutes-board-masthead .minutes-identity-heading{text-align:center;margin:0 auto;max-width:720px}
+.minutes-member-content .minutes-explicit-blank{min-height:1.75em;margin:0!important;line-height:1.75}
+.minutes-member-content :is(.minutes-rich-section,p,li,span){white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:480px){.minutes-board-masthead .minutes-identity-row{gap:7px;margin-bottom:15px}.minutes-board-masthead .minutes-identity-heading h2{font-size:1.28rem}}

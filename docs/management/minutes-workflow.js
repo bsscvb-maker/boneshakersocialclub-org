@@ -1557,6 +1557,16 @@
   }
 
   // Display-only formatting; retain every source sentence, number and agenda heading.
+  // Invisible format tokens survive the existing plain-text handoff. No HTML or remote data is stored.
+  const minutesKinds=['paragraph','bullet','subheading','facts','motion','result','blank'];
+  function encodeMinutesLine(kind,text){
+    const index=minutesKinds.indexOf(kind);
+    return '\u2063'+'\u200B'.repeat((index<0?0:index)+1)+'\u2063'+String(text).replace(/\r?\n/g,'\u2028')+'\u2063';
+  }
+  function decodeMinutesLine(raw){
+    const match=String(raw).match(/^\u2063(\u200B{1,7})\u2063([\s\S]*)\u2063$/);
+    return match?{kind:minutesKinds[match[1].length-1],text:match[2],explicit:true}:null;
+  }
   function minutesReadableLines(lines){
     const out=[];let inSection=false,attendance=false;
     const subheading=/^(?:Verified saved [^:]+ snapshot|2027 roster snapshot|Back-patch transition|(?:Treasurer.s )?Report|Financial summary|Balances|Budget|Other prospects):$/i;
@@ -1576,7 +1586,8 @@
       parts.push(text.slice(start).trim());return parts.filter(Boolean);
     }
     for(const row of lines){
-      const text=String(row.text||'').trim();if(!text||/^---+$/.test(text))continue;
+      const raw=String(row.text||'');const explicit=decodeMinutesLine(raw.trim());if(explicit){out.push(explicit);continue;}
+      const text=raw.trim();if(!text||/^---+$/.test(text))continue;
       if(row.heading){inSection=true;attendance=false;out.push({text,kind:'heading'});continue;}
       if(/^Attendance record:$/i.test(text)){attendance=true;out.push({text,kind:'subheading'});continue;}
       if(/^Attendance totals:/i.test(text)){attendance=false;out.push({text,kind:'paragraph'});continue;}
@@ -1615,6 +1626,9 @@
     for(const item of out){
       if(item.kind==='heading'){prospectSection=/prospect review/i.test(item.text);person=false;polished.push(item);continue;}
       if(item.kind==='subheading'){person=prospectSection&&/^[A-Z]\.\s+/.test(item.text);polished.push(item);continue;}
+      if(item.explicit){polished.push(item);continue;}
+      if(item.kind==='bullet'&&/^(?:Motion|Proposed motion):/i.test(item.text)){polished.push({kind:'motion',text:item.text});continue;}
+      if(item.kind==='bullet'&&/^(?:Result|Vote|Decision):/i.test(item.text)){polished.push({kind:'result',text:item.text});continue;}
       if(!person||item.kind!=='bullet'){polished.push(item);continue;}
       const fact=/^(?:eligible\b|prospect since\b|sponsor\b|Foundations\b)/i.test(item.text);
       const last=polished.at(-1);
@@ -1649,13 +1663,13 @@
           const li=make('li',name||'','minutes-attendance-item');li.textContent='';li.setAttribute('role','listitem');li.append(make('strong',name||''));const detail=[role,status,note].filter(Boolean).join(' · ');if(detail)li.append(make('span',' — '+detail));list.append(li);
         }else{
           const label=text.match(/^((?:Motion|Decision|Vote|Result|Action(?: items?)?|Recorded attendance|Attendance|Quorum requirement|Seated roster per agenda|General Fund|Bikes for Tykes Fund|Total cash available|2026 community impact|Lifetime community impact):)\s*(.+)$/i);
-          const li=make('li');li.setAttribute('role','listitem');
+          const li=make('li');li.setAttribute('role','listitem');li.setAttribute('data-minutes-kind','bullet');
           if(label){const labelNode=make('strong',label[1]);labelNode.setAttribute('data-minutes-auto-label','');li.append(labelNode);minutesInline(li,' '+label[2],make);}else minutesInline(li,text,make);list.append(li);
         }
       }else{
         list=null;const cls=kind==='quorum'?'minutes-quorum-statement':kind==='subheading'?'minutes-readable-subheading':kind==='facts'?'minutes-prospect-facts':kind==='motion'?'minutes-prospect-motion':kind==='result'?'minutes-prospect-result':'';
-        const node=make(kind==='heading'?'h3':kind==='subheading'?'h4':'p','',cls);
-        if(kind==='heading'||kind==='subheading'||kind==='quorum'){node.textContent=text;}else if(kind==='motion'){const labelNode=make('strong','Motion: ');labelNode.setAttribute('data-minutes-auto-label','');node.append(labelNode);minutesInline(node,text.replace(/^Motion:\s*/i,''),make);}else minutesInline(node,text,make);
+        const node=make(kind==='heading'?'h3':kind==='subheading'?'h4':'p','',kind==='blank'?'minutes-explicit-blank':cls);node.setAttribute('data-minutes-kind',kind);
+        if(kind==='blank'){node.textContent='\u00a0';}else if(kind==='heading'||kind==='subheading'||kind==='quorum'){node.textContent=text;}else if(kind==='motion'&&/^Motion:/i.test(text)){const labelNode=make('strong','Motion: ');labelNode.setAttribute('data-minutes-auto-label','');node.append(labelNode);minutesInline(node,text.replace(/^Motion:\s*/i,''),make);}else minutesInline(node,text,make);
         container.append(node);
       }
     }
@@ -1681,11 +1695,13 @@
       heading.classList.add('club-email-heading');
       masthead.append(logo, heading, programLogo);
     } else {
-      const logos = element('div');
-      logos.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:24px;grid-column:1/-1';
-      programLogo.style.cssText = 'background:#e1e5e8;border-radius:8px;padding:6px;box-sizing:content-box';
-      logos.append(logo, programLogo);
-      heading.style.gridColumn = '1 / -1';
+      const logos = element('div','','minutes-identity-row');
+      const brand = element('img','','minutes-club-wordmark');brand.src='/assets/bssc-film/brand.webp';brand.alt='BSSC';
+      programLogo.src='assets/bft-blue-s.webp';programLogo.className='minutes-program-mark';programLogo.removeAttribute('width');programLogo.removeAttribute('height');
+      logo.className='minutes-skull-mark';
+      masthead.classList.add('minutes-board-masthead');
+      heading.classList.add('minutes-identity-heading');heading.style.gridColumn='1 / -1';
+      logos.append(logo,brand,programLogo);
       masthead.append(logos, heading);
     }
     const paper = element('section', '', 'minutes-member-content');
