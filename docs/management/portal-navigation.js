@@ -2464,6 +2464,34 @@
       n.style.setProperty('color',h?'#25334b':'#242424','important');p.append(n);
     }return p;
   }
+  // Agenda cards and structured attendance are local draft transformations.
+  const reviewModes={'':'Not confirmed','In person':'In person','Virtual':'Virtual','Hybrid':'Hybrid (in person and remote)'};
+  const attendanceModes={'Not verified':'Not verified','Present — in person':'Present — in person','Present — virtual':'Present — virtual','Present — phone':'Present — phone','Present — mode not verified':'Present — mode not verified','Absent':'Absent','Excused':'Excused'};
+  function agendaParts(text){
+    const parts=[{heading:'',lines:[]}];for(const line of String(text||'').split(/\r?\n/)){
+      if(/^\d+\.\s+\S/.test(line.trim()))parts.push({heading:line,lines:[]});else parts.at(-1).lines.push(line);
+    }return parts;
+  }
+  function agendaText(parts){return parts.map(p=>[p.heading,...p.lines].filter((x,i)=>i!==0||x!=='').join('\n')).join('\n');}
+  const cleanLine=value=>String(value||'').replace(/[\r\n|]/g,' ').trim();
+  function readRoster(text){
+    const match=String(text).match(/Seated roster per agenda:\s*([^\n.]+)\./i);if(!match)return [];
+    return match[1].replace(/\s+and\s+/g,', ').split(/,\s*/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(.+?)\s*\(([^()]*)\)$/);return {name:m?m[1]:x,role:m?m[2]:'',status:'Not verified',note:''};});
+  }
+  function readAttendance(text,source){
+    const block=String(text).match(/^Attendance record:\n([\s\S]*?)^Attendance totals:.*$/m);
+    if(!block)return readRoster(source);
+    return block[1].split('\n').filter(Boolean).map(line=>{const [name,role,status,note]=line.replace(/^• /,'').split(' | ');return {name:name||'',role:role||'',status:Object.hasOwn(attendanceModes,status)?status:'Not verified',note:note||''};});
+  }
+  function attendanceBlock(rows){
+    const total=rows.filter(x=>x.status.startsWith('Present')).length,absent=rows.filter(x=>['Absent','Excused'].includes(x.status)).length;
+    return ['Attendance record:',...rows.map(x=>'• '+[cleanLine(x.name),cleanLine(x.role),x.status,cleanLine(x.note)].join(' | ')),
+      'Attendance totals: '+total+' present; '+absent+' absent or excused; '+(rows.length-total-absent)+' not verified. Remote participation and quorum eligibility must be verified under applicable club rules.'].join('\n');
+  }
+  const removeAttendance=text=>String(text).replace(/^Attendance record:\n[\s\S]*?^Attendance totals:.*(?:\n|$)/m,'').trimEnd();
+  function labelled(label,control){const field=el('label',label);field.style.cssText='display:grid;gap:5px;min-width:0';field.append(control);return field;}
+  function chooser(choices,value){const select=el('select');for(const [v,l] of Object.entries(choices)){const o=el('option',l);o.value=v;select.append(o);}select.value=value;select.style.width='100%';return select;}
+  function fieldInput(value,placeholder){const input=el('input');input.type='text';input.value=value||'';input.placeholder=placeholder||'';input.style.width='100%';return input;}
   async function handoff(record,text){
     const endpoint=document.querySelector('meta[name="bssc-minutes-service"]')?.content||'';
     if(!/^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/s|macros\/s)\/[\w-]+\/exec$/.test(endpoint))throw Error('Secretary review service is not activated.');
@@ -2521,10 +2549,68 @@
       const view=el('div');body.append(view);
       const save=()=>{try{persist();tell('Working copy saved on this device. No Firebase reads or writes.');}catch(e){tell('Local save failed: '+e.message);}};
       const setText=t=>{w.text=t;w.verified=false;save();};
-      nav.append(btn('Back to review queue',()=>{save();list();}),btn('Final preview',()=>draw('preview'),true),btn('Edit minutes',()=>draw('edit')),btn('Agenda comparison',()=>draw('compare')),btn('Verification',()=>draw('verify')),btn('Checkpoints',()=>draw('history')));
+      nav.append(btn('Back to review queue',()=>{save();list();}),btn('Agenda view',()=>draw('agenda'),true),btn('Final preview',()=>draw('preview')),btn('Edit full minutes',()=>draw('edit')),btn('Agenda comparison',()=>draw('compare')),btn('Verification',()=>draw('verify')),btn('Checkpoints',()=>draw('history')));
       if(changed)body.append(el('p','The shared source has changed since this local copy was started. Compare with the latest source before proceeding.'));
       function draw(mode){
         view.replaceChildren();
+        if(mode==='agenda'){
+          const parts=agendaParts(w.text),overview=parts[0],readonly=!!w.handoff;
+          const panel=el('section','','workspace-card');panel.style.cssText='margin:12px 0;padding:18px';
+          panel.append(el('h3','Meeting overview'),el('p',r.title+' · '+r.date));
+          const meta=overview.lines.join('\n'),format=chooser(reviewModes,meta.match(/^Meeting format:\s*(.*)$/m)?.[1]||'');
+          const venue=fieldInput(meta.match(/^Venue \/ platform:\s*(.*)$/m)?.[1]||'','Venue, platform or conference call');
+          const fields=el('div');fields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px';
+          fields.append(labelled('Meeting format',format),labelled('Venue / platform',venue));panel.append(fields);
+          const saveMeta=btn('Save meeting details',()=>{
+            if(readonly)return;const current=agendaParts(w.text);
+            const lines=current[0].lines.filter(x=>!/^Meeting format:|^Venue \/ platform:/.test(x));
+            let at=lines.findIndex(x=>/\b(?:December|January|February|March|April|May|June|July|August|September|October|November)\b|\d{4}-\d{2}-\d{2}/.test(x));
+            if(at<0)at=0;
+            const values=[];if(format.value)values.push('Meeting format: '+format.value);if(cleanLine(venue.value))values.push('Venue / platform: '+cleanLine(venue.value));
+            lines.splice(at+1,0,...values);current[0].lines=lines;setText(agendaText(current));draw('agenda');
+          },true);
+          format.disabled=venue.disabled=saveMeta.disabled=readonly;panel.append(saveMeta);view.append(panel);
+          const rollIndex=parts.findIndex(p=>/roll call|attendance|quorum/i.test(p.heading));
+          function attendanceEditor(card){
+            const list=el('div');const rows=readAttendance(w.text,src.text);
+            card.append(el('h4','Attendance'),el('p','Record each member’s participation. Unverified entries stay unverified; no attendance or quorum is inferred from the recording.'));
+            function showRows(){
+              list.replaceChildren();
+              for(const row of rows){
+                const line=el('div');line.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px;align-items:end;border-bottom:1px solid #7776;padding:10px 0';
+                const name=fieldInput(row.name,'Name'),role=fieldInput(row.role,'Role / seat'),mode=chooser(attendanceModes,row.status),note=fieldInput(row.note,'Arrival, departure or other note');
+                name.oninput=()=>row.name=name.value;role.oninput=()=>row.role=role.value;mode.onchange=()=>row.status=mode.value;note.oninput=()=>row.note=note.value;
+                const remove=btn('Remove row',()=>{rows.splice(rows.indexOf(row),1);showRows();});[name,role,mode,note,remove].forEach(n=>n.disabled=readonly);
+                line.append(labelled('Name',name),labelled('Role',role),labelled('Participation',mode),labelled('Attendance note',note),remove);list.append(line);
+              }
+            }
+            showRows();card.append(list);
+            const add=btn('+ Add attendee',()=>{rows.push({name:'',role:'',status:'Not verified',note:''});showRows();});
+            const store=btn('Save attendance',()=>{
+              if(readonly)return;if(!rows.length||rows.some(row=>!cleanLine(row.name))){tell('Please enter a name for each attendance row.');return;}
+              if(new Set(rows.map(row=>cleanLine(row.name).toLowerCase())).size!==rows.length){tell('Each member must appear only once.');return;}
+              const current=agendaParts(w.text),at=current.findIndex(p=>/roll call|attendance|quorum/i.test(p.heading));
+              const index=at<0?0:at;
+              current[index].lines=(removeAttendance(current[index].lines.join('\n'))+'\n\n'+attendanceBlock(rows)+'\n').trimStart().split('\n');setText(agendaText(current));draw('agenda');
+            },true);add.disabled=store.disabled=readonly;card.append(add,store);
+          }
+          if(rollIndex<0)attendanceEditor(panel);
+          parts.slice(1).forEach((part,index)=>{
+            const card=el('section','','workspace-card');card.style.cssText='margin:14px 0;padding:18px;border-inline-start:4px solid var(--meeting-color,#c6a24e)';
+            const header=el('div');header.style.cssText='display:flex;gap:10px;align-items:baseline;flex-wrap:wrap';
+            const match=part.heading.match(/^(\d+)\.\s+(.*)$/);header.append(el('strong',match?.[1]||String(index+1)),el('h3',match?.[2]||part.heading));card.append(header);
+            if(index+1===rollIndex)attendanceEditor(card);
+            const bodyText=el('textarea');bodyText.value=part.lines.join('\n').trim();bodyText.rows=Math.max(3,Math.min(12,Math.ceil(bodyText.value.length/120)));bodyText.style.cssText='width:100%;resize:vertical;line-height:1.55';bodyText.readOnly=readonly;
+            bodyText.setAttribute('aria-label','Edit agenda item '+(match?.[1]||index+1)+' minutes');
+            const saveItem=btn('Save agenda item',()=>{
+              if(readonly)return;const current=agendaParts(w.text),target=current[index+1];
+              if(!target||target.heading!==part.heading){tell('Agenda changed. Reopen the agenda view.');return;}
+              if(outline(bodyText.value).length){tell('Keep agenda heading numbers unchanged; edit only this item’s text.');return;}
+              target.lines=['',...bodyText.value.trim().split('\n'),''];setText(agendaText(current));draw('agenda');
+            },true);saveItem.disabled=readonly;
+            card.append(labelled('Minutes for this agenda item',bodyText),saveItem);view.append(card);
+          });
+        }
         if(mode==='preview'){view.append(el('p','Exact reviewed text; this local page groups the agenda headings for readability. The existing secretary service may use different typography.'),paper(w.text));}
         if(mode==='edit'){
           const ta=el('textarea');ta.value=w.text;ta.rows=22;ta.style.cssText='width:100%;min-height:45vh;font-size:1rem;line-height:1.6';ta.setAttribute('aria-label','Edit meeting minutes');ta.oninput=()=>setText(ta.value);if(w.handoff)ta.readOnly=true;
@@ -2555,7 +2641,7 @@
           for(const v of [...(w.history||[])].reverse())view.append(el('p',new Date(v.at).toLocaleString()),btn('Restore checkpoint',()=>{if(!w.handoff&&confirm('Restore this checkpoint as the working copy?')){setText(v.text);draw('preview');}}));
           if(!w.history?.length)view.append(el('p','No manual checkpoints yet. Save one from Edit minutes.'));
         }
-      }draw('preview');
+      }draw('agenda');
     }
     list();if(!cache.loaded)await refresh(false);
   }
