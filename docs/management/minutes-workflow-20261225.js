@@ -3894,14 +3894,16 @@
         threshold==='unanimousPresent'?present:Math.floor(cast/2)+1;
       return {yes,no,abst,recused,needed,passed:yes>=needed};
     }
+    const meetingAttendanceText=p=>p.name+' — '+p.status+(p.status==='Present'&&p.participation?' ('+p.participation+')':'')+(p.attendanceNote?' · '+p.attendanceNote:'');
     function runMinutes(record,state,privateCopy=false) {
       const lines=[(state.rehearsal?'REHEARSAL — NOT OFFICIAL':'DRAFT — SUBJECT TO APPROVAL'),
         'BoneShakers Social Club — '+record.session+' Board of Directors Meeting Minutes',
-        'Date: '+record.date+' | Courthouse Horizons',
+        'Date: '+record.date+' | '+(state.meetingVenue||(['Virtual','Hybrid'].includes(state.meetingFormat)?'Venue/platform not recorded':'Courthouse Horizons')),
+        'Meeting format: '+(state.meetingFormat||'Not recorded'),
         'Called to order: '+(state.start||'Not recorded'),'Presiding officer: '+(state.chair||'Not recorded'),'Recording secretary: '+(state.secretary||'Not recorded'),
-        'Initial attendance: '+(state.initialSeats||state.seats).map(p=>p.name+' — '+p.status).join('; '),
+        'Initial attendance: '+(state.initialSeats||state.seats).map(meetingAttendanceText).join('; '),
         'Quorum required: '+(Math.floor(state.seats.length/2)+1), ''];
-      for(const change of state.attendance||[]) lines.push('Attendance update — '+change.at+': '+change.seats.map(p=>p.name+' — '+p.status).join('; '));
+      for(const change of state.attendance||[]) lines.push('Attendance update — '+change.at+': '+change.seats.map(meetingAttendanceText).join('; '));
       for(const entry of state.entries) {
         if(entry.restricted&&!privateCopy){lines.push('Restricted Board matter — proceedings retained in the confidential meeting journal.','');continue;}
         if(entry.kind==='motion') {
@@ -3948,7 +3950,7 @@
         cache.current=current;
         if(!isOpen()) return;
         let parent=current?.[1]||'';
-        const fresh=()=>({rehearsal,agendaRevision:record.revision,seats:roster.map(p=>({...p,status:'Not marked'})),confirmed:false,start:'',end:'',chair:'',secretary:'',entries:[],attendance:[],draftId:crypto.randomUUID(),draftSaved:false});
+        const fresh=()=>({rehearsal,agendaRevision:record.revision,seats:roster.map(p=>({...p,status:'Not marked',participation:'',attendanceNote:''})),confirmed:false,meetingFormat:'',meetingVenue:'',start:'',end:'',chair:'',secretary:'',entries:[],attendance:[],draftId:crypto.randomUUID(),draftSaved:false});
         let state=current?JSON.parse(current[6]):fresh();
         if(Boolean(state.rehearsal)!==rehearsal) throw Error('Invalid meeting journal mode.');
         const pinned=record.history.find(v=>v.revision===state.agendaRevision)||record;
@@ -4090,16 +4092,22 @@
           let seats=clone(state.seats), confirmed=state.confirmed;
           const rollStatus=element('p','','agenda-roll-summary');rollStatus.setAttribute('role','status');
           const rollRefresh=()=>{const n=seats.filter(p=>p.status==='Present').length,a=seats.filter(p=>p.status==='Absent').length;rollStatus.textContent=(confirmed?n>=need()?'Quorum met':'Quorum not met':'Confirm seated roster')+' · '+n+' present, '+a+' absent, '+(seats.length-n-a)+' not marked · '+need()+' of '+seats.length+' needed';rollStatus.dataset.quorum=confirmed&&n>=need()?'met':'';};
-          rosterCard.append(rollStatus);
+          rosterCard.append(rollStatus,element('p','Record the way each director attends. Mark Present only when the director is eligible to participate in voting and quorum; confirm any remote participation under club rules.'));
           for(const p of seats) {
             const row=element('div','','agenda-roll-row');const identity=element('div');identity.append(element('strong',p.name),element('span',p.role));row.append(identity);
             const taps=element('div','','agenda-roll-taps');
             for(const v of ['Present','Absent']){const b=button(v,()=>{p.status=p.status===v?'Not marked':v;for(const x of taps.children)x.setAttribute('aria-pressed',String(x.textContent===p.status));rollRefresh();});b.setAttribute('aria-label',p.name+': '+v);b.setAttribute('aria-pressed',String(p.status===v));b.disabled=!!state.end||!writableRun();taps.append(b);}
-            row.append(taps);rosterCard.append(row);
+            const detail=element('div');detail.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:6px;grid-column:1/-1;width:100%';
+            const mode=makeSelect({'':'Not recorded','In person':'In person','Virtual':'Virtual / video','Phone':'Phone / call-in'},p.participation||'');
+            const note=makeInput(p.attendanceNote||'');note.placeholder='Arrival, departure or other note';note.maxLength=240;
+            mode.disabled=note.disabled=!!state.end||!writableRun();
+            mode.onchange=()=>{p.participation=mode.value;};note.oninput=()=>{p.attendanceNote=note.value;};
+            detail.append(makeField('Participation method',mode),makeField('Attendance note',note));
+            row.append(taps,detail);rosterCard.append(row);
           }
           const confirm=makeInput('','checkbox');confirm.checked=confirmed;confirm.disabled=!!state.end||!writableRun();confirm.onchange=()=>{confirmed=confirm.checked;rollRefresh();};
           const confirmLabel=element('label','','agenda-roll-confirm');confirmLabel.append(confirm,document.createTextNode(' Confirm these are the seated voting directors for this session.'));rosterCard.append(confirmLabel);rollRefresh();
-          if(!state.end&&writableRun()) rosterCard.append(button('Save roll call',()=>{selected=items.find(i=>/roll call/i.test(i.name))?.number||selected;if(!confirmed){statusLine.textContent='Confirm the seated roster first.';return;}if(seats.some(p=>p.status==='Not marked')){statusLine.textContent='Mark all directors present or absent before saving.';return;}const next=clone(state);next.seats=seats;next.confirmed=confirmed;if(state.start&&!state.initialSeats)next.initialSeats=clone(seats);else if(state.start)next.attendance.push({at:runTime(),seats:clone(seats)});commit(next,'Roll call recorded.');},true));
+          if(!state.end&&writableRun()) rosterCard.append(button('Save roll call',()=>{selected=items.find(i=>/roll call/i.test(i.name))?.number||selected;if(!confirmed){statusLine.textContent='Confirm the seated roster first.';return;}if(seats.some(p=>p.status==='Not marked')){statusLine.textContent='Mark all directors present or absent before saving.';return;}const next=clone(state);next.seats=seats.map(p=>({...p,participation:p.status==='Present'?(p.participation||''):''}));next.confirmed=confirmed;if(state.start&&!state.initialSeats)next.initialSeats=clone(next.seats);else if(state.start)next.attendance.push({at:runTime(),seats:clone(next.seats)});commit(next,'Roll call recorded.');},true));
           const chair=makeInput(state.chair||'Todd Humphrey'),secretary=makeInput(state.secretary||'Amy Melfy');
           if(!state.start) {
             summary.append(makeField('Chair',chair),makeField('Recording secretary',secretary),button('Call to order',async()=>{selected=items.find(i=>/call to order/i.test(i.name))?.number||selected;
@@ -4134,6 +4142,14 @@
           const overviewLines=overview.lines.filter(line=>line.trim());
           if(overviewLines.length>1&&(/^(?:Incoming|Outgoing) Board of Directors Meeting Agenda$/i.test(overviewLines[0].trim())||overviewLines[0].trim()===record.title))overviewLines.shift();
           textPanel(overviewCard,overviewLines);
+          const meetingDetails=element('div','','conduct-inline-controls');
+          const meetingFormat=makeSelect({'':'Not recorded','In person':'In person','Virtual':'Virtual','Hybrid':'Hybrid'},state.meetingFormat||'');
+          const meetingVenue=makeInput(state.meetingVenue||'');meetingVenue.placeholder='Venue, video platform or conference call';meetingVenue.maxLength=180;
+          meetingFormat.disabled=meetingVenue.disabled=!!state.end||!writableRun();
+          const saveFormat=button('Save meeting format',()=>{const next=clone(state);next.meetingFormat=meetingFormat.value;next.meetingVenue=meetingVenue.value.trim();commit(next,'Meeting format recorded.');},true);
+          saveFormat.disabled=!!state.end||!writableRun();
+          meetingDetails.append(makeField('Meeting format',meetingFormat),makeField('Venue / platform',meetingVenue),saveFormat);
+          overviewCard.append(meetingDetails);
           if(editableAgenda()&&!state.start){
             const meta=element('details','','conduct-meta-edit');meta.append(element('summary','Edit title, date or session'));
             const mount=element('div');meta.append(mount);
