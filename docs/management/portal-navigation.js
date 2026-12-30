@@ -2665,7 +2665,7 @@
       .president-minutes-body :is(input:not([type=checkbox]),select,textarea):focus{outline:2px solid #d5aa58;outline-offset:2px}
       .president-minutes-body :is(input,select,textarea):disabled{background:#30353d!important;color:#e2e6ea!important;cursor:default;border-color:#505963!important}
       .president-minutes-body textarea{min-height:170px;resize:vertical}
-      .president-minutes-body .minutes-venue-detail{font-size:14px;color:#c9d0da;margin:7px 0 0}.president-minutes-body [hidden]{display:none!important}.president-minutes-body .minutes-overview-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,2fr);gap:20px;margin:12px 0 22px}
+      .president-minutes-body .minutes-venue-detail{font-size:14px;color:#c9d0da;margin:7px 0 0}.president-minutes-body [hidden]{display:none!important}.president-minutes-body .minutes-overview-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,2fr);gap:20px;margin:12px 0 22px;align-items:start}.president-minutes-body .minutes-overview-fields label{align-content:start;grid-auto-rows:min-content;align-self:start}.president-minutes-body .minutes-overview-fields select{height:48px!important;min-height:48px!important;max-height:48px!important;align-self:start}
       .president-minutes-body .minutes-attendee-row{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(150px,.8fr) minmax(200px,1fr) minmax(220px,1.5fr) auto;gap:14px;align-items:end;padding:16px 0;border-bottom:1px solid #515864}
       .president-minutes-body .minutes-attendee-row button{align-self:end}
       .president-minutes-body .minutes-master-actions{position:sticky;top:-1px;z-index:2;background:#202328;border:1px solid #454b55;border-radius:10px;padding:14px;box-shadow:0 5px 15px #0004}
