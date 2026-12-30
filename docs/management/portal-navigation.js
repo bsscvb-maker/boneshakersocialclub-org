@@ -2631,10 +2631,40 @@
     const actor=await identify(),token=accessToken;
     if(!reviewOwners.has(actor)||!allowed()){alert('President or Web Administrator access is required.');return;}
     activeDialog?.close();const d=el('dialog');activeDialog=d;
-    d.className='club-dialog';d.style.cssText='width:min(1100px,calc(100vw - 24px));max-width:1100px;max-height:91vh;padding:24px;overflow:auto';
-    const body=el('div'),status=el('p');status.setAttribute('role','status');
-    const close=btn('Close',()=>{if(guardEdits())d.close();});
-    d.append(close,body,status);document.body.append(d);d.addEventListener('close',()=>{d.remove();if(activeDialog===d)activeDialog=null;});
+    d.className='club-dialog president-minutes-workspace';d.style.cssText='width:calc(100vw - 32px);max-width:1660px;height:calc(100dvh - 32px);max-height:calc(100dvh - 32px);padding:0;overflow:hidden;box-sizing:border-box';
+    const body=el('div','','president-minutes-body'),status=el('p','','president-minutes-status');status.setAttribute('role','status');
+    const header=el('header','','president-minutes-header');
+    const title=el('div');title.append(el('strong','President’s Minutes Workspace'),el('p','Private working drafts · local editing'));
+    const close=btn('Close workspace',()=>{if(guardEdits())d.close();});
+    header.append(title,close);
+    const css=el('style');css.textContent=`
+      .president-minutes-workspace[open]{display:flex;flex-direction:column;background:#202328;color:#f2f3f5;border:1px solid #464c55;border-radius:16px;font:16px/1.6 system-ui,sans-serif}
+      .president-minutes-workspace *{box-sizing:border-box}
+      .president-minutes-header{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:18px 30px;background:#25292f;border-bottom:1px solid #424750;flex:none}
+      .president-minutes-header strong{font-size:21px;line-height:1.25}.president-minutes-header p{margin:2px 0 0;font-size:13px;color:#c0c6d0}
+      .president-minutes-body{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:28px clamp(16px,3vw,44px);scroll-padding-top:90px}
+      .president-minutes-body>h2{font-size:clamp(25px,2.6vw,35px)!important;margin:0 0 6px;line-height:1.2;color:#f6f7f8!important}
+      .president-minutes-body h3{font-size:20px!important;line-height:1.4;margin:0 0 12px;color:#f4f5f6!important}
+      .president-minutes-body h4{font-size:19px!important;margin:20px 0 8px;color:#f4f5f6!important}
+      .president-minutes-body p{line-height:1.55;margin:8px 0 16px}
+      .president-minutes-body .workspace-card{padding:24px!important;border-radius:12px!important;margin:18px 0!important;background:#292d34!important;color:#f3f4f5!important;border:1px solid #434a55!important}
+      .president-minutes-body .club-toolbar{gap:12px;margin:12px 0 22px}
+      .president-minutes-workspace button{min-height:44px;font-size:15px!important;padding:10px 15px!important;white-space:normal;text-align:center}
+      .president-minutes-workspace button[hidden]{display:none!important}
+      .president-minutes-body label{font-size:15px;font-weight:650;gap:8px!important;line-height:1.4}
+      .president-minutes-body :is(input:not([type=checkbox]),select,textarea){display:block;width:100%!important;max-width:100%!important;min-height:48px;padding:12px 14px!important;border-radius:8px!important;border:1px solid #68717d!important;font:16px/1.6 system-ui,sans-serif!important;color:#f3f4f5!important;background:#191c21!important;opacity:1!important}
+      .president-minutes-body :is(input:not([type=checkbox]),select,textarea):focus{outline:2px solid #d5aa58;outline-offset:2px}
+      .president-minutes-body :is(input,select,textarea):disabled{background:#30353d!important;color:#e2e6ea!important;cursor:default;border-color:#505963!important}
+      .president-minutes-body textarea{min-height:170px;resize:vertical}
+      .president-minutes-body .minutes-overview-fields{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,2fr);gap:20px;margin:12px 0 22px}
+      .president-minutes-body .minutes-attendee-row{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(150px,.8fr) minmax(200px,1fr) minmax(220px,1.5fr) auto;gap:14px;align-items:end;padding:16px 0;border-bottom:1px solid #515864}
+      .president-minutes-body .minutes-attendee-row button{align-self:end}
+      .president-minutes-body .minutes-master-actions{position:sticky;top:-1px;z-index:2;background:#202328;border:1px solid #454b55;border-radius:10px;padding:14px;box-shadow:0 5px 15px #0004}
+      .president-minutes-status{margin:0!important;min-height:54px;padding:12px 30px;background:#25292f;border-top:1px solid #41464e;flex:none;color:#e2e7ed!important;font-size:15px!important;line-height:1.5}
+      @media(max-width:1180px){.president-minutes-body .minutes-attendee-row{grid-template-columns:repeat(2,minmax(0,1fr))}.president-minutes-body .minutes-attendee-row button{justify-self:start}}
+      @media(max-width:650px){.president-minutes-workspace{width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}.president-minutes-header{padding:12px 16px}.president-minutes-body{padding:16px}.president-minutes-body .minutes-overview-fields,.president-minutes-body .minutes-attendee-row{grid-template-columns:1fr}.president-minutes-body .workspace-card{padding:16px!important}.president-minutes-status{padding:10px 16px}.president-minutes-body textarea{min-height:160px}}
+    `;
+    d.append(css,header,body,status);document.body.append(d);d.addEventListener('close',()=>{d.remove();if(activeDialog===d)activeDialog=null;});
     d.showModal();d.addEventListener('cancel',e=>{if(!guardEdits())e.preventDefault();});
     let cache=getLocal(actor);cache.working=cache.working||{};
     const ok=()=>d.open&&allowed()&&accessToken===token;
@@ -2681,14 +2711,15 @@
       bar.append(save,load,info);return bar;
     }
     const refresh=async(force=false)=>{
+      if(busy)return;busy=true;
       tell('Loading saved draft records once…');
       try{const rows=await window.BSSCRecordsDemandRows(force);ensure();cache.records=draftRows(rows);cache.loaded=true;cache.loadedAt=new Date().toISOString();persist();list();tell('Drafts loaded. All preview and editing operations are local.');}
-      catch(e){if(ok())tell(e.message+' — use Refresh source to retry.');}
+      catch(e){if(ok())tell(e.message+' — use Refresh source to retry.');}finally{busy=false;}
     };
     function list(){
       dirtyInputs=()=>false;cache.resume=null;body.replaceChildren(el('h2','President’s Minutes Review'),el('p','Edit locally. Save a private cloud checkpoint before switching computers, then load it using the same club Google account. There is no background sync.'),cloudControls());
       const toolbar=el('div','','club-toolbar');
-      toolbar.append(btn('Refresh source records',()=>{if(confirm('Load the shared source records once? This may use Firebase reads. Editing and saving the working copy afterwards are local only.'))refresh(true);}),btn('Restore previous device copy',()=>{try{const raw=localStorage.getItem(key(actor)+':before-cloud-load');if(!raw){tell('No device backup available.');return;}if(!confirm('Restore the previous device copy? Save a cloud checkpoint first if needed.'))return;const restored=JSON.parse(raw);saveLocal(actor,restored);cache=restored;resume();tell('Previous device copy restored.');}catch(e){tell('Device backup could not be restored.');}}),btn('Clear local review cache',()=>{if(confirm('Clear saved working copies and checkpoints from this browser? The shared source minutes remain unchanged.')){cache={records:[],working:{},loaded:false};persist();list();tell('Local review cache cleared. Click Refresh source records when ready.');}}));
+      toolbar.append(btn('Refresh source records',()=>{if(confirm('Load the Club Records collection once? If Firebase is the active source, the server may bill document reads; the exact count is not available before loading. Editing and saving the working copy afterwards are local only.'))refresh(true);}),btn('Restore previous device copy',()=>{try{const raw=localStorage.getItem(key(actor)+':before-cloud-load');if(!raw){tell('No device backup available.');return;}if(!confirm('Restore the previous device copy? Save a cloud checkpoint first if needed.'))return;const restored=JSON.parse(raw);saveLocal(actor,restored);cache=restored;resume();tell('Previous device copy restored.');}catch(e){tell('Device backup could not be restored.');}}),btn('Clear local review cache',()=>{if(confirm('Clear saved working copies and checkpoints from this browser? The shared source minutes remain unchanged.')){cache={records:[],working:{},loaded:false};persist();list();tell('Local review cache cleared. Click Refresh source records when ready.');}}));
       body.append(toolbar);
       if(cache.loadedAt)body.append(el('p','Source snapshot: '+new Date(cache.loadedAt).toLocaleString()+' · explicit refresh only'));
       for(const r of cache.records){
@@ -2713,15 +2744,15 @@
         if(mode==='agenda'){
           const parts=agendaParts(w.text),overview=parts[0],readonly=!!w.handoff,baseText=w.text;
           let editing=false;
-          const controls=[],editActions=el('div','','club-toolbar'),meta=overview.lines.join('\n');
+          const controls=[],editActions=el('div','','club-toolbar minutes-master-actions'),meta=overview.lines.join('\n');
           const panel=el('section','','workspace-card');panel.style.cssText='margin:12px 0;padding:18px';
           panel.append(el('h3','Meeting overview'),el('p',r.title+' · '+r.date));
           view.append(editActions,panel);
           const format=chooser(reviewModes,meta.match(/^Meeting format:[ \t]*([^\r\n]*)$/m)?.[1]||'');
           const venue=fieldInput(meta.match(/^Venue \/ platform:[ \t]*([^\r\n]*)$/m)?.[1]||'','Venue, platform or conference call');
           const overviewText=el('textarea');overviewText.value=removeAttendance(meta).split('\n').filter(x=>!/^Meeting format:|^Venue \/ platform:/.test(x)).join('\n').trim();
-          overviewText.rows=4;overviewText.style.width='100%';overviewText.setAttribute('aria-label','Meeting overview notes');
-          const fields=el('div');fields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px';
+          overviewText.rows=7;overviewText.style.width='100%';overviewText.setAttribute('aria-label','Meeting overview notes');
+          const fields=el('div','','minutes-overview-fields');
           fields.append(labelled('Meeting format',format),labelled('Venue / platform',venue));panel.append(fields,labelled('Overview notes',overviewText));
           controls.push(format,venue,overviewText);
           const rollIndex=parts.findIndex(p=>/roll call|attendance|quorum/i.test(p.heading));
@@ -2740,7 +2771,7 @@
               rowControls.forEach(control=>{const i=controls.indexOf(control);if(i>=0)controls.splice(i,1);});rowControls=[];
               list.replaceChildren();
               for(const row of rows){
-                const line=el('div');line.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px;align-items:end;border-bottom:1px solid #7776;padding:10px 0';
+                const line=el('div','','minutes-attendee-row');
                 const name=fieldInput(row.name,'Name'),role=fieldInput(row.role,'Role / seat'),mode=chooser(attendanceModes,row.status),note=fieldInput(row.note,'Arrival, departure or other note');
                 name.oninput=()=>row.name=name.value;role.oninput=()=>row.role=role.value;mode.onchange=()=>row.status=mode.value;note.oninput=()=>row.note=note.value;
                 const remove=btn('Remove row',()=>{rows.splice(rows.indexOf(row),1);showRows();});
@@ -2759,7 +2790,7 @@
             const header=el('div');header.style.cssText='display:flex;gap:10px;align-items:baseline;flex-wrap:wrap';
             const match=part.heading.match(/^(\d+)\.\s+(.*)$/);header.append(el('strong',match?.[1]||String(index+1)),el('h3',match?.[2]||part.heading));card.append(header);
             if(index+1===rollIndex)attendanceEditor(card);
-            const field=el('textarea');field.value=removeAttendance(part.lines.join('\n')).trim();field.rows=Math.max(3,Math.min(12,Math.ceil(field.value.length/120)));field.style.cssText='width:100%;resize:vertical;line-height:1.55';
+            const field=el('textarea');field.value=removeAttendance(part.lines.join('\n')).trim();field.rows=Math.max(7,Math.min(20,field.value.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/105)),0)+2));field.style.cssText='width:100%;resize:vertical;line-height:1.55';
             field.setAttribute('aria-label','Edit agenda item '+(match?.[1]||index+1)+' minutes');
             controls.push(field);sectionEditors.push({heading:part.heading,field});card.append(labelled('Minutes for this agenda item',field));view.append(card);
           });
