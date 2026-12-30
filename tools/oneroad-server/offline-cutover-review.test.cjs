@@ -140,7 +140,7 @@ function extract(start,end){
  assert.ok(a>=0&&b>a);return management.slice(a,b).trim();
 }
 test('storage load is read-only on missing, empty, mismatched and valid inventory sources',async()=>{
- const code=extract('async function loadStorage(){','function buildStorageCatalog(');
+ const code=extract('let storageDemandToken=null;','function buildStorageCatalog(');
  const header=['Item ID','Item','Category','Quantity','Color','Location','Status','Notes','Last Checked','Updated At','Photo'];
  for(const [exists,rows,ok] of [[false,[],false],[true,[],false],[true,[header.slice(0,10)],false],[true,[header,['id','Item']],true]]){
   const writes=[],message={};
@@ -169,7 +169,7 @@ test('finance PayPal restoration does not confuse blank or malformed amounts wit
 });
 
 test('active native inventory loads only from broker and disables mutations on failure',async()=>{
- const code=extract('async function loadStorage(){','function buildStorageCatalog(');
+ const code=extract('let storageDemandToken=null;','function buildStorageCatalog(');
  for(const ok of [true,false]){
   let legacyReads=0,nativeReads=0;const message={};
   const header=['Item ID','Item','Category','Quantity','Color','Location','Status','Notes','Last Checked','Updated At','Photo'];
