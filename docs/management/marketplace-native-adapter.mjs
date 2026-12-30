@@ -65,33 +65,60 @@ export function nativeMarketArchiveOrder(view,rowNumber,expectedOrderId){
 // replacement is being tested. Native mode never silently falls back for a
 // primary read or write. Existing screens keep working in Sheets mode.
 export function makeMarketplaceNativeBridge({request,readLegacy,batchLegacy,writeLegacy,uuid,source}){
- let lastView=null,mode=null;
+ let lastView=null,mode=null,confirmedDisplay=null;
  async function status(){
   const r=await request('portalMarketplaceNativeStatus');
   if(r?.sparkOnly!==true||!['sheets','firestore'].includes(r.source))throw Error('Marketplace source could not be verified');
-  if(mode!==r.source)lastView=null;mode=r.source;return mode;
+  if(mode!==r.source){lastView=null;confirmedDisplay=null;}mode=r.source;return mode;
  }
  async function fresh(){
+  const followsVerifiedSave=!!confirmedDisplay;confirmedDisplay=null;
   const v=verifyView(await request('portalMarketplaceNativeRead'));
-  lastView=v;source?.('firestore');return v;
+  lastView=v;if(followsVerifiedSave)confirmedDisplay=v;
+  source?.('firestore');return v;
  }
  async function read(range,...options){
   if(!marketNativeReadable(range))return readLegacy(range,...options);
   if(await status()==='sheets'){source?.('sheets');return readLegacy(range,...options);}
   const v=await fresh();return parseMarketReportRange(range)?nativeMarketReportRead(v,range):nativeMarketRead(v,range);
  }
+ function projectBatch(ranges,v){
+  return ranges.map(r=>parseMarketRange(r)?nativeMarketRead(v,r):parseMarketReportRange(r)?nativeMarketReportRead(v,r):null);
+ }
+ async function mergeLegacy(ranges,projected,options){
+  const legacy=ranges.filter(r=>!marketNativeReadable(r)),remaining=legacy.length?await batchLegacy(legacy,...options):[];
+  if(remaining.length!==legacy.length)throw Error('Marketplace derived views incomplete');
+  let i=0;return projected.map((v,j)=>marketNativeReadable(ranges[j])?v:remaining[i++]);
+ }
  async function batch(ranges,...options){
   if(!Array.isArray(ranges)||!ranges.some(marketNativeReadable))return batchLegacy(ranges,...options);
   if(await status()==='sheets'){source?.('sheets');return batchLegacy(ranges,...options);}
-  const v=await fresh(),legacy=ranges.filter(r=>!marketNativeReadable(r)),remaining=legacy.length?await batchLegacy(legacy,...options):[];
-  if(remaining.length!==legacy.length)throw Error('Marketplace derived views incomplete');
-  let i=0;return ranges.map(r=>parseMarketRange(r)?nativeMarketRead(v,r):parseMarketReportRange(r)?nativeMarketReportRead(v,r):remaining[i++]);
+  const v=await fresh();return mergeLegacy(ranges,projectBatch(ranges,v),options);
+ }
+ // Display-only: the broker already returned a verified post-write view.
+ // Consume it once for the final redraw. All pre-action reads and explicit
+ // refreshes continue through batch() above, and writes retain revision checks.
+ async function batchAfterVerified(ranges,...options){
+  if(!Array.isArray(ranges)||!ranges.some(marketNativeReadable)||!confirmedDisplay)return batch(ranges,...options);
+  const candidate=confirmedDisplay;confirmedDisplay=null;
+  if(await status()==='sheets'){source?.('sheets');return batchLegacy(ranges,...options);}
+  let projected;
+  try{
+   if(candidate!==lastView)throw Error('Marketplace view changed');
+   projected=projectBatch(ranges,candidate);
+  }catch{
+   // Older broker versions may omit derived reports from the mutation reply.
+   // In that case, use exactly one verified fresh native read instead.
+   projected=projectBatch(ranges,await fresh());
+  }
+  source?.('firestore');return mergeLegacy(ranges,projected,options);
  }
  async function mutate(build){
   if(!lastView)throw Error('Refresh Marketplace before saving');
+  confirmedDisplay=null;
   const plan=build(lastView),result=await request('portalMarketplaceNativeMutate',plan);
   if(!Number.isSafeInteger(result?.verifiedWrites)||result.verifiedWrites<0||result.verifiedWrites>plan.mutations.length)throw Error('Marketplace write could not be verified; refresh before retry');
-  lastView=verifyView(result);source?.('firestore');
+  lastView=verifyView(result);confirmedDisplay=lastView;source?.('firestore');
   return {source:'firestore',verifiedWrites:result.verifiedWrites,revision:lastView.revision};
  }
  async function updates(rows,...args){
@@ -113,5 +140,5 @@ export function makeMarketplaceNativeBridge({request,readLegacy,batchLegacy,writ
   if(await status()==='sheets')return writeLegacy('archive',rowNumber,activityRows,...args);
   return mutate(v=>{const a=nativeMarketArchiveOrder(v,rowNumber,args[1]);if(activityRows.length)a.mutations.push(...nativeMarketAppend(v,'Merchandise Activity',activityRows,uuid).mutations);return a;});
  }
- return {read,batch,updates,append,archive,status,clear(){lastView=null;mode=null;}};
+ return {read,batch,batchAfterVerified,updates,append,archive,status,clear(){lastView=null;mode=null;confirmedDisplay=null;}};
 }
