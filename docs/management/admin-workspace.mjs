@@ -3,7 +3,7 @@ import {readPortalSession} from './management-session.mjs';
 const OWNER='bsscvb@boneshakerssocialclub.com';
 const API='https://script.google.com/macros/s/AKfycbxC4Bi2YvRNid9UFk_nkUzVt86ZOQ-00R2mX2rCTNMdR4zqvcCkeEBxz-diog9rlHw/exec';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sections=[['overview','◉','Executive Command Center'],['road2','↗','BSSC One Road 2.0'],['road1','◷','One Road 1.0 · Archive'],['activation','✓','Membership Activation'],['profiles','▤','Profile Requests'],['activity','≡','Activity & Diagnostics'],['security','⚿','Access & Security'],['systems','▣','Systems & Connections'],['health','◈','Integration Health'],['integrations','⇄','API & Integrations Manager'],['leadership','◇','Leadership Readiness'],['club','▦','Club Admin Tools'],['analytics','▥','Website Analytics'],['visitors','◎','Visitor Intelligence']];
+const sections=[['overview','⌂',"Todd's Command Center"],['road2','↗','BSSC ONERoad 2.0'],['road1','◷','BSSC ONERoad 1.0'],['activation','✓','Membership Activation'],['profiles','▤','Profile Requests'],['activity','≡','Activity & Diagnostics'],['security','⚿','Access & Security'],['systems','▣','Systems & Connections'],['health','◈','Integration Health'],['integrations','⇄','API & Integrations Manager'],['leadership','◇','Leadership Readiness'],['club','▦','Club Admin Tools'],['analytics','▥','Website Analytics'],['visitors','◎','Visitor Intelligence']];
 const css=`
 #sidebar .admin-side-nav{display:none}
 #sidebar.admin-mode .admin-side-nav{display:flex;flex-direction:column;gap:4px}
