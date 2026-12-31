@@ -341,7 +341,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
    if(b.hasAttribute('data-ex-security-log')){select('activity',{initialView:'security'});return}
    if(b.hasAttribute('data-ex-leadership')){if(window.BSSCMembershipNavigation?.openLeadership)await window.BSSCMembershipNavigation.openLeadership();else select('club');return}
    if(b.dataset.adminSection==='openArchive'){await openModule('oneroad');schedule();return}
-   if(b.dataset.adminSection==='back'){await openModule('home');schedule();return}
+   if(b.dataset.adminSection==='back'){const portalBack=document.getElementById('back');if(portalBack&&!portalBack.disabled){portalBack.click();schedule();return}await openModule('home');schedule();return}
    if(b.dataset.adminSection){select(b.dataset.adminSection);return}
    if(b.hasAttribute('data-admin-refresh')){render(true);return}
    if(b.dataset.adminMetric==='errors'){select('activity',{initialView:'errors'});return}
