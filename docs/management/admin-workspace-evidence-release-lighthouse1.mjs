@@ -274,20 +274,25 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
  }
  async function render(force=false){
    if(!live())return;clearHost();const g=epoch,k=section;
-   const titles={road2:['BSSC One Road 2.0','Development workspace · Google Sheets roadmap'],road1:['BSSC One Road 1.0','Archived reference'],overview:["Todd's Private Command Center",'Owner-only Administration workspace.'],activation:['Membership Activation','Track verified access and follow up with members.'],profiles:['Profile Requests','Review pending roster corrections.'],activity:['Activity & Diagnostics','Detailed records when you need to investigate.'],security:['Access & Security','SSO evidence, roster role changes and existing permission controls.'],systems:['Systems & Connections','Source workbooks, status and monitoring.'],health:['Integration Health','Operational connections and cloud analytics monitoring.'],integrations:['API & Integrations Manager','Cloud service health and verified connection readiness.'],leadership:['Leadership Readiness','Annual role assignments, signed acceptances and verified access.'],club:['Club Admin Tools','Membership source records and club administration.'],analytics:['Website Analytics','Website traffic and activity.'],visitors:['Visitor Intelligence','Public website visitor classification, devices and locations.'],firebase:['Firebase Analytics','Aggregate app activity.'],groupme:['GroupMe Analytics','Club messaging activity.']};
+   const titles={road2:['BSSC ONERoad 2.0','Development workspace · Google Sheets roadmap'],road1:['BSSC ONERoad 1.0','Archived reference'],overview:["Todd's Private Command Center",'Owner-only Administration workspace.'],activation:['Membership Activation','Track verified access and follow up with members.'],profiles:['Profile Requests','Review pending roster corrections.'],activity:['Activity & Diagnostics','Detailed records when you need to investigate.'],security:['Access & Security','SSO evidence, roster role changes and existing permission controls.'],systems:['Systems & Connections','Source workbooks, status and monitoring.'],health:['Integration Health','Operational connections and cloud analytics monitoring.'],integrations:['API & Integrations Manager','Cloud service health and verified connection readiness.'],leadership:['Leadership Readiness','Annual role assignments, signed acceptances and verified access.'],club:['Club Admin Tools','Membership source records and club administration.'],analytics:['Website Analytics','Website traffic and activity.'],visitors:['Visitor Intelligence','Public website visitor classification, devices and locations.'],firebase:['Firebase Analytics','Aggregate app activity.'],groupme:['GroupMe Analytics','Club messaging activity.']};
    host.innerHTML=head(...titles[k],['overview','activation','security','leadership','integrations'].includes(k));syncNav();setGroups(workspace());const target=host.querySelector('#adminCenterBody'),current=()=>live()&&g===epoch&&section===k&&target.isConnected;
    if(k==='road1'){
      target.innerHTML='<section class="ac-panel"><h3>Version 1.0 archive</h3><p>Original migration tracker, history and Firebase usage.</p><button type="button" data-admin-section="openArchive">Open Version 1.0 ↗</button></section>';
      return;
    }
    if(k==='road2'){
-     target.innerHTML=`<section class="ac-panel"><h3>Working roadmap</h3>
-       <nav aria-label="Google Sheets roadmap" style="display:flex;gap:12px;flex-wrap:wrap"><a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit#gid=978893785" target="_blank" rel="noopener noreferrer">Overview ↗</a>
-<a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit#gid=558281199" target="_blank" rel="noopener noreferrer">Module Requirements ↗</a>
-<a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit#gid=1291658841" target="_blank" rel="noopener noreferrer">Work Plan ↗</a>
-<a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit#gid=493710890" target="_blank" rel="noopener noreferrer">Decisions ↗</a></nav>
-       </section><div data-road-gauges role="region" aria-label="Firebase usage">Loading gauges…</div>`;
-     const gauges=target.querySelector('[data-road-gauges]');
+     // The working plan is a reviewed static snapshot of the editable Google roadmap.
+     // It never queries Firebase or Google Sheets during rendering. Existing gauge lifecycle is unchanged.
+     let gauges;
+     try{
+       const planner=await import('./oneroad-working-roadmap.mjs?v=20261230-roadmap1');
+       if(!current())return;
+       gauges=planner.renderRoadmap(target);
+     }catch(error){
+       if(!current())return;
+       target.innerHTML='<section class="ac-panel"><h3>Working roadmap</h3><p>Dashboard snapshot unavailable. <a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit" target="_blank" rel="noopener noreferrer">Open Google roadmap ↗</a></p></section><div data-road-gauges role="region" aria-label="Firebase usage">Loading gauges…</div>';
+       gauges=target.querySelector('[data-road-gauges]');
+     }
      try{
        const dashboard=await import('./oneroad.mjs?v=20261227-live52');
        if(!current())return;

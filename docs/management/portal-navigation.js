@@ -657,7 +657,7 @@
     const checkedToken=accessToken;
     adminWorkspaceToken=checkedToken&&user?.isAdmin===true&&user.email===administrator?checkedToken:null;
     if(!adminWorkspaceToken){window.BSSCAdminWorkspace?.sync();return Promise.resolve();}
-    if(!adminWorkspaceLoad)adminWorkspaceLoad=import('./admin-workspace.mjs?v=one-road-admin4').then(({installAdminWorkspace})=>{
+    if(!adminWorkspaceLoad)adminWorkspaceLoad=import('./admin-workspace.mjs?v=one-road-admin5').then(({installAdminWorkspace})=>{
       installAdminWorkspace({getGaugeOptions:current=>{
         const {usageRelay,manualUsage}=oneRoadOptions(sessionUser,adminWorkspaceToken,current);
         return {usageRelay,manualUsage:{authorized:manualUsage.authorized,read:manualUsage.read}};
