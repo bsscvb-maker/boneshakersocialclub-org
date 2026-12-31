@@ -339,7 +339,7 @@
       event.preventDefault();event.stopPropagation();
       try{
         await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);
-        if(!button.isConnected||moduleLoadingKey!=='admin'||!accessToken)return;
+        if(!button.isConnected||moduleLoadingKey!=='admin'||!accessToken||(window.BSSCAdminWorkspace?.currentSection&&window.BSSCAdminWorkspace.currentSection()!=='firebase'))return;
         const body=document.getElementById('adminCenterBody');if(!body)return;
         let host=document.getElementById('firebaseAnalyticsAdminHost');
         if(!host){host=document.createElement('div');host.id='firebaseAnalyticsAdminHost';body.after(host);}
@@ -360,4 +360,4 @@
 })();
 
 // Independent, owner-only GroupMe dashboard; failure never interrupts Firebase Analytics.
-void import(new URL('groupme-analytics.js?v=20261226-2',document.currentScript?.src||location.href).href).catch(()=>console.warn('GroupMe Analytics module unavailable.'));
+void import(new URL('groupme-analytics.js?v=20261230-command-cards',document.currentScript?.src||location.href).href).catch(()=>console.warn('GroupMe Analytics module unavailable.'));

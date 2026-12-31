@@ -113,7 +113,7 @@
   const authenticated=()=>document.getElementById('authGate')?.classList.contains('hidden')===true;
   const home=()=>!document.getElementById('dashboard').classList.contains('hidden');
   const workspace=()=>moduleKey()==='sponsorsnew'?document.getElementById('sponsorshipsNewWorkspace'):document.querySelector('.detail-body > .active')||document.getElementById('detailTasks');
-  const moduleKey=()=>home()?'home':document.querySelector('.sidebar [data-module].active')?.dataset.module||moduleLoadingKey||'home';
+  const moduleKey=()=>window.BSSCAdminWorkspace?.currentSection?.()?'admin':home()?'home':document.querySelector('.sidebar [data-module].active')?.dataset.module||moduleLoadingKey||'home';
   function signature(){
     if(home())return 'home';
     const root=workspace();
@@ -201,7 +201,7 @@
     const fallback=!source.length&&direction<0&&!home()&&api?.ready();
     if(!source.length&&!fallback){update();return;}
     const current=snapshot(),next=fallback?{route:api.parent(),routeOnly:true}:source.pop();
-    if(next.routeOnly){
+    if(next.routeOnly||(next.module==='admin'&&api?.valid(next.route))){
       restoring=true;update();
       try{
         if(!api?.valid(next.route)||!await api.open(next.route))throw Error('This page is no longer available.');
@@ -217,7 +217,7 @@
     try{
       const root=workspace(),key=moduleKey();let handled=true;
       if(key==='home'){await loadOperationsOverview(true);}
-      else if(key==='admin'){await Promise.allSettled([loadAdminSystemStatus(true),loadSharedPortalAudit(true)]);}
+      else if(key==='admin'){if(!await window.BSSCAdminWorkspace?.refresh?.())await Promise.allSettled([loadAdminSystemStatus(true),loadSharedPortalAudit(true)]);}
       else if(key==='tracker'){const nav=document.getElementById('taskTrackerFrame')?.contentWindow?.portalTaskNavigation;if(nav?.refresh)await nav.refresh();else handled=false;}
       else if(key==='oneroad'){await showModule('oneroad');}
       else{
@@ -308,6 +308,10 @@
 
   function parts() {
     const key = show(), path = [names[key] || names.home];
+    if(key==='admin'){
+      const saved=window.BSSCAdminWorkspace?.currentSection?.()||(/^(?:#administration)(?:\/|$)/.test(location.hash)?location.hash.split('/')[1]:null)||new URLSearchParams(location.search).get('adminSection');
+      if(saved&&saved!=='overview'&&/^(road[12]|activation|profiles|activity|security|systems|health|integrations|leadership|club|analytics|visitors|firebase|groupme)$/.test(saved))path.push(saved);
+    }
     if (tabs[key]) {
       const selected = document.querySelector('[data-'+tabs[key]+'-tab].active');
       const tab = selected?.getAttribute('data-'+tabs[key]+'-tab');
@@ -364,6 +368,7 @@
     if (lastRoute === hash && location.hash === hash) { window.portalNavigation.routeReady(); return; }
     const url = new URL(location.href);
     url.searchParams.delete('portalModule');
+    if(path[0]!=='administration')url.searchParams.delete('adminSection');
     url.hash = hash;
     if (url.href !== location.href) history[replace || lastRoute === null ? 'replaceState' : 'pushState'](history.state,'',url);
     lastRoute = hash;
@@ -439,7 +444,10 @@
         const view = Object.keys(sponsorViews).find(key => sponsorViews[key] === page);
         if (adapter && view) adapter.restore({...adapter.capture(),view,selected:'',q:'',followFilter:view === 'ask' ? 'due' : 'all'});
       }
-      await showModule(key);
+      if(key==='admin'){
+        if(!window.BSSCAdminWorkspace?.currentSection?.())await showModule(key);
+        window.BSSCAdminWorkspace?.restoreSection?.(page||'overview');
+      }else await showModule(key);
       if (key === 'sponsorsnew' && page) {
         const host = document.getElementById('sponsorshipsNewWorkspace');
         const view = Object.keys(sponsorViews).find(key => sponsorViews[key] === page);
@@ -528,7 +536,7 @@
       const path=parts();
       // Club Records has a real collection hierarchy; other modules can
       // always return safely to the command center when history is empty.
-      if(path[0]==='club-records'&&path.length>1)return path.slice(0,-1).join('/');
+      if((path[0]==='club-records'||path[0]==='administration')&&path.length>1)return path.slice(0,-1).join('/');
       return 'home';
     }
   };
@@ -536,6 +544,7 @@
   const restoreSession = restorePortalView;
   restorePortalView = function() {
     const path = location.hash.slice(1).split('/');
+    if(path[0]==='administration'&&!path[1]){const legacy=new URLSearchParams(location.search).get('adminSection');if(legacy&&legacy!=='overview')path[1]=legacy;}
     if (keyFor(path[0])) {
       window.bsscMinutesWorkflow?.restore();
       return openRoute(path);
@@ -648,11 +657,11 @@
     const checkedToken=accessToken;
     adminWorkspaceToken=checkedToken&&user?.isAdmin===true&&user.email===administrator?checkedToken:null;
     if(!adminWorkspaceToken){window.BSSCAdminWorkspace?.sync();return Promise.resolve();}
-    if(!adminWorkspaceLoad)adminWorkspaceLoad=import('./admin-workspace.mjs?v=one-road-admin3').then(({installAdminWorkspace})=>{
+    if(!adminWorkspaceLoad)adminWorkspaceLoad=import('./admin-workspace.mjs?v=one-road-admin4').then(({installAdminWorkspace})=>{
       installAdminWorkspace({getGaugeOptions:current=>{
         const {usageRelay,manualUsage}=oneRoadOptions(sessionUser,adminWorkspaceToken,current);
         return {usageRelay,manualUsage:{authorized:manualUsage.authorized,read:manualUsage.read}};
-      },isOwner:()=>Boolean(adminWorkspaceToken&&adminWorkspaceToken===accessToken&&gate.classList.contains('hidden')),getToken:()=>accessToken,openModule:key=>showModule(key),getCurrentModule:()=>moduleLoadingKey,getAccessAudit:async()=>{const checked=accessToken;if(!checked||adminWorkspaceToken!==checked||!gate.classList.contains('hidden'))throw Error('Authorization required');const snapshot=await request('portalAdminSnapshot');if(checked!==accessToken||adminWorkspaceToken!==checked||!gate.classList.contains('hidden'))throw Error('Authorization required');return {accounts:snapshot.accounts,audit:snapshot.audit};}});
+      },isOwner:()=>Boolean(adminWorkspaceToken&&adminWorkspaceToken===accessToken&&gate.classList.contains('hidden')),getToken:()=>accessToken,openModule:key=>showModule(key),getCurrentModule:()=>moduleLoadingKey,refreshSystems:()=>loadAdminSystemStatus(true),getAccessAudit:async()=>{const checked=accessToken;if(!checked||adminWorkspaceToken!==checked||!gate.classList.contains('hidden'))throw Error('Authorization required');const snapshot=await request('portalAdminSnapshot');if(checked!==accessToken||adminWorkspaceToken!==checked||!gate.classList.contains('hidden'))throw Error('Authorization required');return {accounts:snapshot.accounts,audit:snapshot.audit};}});
     }).catch(error=>{adminWorkspaceLoad=null;console.error('Administration workspace unavailable',error.message);});
     return adminWorkspaceLoad;
   }
