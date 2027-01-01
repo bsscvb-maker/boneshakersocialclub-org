@@ -421,6 +421,25 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
    retry.onclick=()=>void check(true);
    void check();
  }
+ async function showAccountCheck(target,current){
+   const box=target.querySelector('[data-account-summary]'),status=box.querySelector('p'),session=getToken();
+   if(!owner()||!current()||!session||session!==token)return;
+   const valid=()=>owner()&&current()&&getToken()===session&&session===token;
+   try{
+     const res=await fetch('https://sheets.googleapis.com/v4/spreadsheets/1y1i5_mQGFMd-GUziLMKaqdyIjLMbCvPtbSxsRd4AwEs/values/Sheet1!A2:F2',{headers:{Authorization:'Bearer '+session},cache:'no-store',signal:AbortSignal.timeout(12000)});
+     if(!res.ok)throw Error();
+     const [day,...values]=(await res.json()).values[0];
+     if(!valid())return;
+     const [total,email,user,missing]=values.slice(0,4).map(Number);
+     if(!/^\d{4}-\d\d-\d\d$/.test(day)||!total||![total,email,user,missing].every(n=>Number.isSafeInteger(n)&&n>=0)||email+user+missing!==total)throw Error();
+     const date=new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+     const title=document.createElement('strong');
+     title.textContent=missing?missing+' active members without a matching account':'All '+total+' active members matched an account';
+     box.insertBefore(title,status);
+     status.textContent='Checked '+date+' · '+email+' by email · '+user+' by username · '+missing+' unmatched. Account matches do not confirm current access.';
+     if(missing&&values[4]){const list=document.createElement('p');list.textContent=values[4];box.append(list)}
+   }catch{if(valid())status.textContent='Account check unavailable. Sign-in history cannot confirm who has an account.'}
+ }
  function privateCommandCenter(target){
    // Reuse the original Command Center instruments with verified in-memory evidence only.
    const r=recent(cache),s=r?.summary,follow=s?s.total-s.authorized:null;
@@ -445,7 +464,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'+
      '<h4 id="cc-'+id+'"><strong>'+label+'</strong></h4><p>'+hint+'</p></div><div class="ac-folder-tools">'+keys.map(tool).join('')+'</div></section>'
    ).join('');
-   target.innerHTML='<div class="cc-deck"><div data-quota-home></div><section class="ex-hero ac-command-hero" aria-label="Members Only sign-ins">'+
+   target.innerHTML='<div class="cc-deck"><div data-quota-home></div><section class="ex-hero ac-command-hero" data-account-summary><h3>Who needs a Members Only account?</h3><p role="status" class="ac-muted">Checking the latest account report…</p></section><section class="ex-hero ac-command-hero" aria-label="Members Only sign-ins">'+
      '<div class="ac-head"><h3>Who has signed in to Members Only?</h3><button type="button" class="ac-button" data-admin-metric="all">View all active members</button></div>'+
      '<p class="ac-muted">Sign-ins recorded since tracking began. A missing sign-in does not mean access is blocked.</p>'+
      (s?'<div class="ex-gauges">'+
@@ -514,6 +533,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
    }
    if(k==='overview'){
      privateCommandCenter(target);
+     void showAccountCheck(target,current);
      quotaPanel(target.querySelector('[data-quota-home]'),current);
      const load=target.querySelector('[data-load-signins]');
      if(load)load.onclick=async()=>{
