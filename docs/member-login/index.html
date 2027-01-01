@@ -843,6 +843,9 @@ function pauseDashboard(onTabChange=false){
  releasePatchUrl();
  root.innerHTML='<section class="signin"><h1>Dashboard paused</h1><p>For your privacy, your dashboard is hidden while you’re away.</p><button type="button" id="resume-membership">Resume dashboard</button> <button type="button" id="paused-logout">Sign out</button></section>';
  if(ownerView&&page!=='dashboard'){root.querySelector('h1').textContent='Session paused';root.querySelector('p').textContent='Your private information is hidden while you’re away.';root.querySelector('#resume-membership').textContent='Resume '+(page==='directory'?'Member Directory':'Club Garage');}
+ if(ownerTrialTiming&&ownerTrialUid===uid&&ownerLoginSeconds){
+  const timing=document.createElement('p');timing.textContent='Sign-in to dashboard '+ownerLoginSeconds;root.append(timing);
+ }
  root.querySelector('#paused-logout').onclick=()=>authSDK.signOut(auth);
  const resume=root.querySelector('#resume-membership');
  resume.pausedUid=uid;
@@ -869,7 +872,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const loginCheck=new URLSearchParams(location.search).get('login-check')==='1';
 const ownerTrialTiming=loginCheck&&new URLSearchParams(location.search).get('trial')==='owner2';
 let ownerTrialUid=null;
-let loginClock=null;
+let loginClock=null,ownerLoginSeconds=null;
 function showLoginTime(clock){
  const panel=root.querySelector('.command-center.cockpit-v3');
  if(!panel||!clock?.auth||!clock.reply)return;
@@ -879,6 +882,7 @@ function showLoginTime(clock){
   const note=document.createElement('button');
   note.type='button';
   note.style.cssText='position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#17191e;color:white;border:1px solid #92969d;border-radius:10px;padding:12px;font:14px/1.5 system-ui;width:max-content;max-width:94vw';
+  if(clock.worker&&ownerTrialTiming)ownerLoginSeconds=sec(now-clock.start);
   note.textContent='Sign-in to dashboard '+sec(now-clock.start)+' · Firebase '+sec(clock.auth-clock.start)+' · Session '+sec(clock.reply-clock.auth)+' · Display '+sec(now-clock.reply)+(clock.worker?' · Worker '+sec(clock.worker.total)+' · Firestore '+sec(clock.worker.db):'')+' · Dismiss';
   note.onclick=()=>note.remove();
   panel.append(note);loginClock=null;
@@ -960,7 +964,7 @@ function signInPage(status=''){
  toggle.onclick=()=>{const shown=password.type==='password';password.type=shown?'text':'password';toggle.textContent=shown?'Hide':'Show';toggle.setAttribute('aria-label',shown?'Hide password':'Show password');toggle.setAttribute('aria-pressed',String(shown));};
  form.onsubmit=async e=>{
   e.preventDefault();if(loginAttempt||resetPending)return;
-  if(loginCheck)loginClock={start:performance.now()};
+  if(loginCheck){ownerLoginSeconds=null;loginClock={start:performance.now()};}
   const button=form.querySelector('[type="submit"]'),stage=root.querySelector('.ignition-stage'),status=root.querySelector('.status');
   button.disabled=true;toggle.disabled=true;password.type='password';toggle.textContent='Show';toggle.setAttribute('aria-label','Show password');toggle.setAttribute('aria-pressed','false');
   status.textContent='Checking password…';
