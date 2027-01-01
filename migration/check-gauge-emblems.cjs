@@ -46,6 +46,34 @@ async function run(browser,label,options){
   const loaded=await page.evaluate(async path=>{const i=new Image();i.src=path;await i.decode();return i.naturalWidth>0&&i.naturalHeight>0},want);assert.ok(loaded);
  }
  await verify('President');
+ // Phone cockpit: presentation and drawer actions only; all data remains synthetic.
+ if(options.viewport?.width<=760){
+  const phoneLayout=()=>page.evaluate(()=>{
+   const r=q=>document.querySelector(q).getBoundingClientRect();
+   const a=r('.moto-attendance'),b=r('.moto-participation'),c=r('.moto-cluster'),h=r('.top');
+   const banners=[...document.querySelectorAll('.cockpit-v3 > .member-profile-banner,.cockpit-v3 > .member-benefit-banner')];
+   return {header:h.height,navRight:r('.portal-navigation').right,viewport:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,gaugesAligned:Math.abs(a.top-b.top)<2,earlyGauges:a.bottom<innerHeight,belowCluster:banners.length>0&&banners.every(e=>e.getBoundingClientRect().top>=c.bottom-1),logoutCount:document.querySelectorAll('#logout').length,logoutInMenu:!!document.querySelector('.side #logout')};
+  });
+  const check=async()=>{const m=await phoneLayout();assert.ok(m.header<=78&&m.navRight<=m.viewport+1&&!m.overflow,JSON.stringify(m));assert.ok(m.gaugesAligned&&m.earlyGauges&&m.belowCluster,JSON.stringify(m));assert.equal(m.logoutCount,1);assert.equal(m.logoutInMenu,true);};
+  await check();
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  await page.getByRole('dialog',{name:'Member menu'}).waitFor();
+  assert.ok(await page.locator('#logout').isVisible());
+  assert.ok(await page.locator('.side .actions a').isVisible());
+  assert.equal(await page.locator('.main').evaluate(el=>el.inert),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.toggle').getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('.main').evaluate(el=>el.inert),false);
+  const originalSize=page.viewportSize();
+  await page.setViewportSize({width:320,height:700});await check();
+  await page.setViewportSize(originalSize);await check();
+  console.log('PASS phone compact header, visible gauges, action priority, menu accessibility and 320px width');
+ }else{
+  assert.equal(await page.locator('.top #logout').count(),1);
+  assert.equal(await page.locator('.side #logout').count(),0);
+  assert.equal(await page.locator('.member-benefit-banner + .moto-cluster').count(),1);
+  console.log('PASS desktop account controls and original dashboard ordering');
+ }
  if(process.env.COCKPIT_SCREENSHOTS){fs.mkdirSync(process.env.COCKPIT_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.COCKPIT_SCREENSHOTS+'/gauge-emblems-'+label+'.png',fullPage:true});}
  const initialCalls=calls;await page.locator('#dashboard-year').selectOption(String(year-1));await verify('President');assert.equal(calls,initialCalls);assert.match(await page.locator('.moto-dial.speed').getAttribute('aria-label'),/50%/);
  await page.locator('#dashboard-year').selectOption(String(year));assert.match(await page.locator('.moto-dial.speed').getAttribute('aria-label'),/75%/);
