@@ -814,20 +814,35 @@ function idleStart(uid){
  try{const saved=JSON.parse(sessionStorage.getItem(IDLE_STORAGE_KEY)||'null');if(saved?.uid===uid&&Number.isFinite(saved.time)&&saved.time<=Date.now())lastMemberActivity=saved.time;}catch{}
  if(idleCheck())return false;idleSave();idleSchedule();return true;
 }
-function memberActivity(e){if(e.type==='pointermove'&&ownerTrialUid&&ownerTrialUid===authorizedUid&&route()==='dashboard')return;if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
+let ownerIdleUid=null;
+function ownerIdleView(){
+ if(!authorizedUid||authorizedUid!==ownerIdleUid)return false;
+ const page=route();
+ return page==='dashboard'||page==='directory'||page==='club-garage';
+}
+function identifyIdleOwner(uid){
+ if(!uid||uid===ownerIdleUid||!globalThis.crypto?.subtle)return;
+ crypto.subtle.digest('SHA-256',new TextEncoder().encode(uid)).then(buf=>{
+  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237')ownerIdleUid=uid;
+ }).catch(()=>{});
+}
+function memberActivity(e){if(e.type==='pointermove'&&(ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid&&route()==='dashboard')))return;if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
 for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
 // An unattended dashboard holds no private view and does not poll the roster.
 // Resume always takes the full authorization path. Keep the original sign-out timer.
 function dashboardPaused(){return root.querySelector('#resume-membership')?.pausedUid===auth?.currentUser?.uid&&!!auth?.currentUser?.uid;}
 function pauseDashboard(onTabChange=false){
+ const ownerView=ownerIdleView(),page=route(),quick=ownerView||!!(ownerTrialUid&&ownerTrialUid===authorizedUid);
+ const mount=page==='directory'?'#directory-results':page==='club-garage'?'#garage-mount':'.command-center.cockpit-v3';
  if(!idleUid||idleUid!==authorizedUid||auth.currentUser.uid!==authorizedUid||
-    (!(onTabChange&&ownerTrialUid&&ownerTrialUid===authorizedUid)&&Date.now()-lastMemberActivity<(ownerTrialUid===authorizedUid&&ownerTrialUid?55000:180000))||route()!=='dashboard'||session.roleOnly||
-    !root.querySelector('.command-center.cockpit-v3')||root.querySelector('form,dialog[open],[contenteditable=true]'))return false;
+    (!(onTabChange&&quick)&&Date.now()-lastMemberActivity<(quick?55000:180000))||(!ownerView&&page!=='dashboard')||session.roleOnly||
+    !root.querySelector(mount)||root.querySelector('form,dialog[open],[contenteditable=true]'))return false;
  const uid=authorizedUid;
  viewEpoch++;refreshSequence++;session=null;authorizedUid=null;
  financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();
  releasePatchUrl();
  root.innerHTML='<section class="signin"><h1>Dashboard paused</h1><p>For your privacy, your dashboard is hidden while you’re away.</p><button type="button" id="resume-membership">Resume dashboard</button> <button type="button" id="paused-logout">Sign out</button></section>';
+ if(ownerView&&page!=='dashboard'){root.querySelector('h1').textContent='Session paused';root.querySelector('p').textContent='Your private information is hidden while you’re away.';root.querySelector('#resume-membership').textContent='Resume '+(page==='directory'?'Member Directory':'Club Garage');}
  root.querySelector('#paused-logout').onclick=()=>authSDK.signOut(auth);
  const resume=root.querySelector('#resume-membership');
  resume.pausedUid=uid;
@@ -841,7 +856,7 @@ function policyRefresh(force=false){
  if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt||backgroundRefresh)return;
  const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());
  const changed=lastCalendarYear!==null&&lastCalendarYear!==year;lastCalendarYear=year;
- if(ownerTrialUid&&ownerTrialUid===authorizedUid&&Date.now()-lastMemberActivity>=55000&&pauseDashboard())return;
+ if((ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid))&&Date.now()-lastMemberActivity>=55000&&pauseDashboard())return;
  if(force||changed||Date.now()-lastPolicyCheck>=60000){if(pauseDashboard())return;lastPolicyCheck=Date.now();refresh(null,!changed);}
 }
 setInterval(policyRefresh,5000);
@@ -2639,6 +2654,7 @@ async function refresh(ignition=null,quiet=false,redraw=false){
   const unchanged=!redraw&&retain&&session&&JSON.stringify(session)===JSON.stringify(value);
   if(!unchanged){financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();}
   if(!unchanged)session=value;authorizedUid=uid;lastPolicyCheck=Date.now();
+  identifyIdleOwner(uid);
   enterMemberLanding(uid);
   if(!unchanged)render();
   if(ignition&&loginClock)showLoginTime(loginClock);
@@ -2652,7 +2668,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!login
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&!dashboardPaused()&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{
  // The isolated owner dashboard clears its private view instead of polling on tab return.
- if(ownerTrialUid&&session&&auth?.currentUser&&ownerTrialUid===authorizedUid&&!loginAttempt&&!backgroundRefresh&&!idleCheck()&&pauseDashboard(true))return;
+ if(session&&auth?.currentUser&&(ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid))&&!loginAttempt&&!backgroundRefresh&&!idleCheck()&&pauseDashboard(true))return;
  if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else if(!dashboardPaused())refresh(null,true);}
 });
 void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261226-01',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
