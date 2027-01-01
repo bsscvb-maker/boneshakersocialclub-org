@@ -5,6 +5,13 @@ const API='https://script.google.com/macros/s/AKfycbxC4Bi2YvRNid9UFk_nkUzVt86ZOQ
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sections=[['overview','⌂',"Todd's Command Center"],['road2','↗','BSSC ONERoad 2.0'],['road1','◷','BSSC ONERoad 1.0'],['activation','✓','Membership Activation'],['profiles','▤','Profile Requests'],['activity','≡','Activity & Diagnostics'],['security','⚿','Access & Security'],['systems','▣','Systems & Connections'],['health','◈','Integration Health'],['integrations','⇄','API & Integrations Manager'],['leadership','◇','Leadership Readiness'],['club','▦','Club Admin Tools'],['analytics','▥','Website Analytics'],['visitors','◎','Visitor Intelligence'],['firebase','▥','Firebase Analytics'],['groupme','▥','GroupMe Analytics']];
 const css=`
+#adminCommandCenter .ac-folder{min-width:0;align-self:start}
+#adminCommandCenter .ac-folder summary::-webkit-details-marker{display:none}
+#adminCommandCenter .ac-folder summary:focus-visible{outline:2px solid #e995a0}
+#adminCommandCenter .ac-folder[open] summary{border-color:#eac475}
+#adminCommandCenter .ac-folder[open] .ac-resource-arrow{transform:rotate(90deg)}
+#adminCommandCenter .ac-folder button.ac-resource-card{width:100%;margin-top:7px;min-height:68px;padding:10px;background:#13181f}
+
 #sidebar .admin-side-nav{display:none}
 #sidebar.admin-mode .admin-side-nav{display:flex;flex-direction:column;gap:4px}
 #sidebar.admin-mode>nav:not(.admin-side-nav),#sidebar.admin-mode>.nav-label{display:none!important}
@@ -255,7 +262,23 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
    const r=recent(cache),s=r?.summary,follow=s?s.total-s.authorized:null;
    const detail={road2:'Active development workspace',road1:'Archived original reference',activation:'Member access & follow-up',profiles:'Review member profile corrections',activity:'Activity journal & diagnostics',security:'Permissions & access controls',systems:'Source workbooks & connections',health:'Integration status & monitoring',integrations:'External service readiness',leadership:'Board assignments & acceptances',club:'Roster & club administration',analytics:'Website traffic & activity',visitors:'Visitor classification & insights',firebase:'Aggregate app analytics',groupme:'Club messaging analytics'};
    const card=(key,icon,label,description,attr='data-admin-section')=>'<button type="button" class="ac-resource-card" '+attr+'="'+esc(key)+'"><span class="ac-resource-icon" aria-hidden="true">'+esc(icon)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></span><span class="ac-resource-arrow" aria-hidden="true">›</span></button>';
-   target.innerHTML='<section class="ex-hero ac-command-hero"><div class="ac-head"><h3>Command Center</h3>'+exStatus(cache?'Cached audit':'On-demand audit',cache?'green':'neutral')+'</div><div class="ex-gauges">'+exGauge(s?s.authorized+'/'+s.total:'—','Verified member access',s?.total?s.authorized/s.total*100:0,s?'green':'neutral','activation','verified')+exGauge(follow===null?'—':follow,'Member follow-up',s?.total?100*follow/s.total:0,follow?'amber':'neutral','activation','followup')+exGauge(r?r.errors.length:'—','Errors · last 7 days',r?.week.length?100*r.errors.length/r.week.length:0,r?.errors.length?'red':'neutral','activity','errors')+'</div><p class="ac-muted">'+(cache?'Last loaded activity snapshot.':'Open Membership Activation to load verified activity. Unloaded values are shown as dashes.')+'</p></section><div class="ac-head"><h3>Administration tools</h3></div><div class="ac-resource-grid">'+sections.filter(([key])=>key!=='overview').map(([key,icon,label])=>card(key,icon,label,detail[key])).join('')+card('privacy','⚙','Privacy Settings','Analytics collection preferences','data-ex-privacy')+'</div>';
+     const folders=[
+    ['OneRoad','Development & archive',['road2','road1']],
+    ['Membership','Activation & profile requests',['activation','profiles']],
+    ['Club Administration','Leadership & roster tools',['leadership','club']],
+    ['Access & Privacy','Permissions & data collection',['security','privacy']],
+    ['Systems & Integrations','Connections, health & APIs',['systems','health','integrations']],
+    ['Analytics & Diagnostics','Activity, website, Firebase & GroupMe',['activity','analytics','visitors','firebase','groupme']]
+  ];
+  const tools=new Map(sections.map(([key,icon,label])=>[key,card(key,icon,label,detail[key])]));
+  tools.set('privacy',card('privacy','⚙','Privacy Settings','Analytics collection preferences','data-ex-privacy'));
+  const folderGrid=folders.map(([title,hint,keys])=>
+    '<details class="ac-folder" name="admin-folders"><summary class="ac-resource-card">'+
+    '<span class="ac-resource-icon" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 19V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"/><path d="M2 10h20"/></svg></span>'+
+    '<span><strong>'+esc(title)+'</strong><small>'+esc(hint)+'</small></span><span class="ac-resource-arrow" aria-hidden="true">›</span></summary>'+
+    keys.map(key=>tools.get(key)).join('')+'</details>'
+  ).join('');
+  target.innerHTML='<section class="ex-hero ac-command-hero"><div class="ac-head"><h3>Command Center</h3>'+exStatus(cache?'Cached audit':'On-demand audit',cache?'green':'neutral')+'</div><div class="ex-gauges">'+exGauge(s?s.authorized+'/'+s.total:'—','Verified member access',s?.total?s.authorized/s.total*100:0,s?'green':'neutral','activation','verified')+exGauge(follow===null?'—':follow,'Member follow-up',s?.total?100*follow/s.total:0,follow?'amber':'neutral','activation','followup')+exGauge(r?r.errors.length:'—','Errors · last 7 days',r?.week.length?100*r.errors.length/r.week.length:0,r?.errors.length?'red':'neutral','activity','errors')+'</div><p class="ac-muted">'+(cache?'Last loaded activity snapshot.':'Open Membership Activation to load verified activity. Unloaded values are shown as dashes.')+'</p></section><div class="ac-head"><h3>Administration tools</h3></div><div class="ac-resource-grid">'+folderGrid+'</div>';
  }
  function rememberSection(){
    try{const url=new URL(location.href);url.searchParams.set('adminSection',section);history.replaceState(history.state,'',url)}catch{}
