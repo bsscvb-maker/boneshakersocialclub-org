@@ -78,6 +78,51 @@ const css=`
 @media(max-width:1150px){#adminCommandCenter .ac-resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){#adminCommandCenter .ac-home-mobile{display:inline-flex}}
 @media(max-width:560px){#adminCommandCenter .ac-resource-grid{grid-template-columns:1fr;gap:8px}#adminCommandCenter .ac-resource-card{min-height:82px;padding:12px}}
+
+/* Owner overview only. Size the grid to the available workspace beside the sidebar. */
+#adminCommandCenter .cc-deck{container:deck / inline-size;color:#f5f6fa}
+#adminCommandCenter .cc-deck *{box-sizing:border-box}
+#adminCommandCenter .cc-deck .ac-command-hero{padding:15px 18px;background:linear-gradient(110deg,#242932,#13161c);border-radius:15px;border:1px solid #424954;border-left:4px solid #cb334b}
+#adminCommandCenter .cc-deck .ex-gauges{margin:0;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#adminCommandCenter .cc-deck .ex-gauge{background:#10131899;border:1px solid #39404b;flex-direction:row;text-align:left;padding:9px 12px;gap:12px}
+#adminCommandCenter .cc-deck .ex-ring{width:66px;flex:none;padding:4px;box-shadow:none}
+#adminCommandCenter .cc-deck .ex-ring strong{font:700 15px system-ui}
+#adminCommandCenter .cc-deck .ex-gauge small{font:600 14px/1.3 system-ui;color:#f0f2f5}
+#adminCommandCenter .cc-deck .cc-note{margin:10px 0 0;color:#c2c9d4;font-size:13px;line-height:1.45}
+#adminCommandCenter .cc-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:21px 0 14px}
+#adminCommandCenter .cc-bar h3{font-size:21px;letter-spacing:-.5px}
+#adminCommandCenter .cc-bar input{background:#11151c;color:#fff;border:1px solid #535b69;border-radius:9px;font:inherit;font-size:16px;padding:11px 14px;max-width:100%;width:290px}
+#adminCommandCenter .cc-bar input::placeholder{color:#b4bdcc}
+#adminCommandCenter .cc-deck .ac-resource-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#adminCommandCenter .cc-deck .ac-folder{align-self:stretch;position:relative;border-radius:16px;overflow:hidden;background:linear-gradient(160deg,#222731,#12161c);border:1px solid #434a57;box-shadow:0 6px 18px #0002}
+#adminCommandCenter .cc-tile{position:relative;isolation:isolate;padding:17px 17px 14px;background:radial-gradient(ellipse at right top,#a6192e42,transparent 65%);border-bottom:1px solid #414650}
+#adminCommandCenter .cc-tile:before{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#fff1 1px,transparent 1px),linear-gradient(90deg,#fff1 1px,transparent 1px);background-size:14px 14px;mask-image:linear-gradient(90deg,transparent 30%,black)}
+#adminCommandCenter .cc-tile svg{position:absolute;right:14px;top:12px;width:46px;height:46px;color:#ff8294;filter:drop-shadow(0 0 8px #df314566)}
+#adminCommandCenter .cc-tile small{display:flex;align-items:center;gap:8px;color:#ffc1ca;letter-spacing:1.5px;font:700 11px/1.4 monospace}
+#adminCommandCenter .cc-tile small:before{content:"";width:22px;height:7px;transform:skew(-25deg);background:repeating-linear-gradient(90deg,#ee455e 0 4px,transparent 4px 7px)}
+#adminCommandCenter .cc-tile h4{margin:9px 37px 7px 0;font:700 20px/1.2 system-ui;color:white;letter-spacing:-.55px;overflow-wrap:anywhere}
+#adminCommandCenter .cc-tile p{color:#c8cfd9;line-height:1.4;margin:0;min-height:2.8em;font-size:14px}
+#adminCommandCenter .cc-deck .ac-folder-tools{padding:5px 10px 9px;gap:0;margin:0}
+#adminCommandCenter .cc-deck .ac-resource-card{display:flex;align-items:center;justify-content:space-between;color:#f3f5fa;min-height:46px;border:none;border-bottom:1px solid #ffffff17;background:transparent;border-radius:0;box-shadow:none;margin:0;padding:10px 7px;font:600 14px/1.35 system-ui;transform:none;text-align:left;gap:6px}
+#adminCommandCenter .cc-deck .ac-resource-card:last-child{border-bottom:none}
+#adminCommandCenter .cc-deck .ac-resource-arrow{color:#ff8597;font-size:18px}
+#adminCommandCenter .cc-deck button:hover{background:#98233b44;border-radius:8px}
+#adminCommandCenter .cc-deck :focus-visible{outline:2px solid #ff97a6;outline-offset:1px}
+#adminCommandCenter .cc-deck [hidden]{display:none!important}
+@container deck (max-width:900px){#adminCommandCenter .cc-deck .ac-resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container deck (max-width:740px){
+ #adminCommandCenter .cc-deck .ex-gauge{flex-direction:column;text-align:center;padding:8px 2px;gap:6px}
+ #adminCommandCenter .cc-deck .ex-gauge small{font-size:12px}
+ #adminCommandCenter .cc-deck .ex-gauges{gap:4px}
+ #adminCommandCenter .cc-deck .ac-command-hero{padding:10px}
+}
+@container deck (max-width:570px){
+ #adminCommandCenter .cc-deck .ac-resource-grid{grid-template-columns:1fr}
+ #adminCommandCenter .cc-bar input{width:100%}
+ #adminCommandCenter .cc-tile p{min-height:0}
+ #adminCommandCenter .cc-deck .ex-ring{width:min(60px,100%)}
+}
+
 `;
 export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModule,getCurrentModule,getAccessAudit,refreshSystems}){
  if(window.BSSCAdminWorkspace)return;
@@ -256,26 +301,53 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
  }
  async function apiManager(target,current){if(!owner())return;const token=getToken();drawApiManager(target,null);const [publicResult,privateResult]=await Promise.allSettled([apiEvidence(),apiPrivateEvidence()]);if(current()&&owner()&&getToken()===token)drawApiManager(target,publicResult.status==='fulfilled'?publicResult.value:null,publicResult.status==='rejected',privateResult.status==='fulfilled'?privateResult.value:null,privateResult.status==='rejected')}
 
- const openAdminFolders=new Set();
+
  function privateCommandCenter(target){
    // Reuse the original Command Center instruments with verified in-memory evidence only.
    const r=recent(cache),s=r?.summary,follow=s?s.total-s.authorized:null;
-   const detail={road2:'Active development workspace',road1:'Archived original reference',activation:'Member access & follow-up',profiles:'Review member profile corrections',activity:'Activity journal & diagnostics',security:'Permissions & access controls',systems:'Source workbooks & connections',health:'Integration status & monitoring',integrations:'External service readiness',leadership:'Board assignments & acceptances',club:'Roster & club administration',analytics:'Website traffic & activity',visitors:'Visitor classification & insights',firebase:'Aggregate app analytics',groupme:'Club messaging analytics'};
-   const card=(key,icon,label,description,attr='data-admin-section')=>'<button type="button" class="ac-resource-card" '+attr+'="'+esc(key)+'"><span class="ac-resource-icon" aria-hidden="true">'+esc(icon)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></span><span class="ac-resource-arrow" aria-hidden="true">›</span></button>';
-   const groups=[
-     ['oneroad','↗','OneRoad',['road2','road1']],
-     ['users','⚿','Users',['activation','profiles','security']],
-     ['diagnostics','◈','Diagnostics',['activity','health']],
-     ['integrations','⇄','Integrations',['systems','integrations']],
-     ['club','▦','Club Administration',['leadership','club']],
-     ['analytics','▥','Analytics',['analytics','visitors','firebase','groupme','privacy']]
+   const actions={
+     road2:'Open OneRoad 2.0',road1:'View the 1.0 archive',activation:'Check member sign-ins',profiles:'Review profile changes',security:'Review access permissions',
+     activity:'Investigate recent errors',health:'Check service health',systems:'Find connected workbooks',integrations:'Check API connections',
+     leadership:'Check board acceptances',club:'Open roster tools',analytics:'View website traffic',visitors:'Explore visitor activity',firebase:'View Firebase usage',groupme:'View GroupMe activity',privacy:'Set analytics privacy'
+   };
+   const panels=[
+     ['users','Users','Who can sign in? Help members get access and correct their profiles.',['activation','profiles','security'],'M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M16 10l2 2 4-5'],
+     ['diagnostics','Diagnostics','Something went wrong? Trace errors and check which service is affected.',['activity','health'],'M2 12h5l3-8 4 16 3-8h5 M3 8V4h4M17 20h4v-4'],
+     ['club','Club Administration','See who accepted a board role and manage the club roster.',['leadership','club'],'M12 2l9 4v5q0 7-9 11-9-4-9-11V6z M8 11l3 3 5-6'],
+     ['oneroad','OneRoad','Continue the portal upgrade or look back at the original version.',['road2','road1'],'M3 21L9 3h6l6 18M12 4v2m0 4v3m0 4v4'],
+     ['integrations','Integrations','Find where club data comes from and check external connections.',['systems','integrations'],'M8 7h8m-3-3 3 3-3 3M16 17H8l3-3m-3 3 3 3M5 5H2v14h3M19 5h3v14h-3'],
+     ['analytics','Analytics','See how people use the website, portal and GroupMe.',['analytics','visitors','firebase','groupme','privacy'],'M3 3v18h18 M7 17v-4m6 4V9m6 8V5 M6 9l6-5 3 1 5-3']
    ];
-   const toolsByKey=new Map(sections.filter(([key])=>key!=='overview').map(([key,icon,label])=>[key,card(key,icon,label,detail[key])]));
-   toolsByKey.set('privacy',card('privacy','⚙','Privacy Settings','Analytics collection preferences','data-ex-privacy'));
-   const folders=groups.map(([id,icon,label,keys])=>'<details class="ac-folder" data-admin-folder="'+esc(id)+'"'+(openAdminFolders.has(id)?' open':'')+'><summary class="ac-resource-card ac-folder-summary"><span class="ac-resource-icon" aria-hidden="true">'+esc(icon)+'</span><span><strong>'+esc(label)+'</strong><small>'+keys.length+' tools</small></span><span class="ac-resource-arrow" aria-hidden="true">›</span></summary><div class="ac-folder-tools">'+keys.map(key=>toolsByKey.get(key)).join('')+'</div></details>').join('');
-   target.innerHTML='<section class="ex-hero ac-command-hero"><div class="ac-head"><h3>Command Center</h3>'+exStatus(cache?'Cached audit':'On-demand audit',cache?'green':'neutral')+'</div><div class="ex-gauges">'+exGauge(s?s.authorized+'/'+s.total:'—','Verified member access',s?.total?s.authorized/s.total*100:0,s?'green':'neutral','activation','verified')+exGauge(follow===null?'—':follow,'Member follow-up',s?.total?100*follow/s.total:0,follow?'amber':'neutral','activation','followup')+exGauge(r?r.errors.length:'—','Errors · last 7 days',r?.week.length?100*r.errors.length/r.week.length:0,r?.errors.length?'red':'neutral','activity','errors')+'</div><p class="ac-muted">'+(cache?'Last loaded activity snapshot.':'Open Membership Activation to load verified activity. Unloaded values are shown as dashes.')+'</p></section><div class="ac-head"><h3>Administration tools</h3></div><div class="ac-resource-grid">'+folders+'</div>';
-   target.querySelectorAll('details[data-admin-folder]').forEach(folder=>folder.addEventListener('toggle',()=>{if(folder.open)openAdminFolders.add(folder.dataset.adminFolder);else openAdminFolders.delete(folder.dataset.adminFolder)}));
-
+   const labels=new Map(sections.map(([key,,label])=>[key,label]));
+   labels.set('privacy','Privacy Settings');
+   const tool=key=>'<button type="button" class="ac-resource-card" '+(key==='privacy'?'data-ex-privacy':'data-admin-section')+'="'+key+'" title="'+esc(labels.get(key))+'"><span>'+esc(actions[key])+'</span><span class="ac-resource-arrow" aria-hidden="true">→</span></button>';
+   const folders=panels.map(([id,label,hint,keys,path],i)=>
+     '<section class="ac-folder" data-admin-folder="'+id+'" aria-labelledby="cc-'+id+'"><div class="cc-tile"><small>0'+(i+1)+' / '+keys.length+' TOOLS</small>'+
+     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'+
+     '<h4 id="cc-'+id+'"><strong>'+label+'</strong></h4><p>'+hint+'</p></div><div class="ac-folder-tools">'+keys.map(tool).join('')+'</div></section>'
+   ).join('');
+   target.innerHTML='<div class="cc-deck"><section class="ex-hero ac-command-hero" aria-label="Member activity"><div class="ex-gauges">'+
+     exGauge(s?s.authorized+'/'+s.total:'—','Verified access',s?.total?s.authorized/s.total*100:0,s?'green':'neutral','activation','verified')+
+     exGauge(follow===null?'—':follow,'Need follow-up',s?.total?100*follow/s.total:0,follow?'amber':'neutral','activation','followup')+
+     exGauge(r?r.errors.length:'—','Errors in 7 days',r?.week.length?100*r.errors.length/r.week.length:0,r?.errors.length?'red':'neutral','activity','errors')+
+     '</div><p class="cc-note">'+(s?'Last loaded activity. Select a gauge to review the details.':'Select a gauge to load activity. Unloaded values are shown as dashes.')+'</p></section>'+
+     '<div class="cc-bar"><h3>What do you need to do?</h3><input type="search" aria-label="Find an administration tool" placeholder="Find a tool or task…" autocomplete="off"></div><div role="status" class="cc-count"></div><div class="ac-resource-grid">'+folders+'</div></div>';
+   const find=target.querySelector('.cc-bar input');
+   find?.addEventListener('input',()=>{
+     const query=find.value.trim().toLowerCase();
+     let count=0;
+     for(const panel of target.querySelectorAll('[data-admin-folder]')){
+       const category=panel.querySelector('.cc-tile').textContent.toLowerCase().includes(query);
+       let visible=0;
+       for(const button of panel.querySelectorAll('.ac-resource-card')){
+         button.hidden=!category&&!(button.title+' '+button.textContent).toLowerCase().includes(query);
+         if(!button.hidden)visible++;
+       }
+       panel.hidden=!visible;
+       count+=visible;
+     }
+     target.querySelector('.cc-count').textContent=!query?'':count?count+' matching '+(count===1?'tool':'tools'):'No tools found. Try “access”, “errors” or “roster”.';
+   });
  }
  function rememberSection(){
    try{const url=new URL(location.href);url.searchParams.set('adminSection',section);history.replaceState(history.state,'',url)}catch{}
@@ -294,7 +366,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
  }
  async function render(force=false){
    if(!live())return;clearHost();const g=epoch,k=section;
-   const titles={road2:['BSSC ONERoad 2.0','Development workspace · Google Sheets roadmap'],road1:['BSSC ONERoad 1.0','Archived reference'],overview:["Todd's Private Command Center",'Owner-only Administration workspace.'],activation:['Membership Activation','Track verified access and follow up with members.'],profiles:['Profile Requests','Review pending roster corrections.'],activity:['Activity & Diagnostics','Detailed records when you need to investigate.'],security:['Access & Security','SSO evidence, roster role changes and existing permission controls.'],systems:['Systems & Connections','Source workbooks, status and monitoring.'],health:['Integration Health','Operational connections and cloud analytics monitoring.'],integrations:['API & Integrations Manager','Cloud service health and verified connection readiness.'],leadership:['Leadership Readiness','Annual role assignments, signed acceptances and verified access.'],club:['Club Admin Tools','Membership source records and club administration.'],analytics:['Website Analytics','Website traffic and activity.'],visitors:['Visitor Intelligence','Public website visitor classification, devices and locations.'],firebase:['Firebase Analytics','Aggregate app activity.'],groupme:['GroupMe Analytics','Club messaging activity.']};
+   const titles={road2:['BSSC ONERoad 2.0','Development workspace · Google Sheets roadmap'],road1:['BSSC ONERoad 1.0','Archived reference'],overview:["Administration",'BoneShakers Social Club  /  Owner access'],activation:['Membership Activation','Track verified access and follow up with members.'],profiles:['Profile Requests','Review pending roster corrections.'],activity:['Activity & Diagnostics','Detailed records when you need to investigate.'],security:['Access & Security','SSO evidence, roster role changes and existing permission controls.'],systems:['Systems & Connections','Source workbooks, status and monitoring.'],health:['Integration Health','Operational connections and cloud analytics monitoring.'],integrations:['API & Integrations Manager','Cloud service health and verified connection readiness.'],leadership:['Leadership Readiness','Annual role assignments, signed acceptances and verified access.'],club:['Club Admin Tools','Membership source records and club administration.'],analytics:['Website Analytics','Website traffic and activity.'],visitors:['Visitor Intelligence','Public website visitor classification, devices and locations.'],firebase:['Firebase Analytics','Aggregate app activity.'],groupme:['GroupMe Analytics','Club messaging activity.']};
    host.innerHTML=head(...titles[k],['overview','activation','security','leadership','integrations'].includes(k));syncNav();setGroups(workspace());const target=host.querySelector('#adminCenterBody'),current=()=>live()&&g===epoch&&section===k&&target.isConnected;
    if(k==='road1'){
      target.innerHTML='<section class="ac-panel"><h3>Version 1.0 archive</h3><p>Original migration tracker, history and Firebase usage.</p><button type="button" data-admin-section="openArchive">Open Version 1.0 ↗</button></section>';
