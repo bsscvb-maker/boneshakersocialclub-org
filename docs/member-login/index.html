@@ -748,11 +748,32 @@ function idleStart(uid){
 }
 function memberActivity(e){if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
 for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
+// An unattended dashboard holds no private view and does not poll the roster.
+// Resume always takes the full authorization path. Keep the original sign-out timer.
+function dashboardPaused(){return root.querySelector('#resume-membership')?.pausedUid===auth?.currentUser?.uid&&!!auth?.currentUser?.uid;}
+function pauseDashboard(){
+ if(!idleUid||idleUid!==authorizedUid||auth.currentUser.uid!==authorizedUid||
+    Date.now()-lastMemberActivity<180000||route()!=='dashboard'||session.roleOnly||
+    !root.querySelector('.command-center.cockpit-v3')||root.querySelector('form,dialog[open],[contenteditable=true]'))return false;
+ const uid=authorizedUid;
+ viewEpoch++;refreshSequence++;session=null;authorizedUid=null;
+ financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();
+ releasePatchUrl();
+ root.innerHTML='<section class="signin"><h1>Dashboard paused</h1><p>For your privacy, your dashboard is hidden while you’re away.</p><button type="button" id="resume-membership">Resume dashboard</button> <button type="button" id="paused-logout">Sign out</button></section>';
+ root.querySelector('#paused-logout').onclick=()=>authSDK.signOut(auth);
+ const resume=root.querySelector('#resume-membership');
+ resume.pausedUid=uid;
+ resume.onclick=e=>{
+  if(!e.isTrusted||idleCheck()||auth.currentUser?.uid!==uid||backgroundRefresh||loginAttempt||resume.disabled)return;
+  memberActivity(e);resume.disabled=true;void refresh();
+ };
+ return true;
+}
 function policyRefresh(force=false){
  if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt||backgroundRefresh)return;
  const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());
  const changed=lastCalendarYear!==null&&lastCalendarYear!==year;lastCalendarYear=year;
- if(force||changed||Date.now()-lastPolicyCheck>=60000){lastPolicyCheck=Date.now();refresh(null,!changed);}
+ if(force||changed||Date.now()-lastPolicyCheck>=60000){if(pauseDashboard())return;lastPolicyCheck=Date.now();refresh(null,!changed);}
 }
 setInterval(policyRefresh,5000);
 
@@ -2518,9 +2539,9 @@ async function refresh(ignition=null,quiet=false,redraw=false){
  }finally{if(backgroundRefresh===state)backgroundRefresh=null;}
 }
 window.addEventListener('hashchange',followMemberPage);
-window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
-window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()&&!dashboardPaused()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
+window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&!dashboardPaused()&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else if(!dashboardPaused())refresh(null,true);}});
 void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261226-01',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
@@ -2528,7 +2549,7 @@ else {
  const [{initializeApp},sdk]=await Promise.all([import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js')]);
  authSDK=sdk;
  auth=authSDK.getAuth(initializeApp(firebaseConfig));await authSDK.setPersistence(auth,authSDK.browserSessionPersistence);
- authSDK.onIdTokenChanged(auth,async user=>{if(user&&!idleStart(user.uid))return;if(user&&backgroundRefresh?.uid===user.uid&&backgroundRefresh.epoch===viewEpoch&&backgroundRefresh.email===user.email&&backgroundRefresh.verified===user.emailVerified)return;if(user&&authorizedUid===user.uid&&session&&(user.emailVerified||sharedUser(user))&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();session=null;authorizedUid=null;backgroundRefresh=null;if(!user){idleClear();idleExpiredUid=null;dashboardSelection={uid:null,year:null};signInPage(idleNotice);idleNotice='';return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
+ authSDK.onIdTokenChanged(auth,async user=>{if(user&&!idleStart(user.uid))return;if(user&&dashboardPaused()&&user.uid===idleUid&&user.emailVerified)return;if(user&&backgroundRefresh?.uid===user.uid&&backgroundRefresh.epoch===viewEpoch&&backgroundRefresh.email===user.email&&backgroundRefresh.verified===user.emailVerified)return;if(user&&authorizedUid===user.uid&&session&&(user.emailVerified||sharedUser(user))&&!loginAttempt){await refresh(null,true);return;}viewEpoch++;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();session=null;authorizedUid=null;backgroundRefresh=null;if(!user){idleClear();idleExpiredUid=null;dashboardSelection={uid:null,year:null};signInPage(idleNotice);idleNotice='';return;}const epoch=viewEpoch;if(loginAttempt){await loginAttempt;return;}if(epoch!==viewEpoch||auth.currentUser?.uid!==user.uid)return;await refresh();});
  }catch{signInPage('Authentication could not be initialized.');}
 }
 
