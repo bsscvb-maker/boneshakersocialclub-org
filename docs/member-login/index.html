@@ -781,12 +781,29 @@ setInterval(policyRefresh,5000);
 document.documentElement.dataset.memberMotion='on';
 const ignitionMedia='/assets/public-media/member-ignition-';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+// Opt-in local timing. No identifiers or performance data leave this tab.
+const loginCheck=new URLSearchParams(location.search).get('login-check')==='1';
+let loginClock=null;
+function showLoginTime(clock){
+ const panel=root.querySelector('.command-center.cockpit-v3');
+ if(!panel||!clock?.auth||!clock.reply)return;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(!panel.isConnected||loginClock!==clock)return;
+  const now=performance.now(),sec=ms=>(ms/1000).toFixed(2)+' s';
+  const note=document.createElement('button');
+  note.type='button';
+  note.style.cssText='position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#17191e;color:white;border:1px solid #92969d;border-radius:10px;padding:12px;font:14px/1.5 system-ui;width:max-content;max-width:94vw';
+  note.textContent='Sign-in to dashboard '+sec(now-clock.start)+' · Firebase '+sec(clock.auth-clock.start)+' · Session '+sec(clock.reply-clock.auth)+' · Display '+sec(now-clock.reply)+' · Dismiss';
+  note.onclick=()=>note.remove();
+  panel.append(note);loginClock=null;
+ }));
+}
 async function playIgnition(stage){
  if(!stage)return;
  const video=stage.querySelector('video');
  const state=next=>{stage.dataset.state=next;};
  const hideVideo=()=>{stage.dataset.playing='false';try{video.pause();}catch{}};
- const fallback=async()=>{hideVideo();if(stage.dataset.state!=='on'){state('turn');await delay(500);}state('on');await delay(500);};
+ const fallback=async()=>{hideVideo();if(loginCheck){state('on');await delay(500);return;}if(stage.dataset.state!=='on'){state('turn');await delay(500);}state('on');await delay(500);};
  try{
   const played=await new Promise(resolve=>{
    let timeout,startTimeout,done=false;
@@ -794,8 +811,8 @@ async function playIgnition(stage){
    const progress=()=>{if(video.currentTime>0){clearTimeout(startTimeout);stage.dataset.playing='true';if(video.currentTime>=3.45){state('on');video.pause();finish(true);}}};
    const ended=()=>finish(true),failed=()=>finish(false);
    video.addEventListener('timeupdate',progress);video.addEventListener('ended',ended);video.addEventListener('error',failed);video.addEventListener('stalled',failed);
-   startTimeout=setTimeout(()=>finish(false),1800);timeout=setTimeout(()=>finish(false),4500);
-   try{video.muted=true;video.playbackRate=1.5;video.currentTime=0;Promise.resolve(video.play()).then(()=>{if(done&&stage.dataset.playing!=='true')video.pause();},failed);}catch{failed();}
+   startTimeout=setTimeout(()=>finish(false),loginCheck?350:1800);timeout=setTimeout(()=>finish(false),loginCheck?1450:4500);
+   try{video.muted=true;video.playbackRate=loginCheck?3.25:1.5;video.currentTime=0;Promise.resolve(video.play()).then(()=>{if(done&&stage.dataset.playing!=='true')video.pause();},failed);}catch{failed();}
   });
   if(!played){await fallback();return;}
   state('on');await delay(500);hideVideo();
@@ -856,13 +873,14 @@ function signInPage(status=''){
  toggle.onclick=()=>{const shown=password.type==='password';password.type=shown?'text':'password';toggle.textContent=shown?'Hide':'Show';toggle.setAttribute('aria-label',shown?'Hide password':'Show password');toggle.setAttribute('aria-pressed',String(shown));};
  form.onsubmit=async e=>{
   e.preventDefault();if(loginAttempt||resetPending)return;
+  if(loginCheck)loginClock={start:performance.now()};
   const button=form.querySelector('[type="submit"]'),stage=root.querySelector('.ignition-stage'),status=root.querySelector('.status');
   button.disabled=true;toggle.disabled=true;password.type='password';toggle.textContent='Show';toggle.setAttribute('aria-label','Show password');toggle.setAttribute('aria-pressed','false');
   status.textContent='Checking password…';
   let release;const pending=new Promise(resolve=>{release=resolve;});loginAttempt=pending;
   try{
    const entered=form.elements.email.value.trim();if(sharedMode&&!/^[a-z0-9._-]{3,50}$/i.test(entered))throw Error('Invalid personal username');const identifier=sharedMode?entered.toLowerCase()+sharedAliasSuffix:entered;if(!sharedMode&&identifier.toLowerCase().endsWith(sharedAliasSuffix))throw Error('Use personal username sign-in');const result=await authSDK.signInWithEmailAndPassword(auth,identifier,password.value);idleExpiredUid=null;if(!idleStart(result.user.uid))return;
-   if(auth.currentUser?.uid===result.user.uid){password.value='';status.textContent='';stage.closest('.login-with-video').classList.add('igniting');root.querySelector('.ignition-announcement').textContent='Password accepted. Starting ignition…';stage.setAttribute('tabindex','-1');stage.focus({preventScroll:true});const ignition=playIgnition(stage);
+   if(auth.currentUser?.uid===result.user.uid){if(loginClock)loginClock.auth=performance.now();password.value='';status.textContent='';stage.closest('.login-with-video').classList.add('igniting');root.querySelector('.ignition-announcement').textContent='Password accepted. Starting ignition…';stage.setAttribute('tabindex','-1');stage.focus({preventScroll:true});const ignition=playIgnition(stage);
    // Authorization still gates every sign-in. Animation may finish early.
    const ready=ignition.then(()=>{
     if(!stage.isConnected)return;
@@ -2264,7 +2282,7 @@ function render(){
  const closeMenu=bindMemberMenu();bindPortalNavigation();bindAuthorityPreview();const registryLink=root.querySelector('.authority-links a[href="#admin-account-access"]');if(registryLink)registryLink.onclick=e=>{e.preventDefault();root.querySelector('#admin-account-access')?.scrollIntoView({block:'start'});};
  if(page==='garage'||page==='club-garage'){const mount=root.querySelector('#garage-mount'),uid=authorizedUid,epoch=viewEpoch;const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch;import('./garage.mjs?v=20261227-private-vin1').then(mod=>{if(active())return mod.mountGarage(mount,page==='club-garage',api,active);}).catch(()=>{if(active())mount.textContent='Garage temporarily unavailable.';});}
  if(page==='calendar')bindClubCalendar();if(page==='leadership')loadLeadership();if(page==='impact')loadImpact();if(page==='standards')loadPatchDiagram();if(page==='documents')openMemberReader();if(page==='forms')bindLiveForms();if(page==='contact')bindLeadershipContact();if(page==='training')bindCertificate();if(page==='voting')loadElection();if(page==='settings')bindSettings();
- if(page==='dashboard')startMotoCounters(root.querySelector('.cockpit-v3'));
+ if(page==='dashboard'&&!loginCheck)startMotoCounters(root.querySelector('.cockpit-v3'));
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
  root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{if(location.hash!=='#'+b.dataset.route){location.hash=b.dataset.route;window.scrollTo(0,0);}closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
@@ -2524,6 +2542,7 @@ async function refresh(ignition=null,quiet=false,redraw=false){
   const user=auth.currentUser;
   if(!user.emailVerified&&!sharedUser(user)){if(ignition)await ignition;if(current())identityGate(user,'Your password was accepted. Verify your email address before requesting member access.');return;}
   const value=await checkMemberAuthorization(signal=>api('/session',undefined,{signal}),current,()=>{if(current())checking('Reconnecting to the club portal… Checking membership automatically.');});
+  if(ignition&&loginClock)loginClock.reply=performance.now();
   if(ignition)await ignition;
   if(!current())return;
   if(!auth.currentUser.emailVerified&&!sharedUser(auth.currentUser)){identityGate(auth.currentUser,'Verify your email address before requesting member access.');return;}
@@ -2533,6 +2552,7 @@ async function refresh(ignition=null,quiet=false,redraw=false){
   if(!unchanged)session=value;authorizedUid=uid;lastPolicyCheck=Date.now();
   enterMemberLanding(uid);
   if(!unchanged)render();
+  if(ignition&&loginClock)showLoginTime(loginClock);
  }catch(err){
   if(ignition)await ignition;
   if(current()){clearPrivate();identityGate(auth.currentUser,err?.accessDenied===true?'Membership access could not be authorized. Contact club leadership if this continues.':'Your sign-in is valid, but the club membership service could not be reached or access could not be confirmed. Please try again in a moment. You do not need to reset your password.');}
