@@ -751,9 +751,9 @@ for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])
 // An unattended dashboard holds no private view and does not poll the roster.
 // Resume always takes the full authorization path. Keep the original sign-out timer.
 function dashboardPaused(){return root.querySelector('#resume-membership')?.pausedUid===auth?.currentUser?.uid&&!!auth?.currentUser?.uid;}
-function pauseDashboard(){
+function pauseDashboard(onTabChange=false){
  if(!idleUid||idleUid!==authorizedUid||auth.currentUser.uid!==authorizedUid||
-    Date.now()-lastMemberActivity<(ownerTrialUid===authorizedUid&&ownerTrialUid?55000:180000)||route()!=='dashboard'||session.roleOnly||
+    (!(onTabChange&&ownerTrialUid&&ownerTrialUid===authorizedUid)&&Date.now()-lastMemberActivity<(ownerTrialUid===authorizedUid&&ownerTrialUid?55000:180000))||route()!=='dashboard'||session.roleOnly||
     !root.querySelector('.command-center.cockpit-v3')||root.querySelector('form,dialog[open],[contenteditable=true]'))return false;
  const uid=authorizedUid;
  viewEpoch++;refreshSequence++;session=null;authorizedUid=null;
@@ -2568,7 +2568,11 @@ async function refresh(ignition=null,quiet=false,redraw=false){
 window.addEventListener('hashchange',followMemberPage);
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()&&!dashboardPaused()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&!dashboardPaused()&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else if(!dashboardPaused())refresh(null,true);}});
+document.addEventListener('visibilitychange',()=>{
+ // The isolated owner dashboard clears its private view instead of polling on tab return.
+ if(ownerTrialUid&&session&&auth?.currentUser&&ownerTrialUid===authorizedUid&&!loginAttempt&&!backgroundRefresh&&!idleCheck()&&pauseDashboard(true))return;
+ if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else if(!dashboardPaused())refresh(null,true);}
+});
 void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261226-01',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
 else {
