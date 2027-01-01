@@ -33,8 +33,8 @@ test('Members Only animates on initial dashboard entry, then renders final value
  const frames=[];const c=vm.createContext({viewEpoch:1,performance:{now:()=>0},requestAnimationFrame:fn=>frames.push(fn)});
  vm.runInContext(source('member-fragment.js')+'\nthis.start=startMotoCounters;',c);
  function mock(){let duration;const chars=[{textContent:'4'},{textContent:'2'}];const meter={dataset:{value:'42',decimals:'0',width:'2',suffix:'',motoState:'complete'},querySelectorAll:()=>chars};return {chars,meter,el:{isConnected:true,style:{setProperty:(k,v)=>duration=v},querySelectorAll:()=>[meter]},duration:()=>duration}}
- const a=mock();c.start(a.el);assert.equal(a.duration(),'900ms');assert.equal(frames.length,1);assert.equal(a.meter.dataset.motoState,'running');frames.shift()(900);assert.equal(a.chars.map(x=>x.textContent).join(''),'42');assert.equal(a.meter.dataset.motoState,'complete');
- const b=mock();c.start(b.el);assert.equal(b.duration(),'0ms');assert.equal(frames.length,0);assert.equal(b.chars.map(x=>x.textContent).join(''),'42');c.viewEpoch=2;const d=mock();c.start(d.el);assert.equal(d.duration(),'900ms');
+ const a=mock();c.start(a.el);assert.equal(a.duration(),'500ms');assert.equal(frames.length,1);assert.equal(a.meter.dataset.motoState,'running');frames.shift()(500);assert.equal(a.chars.map(x=>x.textContent).join(''),'42');assert.equal(a.meter.dataset.motoState,'complete');
+ const b=mock();c.start(b.el);assert.equal(b.duration(),'0ms');assert.equal(frames.length,0);assert.equal(b.chars.map(x=>x.textContent).join(''),'42');c.viewEpoch=2;const d=mock();c.start(d.el);assert.equal(d.duration(),'500ms');
 });
 test('Management reveals the authenticated shell without waiting for background workbooks',async()=>{
  let hidden=false;const gate={classList:{add:x=>{if(x==='hidden')hidden=true},remove:x=>{if(x==='hidden')hidden=false},contains:()=>hidden}};const auth={textContent:''};
