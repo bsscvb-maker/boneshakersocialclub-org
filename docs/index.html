@@ -464,8 +464,8 @@ function root(id){
  return sel=>host.shadowRoot.querySelector(sel);
 }
 const q=root('club-film'), photo=root('club-photos'),clock=root('ride-clock');
-const v=q('video'),toggle=q('#pause'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let stopped=reduce, started=false;
+const v=q('video'),toggle=q('#pause');
+let stopped=false, started=false;
 v.muted=true;
 function resume(){
  if(!stopped && !document.hidden && v.paused) v.play().catch(()=>{});
@@ -479,7 +479,11 @@ v.onpause=sync;
 v.onerror=()=>{v.hidden=true;toggle.hidden=true};
 toggle.onclick=()=>{stopped=!v.paused;if(stopped)v.pause();else resume()};
 if(!v.paused && v.readyState>=3)v.onplaying();
-if(reduce){v.autoplay=false;v.pause();v.classList.remove('running');sync()}else resume();
+resume();
+q('main').addEventListener('click',e=>{
+ if(e.target.closest('a,button') || !started)return;
+ toggle.onclick();
+});
 window.addEventListener('pageshow',resume);
 document.addEventListener('visibilitychange',resume);
 for(const event of ['touchend','click'])document.addEventListener(event,e=>{
