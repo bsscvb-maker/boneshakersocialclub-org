@@ -326,7 +326,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
    if(!node||!current())return;
    const signed=getToken(),valid=()=>current()&&getToken()===signed&&node.isConnected;
    const fmt=n=>n.toLocaleString('en-US'),time=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
-   node.innerHTML='<section class="fq" aria-label="Firebase daily quota"><div class="fq-head"><h3>Firebase · Daily reads</h3><a href="https://console.firebase.google.com/project/bssc-members-portal/usage" target="_blank" rel="noopener noreferrer">Open Firebase quota ↗</a></div>'+
+   node.innerHTML='<section class="fq" aria-label="Firebase daily quota"><div class="fq-head"><h3>Firebase · Daily reads</h3><a href="https://console.firebase.google.com/project/bssc-members-portal/usage?authuser=bsscvb%40boneshakerssocialclub.com" target="_blank" rel="noopener noreferrer">Open Firebase quota ↗</a></div>'+
      '<div class="fq-grid"><div class="fq-cell">Reads used<strong data-used>—</strong></div><div class="fq-cell">Reads left<strong data-left>—</strong></div></div>'+
      '<meter min="0" max="50000" low="5000" high="20000" optimum="50000" aria-label="Estimated reads remaining" hidden></meter><p data-budget></p><p data-origin role="status">Checking usage…</p><p data-fq-alert></p><p data-other></p>'+
      '<div class="fq-controls"><button class="ac-button" type="button" data-recheck>Refresh usage</button><a href="bssc-firebase-refresh:launch" data-launch>Start Windows collector</a></div>'+
@@ -354,7 +354,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
      const alerts=[];
      if(best&&best.n>=5000)alerts.push(best.n>=limit?'Reported daily limit reached.':fmt(best.n-5000)+' above the club’s 5,000-read target.');
      if(fqCache?.token===signed){
-       if(fqCache.error)alerts.push('Collector check failed. Use the Firebase quota link.');
+       if(fqCache.error)alerts.push(fqCache.error+'. Use the Firebase quota link.');
        else if(snapshot&&(!same||now-snapshot.through>900000))alerts.push('Last collector data through '+time(snapshot.through)+'.');
      }
      put('[data-fq-alert]',alerts.join(' '));
@@ -370,17 +370,24 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
      try{
        if(!fqPending||fqPending.token!==signed||!fqPending.valid()){
          const task=async()=>{
-           const relay=getGaugeOptions(valid).usageRelay;
-           if(!relay?.authorized())throw Error('Not authorized');
-           const [api,rows]=await Promise.all([import('./oneroad.mjs?v=20261227-live52'),relay.read()]);
-           return api.parseUsageRelay(rows);
+           if(!valid()||!owner())throw Error('session');
+           // Same private aggregate range as oneRoadOptions. No migration controls or write scopes are used.
+           const url='https://sheets.googleapis.com/v4/spreadsheets/1tgSMZmyTGbnecHP7cE-8S247BdHIU83lDp36Rzs5gB4/values/'+encodeURIComponent("'Firebase Usage Relay'!A1:O2")+'?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS';
+           const res=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+signed}});
+           if(!res.ok)throw Error('HTTP '+res.status);
+           if(!valid()||!owner())throw Error('session');
+           const data=await res.json();
+           const api=await import('./oneroad.mjs?v=20261227-live52').catch(()=>{throw Error('module')});
+           try{return api.parseUsageRelay(data.values)}catch{throw Error('snapshot')}
          };
          fqPending={token:signed,valid,promise:task()};
        }
        const sample=await fqPending.promise;
        if(valid())fqCache={sample,token:signed,checked:Date.now()};
-     }catch{
-       if(valid())fqCache={token:signed,checked:Date.now(),error:true,sample:fqCache?.token===signed?fqCache.sample:null};
+     }catch(err){
+       const issue=String(err.message);
+       const note=/^HTTP [0-9]{3}$/.test(issue)?'Private journal returned '+issue:({session:'Sign in again',module:'Usage module unavailable',snapshot:'Invalid collector snapshot'}[issue]||'Network unavailable');
+       if(valid())fqCache={token:signed,checked:Date.now(),error:note,sample:fqCache?.token===signed?fqCache.sample:null};
      }finally{
        if(valid()){fqPending=null;get('[data-recheck]').disabled=false;paint()}
      }
