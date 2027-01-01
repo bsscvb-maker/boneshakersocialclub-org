@@ -52,7 +52,15 @@ for path in sorted(ROOT.glob("*.html")):
         assert f'location.replace("{destination}")' in markup and "no-referrer" in markup
         assert (ROOT / "member-login/index.html").is_file(), "Missing private Firebase login"
         continue
-    nav = re.search(r'<nav id="bssc-migration-nav"[^>]*>.*?</nav>', markup, re.S).group()
+    if path.name == "admin.html":
+        assert page.hrefs == {PORTAL} and page.forms == 0, "Admin must link only to the local reauthentication route"
+        assert page.robots == {"noindex", "nofollow"} and 'name="referrer" content="no-referrer"' in markup
+        assert f"location.replace('{PORTAL}')" in markup, "Incorrect admin redirect"
+        assert f'http-equiv="refresh" content="0;url={PORTAL}"' in markup, "Missing no-script admin redirect"
+        continue
+    nav = re.search(r'<nav id="bssc-migration-nav"[^>]*>.*?</nav>', markup, re.S)
+    assert nav, f"Missing shared navigation on {path.name}"
+    nav = nav.group()
     assert "<summary>More</summary>" not in nav, f"Obsolete More dropdown on {path.name}"
     about = re.search(r"<details><summary>About</summary>.*?</details>", nav, re.S).group()
     assert 'href="gallery.html"' in about and nav.count('href="gallery.html"') == 1, f"Gallery not in About on {path.name}"
@@ -65,7 +73,8 @@ for path in sorted(ROOT.glob("*.html")):
     assert 'id="bssc-site-links"' in markup and 'aria-expanded="false"' in markup, f"Invalid mobile menu metadata on {path.name}"
     assert "assets/css/site-navigation.css" in markup and "assets/js/site-navigation.js" in markup, f"Missing shared navigation assets on {path.name}"
     assert page.forms == 0, f"Unexpected form on {path.name}"
-    assert {"noindex", "nofollow"} <= page.robots, f"Missing preview robots on {path.name}"
+    expected_robots = {"index", "follow"} if path.stem in {"index", "impact"} else {"noindex", "nofollow"}
+    assert page.robots == expected_robots, f"Unexpected robots policy on {path.name}"
     assert {"forms.html", DONATE} <= page.hrefs, f"Missing public service navigation on {path.name}"
     assert page.admin_links == 1, f"Unexpected Administration link count on {path.name}"
     assert page.nav_links.count("members.html") == 1, f"Missing or duplicate Members Only link on {path.name}"
@@ -81,10 +90,6 @@ for path in sorted(ROOT.glob("*.html")):
 assert MEMBER_TRAINING not in pages["members"].hrefs, "Training entry must not appear on member login"
 assert PORTAL in pages["admin"].hrefs, "Missing unified administration sign-in"
 assert (ROOT / "management/index.html").is_file(), "Missing unified management portal"
-assert "members.html" in pages["admin"].hrefs, "Missing member entry point"
-for name in ("admin",):
-    assert (ROOT / "assets/css/account.css").is_file(), "Missing shared account styling"
-    assert "assets/css/account.css" in (ROOT / (name + ".html")).read_text(encoding="utf-8"), "Missing account stylesheet"
 for path in public_documents():
     markup = path.read_text(encoding="utf-8")
     assert not re.search(r"https?://(?:www\.)?boneshakerssocialclub\.com(?:[/:?#\"']|$)", markup, re.I), f"Old website reference on {path.name}"
