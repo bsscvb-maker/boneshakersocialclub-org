@@ -77,7 +77,7 @@ test('a shared cache deduplicates requests and persists only public forecast dat
 test('weather placements are present and do not extend member data reads',()=>{
   const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
   assert.match(read('docs/index.html'),/data-bssc-events="3"/);
-  assert.match(read('docs/events.html'),/data-bssc-events="6"/);
+  assert.match(read('docs/events.html'),/data-bssc-events="16"/);
   assert.match(read('docs/management/public-website.js'),/weather\.mountEventWeather\(card,list\[i\]/);
   assert.match(read('docs/bike-night.html'),/id="bn-event-weather" data-start="190000" data-end="210000"/);
   assert.match(read('docs/bike-night.html'),/getElementById\('bn-event-weather'\)\.setAttribute\('data-date',n\.date\)/);
