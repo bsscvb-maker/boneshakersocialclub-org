@@ -547,6 +547,16 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 #bylaws-viewer [role=status]{font-size:.88rem;color:#c6c9d3}
 #bylaws-viewer .bylaws-article h4{font-size:1.1rem}
 @media(max-width:900px){#bylaws-viewer .bylaws-toc{max-height:none}#bylaws-viewer nav{max-height:22vh}#bylaws-viewer .bylaws-article{scroll-margin-top:120px}}
+</style><style>
+/* Bylaws only. Keep native editing and selection in the search field. */
+#bylaws-viewer .bylaws-reader,#bylaws-viewer nav{
+ -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+}
+@media print{
+ html:has(#bylaws-viewer) body>*{display:none!important}
+ html:has(#bylaws-viewer) body::after{display:block!important;color:black!important;content:"BoneShakers Social Club — Please read the current bylaws in Members Only."}
+ #bylaws-viewer{display:none!important}
+}
 </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
@@ -1509,9 +1519,23 @@ function filterBylaws(rows,query,selection){
   return words.every(w=>text.includes(w));
  });
 }
+// Limit ordinary browser print/save shortcuts to the active bylaws view.
+window.addEventListener('keydown',event=>{
+ if(!(event.ctrlKey||event.metaKey)||event.altKey||event.shiftKey||!['p','s'].includes(event.key.toLowerCase()))return;
+ if(root.querySelector('#bylaws-viewer'))event.preventDefault();
+},true);
+function protectBylawReader(mount){
+ for(const name of ['contextmenu','copy','cut','dragstart']){
+  mount.addEventListener(name,event=>{
+   if(event.target.closest('input,select,textarea'))return;
+   event.preventDefault();
+  });
+ }
+}
 function bindBylaws(){
  const mount=root.querySelector('#bylaws-viewer'),button=root.querySelector('#show-bylaws'),uid=authorizedUid;
  if(!mount||!button)return;
+ protectBylawReader(mount);
  button.onclick=async()=>{
   button.hidden=true;mount.textContent='Opening official bylaws…';
   const request=readMemberDocument('/member-bylaws');
