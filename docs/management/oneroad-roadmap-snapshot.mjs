@@ -1,7 +1,7 @@
 // Planning-only snapshot of the Google-backed Working Roadmap. No member or financial records.
 // Edit the Google source of truth; deliberately regenerate this snapshot when releasing a reviewed workspace update.
 export const roadmap = {
-  "asOf": "2026-12-30",
+  "asOf": "2027-01-01",
   "work": [
     [
       "FND-01",
@@ -9,7 +9,7 @@ export const roadmap = {
       "Preserve current One Road as Version 1.0 archive",
       "Original gauges, tracker and history accessible under Administration; no data loss",
       "Implemented",
-      "PR #189 / Pages #611; code retained. Archive runtime read verification remains open."
+      "PR 189 preserved the tracker. Live archive opened with migration progress and reservations. Historical data reconciliation remains a release check."
     ],
     [
       "FND-02",
@@ -17,7 +17,7 @@ export const roadmap = {
       "Create separate BSSC One Road 2.0 workspace under Administration",
       "Visible Administration entry, isolated from live modules",
       "Implemented",
-      "PR #189 / Pages #611; gauge renderer retained; legacy three bars/accomplishments excluded."
+      "Live Administration opened the separate 2.0 planning dashboard. Isolated visual run 366 passed."
     ],
     [
       "FND-03",
@@ -25,139 +25,143 @@ export const roadmap = {
       "Move 1.0 into Administration archive section",
       "Link opens preserved 1.0",
       "Implemented",
-      "PR #189 / Pages #611; archive navigation fixture passed in PR #191."
+      "Opened Administration → View the 1.0 archive → Open Version 1.0 and confirmed the original tracker."
     ],
     [
       "FND-04",
       "Foundation",
       "Use Google-backed roadmap during design",
       "Roadmap edits use Google; no Firestore reads",
-      "In progress",
-      "This workbook is working source"
+      "Implemented",
+      "Google Work Plan is editable. The roadmap renderer consumes a reviewed static snapshot. Run 366 confirmed no external requests in isolation."
     ],
     [
       "FND-05",
       "Foundation",
       "Define Firebase cutover and Google retirement",
       "Production source verified; no unintended Sheets/Apps Script dependency",
-      "Planned",
-      "After module work"
+      "In progress",
+      "2027 membership still reports Google Sheets as its live source. Inventory dependencies, reconcile Firebase totals and test rollback before retirement."
     ],
     [
       "FND-06",
       "Foundation",
       "Build shared load-once/cache/on-demand pattern",
       "Reusable pattern; no background polling; targeted invalidation",
-      "Planned",
-      "Architecture"
+      "In progress",
+      "Run 302 covers cache clearing and stale responses. Verify reusable invalidation and no polling on every module."
     ],
     [
       "FND-07",
       "Foundation",
       "Add read-count instrumentation/regression tests",
       "Measure module open, return, detail click, edit and manual refresh",
-      "Planned",
-      "Report actual counts, not estimates"
+      "In progress",
+      "Usage relay tested in run 302. Record actual open, return, detail, save and refresh deltas by module. Resolve recurring roster reads."
     ],
     [
       "FND-08",
       "Foundation",
       "Build fixtures/mock-data development workflow",
       "Design/test without production reads",
-      "Planned"
+      "Implemented",
+      "Run 366 used isolated desktop and phone fixtures with no external requests. Run 302 exercised offline adapters."
     ],
     [
       "FND-09",
       "Foundation",
       "Security/permissions regression",
       "Member and financial access rules unchanged",
-      "Planned",
-      "Launch gate"
+      "In progress",
+      "Run 302 covers membership access boundaries. Test revocation, role denials and finance access end to end. Member check 198 failed."
     ],
     [
       "FND-10",
       "Foundation",
       "Desktop/mobile verification",
       "All module views usable on desktop and phone",
-      "Planned",
-      "Launch gate"
+      "In progress",
+      "Run 366 covers the roadmap and selected layouts. Complete the device matrix for every module."
     ],
     [
       "MOD-01",
       "Bike Nights",
       "Implement load-once behavior",
       "One initial load; zero repeat reads on return; no polling",
-      "Planned",
-      "Preserve page"
+      "In progress",
+      "Run 302 passed planning and rollback tests. Measure first open, return and idle reads."
     ],
     [
       "MOD-02",
       "Events and Volunteers",
       "Match Bike Nights loading behavior",
       "Same load-once/cache; no unapproved redesign",
-      "Planned"
+      "In progress",
+      "Run 302 verified event creation and revision guards. Verify cached return and no polling."
     ],
     [
       "MOD-03",
       "Bikes for Tykes",
       "Audit fetch paths and remove unnecessary reloads",
       "Document all triggers; targeted updates; reads measured",
-      "Planned",
-      "Protect financial sync"
+      "In progress",
+      "Live dashboard and financial display exist. Trace loads and verify financial refresh after edits."
     ],
     [
       "MOD-04",
       "Club Records",
       "Separate visual dashboard from record loading",
       "Cards render immediately; records load on collection click",
-      "Planned",
-      "Keep visuals"
+      "In progress",
+      "Live Club Records navigation exists. Verify no records load before a collection is selected."
     ],
     [
       "MOD-05",
       "Club Records",
       "Zero-read minutes/year navigation",
       "Create Agenda, Board, General, JR, BFT and year picker are zero-read",
-      "Planned",
-      "Fetch only actual records"
+      "In progress",
+      "Year and minutes controls exist. Measure all six navigation actions independently before acceptance."
     ],
     [
       "MOD-06",
       "Finance",
       "Load current-year dashboard once",
       "Current-year summary once; return navigation adds zero reads",
-      "Planned"
+      "In progress",
+      "Balance tests passed in run 302. Measure current-year summary and repeat visits."
     ],
     [
       "MOD-07",
       "Finance",
       "Load historical years on demand",
       "Prior-year data absent until selected; targeted query; cached after load",
-      "Planned",
-      "Test 2025–2027"
+      "In progress",
+      "Finance adapters tested. Trace 2025–2027 queries and confirm cache reuse."
     ],
     [
       "MOD-08",
       "Commerce",
       "Target queries for product/order/shipment/person/year",
       "Specific selection loads only matching data",
-      "Planned",
-      "Test member/year purchase lookup"
+      "In progress",
+      "Run 366 verified storefront filters. Verify management queries for product, order, shipment, member and year."
     ],
     [
       "MOD-09",
       "Membership",
       "Build 2027 summary dashboard",
       "Summary only; no full roster scan on entry",
-      "Planned",
-      "Dashboard may be enhanced"
+      "In progress",
+      "Live dashboard offered 2027 but opened on 2026. Verify default year and summary-only loads without full roster scans."
     ],
     [
       "MOD-10",
       "Sponsorships",
       "Apply dashboard-first behavior",
       "Summary once; sponsor detail on demand; no polling",
-      "Planned"
+      "In progress",
+      "Run 302 exercised sponsor reads and intake. Verify on-demand details and idle traffic."
     ],
     [
       "MOD-11",
@@ -165,36 +169,39 @@ export const roadmap = {
       "Build static category collages",
       "Optimized images; no inventory document reads on dashboard",
       "Planned",
-      "Awards & Keepsakes; Event Supplies"
+      "No verified static category collage release. Confirm images and zero inventory reads on open."
     ],
     [
       "MOD-12",
       "Storage",
       "Load inventory only on category/search action",
       "Selected category or submitted search only; cache results",
-      "Planned"
+      "In progress",
+      "Run 302 verified read-only storage guards. Measure category and search scoping and cache reuse."
     ],
     [
       "MOD-13",
       "Command Center",
       "Keep tiles/gauges; eliminate repeat checks",
       "Dynamic summary once; historical static values; data only on click",
-      "Planned",
-      "Remove 30-second refresh"
+      "In progress",
+      "Administration and Command Center are live. Trace every tile and gauge, including background refresh."
     ],
     [
       "REL-01",
       "Release",
       "Run regression/read-count acceptance suite",
       "Every module passes functional, security, mobile and read checks",
-      "Planned"
+      "In progress",
+      "Runs 302 and 366 passed targeted tests. Close API validation, member checks and production read evidence for every module."
     ],
     [
       "REL-02",
       "Release",
       "Deploy 2.0 and monitor launch",
       "Production launch verified; rollback ready; planning Google source can be retired",
-      "Planned"
+      "Planned",
+      "No 2.0 cutover approved. Rehearse rollback, retain 1.0, approve release and monitor production."
     ],
     [
       "FND-11",
@@ -202,7 +209,7 @@ export const roadmap = {
       "Administration Command Center cards and refresh persistence",
       "16 direct tool cards; preserve current view on in-portal refresh; restore bookmark; owner-only access",
       "Implemented",
-      "PR #191 / Pages #613 deployed Dec 30; fixture + 6 CI checks passed; authenticated runtime verification still open"
+      "PR 191 tested the command center. Owner/session guard present. Verified live archive, 2.0 entry and bookmarked refresh on Jan 1."
     ],
     [
       "FND-12",
@@ -210,7 +217,7 @@ export const roadmap = {
       "Emergency read containment and baseline",
       "Inventory high-read triggers, measure actual daily usage and set baseline versus target below 5,000 reads/day",
       "In progress",
-      "Existing cache-first changes shipped; live usage improvement must be measured (no production polling added)"
+      "Usage relay has measurements but no sustained daily proof below 5,000. Verify 10,000 reserve and free operation."
     ],
     [
       "FND-13",
@@ -218,15 +225,55 @@ export const roadmap = {
       "Cross-device working checkpoint",
       "Roadmap and decisions saved in Google Drive; code and fixtures saved to a separate GitHub working branch; resume from another PC",
       "In progress",
-      "Planning only; no sensitive records in Sheets; explicit approval before feature release"
+      "Google plan and GitHub fixtures located. Verify resume from a second computer using the same revision."
     ],
     [
       "FND-14",
       "Foundation",
       "Validate iPhone and Android compatibility",
       "Verify iPhone Safari and Android Chrome: responsive layouts, readable cards/gauges, tap navigation, same-section refresh and no duplicate data loads",
-      "Planned",
-      "Clarified Dec 30: phone compatibility, not telecom carriers; test actual phones before launch"
+      "In progress",
+      "Run 366 passed phone emulation. Test real iPhone Safari and Android Chrome with refresh and read measurements."
+    ],
+    [
+      "ADM-01",
+      "Administration",
+      "Build six Administration drawer cards and compact gauge/alert dashboard",
+      "Exactly six top-level drawers: System Health; User Access & Security; Integrations; Analytics & Reporting; Configuration; Maintenance & Administration. Open drawer to reveal individual tools; no unnecessary fetch for unopened drawers; responsive and preserve refresh state",
+      "In progress",
+      "Six groups mapped in Administration Drawers. Production still shows individual tools. Verify drawer state and deferred loads."
+    ],
+    [
+      "ADM-02",
+      "Administration",
+      "Inventory and audit all existing Administration tools",
+      "Locate each card and existing permissions console; record keep/improve/consolidate/remove decision, function, source, usage, read cost and test status",
+      "In progress",
+      "17 inventory entries recorded. Complete decisions, usage, source, measured cost and test sign-off for each."
+    ],
+    [
+      "ADM-03",
+      "Administration",
+      "Direct Access & Permissions console",
+      "BSSC Administrator has full access; assign President, VP, Treasurer, Secretary and other roles individual module/card capabilities; preview role view; record changes",
+      "In progress",
+      "Access & Security exists. Verify capability assignment, role preview and audit trail using isolated accounts."
+    ],
+    [
+      "ADM-04",
+      "Administration",
+      "Enforce and test role permissions",
+      "Deny by default for unassigned capabilities; enforce read/write permissions in backend/rules as well as UI; verify direct URL/API access, revocation and owner recovery",
+      "In progress",
+      "Owner guard and membership restrictions found. Test direct routes, backend denials, revocation and recovery."
+    ],
+    [
+      "ADM-05",
+      "Administration",
+      "Reduce redundant Administration sign-in navigation",
+      "Review account-to-portal route and remove unnecessary landing step without weakening authentication; mobile and desktop testing",
+      "In progress",
+      "Run 366 verified protected admin redirect. Confirm redundant steps removed in an authenticated desktop and phone session."
     ]
   ],
   "decisions": [
