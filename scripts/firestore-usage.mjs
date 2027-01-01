@@ -43,6 +43,17 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     await collect({token:process.env.MONITOR_TOKEN,sheet:process.env.OUTPUT_SHEET});
     console.log('Confirmed private usage update.');
   }catch(e){
+    const blocked=/^Monitoring HTTP 403 BILLING_(REQUIRED|DISABLED|NOT_ENABLED)$/.test(e.message);
+    if(blocked){
+      try{
+        const report=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+process.env.OUTPUT_SHEET+'/values/Usage!A4:B4?valueInputOption=RAW&includeValuesInResponse=true',{method:'PUT',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+process.env.MONITOR_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({values:[['BILLING_REQUIRED',new Date().toISOString()]]})});
+        if(report.ok&&(await report.json()).updatedData?.values?.[0]?.[0]==='BILLING_REQUIRED'){
+          console.log('::warning::Monitoring requires billing. No reading collected. Status sent to Administration.');
+          if(process.env.GITHUB_STEP_SUMMARY) (await import('node:fs')).appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### No usage collected\nGoogle requires billing. Only the blocked status was delivered. Previous reading unchanged.\n');
+          if(process.env.GITHUB_EVENT_NAME==='schedule')process.exit(0);
+        }else console.error('Private status delivery not confirmed.');
+      }catch{console.error('Private status delivery not confirmed.')}
+    }
     console.error(/^((Monitoring|Sheets) HTTP \d{3} [A-Z_]*|Missing or incomplete Google data|No verified observations|Private readback failed|Wrong private output schema|Snapshot newer or invalid|Incomplete pagination|Missing collector configuration)$/.test(e.message)?e.message:'Collection stopped. Previous reading preserved.');
     process.exitCode=1;
   }
