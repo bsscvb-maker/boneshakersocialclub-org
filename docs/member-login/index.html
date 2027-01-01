@@ -269,7 +269,7 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 .leader-dialog{color:#fff;background:#171717;border:1px solid #555;border-radius:16px;max-width:min(90vw,680px);width:100%;max-height:88dvh;overflow:auto;padding:20px}.leader-dialog::backdrop{background:#000c}.leader-dialog img{width:100%;max-height:46vh;object-fit:contain}.leader-role{color:#eab54c;font-weight:bold}.leader-dialog p{line-height:1.6}
 .goal-achieved{color:#71f0a8;font-weight:800}.impact-board .mx-progress.green span{background:linear-gradient(90deg,#0b945e,#70f6a9);box-shadow:0 0 12px #55ee9a}.patch-artwork{width:100%;height:auto;display:block;object-fit:contain}.bylaws-reading{display:grid;gap:12px;max-width:850px;margin:16px auto 0}.bylaws-reading canvas{display:block;width:100%;height:auto;background:#fff;border-radius:4px;box-shadow:0 4px 18px #0005}.conduct-reading{line-height:1.65;padding:16px 0}.conduct-reading h2,.conduct-reading h3{color:#fff;margin-top:1.6em}.conduct-reading li{margin-left:1.5em}
 @media(max-width:700px){.top .portal-navigation{grid-column:1/-1;justify-content:center}.top .portal-navigation button{flex:1;max-width:90px}.leader-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.leader-grid h2{font-size:1rem}.leader-dialog{padding:14px}}
-@media print{#bylaws-viewer,#conduct-viewer,#patch-diagram{display:none!important}}
+@media print{:is(#bylaws-viewer,#policies-viewer),#conduct-viewer,#patch-diagram{display:none!important}}
 .shared-login-toggle{display:grid;gap:8px;margin:10px 0}.shared-login-toggle p{font-size:.9rem;line-height:1.4} #shared-activation{display:grid;gap:12px}
 .leader-section+.leader-section{border-top:1px solid #3b4048;padding-top:20px;margin-top:22px}.leader-section>h2{margin:0 0 12px;font-size:1.2rem}.leader-grid.leader-officers,.leader-grid.leader-appointed{grid-template-columns:repeat(4,minmax(0,1fr))}.leader-grid.leader-directors{grid-template-columns:repeat(3,minmax(0,1fr));max-width:calc(75% - 3px)}.leader-grid article{min-width:0}.leader-grid article h2{overflow-wrap:anywhere}.leader-portrait{display:block;position:relative;overflow:hidden;aspect-ratio:3/4;background:#181818}.leader-grid .leader-photo .leader-portrait img,.leader-dialog .leader-portrait img{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:center top;background:transparent;max-height:none}.leader-dialog .leader-portrait{width:min(100%,280px);margin:auto}.leader-grid .leader-photo:focus-visible{outline:3px solid #eab54c;outline-offset:-3px}.leader-grid .leader-photo:hover img{filter:brightness(1.05)}@media(max-width:700px){.leader-grid.leader-officers,.leader-grid.leader-appointed,.leader-grid.leader-directors{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.leader-section+.leader-section{margin-top:16px;padding-top:15px}}
 
@@ -540,29 +540,44 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 #member-reader .bylaws-article a{color:#94132a}
 #member-reader .bylaws-results{padding:12px;border-left:3px solid #c5354e;margin:12px 0}
 @media(max-width:900px){#member-reader .bylaws-shell{grid-template-columns:1fr}#member-reader .bylaws-toc{position:static;max-height:30vh}}
-</style><style>#bylaws-viewer .bylaws-toc button[aria-current=page]{background:#932037;color:white}#bylaws-viewer .actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}#bylaws-viewer .actions button{padding:8px;font-size:14px}#bylaws-viewer .actions span{font-size:14px}</style><style>
-#bylaws-viewer .bylaws-toc{display:flex;flex-direction:column;gap:9px;min-width:0}
-#bylaws-viewer .bylaws-toc :is(input,select){flex:none;box-sizing:border-box;width:100%;min-width:0;min-height:44px;color:white;background:#080a10;border:1px solid #484b54;border-radius:7px;padding:9px;font-size:16px}
-#bylaws-viewer nav{display:block;overflow:auto;min-height:72px}
-#bylaws-viewer [role=status]{font-size:.88rem;color:#c6c9d3}
-#bylaws-viewer .bylaws-article h4{font-size:1.1rem}
-@media(max-width:900px){#bylaws-viewer .bylaws-toc{max-height:none}#bylaws-viewer nav{max-height:22vh}#bylaws-viewer .bylaws-article{scroll-margin-top:120px}}
+</style><style>:is(#bylaws-viewer,#policies-viewer) .bylaws-toc button[aria-current=page]{background:#932037;color:white}:is(#bylaws-viewer,#policies-viewer) .actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}:is(#bylaws-viewer,#policies-viewer) .actions button{padding:8px;font-size:14px}:is(#bylaws-viewer,#policies-viewer) .actions span{font-size:14px}</style><style>
+:is(#bylaws-viewer,#policies-viewer) .bylaws-toc{display:flex;flex-direction:column;gap:9px;min-width:0}
+:is(#bylaws-viewer,#policies-viewer) .bylaws-toc :is(input,select){flex:none;box-sizing:border-box;width:100%;min-width:0;min-height:44px;color:white;background:#080a10;border:1px solid #484b54;border-radius:7px;padding:9px;font-size:16px}
+:is(#bylaws-viewer,#policies-viewer) nav{display:block;overflow:auto;min-height:72px}
+:is(#bylaws-viewer,#policies-viewer) [role=status]{font-size:.88rem;color:#c6c9d3}
+:is(#bylaws-viewer,#policies-viewer) .bylaws-article h4{font-size:1.1rem}
+@media(max-width:900px){:is(#bylaws-viewer,#policies-viewer) .bylaws-toc{max-height:none}:is(#bylaws-viewer,#policies-viewer) nav{max-height:22vh}:is(#bylaws-viewer,#policies-viewer) .bylaws-article{scroll-margin-top:120px}}
 </style><style>
 /* Bylaws only. Keep native editing and selection in the search field. */
-#bylaws-viewer .bylaws-reader,#bylaws-viewer nav{
+:is(#bylaws-viewer,#policies-viewer) .bylaws-reader,:is(#bylaws-viewer,#policies-viewer) nav{
  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
 }
 @media print{
- html:has(#bylaws-viewer) body>*{display:none!important}
- html:has(#bylaws-viewer) body::after{display:block!important;color:black!important;content:"BoneShakers Social Club — Please read the current bylaws in Members Only."}
- #bylaws-viewer{display:none!important}
+ html:has(:is(#bylaws-viewer,#policies-viewer)) body>*{display:none!important}
+ html:has(:is(#bylaws-viewer,#policies-viewer)) body::after{display:block!important;color:black!important;content:"BoneShakers Social Club — Please read this document in Members Only."}
+ :is(#bylaws-viewer,#policies-viewer){display:none!important}
 }
 </style><style>
-#bylaws-viewer .bylaws-article{position:relative;isolation:isolate}
-#bylaws-viewer .bylaws-article::after{
+:is(#bylaws-viewer,#policies-viewer) .bylaws-article{position:relative;isolation:isolate}
+:is(#bylaws-viewer,#policies-viewer) .bylaws-article::after{
  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
  background:var(--member-mark,none) center top / min(96%,380px) auto repeat-y;
  opacity:.095;
+}
+</style><style>
+#policies-viewer .policy-grid{overflow:auto}
+#policies-viewer table{width:100%;border-collapse:collapse;font-size:.94rem}
+#policies-viewer :is(td,th){padding:9px;border:1px solid #c9cacf;text-align:left;background:#fff;color:#20232a;white-space:normal;overflow-wrap:anywhere}
+#policies-viewer th{background:#332128;color:#fff}
+#patch-diagram{margin:14px auto;max-width:1100px}
+#patch-diagram img{display:block;width:100%;height:auto;border-radius:12px}
+#patch-diagram img+img{display:none}
+#flag-photo img{float:right;width:min(36%,310px);margin:0 0 16px 22px;border-radius:10px}
+#member-reader .bylaws-article:has(#flag-photo){display:flow-root}
+@media(max-width:650px){
+ #patch-diagram img,#patch-diagram img+img{display:block;aspect-ratio:3/4;object-fit:cover;object-position:left;margin-bottom:10px}
+ #patch-diagram img+img{object-position:right}
+ #flag-photo img{float:none;width:100%;max-width:310px;margin:0 auto 14px;display:block}
 }
 </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
@@ -1389,14 +1404,65 @@ function restFilePanel(){
  return '<div class="mx club-library"><section class="mx-surface"><h2>Club Governance</h2>'+row('bylaws')+row('policies')+row('serve')+'</section><section class="mx-surface"><h2>Member Standards</h2>'+row('conduct')+'<article><button data-route="standards">Kutt &amp; Patch Placement Guide</button></article>'+row('flag')+'</section></div>';
 }
 const memberGuides=new Map();
+async function openPolicies(host){
+ const mount=document.createElement('div');
+ mount.id='policies-viewer';host.append(mount);
+ protectBylawReader(mount);markMemberBylaws(mount);
+ mount.textContent='Opening policies…';
+ try{
+ let policies=memberGuides.get('policies');
+ if(!policies){
+  const res=await fetch('/management/assets/governance/operating-policies.html');
+  if(!res.ok)throw Error();
+  const doc=new DOMParser().parseFromString(await res.text(),'text/html');
+  policies=[...doc.querySelectorAll('#reader details.article')].map(d=>{
+   const title=d.querySelector('summary').textContent.trim(),sections=[];
+   for(const node of d.querySelector('.article-body').children){
+    if(node.tagName==='H3'){sections.push({heading:node.textContent.trim(),html:'',text:''});continue;}
+    if(!sections.length)sections.push({heading:'',html:'',text:''});
+    const part=sections.at(-1);
+    if(node.tagName==='TABLE'){
+     part.html+='<div class="policy-grid"><table>'+[...node.rows].map((r,i)=>'<tr>'+[...r.cells].map(c=>i?'<td>'+esc(c.textContent)+'</td>':'<th>'+esc(c.textContent)+'</th>').join('')+'</tr>').join('')+'</table></div>';
+    }else part.html+='<p>'+esc(node.textContent)+'</p>';
+    part.text+=' '+node.textContent;
+   }
+   return {title,sections};
+  });
+  if(!policies.length)throw Error();
+  memberGuides.set('policies',policies);
+ }
+ if(!mount.isConnected)return;
+ mount.innerHTML='<div class="bylaws-shell"><aside class="bylaws-toc"><input type="search" aria-label="Search policies" placeholder="Policy 3, 5.2, dues…"><select aria-label="Choose a policy"><option value="">All policies</option>'+policies.map((p,i)=>'<option value="'+i+'">'+esc(p.title)+'</option>').join('')+'</select><div role="status"></div><nav aria-label="Policy sections"></nav></aside><div class="bylaws-reader"></div></div>';
+ const get=q=>mount.querySelector(q),search=get('input'),choice=get('select'),nav=get('nav'),reader=get('.bylaws-reader');
+ function draw(){
+  const terms=search.value.trim().toLowerCase().replace(/^section\s+/,'').split(/\s+/);
+  const hits=[];
+  policies.forEach((p,i)=>{
+   if(choice.value!==''&&Number(choice.value)!==i)return;
+   for(const part of p.sections){
+    const text=(p.title+' '+part.heading+' '+part.text).toLowerCase();
+    if(terms.every(t=>/^\d+\.\d+$/.test(t)?part.heading.split(' ')[0]===t:text.includes(t)))hits.push({...part,title:p.title});
+   }
+  });
+  get('[role=status]').textContent=hits.length+' result'+(hits.length===1?'':'s');
+  nav.innerHTML=hits.map((x,i)=>'<button value="'+i+'">'+esc(x.heading||x.title)+'</button>').join('');
+  reader.innerHTML=hits.map(x=>'<article class="bylaws-article"><h3>'+esc(x.title)+'</h3>'+(x.heading?'<h4>'+esc(x.heading)+'</h4>':'')+x.html+'</article>').join('')||'<p>No matches. Clear the search or choose All policies.</p>';
+  nav.scrollTop=0;
+ }
+ nav.onclick=e=>{const b=e.target.closest('button');if(b)reader.children[Number(b.value)]?.scrollIntoView({block:'start'});};
+ search.oninput=draw;choice.onchange=draw;draw();
+ }catch{mount.innerHTML='<button>Retry opening policies</button>';mount.querySelector('button').onclick=()=>{mount.remove();openPolicies(host);};}
+}
+
 async function openMemberReader(){
  const key=memberDocKey(),host=root.querySelector('#member-reader');
  if(!host)return;
+ if(key==='policies')return openPolicies(host);
  if(key==='conduct'){renderCodeOfConduct();return;}
  if(key==='bylaws'){bindBylaws();host.querySelector('#show-bylaws').click();return;}
  if(key==='flag'){
- host.insertAdjacentHTML('beforeend',`<article class="bylaws-article"><h3>With the club flag</h3><p>Facing the flags, put the American flag on your left and the club flag on your right. Keep the club flag at or below the American flag.</p><h3>On a wall or in a window</h3><p>Whether the stripes run vertically or horizontally, keep the blue field in the upper left as seen by the audience or from the street.</p><h3>At a meeting</h3><p>Place the American flag on the speaker’s right as they face the audience. Place the club flag on the speaker’s left.</p><h3>In a procession</h3><p>Carry the American flag on the right in the direction of travel, or ahead of the center of a line of flags. Do not drape it over a vehicle.</p><a href="https://www.law.cornell.edu/uscode/text/4/7" target="_blank" rel="noopener">U.S. Flag Code · 4 U.S.C. § 7</a></article>`);return;}
- const serve=key==='serve',path=serve?'/member-login/resources/requirements-to-serve.html':'/management/assets/governance/operating-policies.html';
+ host.insertAdjacentHTML('beforeend',`<article class="bylaws-article"><div id="flag-photo"></div><h3>With the club flag</h3><p>Facing the flags, put the American flag on your left and the club flag on your right. Keep the club flag at or below the American flag.</p><h3>On a wall or in a window</h3><p>Whether the stripes run vertically or horizontally, keep the blue field in the upper left as seen by the audience or from the street.</p><h3>At a meeting</h3><p>Place the American flag on the speaker’s right as they face the audience. Place the club flag on the speaker’s left.</p><h3>In a procession</h3><p>Carry the American flag on the right in the direction of travel, or ahead of the center of a line of flags. Do not drape it over a vehicle.</p><a href="https://www.law.cornell.edu/uscode/text/4/7" target="_blank" rel="noopener">U.S. Flag Code · 4 U.S.C. § 7</a></article>`);loadClubArtwork('flag',host.querySelector('#flag-photo'));return;}
+ const serve=true,path='/member-login/resources/requirements-to-serve.html';
  const status=document.createElement('p');status.textContent='Opening document…';host.append(status);
  try{
  let blocks=memberGuides.get(key);
@@ -1549,7 +1615,7 @@ function filterBylaws(rows,query,selection){
 // Limit ordinary browser print/save shortcuts to the active bylaws view.
 window.addEventListener('keydown',event=>{
  if(!(event.ctrlKey||event.metaKey)||event.altKey||event.shiftKey||!['p','s'].includes(event.key.toLowerCase()))return;
- if(root.querySelector('#bylaws-viewer'))event.preventDefault();
+ if(root.querySelector('#bylaws-viewer,#policies-viewer'))event.preventDefault();
 },true);
 function protectBylawReader(mount){
  for(const name of ['contextmenu','copy','cut','dragstart']){
@@ -1717,8 +1783,28 @@ function openMemberContact(member,directory,back){
 function docsPanel(){if(!memberDocKey())import('/assets/vendor/pdfjs/pdf.min.mjs').catch(()=>{});return restFilePanel();}
 let patchObjectUrl=null;
 function releasePatchUrl(){if(patchObjectUrl){URL.revokeObjectURL(patchObjectUrl);patchObjectUrl=null;}}
-function loadPatchDiagram(){const mount=root.querySelector('#patch-diagram'),uid=authorizedUid,epoch=viewEpoch;if(!mount)return;readMemberDocument('/patch-diagram').then(result=>{if(!mount.isConnected||authorizedUid!==uid||viewEpoch!==epoch||auth.currentUser?.uid!==uid||route()!=='standards')return;const p=result.patchDiagram;if(p?.mimeType!=='application/pdf'||typeof p.base64!=='string'||p.base64.length>2000000)throw Error('Invalid diagram');const raw=atob(p.base64);if(!raw.startsWith('%PDF-'))throw Error('Invalid diagram');const start=raw.indexOf('\xff\xd8\xff'),end=raw.indexOf('\xff\xd9',start);if(start<0||end<=start)throw Error('Artwork unavailable');const bytes=Uint8Array.from(raw.slice(start,end+2),ch=>ch.charCodeAt(0));releasePatchUrl();patchObjectUrl=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));mount.innerHTML='<img class="patch-artwork" src="'+patchObjectUrl+'" alt="Official BoneShakers cut and patch placement diagram">';}).catch(()=>{if(mount.isConnected)mount.textContent='The official patch diagram is temporarily unavailable.';});}
-function standardsPanel(){return '<h1>Cut & Patch Standards</h1><section class="panel"><h2>Official patch placement</h2><p>Only the approved BSSC items shown on this diagram may be worn on the cut. No additional BSSC items, legacy shields, or legacy year patches.</p><div id="patch-diagram" role="status">Loading club patch diagram…</div></section>';}
+async function loadClubArtwork(name,mount){
+ const uid=authorizedUid,epoch=viewEpoch,asset=session?.clubArtV1;
+ if(!mount)return;
+ const valid=()=>mount.isConnected&&uid&&uid===authorizedUid&&uid===auth.currentUser?.uid&&epoch===viewEpoch;
+ try{
+  if(!asset)throw Error();
+  const decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+  const [res,key]=await Promise.all([fetch('/member-login/resources/'+name+'-v1.dat'),crypto.subtle.importKey('raw',decode(asset),'AES-GCM',false,['decrypt'])]);
+  if(!res.ok||!valid())throw Error();
+  const data=decode(await res.text());
+  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12));
+  if(!valid())return;
+  releasePatchUrl();patchObjectUrl=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
+  const img=new Image();img.src=patchObjectUrl;img.alt=name==='vest'?'Front and back of the club Kutt with the flag above the star opposite the BSSC and road name patches':'American flag above the embroidered star on the club Kutt';
+  await img.decode();if(!valid())return;
+  mount.replaceChildren(img);
+  if(name==='vest'){const back=img.cloneNode();back.alt='';mount.append(back);}
+ }catch{if(valid()){mount.innerHTML='<button>Retry image</button>';mount.firstChild.onclick=()=>loadClubArtwork(name,mount);}}
+}
+function loadPatchDiagram(){loadClubArtwork('vest',root.querySelector('#patch-diagram'));}
+function standardsPanel(){return '<div id="patch-diagram" role="status"></div>';}
+
 function trainingPanel(){
  const t=session.training,valid=t&&typeof t.status==='string'&&t.totalSections===7;
  const counted=valid&&Number.isInteger(t.passedSections)&&t.passedSections>=0&&t.passedSections<=7;
