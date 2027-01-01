@@ -1676,7 +1676,32 @@ const BSSC_CODE_OF_CONDUCT_TEXT="1 REVISION VERSION 2.0\r\nBoneShakers Social Cl
     function renderCodeOfConduct(){const host=root.querySelector('#member-reader');const clean=String(BSSC_CODE_OF_CONDUCT_TEXT||'').replace(/\u0002/g,'-').replace(/\r/g,'').replace(/^\s*\d+\s+REVISION VERSION[^\n]*$/gmi,'').trim();const sections=[...clean.matchAll(/^(\d+)\.\s+([^\n]+)$/gmi)].map((m,i,a)=>({n:m[1],title:m[2].trim(),start:m.index,end:a[i+1]?.index??clean.length}));host.innerHTML='<section class="records-hero"><div><h2>Code of Conduct</h2><p>Revision 2.0 · July 28, 2026</p></div><div class="records-hero-actions"><a class="open-btn" href="'+BSSC_CODE_OF_CONDUCT_PDF+'" target="_blank" rel="noopener">Download / View Current PDF</a></div></section><div class="bylaws-shell"><aside class="bylaws-toc"><input type="search" data-coc-search placeholder="Describe behavior or search words…" aria-label="Search Code of Conduct"><h3>Sections</h3><div data-coc-nav></div></aside><main class="bylaws-reader" data-coc-reader></main></div>';const nav=host.querySelector('[data-coc-nav]'),reader=host.querySelector('[data-coc-reader]'),search=host.querySelector('[data-coc-search]');const draw=()=>{const q=search.value.trim(),matches=searchCodeOfConduct(sections,clean,q);nav.innerHTML=matches.map(s=>'<button data-coc-section="'+s.n+'">Section '+s.n+'<small>'+esc(s.title)+'</small></button>').join('')||'<p class="minutes-muted">No matches.</p>';reader.innerHTML=(q?'<div class="bylaws-results"><strong>'+matches.length+' potentially relevant section'+(matches.length===1?'':'s')+' for “'+esc(search.value)+'”</strong></div>':'')+matches.map(s=>{const block=clean.slice(s.start,s.end).trim(),lines=block.split(/\n+/).filter(Boolean);return '<article class="bylaws-article" id="coc-'+s.n+'"><h2>'+esc(lines.shift())+'</h2>'+(q&&s.reasons.length?'<div class="bylaws-results"><strong>Why this may apply</strong><p>'+esc(s.reasons.join(' '))+'</p></div>':'')+lines.map(p=>'<p>'+esc(p)+'</p>').join('')+'</article>';}).join('')||'<div class="workspace-card">No relevant sections found. Try another description, or review all sections by clearing the search.</div>';host.querySelectorAll('[data-coc-section]').forEach(b=>b.onclick=()=>document.getElementById('coc-'+b.dataset.cocSection)?.scrollIntoView({behavior:'smooth',block:'start'}));};search.oninput=draw;draw();}
     
 const bylawIndexes=new WeakMap();
+// Current protected copies use Roman-numbered articles; accept the numbered document layout too.
+function indexNumberedBylaws(pages,start){
+ const articles=[],rows=[];
+ let article=null,row=null;
+ const add=(n,title,body='')=>{row={article,n,title,body};rows.push(row);};
+ for(let i=0;i<pages.length;i++){
+  const page=pages[i];
+  if(i<start){article=null;add(0,i===0?'Document cover':i===1?'Table of contents':'Front matter',page);continue;}
+  for(const line of page.split('\n')){
+   const head=line.match(/^Article\s+(\d+)\s*[:–—-]?\s+(.+)$/i);
+   if(head&&+head[1]===articles.length+1){
+    article={id:head[1],num:+head[1],title:head[2]};articles.push(article);add(0,article.title);continue;
+   }
+   const section=line.match(/^(\d+)\.(\d+)\s+(.+)$/);
+   if(article&&section&&+section[1]===article.num&&+section[2]===row.n+1){
+    add(+section[2],section[3]);continue;
+   }
+   if(!row)add(0,'Official bylaws');
+   row.body+=(row.body?'\n':'')+line;
+  }
+ }
+ return {articles,rows:rows.filter(x=>x.n||x.body.trim()||!x.article)};
+}
 function indexMemberBylaws(pages){
+ const numberedStart=pages.findIndex(p=>/^Article\s+1\s.+$/im.test(p)&&/^1\.1\s.+$/m.test(p));
+ if(numberedStart>=0)return indexNumberedBylaws(pages,numberedStart);
  const articles=[],rows=[];
  let article=null;
  const add=(n,title,body)=>{const row={article,n,title,body};rows.push(row);return row};
@@ -1761,7 +1786,8 @@ function filterBylaws(rows,query,selection){
  return rows.filter(r=>{
   const id=r.article?.id.toLowerCase(),num=String(r.article?.num);
   if(selection&&id!==selection)return false;
-  if(art&&art[1]!==id&&art[1]!==num)return false;
+  const romanId=['','i','ii','iii','iv','v','vi','vii','viii','ix','x','xi','xii','xiii','xiv','xv','xvi','xvii','xviii'][r.article?.num];
+  if(art&&art[1]!==id&&art[1]!==num&&art[1]!==romanId)return false;
   if(sec&&+sec[1]!==r.n)return false;
   const text=(r.title+' '+r.body+' '+(r.article?.title||'')).toLowerCase().replace(/\s+/g,' ');
   return words.every(w=>text.includes(w));

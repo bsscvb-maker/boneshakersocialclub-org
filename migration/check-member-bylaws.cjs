@@ -41,11 +41,16 @@ async function run(browser,label,options){
   mode='valid';
   await page.locator('#show-bylaws').click();
   const search=page.getByRole('searchbox',{name:'Search bylaws'}),article=page.locator('#bylaws-viewer .bylaws-article');
-  await search.waitFor({timeout:30000});
+  try{await search.waitFor({timeout:30000});}catch(error){
+   const safeStatus=await page.locator('#bylaws-viewer').evaluate(e=>{const m=e.textContent.match(/^(The (?:PDF|protected|bylaws reader)[^.]*(?:\.|$))/);return m?m[0]:'Reader did not reach searchable state';});
+   throw new Error(label+': '+safeStatus);
+  }
   const n=await article.count();
   assert.ok(n>1,'Existing PDF should produce multiple indexed sections');
   assert.equal(documentRequests,3,'Retry must request a new authorized document after a malformed PDF');
-  assert.ok(await page.locator('#bylaws-viewer select option').count()>1,'Article index should be populated');
+  assert.equal(await page.locator('#bylaws-viewer select option').count(),12,'All eleven articles of the untouched management PDF fixture must be indexed');
+  await search.fill('6.4');assert.equal(await article.count(),1,'Numbered section lookup');
+  await search.fill('Article VI Section 4');assert.equal(await article.count(),1,'Roman article lookup also works for numbered PDFs');await search.fill('');
   assert.ok(await page.locator('#bylaws-viewer .bylaws-article').first().evaluate(e=>e.textContent.trim().length>10),'The reader must display extracted PDF content');
   assert.equal(await page.locator('#bylaws-viewer iframe').count(),0);
   assert.equal(await page.locator('#bylaws-viewer a[download]').count(),0);
