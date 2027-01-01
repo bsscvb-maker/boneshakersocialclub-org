@@ -1729,7 +1729,19 @@ function bindPortalNavigation(){
   button.style.cursor=button.disabled?'default':'pointer';
   button.onclick=()=>{if(button.disabled)return;b.disabled=f.disabled=true;history.go(button===b?-1:1);};
  }
- r.onclick=()=>location.reload();
+ r.onclick=async()=>{
+  if(!session||!authorizedUid||auth.currentUser?.uid!==authorizedUid||idleCheck())return;
+  const page=route();
+  if(page==='documents'||page==='standards'){
+   memberGuides.delete(memberDocKey());
+   if(page==='standards')memberDocuments.delete('/patch-diagram');
+   if(memberDocKey()==='bylaws')memberDocuments.delete('/member-bylaws');
+   render();
+   return;
+  }
+  r.disabled=true;
+  try{await refresh(null,true,true);}finally{if(r.isConnected)r.disabled=false;}
+ };
 }
 function renderMailboxForms(){
  if(location.hash!=='#forms')history.replaceState(history.state,'','#forms');
@@ -2094,7 +2106,7 @@ async function checkMemberAuthorization(request,current,onRetry,{timeouts=[20000
  }
  throw Error('Membership check unavailable');
 }
-async function refresh(ignition=null,quiet=false){
+async function refresh(ignition=null,quiet=false,redraw=false){
  const uid=auth?.currentUser?.uid;
  if(!uid||idleCheck()||(loginAttempt&&!ignition)||backgroundRefresh?.uid===uid&&backgroundRefresh.epoch===viewEpoch)return;
  const retain=!!(quiet&&session&&authorizedUid===uid&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser)));
@@ -2112,7 +2124,7 @@ async function refresh(ignition=null,quiet=false){
   if(!current())return;
   if(!auth.currentUser.emailVerified&&!sharedUser(auth.currentUser)){identityGate(auth.currentUser,'Verify your email address before requesting member access.');return;}
   if(value.activationRequired===true){if(!sharedUser(user))throw Error('Unexpected activation response');activationGate(user);return;}
-  const unchanged=retain&&session&&JSON.stringify(session)===JSON.stringify(value);
+  const unchanged=!redraw&&retain&&session&&JSON.stringify(session)===JSON.stringify(value);
   if(!unchanged){financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();}
   session=value;authorizedUid=uid;lastPolicyCheck=Date.now();
   enterMemberLanding(uid);
