@@ -1791,13 +1791,13 @@ async function loadClubArtwork(name,mount){
  try{
   if(!asset)throw Error();
   const decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-  const [res,key]=await Promise.all([fetch('/member-login/resources/'+name+'-v1.dat'),crypto.subtle.importKey('raw',decode(asset),'AES-GCM',false,['decrypt'])]);
+  const [res,key]=await Promise.all([fetch('/member-login/resources/'+name+'-v1.dat'+(name==='vest'?'?v=compact-20270101':'')),crypto.subtle.importKey('raw',decode(asset),'AES-GCM',false,['decrypt'])]);
   if(!res.ok||!valid())throw Error();
   const data=decode(await res.text());
   const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12));
   if(!valid())return;
   releasePatchUrl();patchObjectUrl=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
-  const img=new Image();img.src=patchObjectUrl;img.alt=name==='vest'?'Front and back of the club Kutt with the flag above the star opposite the BSSC and road name patches':'American flag above the embroidered star on the club Kutt';
+  const img=new Image();img.src=patchObjectUrl;img.alt=name==='vest'?'Club Kutt with BSSC, President, Lifer and Road Name stacked opposite the flag and star. The back carries the club shield.':'American flag above the embroidered star on the club Kutt';
   await img.decode();if(!valid())return;
   mount.replaceChildren(img);
   if(name==='vest'){const back=img.cloneNode();back.alt='';mount.append(back);}
