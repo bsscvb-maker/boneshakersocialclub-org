@@ -22,7 +22,12 @@ try{
   await page.locator('.or2-hero').waitFor();
   assert.equal(await page.locator('.or2-module').count(),10);
   assert.equal(await page.locator('.or2-event').count(),17);
-  assert.equal(await page.locator('.or2-task').count(),29);
+  assert.equal(await page.locator('.or2-task').count(),34);
+  await page.getByRole('button',{name:'Review remaining tasks'}).click();
+  assert.equal(await page.locator('.or2-task').count(),28);
+  await page.getByRole('button',{name:'Review Administration tasks'}).click();
+  assert.equal(await page.locator('.or2-task').count(),5);
+  await page.locator('[data-or2-search]').fill('');
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
   assert.equal(overflow,false,name+' horizontal overflow');
   await page.locator('.or2-module summary').first().click();
