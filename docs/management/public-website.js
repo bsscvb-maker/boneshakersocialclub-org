@@ -17,7 +17,18 @@ var events=[
 {date:"2026-12-05",title:"Bikes for Tykes Build",time:"Time and location: see event details",place:"See the event calendar"},
 {date:"2026-12-05",title:"VB Holiday Parade",time:"3–8 PM",place:"See the event calendar"},
 {date:"2027-01-05",title:"General Meeting",time:"6:30 PM · confirm details on calendar",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
-{date:"2027-04-20",title:"BoneShakers Bike Night",time:"7–9 PM",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"}
+{date:"2027-02-02",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-03-02",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-04-06",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-04-20",title:"BoneShakers Bike Night",time:"7–9 PM",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-05-04",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-06-01",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-07-06",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-08-03",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-09-07",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-10-05",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-11-02",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"},
+{date:"2027-12-07",title:"General Meeting",time:"6:30 PM · regular schedule, subject to change",place:"AJ Gators · 1993 Sandbridge Road, Virginia Beach"}
 ];
 document.querySelectorAll("[data-bssc-counter]").forEach(function(el){var v=d[el.dataset.bsscCounter];if(v)el.dataset.bsscTarget=v.replace(/[^0-9]/g,"");});
 document.querySelectorAll("[data-bssc-metric]").forEach(function(el){var v=d[el.dataset.bsscMetric];if(v)el.textContent=v;if(el.dataset.bsscMetric==="ytd")el.dataset.bsscGivingYear=String(currentYear);});
