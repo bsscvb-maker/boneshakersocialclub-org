@@ -12,7 +12,8 @@ export async function collect({token,sheet,now=Date.now(),request=fetch}) {
       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
     if(!r.ok){
       const details=await r.json().catch(()=>({}));
-      const reason=details.error?.details?.find(d=>['BILLING_DISABLED','BILLING_NOT_ENABLED','SERVICE_DISABLED','IAM_PERMISSION_DENIED','ACCESS_TOKEN_SCOPE_INSUFFICIENT'].includes(d.reason))?.reason;
+      const msg=String(details.error?.message||'');
+      const reason=details.error?.details?.find(d=>['BILLING_DISABLED','BILLING_NOT_ENABLED','SERVICE_DISABLED','IAM_PERMISSION_DENIED','ACCESS_TOKEN_SCOPE_INSUFFICIENT'].includes(d.reason))?.reason||(/billing/i.test(msg)?'BILLING_REQUIRED':/insufficient.*scope/i.test(msg)?'SCOPE_MISSING':/disabled|has not been used/i.test(msg)?'API_DISABLED':/serviceusage.services.use/i.test(msg)?'SERVICE_USAGE_DENIED':/timeSeries.list/i.test(msg)?'METRIC_PERMISSION_DENIED':'UNCLASSIFIED');
       throw Error((url.startsWith('https://monitoring.')?'Monitoring':'Sheets')+' HTTP '+r.status+' '+(reason||''));
     }
     return r.json();
