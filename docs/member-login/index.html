@@ -569,14 +569,16 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 #policies-viewer table{width:100%;border-collapse:collapse;font-size:.94rem}
 #policies-viewer :is(td,th){padding:9px;border:1px solid #c9cacf;text-align:left;background:#fff;color:#20232a;white-space:normal;overflow-wrap:anywhere}
 #policies-viewer th{background:#332128;color:#fff}
-#patch-diagram{margin:14px auto;max-width:1100px}
-#patch-diagram img{display:block;width:100%;height:auto;border-radius:12px}
-#patch-diagram img+img{display:none}
+#patch-diagram{margin:14px auto;max-width:1100px;display:grid;grid-template-columns:1fr 1fr;border-radius:12px;overflow:hidden}
+#patch-diagram>div{position:relative;min-width:0;overflow:hidden;aspect-ratio:3/4}
+#patch-diagram>div>img:first-child{display:block;position:absolute;top:0;width:200%;max-width:none;height:auto;left:0}
+#patch-diagram>div:last-child>img:first-child{left:-100%}
+#patch-diagram>div:last-child>img:nth-child(2){position:absolute;display:block;left:9.375%;top:13.18%;width:76.5625%;height:auto}
 #flag-photo img{float:right;width:min(36%,310px);margin:0 0 16px 22px;border-radius:10px}
 #member-reader .bylaws-article:has(#flag-photo){display:flow-root}
 @media(max-width:650px){
- #patch-diagram img,#patch-diagram img+img{display:block;aspect-ratio:3/4;object-fit:cover;object-position:left;margin-bottom:10px}
- #patch-diagram img+img{object-position:right}
+ #patch-diagram{grid-template-columns:1fr;gap:10px}
+ #patch-diagram>div{border-radius:10px}
  #flag-photo img{float:none;width:100%;max-width:310px;margin:0 auto 14px;display:block}
 }
 </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
@@ -1782,8 +1784,8 @@ function openMemberContact(member,directory,back){
 }
 
 function docsPanel(){if(!memberDocKey())import('/assets/vendor/pdfjs/pdf.min.mjs').catch(()=>{});return restFilePanel();}
-let patchObjectUrl=null;
-function releasePatchUrl(){if(patchObjectUrl){URL.revokeObjectURL(patchObjectUrl);patchObjectUrl=null;}}
+let patchObjectUrl=null,shieldUrl=null;
+function releasePatchUrl(){if(shieldUrl){URL.revokeObjectURL(shieldUrl);shieldUrl=null;}if(patchObjectUrl){URL.revokeObjectURL(patchObjectUrl);patchObjectUrl=null;}}
 async function loadClubArtwork(name,mount){
  const uid=authorizedUid,epoch=viewEpoch,asset=session?.clubArtV1;
  if(!mount)return;
@@ -1791,16 +1793,29 @@ async function loadClubArtwork(name,mount){
  try{
   if(!asset)throw Error();
   const decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-  const [res,key]=await Promise.all([fetch('/member-login/resources/'+name+'-v1.dat'+(name==='vest'?'?v=compact-20270101':'')),crypto.subtle.importKey('raw',decode(asset),'AES-GCM',false,['decrypt'])]);
-  if(!res.ok||!valid())throw Error();
-  const data=decode(await res.text());
-  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12));
+  const key=crypto.subtle.importKey('raw',decode(asset),'AES-GCM',false,['decrypt']);
+  async function getArtwork(id){
+   const [res,secret]=await Promise.all([fetch('/member-login/resources/'+id+'-v1.dat'+(id==='vest'?'?v=compact-20270101':'')),key]);
+   if(!res.ok||!valid())throw Error();
+   const data=decode(await res.text());
+   const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},secret,data.subarray(12));
+   return new Blob([bytes],{type:'image/webp'});
+  }
+  const [base,patch]=await Promise.all([getArtwork(name),name==='vest'?getArtwork('club-shield'):null]);
   if(!valid())return;
-  releasePatchUrl();patchObjectUrl=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
-  const img=new Image();img.src=patchObjectUrl;img.alt=name==='vest'?'Club Kutt with BSSC, President, Lifer and Road Name stacked opposite the flag and star. The back carries the club shield.':'American flag above the embroidered star on the club Kutt';
-  await img.decode();if(!valid())return;
-  mount.replaceChildren(img);
-  if(name==='vest'){const back=img.cloneNode();back.alt='';mount.append(back);}
+  releasePatchUrl();patchObjectUrl=URL.createObjectURL(base);
+  const img=new Image();img.src=patchObjectUrl;
+  if(!patch){
+   img.alt='American flag above the embroidered star on the club Kutt';
+   await img.decode();if(valid())mount.replaceChildren(img);return;
+  }
+  shieldUrl=URL.createObjectURL(patch);
+  const shield=new Image();shield.src=shieldUrl;shield.alt='Official BoneShakers SC back patch, Virginia Beach, Est. 2005';
+  img.alt='Front of club Kutt with BSSC, President, Lifer and Road Name opposite the flag and star';
+  await Promise.all([img.decode(),shield.decode()]);if(!valid())return;
+  const front=document.createElement('div'),back=document.createElement('div');
+  const reverse=img.cloneNode();reverse.alt='';
+  front.append(img);back.append(reverse,shield);mount.replaceChildren(front,back);
  }catch{if(valid()){mount.innerHTML='<button>Retry image</button>';mount.firstChild.onclick=()=>loadClubArtwork(name,mount);}}
 }
 function loadPatchDiagram(){loadClubArtwork('vest',root.querySelector('#patch-diagram'));}
