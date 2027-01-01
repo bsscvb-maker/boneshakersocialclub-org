@@ -1,7 +1,7 @@
 name: Member login ignition checks
 on:
   pull_request:
-    paths: ['docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', 'migration/check-member-cockpit.cjs', 'migration/check-gauge-emblems.cjs', 'migration/check-member-bylaws.cjs', 'docs/assets/gauge-emblems/**', 'migration/check-profile-card.cjs', 'migration/member-history/**', '.github/workflows/member-ignition-checks.yml']
+    paths: ['migration/check-member-emblems.cjs', 'docs/leadership.html', 'docs/member-login/**', 'docs/assets/public-media/member-ignition-*', 'migration/check-member-ignition.cjs', 'migration/check-member-cockpit.cjs', 'migration/check-gauge-emblems.cjs', 'migration/check-member-bylaws.cjs', 'docs/assets/gauge-emblems/**', 'migration/check-profile-card.cjs', 'migration/member-history/**', '.github/workflows/member-ignition-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
