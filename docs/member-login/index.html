@@ -746,7 +746,7 @@ function idleStart(uid){
  try{const saved=JSON.parse(sessionStorage.getItem(IDLE_STORAGE_KEY)||'null');if(saved?.uid===uid&&Number.isFinite(saved.time)&&saved.time<=Date.now())lastMemberActivity=saved.time;}catch{}
  if(idleCheck())return false;idleSave();idleSchedule();return true;
 }
-function memberActivity(e){if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
+function memberActivity(e){if(e.type==='pointermove'&&ownerTrialUid&&ownerTrialUid===authorizedUid&&route()==='dashboard')return;if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
 for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
 // An unattended dashboard holds no private view and does not poll the roster.
 // Resume always takes the full authorization path. Keep the original sign-out timer.
@@ -773,6 +773,7 @@ function policyRefresh(force=false){
  if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt||backgroundRefresh)return;
  const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());
  const changed=lastCalendarYear!==null&&lastCalendarYear!==year;lastCalendarYear=year;
+ if(ownerTrialUid&&ownerTrialUid===authorizedUid&&Date.now()-lastMemberActivity>=55000&&pauseDashboard())return;
  if(force||changed||Date.now()-lastPolicyCheck>=60000){if(pauseDashboard())return;lastPolicyCheck=Date.now();refresh(null,!changed);}
 }
 setInterval(policyRefresh,5000);
