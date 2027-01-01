@@ -210,7 +210,7 @@
       body:has(.fa-dashboard [data-live-status]) #sidebar .admin-side-nav [data-firebase-analytics-section][aria-current=page]{background:linear-gradient(#a82435,#580e19);border:1px solid #e04a58;box-shadow:0 0 12px #ed273855,inset 0 1px #ff9b9e77}
       #adminCommandCenter:has(#firebaseAnalyticsAdminHost:not([hidden])) .ac-top{display:none}
       </style>
-      <div class="fa-compact-header"><h2>Firebase Analytics</h2><div class="fa-header-actions"><button type="button" data-refresh aria-label="Refresh all">↻ Refresh all</button><a href="${GA}" target="_blank" rel="noopener">Google Analytics ↗</a><details class="fa-info"><summary aria-label="Analytics information" title="Analytics information">ⓘ</summary><div class="fa-info-content"><p><strong>Live reports:</strong> last 30 minutes unless specified. Refreshes every minute while this page is open. Only aggregate measurements are displayed. Zero means a successful empty count report; a dash means unavailable. Dial scales expand with activity and are not quotas.</p><p><strong>History:</strong> Google may delay processed reports. Users are distinct for the selected period; tables may overlap or be privacy-thresholded. Analytics is not a security or login audit.</p><button type="button" data-open-privacy>Privacy Settings</button></div></details></div></div>
+      <div class="fa-compact-header"><h2>Firebase Analytics</h2><div class="fa-header-actions"><button type="button" data-refresh aria-label="Refresh all">↻ Refresh all</button><a href="${GA}" target="_blank" rel="noopener">Google Analytics ↗</a><details class="fa-info"><summary aria-label="Analytics information" title="Analytics information">ⓘ</summary><div class="fa-info-content"><p><strong>Live reports:</strong> last 30 minutes unless specified. Select Refresh for current figures. Only aggregate measurements are displayed. Zero means a successful empty count report; a dash means unavailable. Dial scales expand with activity and are not quotas.</p><p><strong>History:</strong> Google may delay processed reports. Users are distinct for the selected period; tables may overlap or be privacy-thresholded. Analytics is not a security or login audit.</p><button type="button" data-open-privacy>Privacy Settings</button></div></details></div></div>
       <h2 class="fa-section-title fa-live-heading"><span class="fa-heading-icon">${icon('activity')}</span>Live activity</h2>
       <div class="fa-status" data-live-status role="status">Connecting to Google Analytics…</div>
       <div class="fa-cards" data-live-totals></div>
@@ -243,28 +243,29 @@
       for(const r of rows){const tr=cell(body,'tr');let info=r.dimensionValues?.map(d=>d.value)||[];cell(tr,'td',info.join(' · ')||'—');for(const v of r.metricValues||[])cell(tr,'td',count(v.value));}
       if(result.value.metadata?.subjectToThresholding)cell(panel,'p','Google applied privacy thresholds.','fa-muted');
     }
-    async function live(){
+    const report=(key,force,work)=>window.BSSCPortalDemand?.snapshot?window.BSSCPortalDemand.snapshot(key,force,work,rows=>rows.every(r=>r.status==='fulfilled')):work().then(data=>({data,at:Date.now()}));
+    async function live(force=false){
       if(!still()||liveBusy)return;liveBusy=true;liveController=new AbortController();const signal=liveController.signal;const timeout=setTimeout(()=>liveController.abort(),25000);
       status('live','Refreshing from Google Analytics…');
       const req=(body)=>request(token,'runRealtimeReport',body,signal);
       try{
-        const results=await Promise.allSettled([
+        const {data:results,at}=await report('analytics-live',force,()=>Promise.allSettled([
           req(realtime([],['activeUsers','screenPageViews','eventCount','keyEvents'])),
           req(realtime([],['activeUsers'],{minuteRanges:[{startMinutesAgo:4,endMinutesAgo:0}]})),
           req(realtime(['unifiedScreenName'],['screenPageViews'],{orderBys:order('screenPageViews')})),
           req(realtime(['eventName'],['eventCount'],{orderBys:order('eventCount')})),
           req(realtime(['deviceCategory'],['activeUsers'],{orderBys:order('activeUsers')})),
           req(realtime(['country'],['activeUsers'],{orderBys:order('activeUsers')}))
-        ]);
+        ]));
         if(!still())return;
         const get=(r,i)=>{if(r.status==='rejected')return null;try{return total(r.value,i)??(Number(r.value.rowCount||0)===0?'0':null);}catch{return null;}};
         addCards('live',[['Active users · 5 min',get(results[1],0)],['Active users · 30 min',get(results[0],0)],['Page views',get(results[0],1)],['Events',get(results[0],2)],['Key events',get(results[0],3)]]);
         group('live','tables').replaceChildren();
         [['Pages & screens',['Page / screen','Views']],['Events',['Event','Count']],['Devices',['Device','Active users']],['Countries',['Country','Active users']]].forEach(([t,h],i)=>addTable('live',t,h,results[i+2]));
-        const failed=results.filter(x=>x.status==='rejected');status('live',failed.length?(failed.length+' live report(s) unavailable · '+failed[0].reason.message+' · '+new Date().toLocaleTimeString()):'Updated '+new Date().toLocaleTimeString()+' · Live · Auto-refresh every minute');
-      }finally{clearTimeout(timeout);liveBusy=false;}
+        const failed=results.filter(x=>x.status==='rejected');status('live',failed.length?(failed.length+' live report(s) unavailable · '+failed[0].reason.message+' · '+new Date(at).toLocaleTimeString()):'Updated '+new Date(at).toLocaleTimeString()+' · Snapshot · Refresh for latest');
+      }catch{if(still())status('live','Report unavailable. Refresh to retry.');}finally{clearTimeout(timeout);liveBusy=false;}
     }
-    async function history(){
+    async function history(force=false){
       if(!still()||historyBusy)return;historyBusy=true;historyController=new AbortController();const signal=historyController.signal;const timeout=setTimeout(()=>historyController.abort(),35000);
       status('history','Loading processed Google Analytics history…');group('history','totals').replaceChildren();group('history','tables').replaceChildren();
       const selection=section.querySelector('[data-range]').value;
@@ -284,19 +285,19 @@
       // Two small batches reduce network requests; if one batch fails, isolate each report.
       async function batch(items){try{const result=await request(token,'batchRunReports',{requests:items.map(make)},signal);if(!Array.isArray(result.reports)||result.reports.length!==items.length)throw Error('Unexpected batch result');return result.reports.map(value=>({status:'fulfilled',value}));}catch(e){if(signal.aborted||/access denied|quota reached/.test(e.message))return items.map(()=>({status:'rejected',reason:e}));const output=[];for(const item of items){try{output.push({status:'fulfilled',value:await request(token,'runReport',make(item),signal)});}catch(reason){output.push({status:'rejected',reason});}}return output;}}
       try{
-        const results=(await Promise.all([batch(reports.slice(0,5)),batch(reports.slice(5))])).flat();if(!still())return;
+        const {data:results,at}=await report(['analytics-history',selection],force,async()=>(await Promise.all([batch(reports.slice(0,5)),batch(reports.slice(5))])).flat());if(!still())return;
         const values=results[0].status==='fulfilled'?Array.from({length:9},(_,i)=>{try{const report=results[0].value;const v=total(report,i);return v??(i<7&&responseRows(report).length===0&&Number(report.rowCount||0)===0?'0':null);}catch{return null;}}):[];
         addCards('history',[['Active users',values[0]],['Total users',values[1]],['New users',values[2]],['Sessions',values[3]],['Page views',values[4]],['Events',values[5]],['Key events',values[6]],['Engagement rate',values[7],percentage],['Avg. session duration',values[8],seconds]]);
         reports.slice(1).forEach(([t,h],i)=>addTable('history',t,h,results[i+1]));
-        const failed=results.filter(x=>x.status==='rejected');status('history',failed.length?(failed.length+' report(s) unavailable · '+failed[0].reason.message):'Updated '+new Date().toLocaleTimeString()+' · History'+(values[0]==null?' · No totals reported.':''));
-      }finally{clearTimeout(timeout);historyBusy=false;}
+        const failed=results.filter(x=>x.status==='rejected');status('history',failed.length?(failed.length+' report(s) unavailable · '+failed[0].reason.message):'Updated '+new Date(at).toLocaleTimeString()+' · History'+(values[0]==null?' · No totals reported.':''));
+      }catch{if(still())status('history','Report unavailable. Refresh to retry.');}finally{clearTimeout(timeout);historyBusy=false;}
     }
     section.querySelector('[data-open-privacy]').onclick=()=>{section.querySelector('.fa-info').open=false;void openPrivacySettings();};
-    section.querySelector('[data-refresh]').onclick=()=>{void live();void history();};
-    section.querySelector('[data-history-refresh]').onclick=()=>void history();
+    section.querySelector('[data-refresh]').onclick=()=>{void live(true);void history(true);};
+    section.querySelector('[data-history-refresh]').onclick=()=>void history(true);
     section.querySelector('[data-range]').onchange=()=>{if(!historyBusy)void history();else status('history','Current report is loading; click Refresh history after it finishes.');};
     const loading=document.getElementById('moduleLoading');if(loading)loading.hidden=true;
-    (async()=>{try{await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);token=accessToken;if(!still())throw Error('Authorized administrator session required.');observer.observe(document.getElementById('authGate'),{attributes:true,attributeFilter:['class']});observer.observe(target,{childList:true});authorizeCollection();void live();void history();timer=setInterval(()=>{if(!still()){stop();observer.disconnect();return;}if(!document.hidden)void live();},60000);}catch(e){status('live','Firebase Analytics is restricted to the authorized administrator.');status('history','No report requested.');}})();
+    (async()=>{try{await window.bsscEmbeddedPortalAccess('firebaseAnalytics',false);token=accessToken;if(!still())throw Error('Authorized administrator session required.');observer.observe(document.getElementById('authGate'),{attributes:true,attributeFilter:['class']});observer.observe(target,{childList:true});authorizeCollection();void live();void history();}catch(e){status('live','Firebase Analytics is restricted to the authorized administrator.');status('history','No report requested.');}})();
   }
   window.BSSCFirebaseAnalytics={render};
   // Administration's dedicated sidebar is built dynamically. Add only one
@@ -360,4 +361,4 @@
 })();
 
 // Independent, owner-only GroupMe dashboard; failure never interrupts Firebase Analytics.
-void import(new URL('groupme-analytics.js?v=20261230-command-cards',document.currentScript?.src||location.href).href).catch(()=>console.warn('GroupMe Analytics module unavailable.'));
+void import(new URL('groupme-analytics.js?v=20261231-demand2',document.currentScript?.src||location.href).href).catch(()=>console.warn('GroupMe Analytics module unavailable.'));
