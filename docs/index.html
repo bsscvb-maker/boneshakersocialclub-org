@@ -256,7 +256,10 @@ article{padding:clamp(52px,5vw,90px) var(--pad)}small,footer,.wx{font:bold 11px 
 :host{display:block;text-align:left}main{display:block}a{color:white}button:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:3px}
 .row[hidden]{display:none}.row{padding-block:20px}.row h3{font-size:30px}#timer b{font-size:34px}.photos{padding-inline:0}.grid button{color:white}article img{display:block;width:112px;margin-bottom:20px;animation:enter .6s ease-out}
 @media(max-width:850px){article img{width:78px;margin-bottom:10px}.row{gap:12px}.row h3{font-size:26px}}
-</style><main id=home><img class="heroImg" fetchpriority="high" decoding="async" src="/assets/bssc-film/p1.webp" alt="Bone Shakers riding together"><video muted loop preload="none" playsinline poster="/assets/bssc-film/p1.webp" src="/assets/bssc-film/loop.webm"></video><article><img src="/assets/bssc-film/brand.webp" alt="BSSC"><small>Bone Shakers Social Club · Virginia Beach</small><h1>We ride together.<br>We serve together.<br><span>We make a difference.</span></h1><div class=actions><a class=btn href="#ride">Rides &amp; events</a><a class=outline href="#impact">Our impact</a></div></article><button id=pause aria-label="Play ride footage">▷</button></main></template></div>
+video{opacity:0;pointer-events:none}video.running{opacity:1}
+video::-webkit-media-controls-start-playback-button{display:none!important}
+#pause:not(:focus-visible){opacity:0;pointer-events:none}
+</style><main id=home><img class="heroImg" fetchpriority="high" decoding="async" src="/assets/bssc-film/p1.webp" alt="Bone Shakers riding together"><video autoplay muted loop preload="auto" playsinline webkit-playsinline disablepictureinpicture poster="/assets/bssc-film/p1.webp" src="/assets/bssc-film/loop.webm"></video><article><img src="/assets/bssc-film/brand.webp" alt="BSSC"><small>Bone Shakers Social Club · Virginia Beach</small><h1>We ride together.<br>We serve together.<br><span>We make a difference.</span></h1><div class=actions><a class=btn href="#ride">Rides &amp; events</a><a class=outline href="#impact">Our impact</a></div></article><button id=pause aria-label="Pause ride footage">❚❚</button></main></template></div>
 <main class="wrap"><bssc-ride-weather></bssc-ride-weather><div id="ride-clock"><template shadowrootmode="open"><style>*{box-sizing:border-box}:host{display:block;margin:0;background:#101011;color:#faf7ef;font:15px Arial,sans-serif;--red:#ff4137;--pad:6vw}a{color:inherit;text-decoration:none}button{cursor:pointer;color:inherit;background:none;border:0}header,nav,.row,.wx,footer,.stats,.actions{display:flex;align-items:center;justify-content:space-between;gap:24px}header,footer,.wx,.stats,.row{padding:0 var(--pad)}header{height:74px;background:#0a0a0b}header img{width:118px;display:block}nav a,header>a,.actions a,button,.row a{font:20px B;letter-spacing:1px}nav{gap:40px}nav a:hover,.wx a:hover{color:var(--red)}.btn,.outline{display:inline-block;padding:12px 22px;background:#d92320;border-radius:4px}.outline{background:#1118;border:1px solid #fff7;padding:10px 19px}main{position:relative;isolation:isolate;background:#08090b;overflow:hidden}.heroImg,video,main:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.heroImg,video{left:29%;width:71%;object-position:center 53%}main:after{content:'';background:linear-gradient(90deg,#08090b 29%,#08090bb0 47%,transparent 76%),linear-gradient(0deg,#09090bd9,transparent 35%);z-index:-1}
 article{padding:clamp(52px,5vw,90px) var(--pad)}small,footer,.wx{font:bold 11px Arial;letter-spacing:1.6px;text-transform:uppercase}article small:before,h2:before{content:'';display:inline-block;background:var(--red);width:32px;height:3px;vertical-align:middle;margin-right:12px}h1,h2,h3,b{font:normal clamp(68px,7vw,136px)/.93 B;margin:23px 0;letter-spacing:.2px}h1 span{color:var(--red)}.actions{justify-content:start;gap:12px;margin-top:32px}#pause{position:absolute;right:4%;bottom:24px;border-radius:50%;width:44px;height:44px;background:#111a;border:1px solid #fffa;font:18px Arial}.wx{background:#202023;min-height:59px;letter-spacing:.7px;flex-wrap:wrap;padding-block:12px}.wx strong{color:#8de3ab}.wx a{color:white}.wx i{font:24px Arial;color:#ffc75c;vertical-align:middle}.row{padding-block:30px;border-bottom:1px solid #333}.row small,.photos small{color:#ff6156}h3{font-size:38px;margin:8px 0 0}#timer{display:flex;gap:23px;text-align:center}b{font-size:44px;display:block;margin:0 0 5px}.stats{padding-block:35px;text-align:center;background:#181819}.stats div{flex:1}.stats div+div{border-left:1px solid #484848}.stats small,#timer small,footer{color:#bbb;letter-spacing:1px}.photos{padding:42px var(--pad)}h2{font-size:48px;margin:0 0 24px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.grid img{width:100%;display:block;aspect-ratio:1.18;object-fit:cover;margin-bottom:14px}.grid button{text-align:left;padding:0;font-size:25px}footer{padding-block:26px;border-top:1px solid #444;line-height:1.6}dialog{background:#111;color:white;border:1px solid #666;max-width:94vw}dialog img{display:block;max-height:75vh;max-width:80vw}dialog::backdrop{background:#000c}#menu{display:none}
 @media(max-width:850px){nav{display:none}#menu{display:block}nav.open{position:absolute;display:grid;top:60px;background:#111;left:0;right:0;z-index:4;padding:24px;gap:15px}header{height:60px;gap:12px}header img{width:90px}header>a.outline{margin-left:auto;font-size:16px;padding:7px 12px}.heroImg,video{left:0;width:100%;height:74%;object-position:55% center}main:after{background:linear-gradient(0deg,#08090b 26%,#08090bad 54%,transparent 85%)}article{padding:48vw var(--pad) 26px}h1{font-size:clamp(34px,11.1vw,76px);margin:15px 0}article small{letter-spacing:.7px;font-size:9px}.actions{margin-top:22px}.actions a{font-size:17px;padding:11px 15px}#pause{top:14px;right:14px}.wx{display:grid;grid-template-columns:auto auto;gap:10px;font-size:10px}.wx>*:nth-child(even){text-align:right}.row{align-items:start;flex-direction:column;gap:18px}.row a{font-size:17px}.stats{gap:6px;padding:24px 10px}.stats b{font-size:clamp(22px,6vw,38px)}.stats small{font-size:9px;letter-spacing:0}h2{font-size:38px}.grid{grid-template-columns:1fr}.photos{padding-block:30px}footer{font-size:9px}small{font-size:10px}}
@@ -462,10 +465,29 @@ function root(id){
 }
 const q=root('club-film'), photo=root('club-photos'),clock=root('ride-clock');
 const v=q('video'),toggle=q('#pause'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function sync(){toggle.textContent=v.paused?'▷':'❚❚';toggle.ariaLabel=(v.paused?'Play':'Pause')+' ride footage'}
-v.onplay=v.onpause=sync;
-v.addEventListener('error',()=>{v.hidden=true;toggle.hidden=true;});
-toggle.onclick=()=>v.paused?v.play():v.pause();if(!reduce && !navigator.connection?.saveData)v.play().catch(sync);
+let stopped=reduce, started=false;
+v.muted=true;
+function resume(){
+ if(!stopped && !document.hidden && v.paused) v.play().catch(()=>{});
+}
+function sync(){
+ toggle.textContent=v.paused?'Resume':'❚❚';
+ toggle.ariaLabel=(v.paused?'Resume':'Pause')+' ride footage';
+}
+v.onplaying=()=>{started=true;v.classList.add('running');sync()};
+v.onpause=sync;
+v.onerror=()=>{v.hidden=true;toggle.hidden=true};
+toggle.onclick=()=>{stopped=!v.paused;if(stopped)v.pause();else resume()};
+if(!v.paused && v.readyState>=3)v.onplaying();
+if(reduce){v.autoplay=false;v.pause();v.classList.remove('running');sync()}else resume();
+window.addEventListener('pageshow',resume);
+document.addEventListener('visibilitychange',resume);
+for(const event of ['touchend','click'])document.addEventListener(event,e=>{
+ if(!started && !e.composedPath().includes(toggle))resume();
+},{passive:true});
+if('IntersectionObserver' in window)new IntersectionObserver(entries=>{
+ if(entries[0].isIntersecting)resume();
+}).observe(v);
 
 const dialog=photo('dialog');
 photo('dialog button').onclick=()=>dialog.close();
