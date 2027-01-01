@@ -581,6 +581,22 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
  #patch-diagram>div{border-radius:10px}
  #flag-photo img{float:none;width:100%;max-width:310px;margin:0 auto 14px;display:block}
 }
+</style><style>
+#app .kutt-rules{box-sizing:border-box;max-width:1100px;margin:20px auto 0;border:1px solid #36383e;background:#121318;border-radius:12px;padding:clamp(16px,2.5vw,32px);color:#e1e2e7;font-size:16px;line-height:1.55}
+#app .kutt-rules h2{font-size:clamp(21px,2vw,28px);line-height:1.2;color:white;margin:0 0 22px}
+#app .kutt-columns{display:grid;grid-template-columns:1.15fr 1fr;gap:32px}
+#app .kutt-columns>div{min-width:0}
+#app .kutt-rules h3{color:#fff;border-left:3px solid #d83148;padding-left:10px;font-size:18px;line-height:1.35;margin:0 0 12px}
+#app .kutt-rules p{margin:0 0 14px;line-height:1.55}
+#app .kutt-rules ol{padding-left:24px;margin:12px 0 18px;list-style:decimal}
+#app .kutt-rules li{margin:8px 0}
+#app .kutt-rules li::marker{color:#ff8693;font-weight:bold}
+#app .kutt-rules nav{display:block;padding:0;background:none;margin:24px 0 0}
+#app .kutt-rules p+h3{margin-top:24px}
+#app .kutt-rules nav a{display:flex;align-items:center;padding:10px 12px;margin:8px 0;min-height:44px;background:#22242b;border-radius:7px;color:#fff;line-height:1.4;white-space:normal;text-decoration:underline;text-underline-offset:3px}
+#app .kutt-rules nav a:is(:hover,:focus-visible){background:#852036}
+#app .kutt-rules .kutt-note{border-top:1px solid #393a42;margin:12px 0 0;padding-top:16px;color:#c9cbd3}
+@media(max-width:1000px){#app .kutt-columns{grid-template-columns:minmax(0,1fr);gap:10px}}
 </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
@@ -1397,7 +1413,7 @@ function recognitionPanel(){if(prospectMode())return '<div class="mx"><h1>Prospe
 function electionPanel(){return '<div class="mx"><h1>Elections & Voting</h1><div id="election-results" class="mx-surface" role="status">Loading official election record…</div><section class="mx-surface"><h2>How club elections work</h2><p>Nominations are held at the November general meeting. Voting follows the club’s bylaws and official in-person or written proxy process. Only authorized members can vote; this portal does not accept electronic ballots.</p><button data-route="documents">Read club bylaws</button></section></div>';}
 function loadElection(){const mount=root.querySelector('#election-results'),uid=authorizedUid;if(!mount)return;api('/election-info').then(r=>{if(!mount.isConnected||authorizedUid!==uid||auth.currentUser?.uid!==uid||route()!=='voting')return;const e=r.election;if(!e?.latest||!e.next||!Array.isArray(e.latest.directors))throw Error('Unavailable');mount.innerHTML='<div class="election-result"><span class="election-closed">'+val(e.latest.status)+'</span><h2>'+val(String(e.latest.term))+' Board election results</h2><p>Election date: '+val(e.latest.closed)+'</p><div class="election-directors">'+e.latest.directors.map(n=>'<article class="recognition-medal earned"><strong>'+val(n)+'</strong><small>ELECTED DIRECTOR</small></article>').join('')+'</div></div><section class="election-next"><h2>Next election cycle</h2><div class="mx-grid">'+mxStat('Nominations',e.next.nomination)+mxStat('Annual election',e.next.election)+'</div><p>'+val(e.next.status)+'</p><p>No online ballot is open. Confirm meeting details with club leadership.</p></section>';}).catch(()=>{if(mount.isConnected)mount.textContent='Official election record temporarily unavailable.';});}
 const memberTitles={bylaws:'Official Bylaws',policies:'Operating Policies',serve:'Requirements to Serve',conduct:'Code of Conduct',flag:'American Flag Placement & Display'};
-function memberDocKey(){const key=location.hash.slice(11);return location.hash.startsWith('#documents/')&&Object.hasOwn(memberTitles,key)?key:'';}
+function memberDocKey(){if(/^#documents\/bylaws\/7\.(8|10)$/.test(location.hash))return 'bylaws';const key=location.hash.slice(11);return location.hash.startsWith('#documents/')&&Object.hasOwn(memberTitles,key)?key:'';}
 const documentReturn='<button data-route="documents">‹ All documents</button>';
 function restFilePanel(){
  const k=memberDocKey();
@@ -1681,7 +1697,10 @@ function bindBylaws(){
     nav.scrollTop=0;
    }
    nav.onclick=e=>{const b=e.target.closest('button');if(b)reader.children[Number(b.value)]?.scrollIntoView({block:'start'});};
+   const linkedSection=location.hash.match(/^#documents\/bylaws\/(7\.(?:8|10))$/);
+   if(linkedSection)input.value=linkedSection[1];
    input.oninput=draw;select.onchange=draw;draw();
+   if(linkedSection&&reader.firstElementChild)reader.firstElementChild.scrollIntoView({block:'start'});
    if(!cached&&timing){
     const seconds=ms=>(ms/1000).toFixed(2)+' s';
     get('[role=status]').title='Protected request '+seconds(timing.request)+' · First section '+seconds(timing.first)+' · Search ready '+seconds(timing.total);
@@ -1820,7 +1839,29 @@ async function loadClubArtwork(name,mount){
  }catch{if(valid()){mount.innerHTML='<button>Retry image</button>';mount.firstChild.onclick=()=>loadClubArtwork(name,mount);}}
 }
 function loadPatchDiagram(){loadClubArtwork('vest',root.querySelector('#patch-diagram'));}
-function standardsPanel(){return '<div id="patch-diagram" role="status"></div>';}
+function standardsPanel(){return `<div id="patch-diagram" role="status"></div>
+<section class="kutt-rules" aria-labelledby="kutt-title">
+<h2 id="kutt-title">Kutt &amp; Patch Placement Standards</h2>
+<div class="kutt-columns">
+<div><h3>Left Side — Club Identification</h3>
+<p><em>As viewed from the front of the Kutt.</em></p>
+<p>Patches shall be displayed in the following order, from top to bottom:</p>
+<ol>
+<li><strong>BSSC Patch</strong> — Always positioned first.</li>
+<li><strong>Position Patch</strong> — Current elected or appointed position, or Past President, when applicable.</li>
+<li><strong>Recognition Patch</strong> — Charter or Lifer. Charter takes precedence over Lifer.</li>
+<li><strong>Road Name</strong> — Always positioned last.</li>
+</ol>
+<p>Only patches for which the member is eligible may be displayed. All patches shall remain vertically aligned, closely grouped and evenly spaced. When a patch is removed or no longer applicable, all remaining patches shall be moved upward to eliminate unnecessary gaps.</p></div>
+<div><h3>Right Side — American Flag &amp; Star</h3>
+<p>The American flag shall be the highest-positioned patch on this side of the Kutt, with the star centered directly beneath it. No patch, pin or other insignia shall be displayed above the American flag.</p>
+<h3>Back — Official Club Patch</h3>
+<p>The official 10″ × 12″ BoneShakers Social Club back patch shall be centered horizontally on the upper back of the Kutt, as illustrated.</p>
+<nav aria-label="View Related Bylaws"><h3>View Related Bylaws</h3>
+<a href="#documents/bylaws/7.8">Article VII, Section 8 — Past President Patch Eligibility</a>
+<a href="#documents/bylaws/7.10">Article VII, Section 10 — Officer and Director Position Patches</a></nav></div></div>
+<p class="kutt-note"><em>All patch placement shall maintain a consistent, professional appearance that reflects the pride, unity and traditions of BoneShakers Social Club.</em></p>
+</section>`;}
 
 function trainingPanel(){
  const t=session.training,valid=t&&typeof t.status==='string'&&t.totalSections===7;
