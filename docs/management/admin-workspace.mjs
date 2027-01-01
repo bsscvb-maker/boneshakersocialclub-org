@@ -155,7 +155,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
    w.querySelectorAll('.admin-grid > .admin-card').forEach(card=>card.classList.toggle('admin-area-hidden',groupFor(card)!==section));
    w.querySelector('#portalAccessControls')?.classList.toggle('admin-area-hidden',section!=='security');
  }
- function release(){fqGrant=null;fqCache=null;fqPending=null;if(!active&&!host)return;active=false;epoch++;cache=null;pending=null;leadCache=null;leadPending=null;grantCache=null;grantPending=null;token='';clearHost();host?.remove();host=null;side?.remove();side=null;const w=workspace();w?.classList.remove('admin-shell');w?.querySelectorAll('.admin-area-hidden').forEach(el=>el.classList.remove('admin-area-hidden'));$('sidebar')?.classList.remove('admin-mode');const label=$('sidebar')?.querySelector('.brand-wordmark span');if(label?.textContent==='Administration')label.textContent='Management Portal';section='overview';filter='followup';member='';initialView='';}
+ function release(){fqCache=null;fqPending=null;if(!active&&!host)return;active=false;epoch++;cache=null;pending=null;leadCache=null;leadPending=null;grantCache=null;grantPending=null;token='';clearHost();host?.remove();host=null;side?.remove();side=null;const w=workspace();w?.classList.remove('admin-shell');w?.querySelectorAll('.admin-area-hidden').forEach(el=>el.classList.remove('admin-area-hidden'));$('sidebar')?.classList.remove('admin-mode');const label=$('sidebar')?.querySelector('.brand-wordmark span');if(label?.textContent==='Administration')label.textContent='Management Portal';section='overview';filter='followup';member='';initialView='';}
  async function report(force=false){
    const t=getToken(),g=epoch;if(!live()||t!==token)throw Error('Authorization required');
    if(!force&&cache)return cache;if(pending)return pending;
@@ -322,9 +322,9 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
  async function apiManager(target,current,force){if(!owner())return;const token=getToken();drawApiManager(target,null);const [publicResult,privateResult]=await Promise.allSettled([apiEvidence(),window.BSSCPortalDemand?.snapshot?window.BSSCPortalDemand.snapshot('apiChecks',force,apiPrivateEvidence,v=>v instanceof Map&&![...v.values()].some(r=>r.status==='invalid')).then(v=>v.data):apiPrivateEvidence()]);if(current()&&owner()&&getToken()===token)drawApiManager(target,publicResult.status==='fulfilled'?publicResult.value:null,publicResult.status==='rejected',privateResult.status==='fulfilled'?privateResult.value:null,privateResult.status==='rejected')}
 
 
- // Read only the owner’s aggregate metrics, never Firestore documents.
+ // Shared owner-only readings. One private Sheets batch while visible. No Firestore queries.
  const fqDay=at=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
- let fqCache=null,fqPending=null,fqTimer,fqGrant=null;
+ let fqCache=null,fqPending=null,fqTimer;
  function quotaPanel(node,current,full=false){
    if(!node||!current())return;
    const signed=getToken(),valid=()=>current()&&owner()&&getToken()===signed&&node.isConnected;
@@ -332,7 +332,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
    node.innerHTML='<section class="fq" aria-label="Firebase daily quota"><div class="fq-head"><h3>Firebase · Daily reads</h3><a href="https://console.firebase.google.com/project/bssc-members-portal/usage?authuser=bsscvb%40boneshakerssocialclub.com" target="_blank" rel="noopener noreferrer">Open Firebase quota ↗</a></div>'+
      '<div class="fq-grid"><div class="fq-cell">Reads used<strong data-used>—</strong></div><div class="fq-cell">Reads left<strong data-left>—</strong></div></div>'+
      '<meter min="0" max="50000" low="5000" high="20000" optimum="50000" aria-label="Estimated reads remaining" hidden></meter><p data-budget></p><p data-reuse></p><p data-origin role="status">Checking usage…</p><p data-fq-alert></p><p data-other></p>'+
-     '<div class="fq-controls"><button class="ac-button" type="button" data-recheck>Refresh usage</button><button class="ac-button" type="button" data-link hidden>Connect Google Monitoring</button></div></section>';
+     '<div class="fq-controls"><button class="ac-button" type="button" data-recheck>Refresh usage</button><button class="ac-button" type="button" data-link hidden>Restart Windows collector</button></div></section>';
    const get=q=>node.querySelector(q),put=(q,t)=>{get(q).textContent=t};
    const link=get('[data-link]'),retry=get('[data-recheck]');
    function paint(){
@@ -340,54 +340,45 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
      const now=Date.now(),entry=fqCache?.token===signed?fqCache:null,s=entry?.sample;
      const ready=s&&s.day===fqDay(now)&&s.through<=now&&Number.isSafeInteger(s.values.reads)&&s.values.reads>=0;
      const n=ready?s.values.reads:0,left=Math.max(0,50000-n),bar=get('meter');
-     put('[data-used]',ready?fmt(n):'—');put('[data-left]',ready?fmt(left):'—');
+     put('[data-used]',ready?(s.backup?'≈ ':'')+fmt(n):'—');put('[data-left]',ready?(s.backup?'≈ ':'')+fmt(left):'—');
      bar.hidden=!ready;if(ready)bar.value=left;
      put('[data-budget]',(ready?(left/500).toFixed(1)+'% left · ':'')+'50,000 daily reads · Resets at midnight Pacific');
-     put('[data-origin]',ready?(s.direct?'Google Cloud Monitoring':'Private monitoring feed')+' · Through '+time(s.through)+' · Reported usage may lag Firebase.':entry?'No verified reading for today.':'Checking Google usage…');
-     link.hidden=!entry?.consent;
+     put('[data-origin]',ready?(s.backup?'Shared Firebase console snapshot · Checked ':'Automatic · Google Cloud Monitoring · Through ')+time(s.through)+' · Reported usage may lag Firebase.':entry?'No verified reading for today.':'Checking Google usage…');
+     link.hidden=!(entry&&(!ready||now-s.through>900000||s.backup)&&/Windows|Win32|Win64/i.test(navigator.platform+' '+navigator.userAgent));
      const alerts=[];
      if(ready&&n>=50000)alerts.push('Reported daily limit reached.');
-     if(ready&&now-s.through>900000)alerts.push('Last reading is over 15 minutes old.');
+     if(ready&&s.backup)alerts.push('Waiting for the Windows collector. This is the last confirmed console reading.');
+     if(ready&&now-s.through>900000)alerts.push('Over 15 minutes old. Check Firebase for current usage.');
      if(entry?.error)alerts.push(entry.error);
      put('[data-fq-alert]',alerts.join(' '));
      put('[data-other]',full&&ready?['writes','deletes'].filter(k=>Number.isSafeInteger(s.values[k])).map(k=>k+': '+fmt(s.values[k])).join(' · '):'');
    }
    async function read(){
-     const api=await import('./oneroad.mjs?v=20261231-auto1');
+     const api=await import('./oneroad.mjs?v=20261227-live52');
      if(!valid())throw Error('session');
-     const now=Date.now(),day=fqDay(now),{start}=api.quotaDayBounds(day),cutoff=Math.floor(now/60000)*60000-300000;
-     if(cutoff<=start)return {error:'The new quota day has started. Waiting for Google’s first reading.'};
-     const grant=fqGrant?.signed===signed&&fqGrant.until>now?fqGrant.token:signed;
-     let consent=false,error='';
+     const url=new URL('https://sheets.googleapis.com/v4/spreadsheets/1tgSMZmyTGbnecHP7cE-8S247BdHIU83lDp36Rzs5gB4/values:batchGet');
+     url.searchParams.set('valueRenderOption','UNFORMATTED_VALUE');
+     url.searchParams.append('ranges',"'Firebase Usage Relay'!A1:O2");
+     url.searchParams.append('ranges',"'Verified Usage Snapshots'!A6:F7");
+     const res=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+signed}});
+     if(!res.ok||!valid())throw Error('session');
+     const data=await res.json(),now=Date.now(),day=fqDay(now);
+     if(!valid()||!Array.isArray(data.valueRanges)||data.valueRanges.length!==2)throw Error('snapshot');
+     let sample=null;
      try{
-       const metric=await api.readMonitoringMetric('reads',start,cutoff,grant,AbortSignal.timeout(20000));
-       if(!valid())throw Error('session');
-       if(metric.value!==null)return {sample:{direct:true,day,through:metric.observedAt,values:{reads:metric.value}}};
-       error='Google has not returned any samples for today.';
-     }catch(e){
-       if(!valid())throw e;
-       const reason=e.reason;
-       consent=reason==='ACCESS_TOKEN_SCOPE_INSUFFICIENT'||e.status===401||(!reason&&e.status===403);
-       error=consent?'Connect read-only monitoring with the club Web Administrator account.':
-         reason==='SERVICE_DISABLED'?'Cloud Monitoring API is disabled for the requesting project.':
-         reason==='BILLING_DISABLED'||reason==='BILLING_NOT_ENABLED'?'Google requires billing for this monitoring project. Billing was not changed.':
-         reason==='IAM_PERMISSION_DENIED'?'This account needs Monitoring Viewer access.':'Google Monitoring unavailable. Open Firebase quota to check.';
-     }
-     try{
-           const url='https://sheets.googleapis.com/v4/spreadsheets/1tgSMZmyTGbnecHP7cE-8S247BdHIU83lDp36Rzs5gB4/values/'+encodeURIComponent("'Firebase Usage Relay'!A1:O2")+'?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS';
-           const res=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+signed}});
-           if(!res.ok)throw Error('HTTP '+res.status);
-           if(!valid()||!owner())throw Error('session');
-           const data=await res.json();
-       const sample=api.parseUsageRelay(data.values);
-       if(sample.day===day&&sample.through<=now&&Number.isSafeInteger(sample.values.reads))return {sample,consent,error:now-sample.through>900000?error:''};
+       const r=api.parseUsageRelay(data.valueRanges[0].values,now);
+       if(r.day===day&&fqDay(r.through)===day&&r.through<=now&&Number.isSafeInteger(r.values.reads))sample=r;
      }catch{}
-     return {consent,error};
+     const row=data.valueRanges[1]?.values?.[1],at=Date.parse(row?.[5]);
+     if(Array.isArray(row)&&row[0]==='bssc-members-portal'&&row[1]===day&&Number.isSafeInteger(row[2])&&row[2]>=0&&row[3]==='Rounded'&&row[4]==='Firebase console'&&Number.isFinite(at)&&at<=now&&fqDay(at)===day&&(!sample||sample.through<at&&now-sample.through>900000)){
+       sample={day,through:at,backup:true,values:{reads:row[2]}};
+     }
+     return sample?{sample}:{error:'Waiting for a reading from the collector. Open Firebase quota for current usage.'};
    }
    async function check(force=false){
      if(!valid())return;
      clearTimeout(fqTimer);paint();
-     const recent=fqCache?.token===signed&&fqDay(fqCache.checked)===fqDay(Date.now())&&Date.now()-fqCache.checked<300000;
+     const recent=fqCache?.token===signed&&fqDay(fqCache.checked)===fqDay(Date.now())&&Date.now()-fqCache.checked<60000;
      if(!document.hidden&&(force||!recent)){
        retry.disabled=true;
        if(!fqPending||fqPending.token!==signed||!fqPending.valid())fqPending={token:signed,valid,promise:read()};
@@ -397,31 +388,15 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
        if(fqPending===flight)fqPending=null;
        if(!valid())return;
        const prior=fqCache?.token===signed?fqCache.sample:null;
-       if(prior&&prior.day===fqDay(Date.now())&&(!result.sample||prior.through>result.sample.through))result.sample=prior;
+       if(prior&&prior.day===fqDay(Date.now())&&(!result.sample||prior.through>result.sample.through&&!(prior.backup&&!result.sample.backup)))result.sample=prior;
        fqCache={token:signed,checked:Date.now(),...result};retry.disabled=false;paint();
      }
      if(valid())fqTimer=setTimeout(()=>void check(),60000);
    }
    link.onclick=()=>{
      if(!valid())return;
-     const oauth=globalThis.google?.accounts?.oauth2,email='bsscvb@boneshakerssocialclub.com';
-     const fail=()=>{if(valid()){link.disabled=false;put('[data-fq-alert]','Google connection incomplete. Use the Web Administrator account to retry.')}};
-     link.disabled=true;
-     try{
-       const scope='https://www.googleapis.com/auth/monitoring.read';
-       const client=oauth.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:scope+' https://www.googleapis.com/auth/userinfo.email',include_granted_scopes:true,login_hint:email,
-         error_callback:fail,callback:async r=>{
-           if(!valid())return;
-           if(r.error||!r.access_token||!oauth.hasGrantedAllScopes(r,scope))return fail();
-           try{
-             const res=await fetch('https://www.googleapis.com/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+r.access_token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
-             const who=await res.json(),ttl=Number(r.expires_in);
-             if(!valid()||!res.ok||who.verified_email!==true||who.email?.toLowerCase()!==email||!Number.isFinite(ttl)||ttl<=60)return fail();
-             fqGrant={signed,token:r.access_token,until:Date.now()+(ttl-60)*1000};link.disabled=false;link.hidden=true;void check(true);
-           }catch{fail()}
-         }});
-       client.requestAccessToken({prompt:''});
-     }catch{fail()}
+     put('[data-fq-alert]','Open the BSSC Firebase Refresh launcher on the collector PC, then check for a new timestamp.');
+     window.location.href='bssc-firebase-refresh:launch';
    };
    retry.onclick=()=>void check(true);
    void check();
