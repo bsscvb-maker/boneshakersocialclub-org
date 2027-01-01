@@ -793,7 +793,7 @@ function showLoginTime(clock){
   const note=document.createElement('button');
   note.type='button';
   note.style.cssText='position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#17191e;color:white;border:1px solid #92969d;border-radius:10px;padding:12px;font:14px/1.5 system-ui;width:max-content;max-width:94vw';
-  note.textContent='Sign-in to dashboard '+sec(now-clock.start)+' · Firebase '+sec(clock.auth-clock.start)+' · Session '+sec(clock.reply-clock.auth)+' · Display '+sec(now-clock.reply)+' · Dismiss';
+  note.textContent='Sign-in to dashboard '+sec(now-clock.start)+' · Firebase '+sec(clock.auth-clock.start)+' · Session '+sec(clock.reply-clock.auth)+' · Display '+sec(now-clock.reply)+(clock.worker?' · Worker '+sec(clock.worker.total)+' · Firestore '+sec(clock.worker.db):'')+' · Dismiss';
   note.onclick=()=>note.remove();
   panel.append(note);loginClock=null;
  }));
@@ -928,8 +928,11 @@ async function api(path,body,{signal}={}){
   const endpoint=new URL(sparkApiUrl);
   if(endpoint.origin!=='https://script.google.com'||!/^\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint.pathname)||endpoint.search||endpoint.hash)
    throw Error('Private API configuration is invalid.');
-  const response=await fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({operation,idToken:await user.getIdToken(),...payload}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
+  const trial=operation==='session'&&loginCheck&&loginClock?.auth&&new URLSearchParams(location.search).get('trial')==='fb02';
+  if(trial&&(Date.now()>=1798842500000||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user.uid))),n=>n.toString(16).padStart(2,'0')).join('')!=='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'))throw Error('Test unavailable');
+  const response=await fetch(trial?'https://oneroad-owner-mydjb4gd.bsscvb.workers.dev/session':endpoint.href,{redirect:trial?'error':'follow',method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({operation,idToken:await user.getIdToken(),...payload}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
   const data=await response.json();
+  if(trial&&loginClock&&data.ok&&data.elapsed){loginClock.worker=data.elapsed;lastAuditPage=user.uid+':dashboard';}
   if(!response.ok||data.ok!==true||(data.data?.sparkReadOnly!==true&&operation!=='patchDiagram')){
     // Firebase identity remains signed in; backend authorization still fails closed.
     if(operation==='garageSave'&&data?.diagnostic&&/^[a-f0-9-]{36}$/i.test(data.diagnostic.reference||'')&&typeof data.diagnostic.message==='string'&&data.diagnostic.message.length<=250)throw Error(data.diagnostic.message+' Reference: '+data.diagnostic.reference);
