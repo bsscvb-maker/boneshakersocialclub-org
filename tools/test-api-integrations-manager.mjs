@@ -63,7 +63,11 @@ const badLab=structuredClone(privateRows);badLab[8][4]=JSON.stringify({performan
 const oldSchema=context.parse({values:privateRows.slice(0,8)});assert.equal(oldSchema.get('gmail').data.bounceCount,0);assert.equal(oldSchema.has('pagespeed-lab'),false);
 const oldLab=structuredClone(privateRows);oldLab[8][2]='2025-01-01T00:00:00.000Z';context.render(target,{collectedAt:now,byId:new Map(rows.map(x=>[x.id,x]))},false,context.parse({values:oldLab}));assert.match(target.innerHTML,/Separate Google Lighthouse mobile lab audit \(not the PageSpeed API\): stale result/);
 const malformed=structuredClone(privateRows);malformed[3][4]='{"bounceCount":-1,"windowDays":7}';
-assert.throws(()=>context.parse({values:malformed}),/Unverified private metrics/);
+const isolated=context.parse({values:malformed});
+assert.equal(isolated.get('gmail').status,'invalid');
+assert.equal(isolated.get('gmail').data,undefined);
+assert.equal(isolated.get('calendar').data.next31Count,1);
+assert.equal(isolated.get('drive').status,'ok');
 const wrong=structuredClone(privateRows);wrong[4][3]='Other';
 assert.throws(()=>context.parse({values:wrong}),/Invalid private evidence source/);
 const stale=structuredClone(privateRows);stale[3][2]='2025-01-01T00:00:00.000Z';
