@@ -572,8 +572,8 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 #patch-diagram{margin:14px auto;max-width:1100px;display:grid;grid-template-columns:1fr 1fr;border-radius:12px;overflow:hidden}
 #patch-diagram>div{position:relative;min-width:0;overflow:hidden;aspect-ratio:3/4}
 #patch-diagram>div>img:first-child{display:block;position:absolute;top:0;width:200%;max-width:none;height:auto;left:0}
-#patch-diagram>div:last-child>img:first-child{left:-100%}
-#patch-diagram>div:last-child>img:nth-child(2){position:absolute;display:block;left:9.375%;top:13.18%;width:76.5625%;height:auto}
+#patch-diagram>div:last-child>img:first-child{left:0;width:100%}
+#patch-diagram>div:last-child>img:nth-child(2){position:absolute;display:block;left:19.92%;top:18.8%;width:61.72%;height:auto}
 #flag-photo img{float:right;width:min(36%,310px);margin:0 0 16px 22px;border-radius:10px}
 #member-reader .bylaws-article:has(#flag-photo){display:flow-root}
 @media(max-width:650px){
@@ -1784,8 +1784,8 @@ function openMemberContact(member,directory,back){
 }
 
 function docsPanel(){if(!memberDocKey())import('/assets/vendor/pdfjs/pdf.min.mjs').catch(()=>{});return restFilePanel();}
-let patchObjectUrl=null,shieldUrl=null;
-function releasePatchUrl(){if(shieldUrl){URL.revokeObjectURL(shieldUrl);shieldUrl=null;}if(patchObjectUrl){URL.revokeObjectURL(patchObjectUrl);patchObjectUrl=null;}}
+let patchObjectUrl=null,shieldUrl=null,leatherUrl=null;
+function releasePatchUrl(){if(leatherUrl){URL.revokeObjectURL(leatherUrl);leatherUrl=null;}if(shieldUrl){URL.revokeObjectURL(shieldUrl);shieldUrl=null;}if(patchObjectUrl){URL.revokeObjectURL(patchObjectUrl);patchObjectUrl=null;}}
 async function loadClubArtwork(name,mount){
  const uid=authorizedUid,epoch=viewEpoch,asset=session?.clubArtV1;
  if(!mount)return;
@@ -1801,7 +1801,7 @@ async function loadClubArtwork(name,mount){
    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},secret,data.subarray(12));
    return new Blob([bytes],{type:'image/webp'});
   }
-  const [base,patch]=await Promise.all([getArtwork(name),name==='vest'?getArtwork('club-shield'):null]);
+  const [base,patch,leather]=await Promise.all([getArtwork(name),name==='vest'?getArtwork('club-shield'):null,name==='vest'?getArtwork('vest-back'):null]);
   if(!valid())return;
   releasePatchUrl();patchObjectUrl=URL.createObjectURL(base);
   const img=new Image();img.src=patchObjectUrl;
@@ -1812,9 +1812,10 @@ async function loadClubArtwork(name,mount){
   shieldUrl=URL.createObjectURL(patch);
   const shield=new Image();shield.src=shieldUrl;shield.alt='Official BoneShakers SC back patch, Virginia Beach, Est. 2005';
   img.alt='Front of club Kutt with BSSC, President, Lifer and Road Name opposite the flag and star';
-  await Promise.all([img.decode(),shield.decode()]);if(!valid())return;
+  const reverse=new Image();leatherUrl=URL.createObjectURL(leather);reverse.src=leatherUrl;reverse.alt="";
+  await Promise.all([img.decode(),shield.decode(),reverse.decode()]);if(!valid())return;
   const front=document.createElement('div'),back=document.createElement('div');
-  const reverse=img.cloneNode();reverse.alt='';
+
   front.append(img);back.append(reverse,shield);mount.replaceChildren(front,back);
  }catch{if(valid()){mount.innerHTML='<button>Retry image</button>';mount.firstChild.onclick=()=>loadClubArtwork(name,mount);}}
 }
