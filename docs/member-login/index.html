@@ -557,6 +557,13 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
  html:has(#bylaws-viewer) body::after{display:block!important;color:black!important;content:"BoneShakers Social Club — Please read the current bylaws in Members Only."}
  #bylaws-viewer{display:none!important}
 }
+</style><style>
+#bylaws-viewer .bylaws-article{position:relative;isolation:isolate}
+#bylaws-viewer .bylaws-article::after{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:var(--member-mark,none) center top / min(96%,380px) auto repeat-y;
+ opacity:.095;
+}
 </style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
@@ -1532,10 +1539,37 @@ function protectBylawReader(mount){
   });
  }
 }
+function markMemberBylaws(mount){
+ const profile=session.profile;
+ const member=[profile.firstName,profile.lastName].filter(Boolean).join(' ').trim()||profile.roadName||'BSSC Member';
+ const dateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric'});
+ let lastDate='';
+ function paint(){
+  const date=dateFormat.format(new Date());
+  if(date===lastDate)return;
+  const tile=document.createElement('canvas');
+  tile.width=800;tile.height=400;
+  const ctx=tile.getContext('2d');
+  if(!ctx)return;
+  ctx.translate(400,200);ctx.rotate(-Math.PI/11);
+  ctx.fillStyle='#681b2b';ctx.textAlign='center';
+  ctx.font='700 60px Arial, sans-serif';ctx.fillText(member,0,-4,706);
+  ctx.font='600 36px Arial, sans-serif';ctx.fillText(date,0,48,660);
+  mount.style.setProperty('--member-mark','url("'+tile.toDataURL()+'")');
+  lastDate=date;
+ }
+ paint();
+ const timer=setInterval(paint,60000);
+ const cleanup=new MutationObserver(()=>{
+  if(!mount.isConnected){clearInterval(timer);cleanup.disconnect();}
+ });
+ cleanup.observe(root,{childList:true,subtree:true});
+}
 function bindBylaws(){
  const mount=root.querySelector('#bylaws-viewer'),button=root.querySelector('#show-bylaws'),uid=authorizedUid;
  if(!mount||!button)return;
  protectBylawReader(mount);
+ markMemberBylaws(mount);
  button.onclick=async()=>{
   button.hidden=true;mount.textContent='Opening official bylaws…';
   const request=readMemberDocument('/member-bylaws');
