@@ -123,6 +123,22 @@ const css=`
  #adminCommandCenter .cc-deck .ex-ring{width:min(60px,100%)}
 }
 
+#adminCommandCenter .fq{background:linear-gradient(115deg,#202834,#11161e);border:1px solid #485361;border-top:3px solid #bf2841;border-radius:14px;margin:0 0 14px;padding:16px;color:#f5f6fa;container-type:inline-size}
+#adminCommandCenter .fq-head,#adminCommandCenter .fq-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+#adminCommandCenter .fq-controls{justify-content:flex-start}
+#adminCommandCenter .fq a{color:#ffb9c4;text-decoration:underline}
+#adminCommandCenter .fq-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 8px}
+#adminCommandCenter .fq-cell{border-radius:12px;background:#10151c;padding:12px;color:#d3dae5;border:1px solid #353f4d}
+#adminCommandCenter .fq-cell strong{display:block;color:#fff;font:750 clamp(20px,4cqw,34px)/1.35 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#adminCommandCenter .fq meter{display:block;width:100%;height:18px;accent-color:#89dfbd}
+#adminCommandCenter .fq [hidden]{display:none!important}
+#adminCommandCenter .fq p{font-size:13px;line-height:1.45;color:#d6dce5}
+#adminCommandCenter .fq summary{cursor:pointer;color:#ffc1cb;padding:10px 0}
+#adminCommandCenter .fq input{font:16px system-ui;color:#fff;background:#11161c;border:1px solid #8792a2;border-radius:6px;padding:9px;max-width:100%;box-sizing:border-box}
+#adminCommandCenter .fq button{min-height:42px}
+#adminCommandCenter .fq [data-fq-alert]{color:#ffcf97}
+@container(max-width:420px){#adminCommandCenter .fq-grid{gap:6px}#adminCommandCenter .fq-cell{padding:8px;font-size:12px}}
+
 `;
 export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModule,getCurrentModule,getAccessAudit,refreshSystems}){
  if(window.BSSCAdminWorkspace)return;
@@ -133,13 +149,13 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
  const owner=()=>{try{return !!getToken()&&isOwner()&&readPortalSession()?.accessToken===getToken()}catch{return false}};
  const live=()=>active&&owner()&&workspace()?.classList.contains('active')&&getCurrentModule()==='admin'&&host?.isConnected;
  const buttons=()=>'<button type="button" data-admin-section="back">← Management Portal</button>'+sections.map(([k,icon,label])=>'<button type="button" data-admin-section="'+k+'" aria-current="'+(section===k?'page':'false')+'"><span class="nav-icon" aria-hidden="true">'+icon+'</span>'+label+'</button>').join('');
- function clearHost(){frameObserver?.disconnect();frameObserver=null;if(host)host.replaceChildren()}
+ function clearHost(){if(fqTimer)clearTimeout(fqTimer);frameObserver?.disconnect();frameObserver=null;if(host)host.replaceChildren()}
  function setGroups(w){
    const groupFor=card=>{if(card.id==='membershipDataTools')return 'club';const h=card.querySelector('h2')?.textContent.trim()||'';if(/Recent Portal Activity/.test(h))return 'activity';if(/Audit & Diagnostics|Profile Change Requests|Website Analytics/.test(h))return 'legacy';if(/Access & Security/.test(h))return 'security';if(/BOD Nomination/.test(h))return 'club';return 'systems';};
    w.querySelectorAll('.admin-grid > .admin-card').forEach(card=>card.classList.toggle('admin-area-hidden',groupFor(card)!==section));
    w.querySelector('#portalAccessControls')?.classList.toggle('admin-area-hidden',section!=='security');
  }
- function release(){if(!active&&!host)return;active=false;epoch++;cache=null;pending=null;leadCache=null;leadPending=null;grantCache=null;grantPending=null;token='';clearHost();host?.remove();host=null;side?.remove();side=null;const w=workspace();w?.classList.remove('admin-shell');w?.querySelectorAll('.admin-area-hidden').forEach(el=>el.classList.remove('admin-area-hidden'));$('sidebar')?.classList.remove('admin-mode');const label=$('sidebar')?.querySelector('.brand-wordmark span');if(label?.textContent==='Administration')label.textContent='Management Portal';section='overview';filter='followup';member='';initialView='';}
+ function release(){fqCache=null;fqPending=null;if(!active&&!host)return;active=false;epoch++;cache=null;pending=null;leadCache=null;leadPending=null;grantCache=null;grantPending=null;token='';clearHost();host?.remove();host=null;side?.remove();side=null;const w=workspace();w?.classList.remove('admin-shell');w?.querySelectorAll('.admin-area-hidden').forEach(el=>el.classList.remove('admin-area-hidden'));$('sidebar')?.classList.remove('admin-mode');const label=$('sidebar')?.querySelector('.brand-wordmark span');if(label?.textContent==='Administration')label.textContent='Management Portal';section='overview';filter='followup';member='';initialView='';}
  async function report(force=false){
    const t=getToken(),g=epoch;if(!live()||t!==token)throw Error('Authorization required');
    if(!force&&cache)return cache;if(pending)return pending;
@@ -302,6 +318,85 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
  async function apiManager(target,current){if(!owner())return;const token=getToken();drawApiManager(target,null);const [publicResult,privateResult]=await Promise.allSettled([apiEvidence(),apiPrivateEvidence()]);if(current()&&owner()&&getToken()===token)drawApiManager(target,publicResult.status==='fulfilled'?publicResult.value:null,publicResult.status==='rejected',privateResult.status==='fulfilled'?privateResult.value:null,privateResult.status==='rejected')}
 
 
+ // Owner-only Firestore quota. The only automatic data request reads the private Sheets relay.
+ const fqDay=at=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
+ const fqKey='bssc-members-portal:console-reads:v1';
+ let fqCache=null,fqPending=null,fqTimer;
+ function quotaPanel(node,current,full=false){
+   if(!node||!current())return;
+   const signed=getToken(),valid=()=>current()&&getToken()===signed&&node.isConnected;
+   const fmt=n=>n.toLocaleString('en-US'),time=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+   node.innerHTML='<section class="fq" aria-label="Firebase daily quota"><div class="fq-head"><h3>Firebase · Daily reads</h3><a href="https://console.firebase.google.com/project/bssc-members-portal/usage" target="_blank" rel="noopener noreferrer">Open Firebase quota ↗</a></div>'+
+     '<div class="fq-grid"><div class="fq-cell">Reads used<strong data-used>—</strong></div><div class="fq-cell">Reads left<strong data-left>—</strong></div></div>'+
+     '<meter min="0" max="50000" low="5000" high="20000" optimum="50000" aria-label="Estimated reads remaining" hidden></meter><p data-budget></p><p data-origin role="status">Checking usage…</p><p data-fq-alert></p><p data-other></p>'+
+     '<div class="fq-controls"><button class="ac-button" type="button" data-recheck>Refresh usage</button><a href="bssc-firebase-refresh:launch" data-launch>Start Windows collector</a></div>'+
+     '<details><summary>Record a Firebase console reading</summary><p>Use Cloud Firestore → Reads (today) in Usage and billing. Enter the displayed count or a rounded value such as 5.8K. Saved only in this browser for this quota day.</p><div class="fq-controls"><input aria-label="Reads today" placeholder="Reads today" maxlength="12"><button type="button" class="ac-button" data-record>Save reading</button><button type="button" class="ac-button" data-forget>Clear saved reading</button></div><p role="status" data-result></p></details></section>';
+   const get=q=>node.querySelector(q),put=(q,t)=>{get(q).textContent=t};
+   get('[data-launch]').hidden=!/Windows|Win32|Win64/i.test(navigator.platform+' '+navigator.userAgent);
+   function paint(){
+     if(!valid())return;
+     const now=Date.now(),day=fqDay(now),snapshot=fqCache?.token===signed?fqCache.sample:null;
+     let saved;
+     try{saved=JSON.parse(localStorage.getItem(fqKey))}catch{}
+     const good=v=>Number.isSafeInteger(v)&&v>=0;
+     if(!saved||!good(saved.n)||!good(saved.at)||saved.at>now||fqDay(saved.at)!==day)saved=null;
+     const same=snapshot&&snapshot.day===day&&snapshot.through<=now;
+     const provider=same&&good(snapshot.values.reads)?{n:snapshot.values.reads,at:snapshot.through,source:'Cloud Monitoring'}:null;
+     const best=saved&&(!provider||saved.at>=provider.at)?{...saved,source:'Console entry · this browser'}:provider;
+     const limit=50000,bar=get('meter');
+     bar.hidden=!best;
+     const approx=best?.rounded?'≈ ':'';
+     put('[data-used]',best?approx+fmt(best.n):'—');
+     put('[data-left]',best?approx+fmt(Math.max(0,limit-best.n)):'—');
+     if(best)bar.value=Math.max(0,limit-best.n);
+     put('[data-budget]',(best?(Math.max(0,limit-best.n)/500).toFixed(1)+'% left · ':'')+'50,000 reads per day · Resets around midnight Pacific');
+     put('[data-origin]',best?best.source+' · '+time(best.at)+(now-best.at>900000?' · Stale estimate — refresh before relying on it.':' · Estimate'):'No reading for this quota day. Check Firebase or start the collector.');
+     const alerts=[];
+     if(best&&best.n>=5000)alerts.push(best.n>=limit?'Reported daily limit reached.':fmt(best.n-5000)+' above the club’s 5,000-read target.');
+     if(fqCache?.token===signed){
+       if(fqCache.error)alerts.push('Collector check failed. Use the Firebase quota link.');
+       else if(snapshot&&(!same||now-snapshot.through>900000))alerts.push('Last collector data through '+time(snapshot.through)+'.');
+     }
+     put('[data-fq-alert]',alerts.join(' '));
+     put('[data-other]',full&&same?['writes','deletes'].map(k=>k+': '+(good(snapshot.values[k])?fmt(snapshot.values[k])+' / 20,000':'unknown')).join(' · ')+' · '+time(snapshot.through):'');
+     clearTimeout(fqTimer);
+     fqTimer=setTimeout(paint,60000); // Recheck age and Pacific rollover locally, never poll a provider.
+   }
+   async function check(force){
+     if(!valid())return;
+     paint();
+     if(!force&&fqCache?.token===signed&&Date.now()-fqCache.checked<300000&&fqDay(fqCache.checked)===fqDay(Date.now()))return;
+     get('[data-recheck]').disabled=true;
+     try{
+       if(!fqPending||fqPending.token!==signed||!fqPending.valid()){
+         const task=async()=>{
+           const relay=getGaugeOptions(valid).usageRelay;
+           if(!relay?.authorized())throw Error('Not authorized');
+           const [api,rows]=await Promise.all([import('./oneroad.mjs?v=20261227-live52'),relay.read()]);
+           return api.parseUsageRelay(rows);
+         };
+         fqPending={token:signed,valid,promise:task()};
+       }
+       const sample=await fqPending.promise;
+       if(valid())fqCache={sample,token:signed,checked:Date.now()};
+     }catch{
+       if(valid())fqCache={token:signed,checked:Date.now(),error:true,sample:fqCache?.token===signed?fqCache.sample:null};
+     }finally{
+       if(valid()){fqPending=null;get('[data-recheck]').disabled=false;paint()}
+     }
+   }
+   get('[data-recheck]').onclick=()=>check(true);
+   get('[data-launch]').onclick=()=>put('[data-fq-alert]','After the Windows collector finishes, select Refresh usage.');
+   get('[data-record]').onclick=()=>{
+     if(!valid())return;
+     const raw=get('input').value.trim(),m=/^(\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(\.\d{1,3})?(k)?$/i.exec(raw);
+     if(!m||m[2]&&!m[3])return put('[data-result]','Enter a whole count or a value like 5.8K.');
+     const n=Math.round(Number(raw.replace(/,|k/gi,''))*(m[3]?1000:1));
+     try{localStorage.setItem(fqKey,JSON.stringify({n,at:Date.now(),rounded:!!m[3]}));put('[data-result]','Reading saved on this browser.');paint()}catch{put('[data-result]','Browser storage unavailable.')}
+   };
+   get('[data-forget]').onclick=()=>{if(valid()){try{localStorage.removeItem(fqKey);paint();put('[data-result]','Saved reading cleared.')}catch{put('[data-result]','Browser storage unavailable.')}}};
+   void check(false);
+ }
  function privateCommandCenter(target){
    // Reuse the original Command Center instruments with verified in-memory evidence only.
    const r=recent(cache),s=r?.summary,follow=s?s.total-s.authorized:null;
@@ -326,7 +421,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'+
      '<h4 id="cc-'+id+'"><strong>'+label+'</strong></h4><p>'+hint+'</p></div><div class="ac-folder-tools">'+keys.map(tool).join('')+'</div></section>'
    ).join('');
-   target.innerHTML='<div class="cc-deck"><section class="ex-hero ac-command-hero" aria-label="Member activity"><div class="ex-gauges">'+
+   target.innerHTML='<div class="cc-deck"><div data-quota-home></div><section class="ex-hero ac-command-hero" aria-label="Member activity"><div class="ex-gauges">'+
      exGauge(s?s.authorized+'/'+s.total:'—','Verified access',s?.total?s.authorized/s.total*100:0,s?'green':'neutral','activation','verified')+
      exGauge(follow===null?'—':follow,'Need follow-up',s?.total?100*follow/s.total:0,follow?'amber':'neutral','activation','followup')+
      exGauge(r?r.errors.length:'—','Errors in 7 days',r?.week.length?100*r.errors.length/r.week.length:0,r?.errors.length?'red':'neutral','activity','errors')+
@@ -385,21 +480,10 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
        target.innerHTML='<section class="ac-panel"><h3>Working roadmap</h3><p>Dashboard snapshot unavailable. <a href="https://docs.google.com/spreadsheets/d/1HZT325e_xrNZTg4bJPdyeps1SE_bgfK1MojsCrlB4Es/edit" target="_blank" rel="noopener noreferrer">Open Google roadmap ↗</a></p></section><div data-road-gauges role="region" aria-label="Firebase usage">Loading gauges…</div>';
        gauges=target.querySelector('[data-road-gauges]');
      }
-     try{
-       const dashboard=await import('./oneroad.mjs?v=20261227-live52');
-       if(!current())return;
-       // Share the original gauge renderer and relay with no tracker or journal credentials.
-       dashboard.render(gauges,getGaugeOptions(current));
-       const cards=gauges.querySelector('.or-current-gauges');
-       const quota=cards.parentElement;
-       const root=quota.parentElement;
-       // Keep the live dial nodes attached to the original refresh lifecycle.
-       root.replaceChildren(root.querySelector('style'),quota);
-       quota.replaceChildren(quota.firstElementChild,cards,cards.nextElementSibling);
-     }catch(error){if(current())gauges.textContent='Firebase gauges unavailable. Reopen One Road 2.0 to retry.'}
+     quotaPanel(gauges,current,true);
      return;
    }
-   if(k==='overview'){privateCommandCenter(target);return}
+   if(k==='overview'){privateCommandCenter(target);quotaPanel(target.querySelector('[data-quota-home]'),current);return}
    if(k==='firebase'||k==='groupme'){target.textContent='Opening analytics…';await new Promise(resolve=>setTimeout(resolve,0));if(!current())return;const tab=side?.querySelector(k==='firebase'?'[data-firebase-analytics-section]':'[data-groupme-analytics-section]');if(tab?.onclick){await tab.onclick(new Event('click'));if(current()&&!target.hidden)target.textContent='Analytics unavailable. Refresh to retry.'}else target.textContent='Analytics unavailable. Refresh to retry.';return}
    if(k==='health'){health(target);return}
    if(k==='integrations'){await apiManager(target,current);return}
