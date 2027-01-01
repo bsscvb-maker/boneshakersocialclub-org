@@ -99,7 +99,7 @@ body:has(#recordsWorkspace#recordsWorkspace.active) dialog[open] :is(.club-form,
 </style>
 
 <!-- Temporary release bridge for navigation/module caches. The current release-only copy matches admin-workspace.mjs; keep older copies available for already-cached pages. -->
-<script type="importmap" id="bssc-admin-evidence-release-map">{"imports":{"./admin-workspace.mjs?v=20261225-admin1":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-demand2","./admin-workspace.mjs?v=one-road-admin5":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-demand2","./admin-workspace.mjs?v=20261226-api-integrations4":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-demand2","./admin-workspace.mjs?v=20261226-api-private-evidence1":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-demand2"}}</script>
+<script type="importmap" id="bssc-admin-evidence-release-map">{"imports":{"./admin-workspace.mjs?v=20261225-admin1":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-phase3","./admin-workspace.mjs?v=one-road-admin5":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-phase3","./admin-workspace.mjs?v=20261226-api-integrations4":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-phase3","./admin-workspace.mjs?v=20261226-api-private-evidence1":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-phase3"}}</script>
 
 <script>
   (() => {
@@ -3220,7 +3220,7 @@ function createPortalDemand(getToken){
       renderPortalAudit();
       if (accessToken) {
         appendSharedPortalAudit(event)
-          .then(() => { portalAuditLastLoadedAt=0; if(moduleLoadingKey==='admin')return loadSharedPortalAudit(true); portalAuditSharedState='not-loaded';renderPortalAudit(); })
+          .then(() => { portalAuditLastLoadedAt=0; if(moduleLoadingKey==='admin'&&document.querySelector('#adminCommandCenter [data-ex-audit]'))return loadSharedPortalAudit(true); portalAuditSharedState='not-loaded';renderPortalAudit(); })
           .catch(error => {
             portalAuditSharedState = 'unavailable';
             portalAuditSharedError = error.message || 'Shared activity log could not be updated.';
@@ -11172,7 +11172,7 @@ function createPortalDemand(getToken){
       } else if (key === 'admin') {
         taskGrid.innerHTML = '';
         adminWorkspace.classList.add('active');
-        void loadSharedPortalAudit();
+        // Read shared history only when opening the activity panel.
       } else if (key === 'membership') {
         taskGrid.innerHTML = '';
         membershipWorkspace.classList.add('active');
