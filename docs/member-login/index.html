@@ -1421,10 +1421,11 @@ async function openPolicies(host){
     if(node.tagName==='H3'){sections.push({heading:node.textContent.trim(),html:'',text:''});continue;}
     if(!sections.length)sections.push({heading:'',html:'',text:''});
     const part=sections.at(-1);
-    if(node.tagName==='TABLE'){
-     part.html+='<div class="policy-grid"><table>'+[...node.rows].map((r,i)=>'<tr>'+[...r.cells].map(c=>i?'<td>'+esc(c.textContent)+'</td>':'<th>'+esc(c.textContent)+'</th>').join('')+'</tr>').join('')+'</table></div>';
+    const table=node.tagName==='TABLE'?node:node.querySelector('table');
+    if(table){
+     part.html+='<div class="policy-grid"><table>'+[...table.rows].map((r,i)=>'<tr>'+[...r.cells].map(c=>i?'<td>'+esc(c.textContent)+'</td>':'<th>'+esc(c.textContent)+'</th>').join('')+'</tr>').join('')+'</table></div>';
     }else part.html+='<p>'+esc(node.textContent)+'</p>';
-    part.text+=' '+node.textContent;
+    part.text+=' '+(table?[...table.querySelectorAll('td,th')].map(c=>c.textContent).join(' '):node.textContent);
    }
    return {title,sections};
   });
