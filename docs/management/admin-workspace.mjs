@@ -347,7 +347,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
      link.hidden=!(entry&&(!ready||now-s.through>(s.github?2700000:900000)||s.backup)&&/Windows|Win32|Win64/i.test(navigator.platform+' '+navigator.userAgent));
      const alerts=[];
      if(ready&&n>=50000)alerts.push('Reported daily limit reached.');
-     if(ready&&s.backup)alerts.push('Waiting for automatic updates. This is the last confirmed console reading.');
+     if(ready&&s.backup&&!entry?.blocked)alerts.push('Waiting for automatic updates. This is the last confirmed console reading.');
      if(ready&&now-s.through>(s.github?2700000:900000))alerts.push('Update delayed. Check Firebase for current usage.');
      if(entry?.error)alerts.push(entry.error);
      put('[data-fq-alert]',alerts.join(' '));
@@ -373,13 +373,16 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
      if(Array.isArray(row)&&row[0]==='bssc-members-portal'&&row[1]===day&&Number.isSafeInteger(row[2])&&row[2]>=0&&row[3]==='Rounded'&&row[4]==='Firebase console'&&Number.isFinite(at)&&at<=now&&fqDay(at)===day&&(!sample||sample.through<at&&now-sample.through>900000)){
        sample={day,through:at,backup:true,values:{reads:row[2]}};
      }
+     let blocked=false;
      const source=data.valueRanges[1]?.values?.[3];
      if(source?.[0]==='GitHub usage source'&&/^[a-zA-Z0-9_-]{20,100}$/.test(source[1])&&valid()){
        try{
-         const endpoint='https://sheets.googleapis.com/v4/spreadsheets/'+source[1]+'/values/Usage!A1:F2?valueRenderOption=UNFORMATTED_VALUE';
+         const endpoint='https://sheets.googleapis.com/v4/spreadsheets/'+source[1]+'/values/Usage!A1:F4?valueRenderOption=UNFORMATTED_VALUE';
          const resp=await fetch(endpoint,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+signed}});
          if(!resp.ok||!valid())throw Error('unavailable');
          const rows=(await resp.json()).values,r=rows?.[1];
+         const failure=Date.parse(rows?.[3]?.[1]);
+         blocked=rows?.[3]?.[0]==='BILLING_REQUIRED'&&Number.isFinite(failure)&&failure<=now+60000&&(!r?.[4]||failure>Date.parse(r[4]));
          const through=Date.parse(r?.[4]),observed=Date.parse(r?.[5]);
          if(valid()&&Array.isArray(r)&&r.length===6&&r[0]==='bssc-reads-v1'&&r[1]==='bssc-members-portal'&&r[2]===day&&
             Number.isSafeInteger(r[3])&&r[3]>=0&&Number.isFinite(through)&&through<=now&&fqDay(through)===day&&
@@ -389,6 +392,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
          }
        }catch{/* The separately verified owner readings remain available. */}
      }
+     if(blocked)return {sample,blocked:true,error:"Google blocked the GitHub reading because billing is off. Open Firebase quota for current usage."};
      return sample?{sample}:{error:'Waiting for today’s first reading. Open Firebase quota for current usage.'};
    }
    async function check(force=false){
