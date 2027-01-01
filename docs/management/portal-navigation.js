@@ -5,9 +5,17 @@
   const nav=sidebar?.querySelector('nav[aria-label="Portal modules"]');
   if(!nav||typeof modules!=='object')return;
   const style=document.createElement('style');
-  style.textContent='.sidebar{overflow-y:auto;overscroll-behavior:contain}.sidebar .nav-group{display:grid;gap:4px;padding:4px 0}.sidebar .nav-group[hidden]{display:none!important}.sidebar .nav-group-label{padding:3px 12px;color:#aeb4be;font-size:.72rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase}.sidebar .nav-group button{padding-left:22px}.sidebar .nav-group .nav-icon{flex:none}.sidebar .nav-label{margin-top:16px}.sidebar .nav button{padding-top:9px;padding-bottom:9px}';
+  style.textContent=`
+    .sidebar{overflow-y:auto;overscroll-behavior:contain}
+    .sidebar .nav,.sidebar .nav-group{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+    .sidebar .nav-group[hidden],.sidebar>.nav-label{display:none!important}
+    .sidebar .nav-group-label{padding:13px 8px 3px;color:#aeb4be;font-size:.72rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+    .sidebar .nav button[data-module]{padding:8px;gap:9px;min-height:44px;font-size:.9375rem;line-height:1.3;overflow-wrap:anywhere}
+    .sidebar .nav .nav-icon{flex:0 0 25px}
+    .sidebar .nav button:hover:not(.active):enabled{background:rgba(255,255,255,.06)}
+  `;
   document.head.append(style);
-  for(const [label,keys] of [['Events',['bikenights','volunteers']],['Commerce',['marketplace','merchandiseCatalog','shipments']]]){
+  for(const [label,keys] of [['Events',['bikenights','volunteers','bft']],['Club',['records','finance','membership','sponsors']],['Commerce',['marketplace','merchandiseCatalog','shipments']],['Operations',['storage','tracker']]]){
     const buttons=keys.map(key=>nav.querySelector('[data-module="'+key+'"]'));
     if(buttons.some(b=>!b))continue;
     const group=document.createElement('div');group.className='nav-group';group.setAttribute('role','group');group.setAttribute('aria-label',label);
