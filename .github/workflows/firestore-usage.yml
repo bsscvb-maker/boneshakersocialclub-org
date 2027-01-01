@@ -1,0 +1,54 @@
+name: Firestore usage collector
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_only:
+        description: 'Test sample data only'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: bssc-firestore-usage
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node scripts/firestore-usage.test.mjs
+  collect:
+    if: >-
+      github.repository_id == '1504623392' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || !inputs.test_only) &&
+      vars.BSSC_USAGE_PROVIDER != '' && vars.BSSC_USAGE_ACCOUNT != '' && vars.BSSC_USAGE_SHEET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node scripts/firestore-usage.test.mjs
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
+        with:
+          workload_identity_provider: ${{ vars.BSSC_USAGE_PROVIDER }}
+          service_account: ${{ vars.BSSC_USAGE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/monitoring.read,https://www.googleapis.com/auth/spreadsheets
+          create_credentials_file: false
+          export_environment_variables: false
+      - run: node scripts/firestore-usage.mjs
+        env:
+          MONITOR_TOKEN: ${{ steps.auth.outputs.access_token }}
+          OUTPUT_SHEET: ${{ vars.BSSC_USAGE_SHEET }}
