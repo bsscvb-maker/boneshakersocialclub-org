@@ -611,13 +611,13 @@ function resetMemberLanding(){memberLandingUid=null;if(location.hash||history.st
 function enterMemberLanding(uid){if(memberLandingUid===uid)return;memberLandingUid=uid;const refresh=history.state?.bsscMemberRefreshUid===uid&&performance.getEntriesByType('navigation')[0]?.type==='reload';history.replaceState(memberLandingHistory(),'',refresh?location.href:'#dashboard');if(!refresh)window.scrollTo(0,0);}
 
 // Keep authentication and private data bounded by actual human interaction.
-const IDLE_LIMIT_MS=15*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
+const IDLE_LIMIT_MS=60*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
 let idleUid=null,lastMemberActivity=0,idleTimer=null,idleNotice='',lastPolicyCheck=0,idleSigningOut=false,idleExpiredUid=null,lastCalendarYear=null;
 function idleSave(){try{sessionStorage.setItem(IDLE_STORAGE_KEY,JSON.stringify({uid:idleUid,time:lastMemberActivity}));}catch{}}
 function idleClear(){clearTimeout(idleTimer);idleTimer=null;idleUid=null;lastMemberActivity=0;try{sessionStorage.removeItem(IDLE_STORAGE_KEY);}catch{}}
 function idleExpire(){
  if(idleSigningOut||!auth?.currentUser)return true;
- idleSigningOut=true;idleExpiredUid=auth.currentUser.uid;idleNotice='You were signed out after 15 minutes of inactivity. Please sign in again.';
+ idleSigningOut=true;idleExpiredUid=auth.currentUser.uid;idleNotice='You were signed out after 60 minutes of inactivity. Please sign in again.';
  viewEpoch++;refreshSequence++;session=null;authorizedUid=null;backgroundRefresh=null;financialCache=null;directoryCache=null;impactCache=null;idleClear();
  root.textContent='Signing out for your security…';
  Promise.resolve(authSDK.signOut(auth)).catch(()=>{signInPage(idleNotice);}).finally(()=>{idleSigningOut=false;});
