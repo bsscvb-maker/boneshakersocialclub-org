@@ -272,7 +272,7 @@ export function monitorAccessMessage(error){
     error.status===401?'Reconnect the club Google account.':'Check Cloud Monitoring API enablement and read-only access for the club account.';
   return 'Monitoring access unavailable (HTTP '+error.status+'). '+hint+' Do not transfer data.';
 }
-async function readMonitoringMetric(id,start,end,token,signal,fetcher=fetch){
+export async function readMonitoringMetric(id,start,end,token,signal,fetcher=fetch){
   if(end<=start)return {value:null,observedAt:null};
   let page='',n=0;const series=[];
   do{
