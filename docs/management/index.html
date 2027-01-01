@@ -98,7 +98,7 @@ body:has(#recordsWorkspace#recordsWorkspace.active) dialog[open] :is(.club-form,
 </style>
 
 <!-- Temporary release bridge for navigation/module caches. The current release-only copy matches admin-workspace.mjs; keep older copies available for already-cached pages. -->
-<script type="importmap" id="bssc-admin-evidence-release-map">{"imports":{"./admin-workspace.mjs?v=20261225-admin1":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-quota5","./admin-workspace.mjs?v=one-road-admin5":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-quota5","./admin-workspace.mjs?v=20261226-api-integrations4":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-quota5","./admin-workspace.mjs?v=20261226-api-private-evidence1":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-quota5"}}</script>
+<script type="importmap" id="bssc-admin-evidence-release-map">{"imports":{"./admin-workspace.mjs?v=20261225-admin1":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-demand2","./admin-workspace.mjs?v=one-road-admin5":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-demand2","./admin-workspace.mjs?v=20261226-api-integrations4":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-demand2","./admin-workspace.mjs?v=20261226-api-private-evidence1":"./admin-workspace-evidence-release-lighthouse1.mjs?v=20261231-demand2"}}</script>
 
 <script>
   (() => {
@@ -2961,8 +2961,8 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
 /* Display-only demand cache. Never use this API for edit conflict checks,
    permission/source checks, mutations, or write verification. */
 function createPortalDemand(getToken){
-  let token=null, epoch=0, slots=new Map(), revisions=new Map();
-  function reset(){token=null;epoch++;slots.clear();revisions.clear();}
+  let token=null, epoch=0, slots=new Map(), revisions=new Map(); let reused=0,shared=0;
+  function reset(){reused=shared=0;token=null;epoch++;slots.clear();revisions.clear();}
   function sync(){const t=getToken();if(t!==token){reset();token=t;}return t;}
   function revision(domain){return revisions.get(domain)||0;}
   function invalidate(...domains){
@@ -2976,8 +2976,8 @@ function createPortalDemand(getToken){
     const t=sync();if(!t)return Promise.reject(Error('Sign in to load this section.'));
     const id=JSON.stringify([domain,key]),ver=revision(domain),session=epoch;
     const current=slots.get(id);
-    if(current?.task)return current.task.then(v=>clone?structuredClone(v):v);
-    if(!force&&current?.ready)return Promise.resolve(clone?structuredClone(current.value):current.value);
+    if(current?.task){shared++;return current.task.then(v=>clone?structuredClone(v):v);}
+    if(!force&&current?.ready){reused++;return Promise.resolve(clone?structuredClone(current.value):current.value);}
     const slot={domain,ready:false,task:null,value:undefined};slots.set(id,slot);
     const task=Promise.resolve().then(work).then(value=>{
       if(getToken()!==t||epoch!==session)throw Error('Session changed; reopen the section.');
@@ -2991,7 +2991,10 @@ function createPortalDemand(getToken){
   }
   function read(domain,key,force,work){return run(domain,key,force,work,{clone:true,success:Array.isArray});}
   function view(domain,key,force,work){return run(domain,key,force,work,{success:v=>v===true});}
-  return {read,view,invalidate,reset};
+  function snapshot(key,force,work,valid=()=>true){
+    return run('reports',key,force,async()=>({at:Date.now(),data:await work()}),{success:v=>valid(v.data)});
+  }
+  return {read,view,invalidate,reset,snapshot,stats(){sync();return {reused,shared};}};
 }
 
     window.BSSCPortalDemand=createPortalDemand(()=>accessToken);
@@ -11456,7 +11459,7 @@ document.addEventListener('click',function(event){
 
 
 <script src="website-analytics.js?v=20261229-demand-all1"></script>
-<script src="firebase-analytics.js?v=20261230-command-cards"></script>
+<script src="firebase-analytics.js?v=20261231-demand2"></script>
 <script src="portal-navigation.js?v=20261230-roadmap-dashboard1"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
@@ -11465,7 +11468,7 @@ document.addEventListener('click',function(event){
 <script src="bod-election-history.js?v=20261027-descriptive-1"></script>
 <script src="board-service-records.js?v=20261027-filenames-1"></script>
 <script src="portal-year-selects.js?v=20261027-anchored-1"></script>
-<script src="membership-navigation.js?v=20261231-one-admin"></script>
+<script src="membership-navigation.js?v=20261231-demand2"></script>
 <script src="portal-tab-help.js?v=sidebar-help-2s"></script>
 </body>
 </html>
