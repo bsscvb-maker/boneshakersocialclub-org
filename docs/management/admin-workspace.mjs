@@ -155,7 +155,7 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
    w.querySelectorAll('.admin-grid > .admin-card').forEach(card=>card.classList.toggle('admin-area-hidden',groupFor(card)!==section));
    w.querySelector('#portalAccessControls')?.classList.toggle('admin-area-hidden',section!=='security');
  }
- function release(){fqCache=null;fqPending=null;if(!active&&!host)return;active=false;epoch++;cache=null;pending=null;leadCache=null;leadPending=null;grantCache=null;grantPending=null;token='';clearHost();host?.remove();host=null;side?.remove();side=null;const w=workspace();w?.classList.remove('admin-shell');w?.querySelectorAll('.admin-area-hidden').forEach(el=>el.classList.remove('admin-area-hidden'));$('sidebar')?.classList.remove('admin-mode');const label=$('sidebar')?.querySelector('.brand-wordmark span');if(label?.textContent==='Administration')label.textContent='Management Portal';section='overview';filter='followup';member='';initialView='';}
+ function release(){fqGrant=null;fqCache=null;fqPending=null;if(!active&&!host)return;active=false;epoch++;cache=null;pending=null;leadCache=null;leadPending=null;grantCache=null;grantPending=null;token='';clearHost();host?.remove();host=null;side?.remove();side=null;const w=workspace();w?.classList.remove('admin-shell');w?.querySelectorAll('.admin-area-hidden').forEach(el=>el.classList.remove('admin-area-hidden'));$('sidebar')?.classList.remove('admin-mode');const label=$('sidebar')?.querySelector('.brand-wordmark span');if(label?.textContent==='Administration')label.textContent='Management Portal';section='overview';filter='followup';member='';initialView='';}
  async function report(force=false){
    const t=getToken(),g=epoch;if(!live()||t!==token)throw Error('Authorization required');
    if(!force&&cache)return cache;if(pending)return pending;
@@ -322,92 +322,109 @@ export function installAdminWorkspace({getGaugeOptions,isOwner,getToken,openModu
  async function apiManager(target,current,force){if(!owner())return;const token=getToken();drawApiManager(target,null);const [publicResult,privateResult]=await Promise.allSettled([apiEvidence(),window.BSSCPortalDemand?.snapshot?window.BSSCPortalDemand.snapshot('apiChecks',force,apiPrivateEvidence,v=>v instanceof Map&&![...v.values()].some(r=>r.status==='invalid')).then(v=>v.data):apiPrivateEvidence()]);if(current()&&owner()&&getToken()===token)drawApiManager(target,publicResult.status==='fulfilled'?publicResult.value:null,publicResult.status==='rejected',privateResult.status==='fulfilled'?privateResult.value:null,privateResult.status==='rejected')}
 
 
- // Owner-only Firestore quota. The only automatic data request reads the private Sheets relay.
+ // Read only the owner’s aggregate metrics, never Firestore documents.
  const fqDay=at=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
- const fqKey='bssc-members-portal:console-reads:v1';
- let fqCache=null,fqPending=null,fqTimer;
+ let fqCache=null,fqPending=null,fqTimer,fqGrant=null;
  function quotaPanel(node,current,full=false){
    if(!node||!current())return;
-   const signed=getToken(),valid=()=>current()&&getToken()===signed&&node.isConnected;
+   const signed=getToken(),valid=()=>current()&&owner()&&getToken()===signed&&node.isConnected;
    const fmt=n=>n.toLocaleString('en-US'),time=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
    node.innerHTML='<section class="fq" aria-label="Firebase daily quota"><div class="fq-head"><h3>Firebase · Daily reads</h3><a href="https://console.firebase.google.com/project/bssc-members-portal/usage?authuser=bsscvb%40boneshakerssocialclub.com" target="_blank" rel="noopener noreferrer">Open Firebase quota ↗</a></div>'+
      '<div class="fq-grid"><div class="fq-cell">Reads used<strong data-used>—</strong></div><div class="fq-cell">Reads left<strong data-left>—</strong></div></div>'+
      '<meter min="0" max="50000" low="5000" high="20000" optimum="50000" aria-label="Estimated reads remaining" hidden></meter><p data-budget></p><p data-reuse></p><p data-origin role="status">Checking usage…</p><p data-fq-alert></p><p data-other></p>'+
-     '<div class="fq-controls"><button class="ac-button" type="button" data-recheck>Check collector</button><a href="bssc-firebase-refresh:launch" data-launch>Start Windows collector</a></div>'+
-     '<details><summary>Save a manual estimate in this browser</summary><p>Use Cloud Firestore → Reads (today) in Usage and billing. Enter the displayed count or a rounded value such as 5.8K. Saved only in this browser for this quota day.</p><div class="fq-controls"><input aria-label="Reads today" placeholder="Reads today" maxlength="12"><button type="button" class="ac-button" data-record>Save reading</button><button type="button" class="ac-button" data-forget>Clear saved reading</button></div><p role="status" data-result></p></details></section>';
+     '<div class="fq-controls"><button class="ac-button" type="button" data-recheck>Refresh usage</button><button class="ac-button" type="button" data-link hidden>Connect Google Monitoring</button></div></section>';
    const get=q=>node.querySelector(q),put=(q,t)=>{get(q).textContent=t};
-   get('[data-launch]').hidden=!/Windows|Win32|Win64/i.test(navigator.platform+' '+navigator.userAgent);
+   const link=get('[data-link]'),retry=get('[data-recheck]');
    function paint(){
      if(!valid())return;
-     const now=Date.now(),day=fqDay(now),snapshot=fqCache?.token===signed?fqCache.sample:null;
-     let saved;
-     try{saved=JSON.parse(localStorage.getItem(fqKey))}catch{}
-     const good=v=>Number.isSafeInteger(v)&&v>=0;
-     if(!saved||!good(saved.n)||!good(saved.at)||saved.at>now||fqDay(saved.at)!==day)saved=null;
-     const same=snapshot&&snapshot.day===day&&snapshot.through<=now;
-     const provider=same&&good(snapshot.values.reads)?{n:snapshot.values.reads,at:snapshot.through,source:'Cloud Monitoring'}:null;
-     const best=saved&&(!provider||saved.at>=provider.at)?{...saved,source:'Manual snapshot · saved only in this browser'}:provider;
-     const limit=50000,bar=get('meter');
-     bar.hidden=!best;
-     const approx=best?.rounded?'≈ ':'';
-     put('[data-used]',best?approx+fmt(best.n):'—');
-     put('[data-left]',best?approx+fmt(Math.max(0,limit-best.n)):'—');
-     if(best)bar.value=Math.max(0,limit-best.n);
-     put('[data-budget]',(best?(Math.max(0,limit-best.n)/500).toFixed(1)+'% left · ':'')+'50,000 reads per day · Club goal 5,000 · Resets around midnight Pacific');
-   const counts=globalThis.BSSCPortalDemand?.stats?.();if(counts&&(counts.reused||counts.shared))put('[data-reuse]',counts.reused+' loads reused · '+counts.shared+' simultaneous requests combined this session. These count portal loads, not billed reads.');
-     put('[data-origin]',best?best.source+' · '+time(best.at)+(now-best.at>900000?' · Stale reading. Open Firebase quota for the current count.' :best===provider?' · Estimate':' · Does not update automatically'):'Today’s reading is unavailable. Open Firebase quota to see current usage.');
+     const now=Date.now(),entry=fqCache?.token===signed?fqCache:null,s=entry?.sample;
+     const ready=s&&s.day===fqDay(now)&&s.through<=now&&Number.isSafeInteger(s.values.reads)&&s.values.reads>=0;
+     const n=ready?s.values.reads:0,left=Math.max(0,50000-n),bar=get('meter');
+     put('[data-used]',ready?fmt(n):'—');put('[data-left]',ready?fmt(left):'—');
+     bar.hidden=!ready;if(ready)bar.value=left;
+     put('[data-budget]',(ready?(left/500).toFixed(1)+'% left · ':'')+'50,000 daily reads · Resets at midnight Pacific');
+     put('[data-origin]',ready?(s.direct?'Google Cloud Monitoring':'Private monitoring feed')+' · Through '+time(s.through)+' · Reported usage may lag Firebase.':entry?'No verified reading for today.':'Checking Google usage…');
+     link.hidden=!entry?.consent;
      const alerts=[];
-     if(best&&best.n>=limit)alerts.push('Reported daily limit reached.');
-     if(fqCache?.token===signed){
-       if(fqCache.error)alerts.push(fqCache.error+'. Use the Firebase quota link.');
-       else if(snapshot&&(!same||now-snapshot.through>900000))alerts.push('Automatic updates are behind. Last report '+time(snapshot.through)+'.');
-     }
+     if(ready&&n>=50000)alerts.push('Reported daily limit reached.');
+     if(ready&&now-s.through>900000)alerts.push('Last reading is over 15 minutes old.');
+     if(entry?.error)alerts.push(entry.error);
      put('[data-fq-alert]',alerts.join(' '));
-     put('[data-other]',full&&same?['writes','deletes'].map(k=>k+': '+(good(snapshot.values[k])?fmt(snapshot.values[k])+' / 20,000':'unknown')).join(' · ')+' · '+time(snapshot.through):'');
-     clearTimeout(fqTimer);
-     fqTimer=setTimeout(paint,60000); // Recheck age and Pacific rollover locally, never poll a provider.
+     put('[data-other]',full&&ready?['writes','deletes'].filter(k=>Number.isSafeInteger(s.values[k])).map(k=>k+': '+fmt(s.values[k])).join(' · '):'');
    }
-   async function check(force){
-     if(!valid())return;
-     paint();
-     if(!force&&fqCache?.token===signed&&Date.now()-fqCache.checked<300000&&fqDay(fqCache.checked)===fqDay(Date.now()))return;
-     get('[data-recheck]').disabled=true;
+   async function read(){
+     const api=await import('./oneroad.mjs?v=20261231-auto1');
+     if(!valid())throw Error('session');
+     const now=Date.now(),day=fqDay(now),{start}=api.quotaDayBounds(day),cutoff=Math.floor(now/60000)*60000-300000;
+     if(cutoff<=start)return {error:'The new quota day has started. Waiting for Google’s first reading.'};
+     const grant=fqGrant?.signed===signed&&fqGrant.until>now?fqGrant.token:signed;
+     let consent=false,error='';
      try{
-       if(!fqPending||fqPending.token!==signed||!fqPending.valid()){
-         const task=async()=>{
-           if(!valid()||!owner())throw Error('session');
-           // Same private aggregate range as oneRoadOptions. No migration controls or write scopes are used.
+       const metric=await api.readMonitoringMetric('reads',start,cutoff,grant,AbortSignal.timeout(20000));
+       if(!valid())throw Error('session');
+       if(metric.value!==null)return {sample:{direct:true,day,through:metric.observedAt,values:{reads:metric.value}}};
+       error='Google has not returned any samples for today.';
+     }catch(e){
+       if(!valid())throw e;
+       const reason=e.reason;
+       consent=reason==='ACCESS_TOKEN_SCOPE_INSUFFICIENT'||e.status===401||(!reason&&e.status===403);
+       error=consent?'Connect read-only monitoring with the club Web Administrator account.':
+         reason==='SERVICE_DISABLED'?'Cloud Monitoring API is disabled for the requesting project.':
+         reason==='BILLING_DISABLED'||reason==='BILLING_NOT_ENABLED'?'Google requires billing for this monitoring project. Billing was not changed.':
+         reason==='IAM_PERMISSION_DENIED'?'This account needs Monitoring Viewer access.':'Google Monitoring unavailable. Open Firebase quota to check.';
+     }
+     try{
            const url='https://sheets.googleapis.com/v4/spreadsheets/1tgSMZmyTGbnecHP7cE-8S247BdHIU83lDp36Rzs5gB4/values/'+encodeURIComponent("'Firebase Usage Relay'!A1:O2")+'?valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS';
            const res=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+signed}});
            if(!res.ok)throw Error('HTTP '+res.status);
            if(!valid()||!owner())throw Error('session');
            const data=await res.json();
-           const api=await import('./oneroad.mjs?v=20261227-live52').catch(()=>{throw Error('module')});
-           try{return api.parseUsageRelay(data.values)}catch{throw Error('snapshot')}
-         };
-         fqPending={token:signed,valid,promise:task()};
-       }
-       const sample=await fqPending.promise;
-       if(valid())fqCache={sample,token:signed,checked:Date.now()};
-     }catch(err){
-       const issue=String(err.message);
-       const note=/^HTTP [0-9]{3}$/.test(issue)?'Private journal returned '+issue:({session:'Sign in again',module:'Usage module unavailable',snapshot:'Invalid collector snapshot'}[issue]||'Network unavailable');
-       if(valid())fqCache={token:signed,checked:Date.now(),error:note,sample:fqCache?.token===signed?fqCache.sample:null};
-     }finally{
-       if(valid()){fqPending=null;get('[data-recheck]').disabled=false;paint()}
-     }
+       const sample=api.parseUsageRelay(data.values);
+       if(sample.day===day&&sample.through<=now&&Number.isSafeInteger(sample.values.reads))return {sample,consent,error:now-sample.through>900000?error:''};
+     }catch{}
+     return {consent,error};
    }
-   get('[data-recheck]').onclick=()=>check(true);
-   get('[data-launch]').onclick=()=>put('[data-fq-alert]','After the Windows collector finishes, select Refresh usage.');
-   get('[data-record]').onclick=()=>{
+   async function check(force=false){
      if(!valid())return;
-     const raw=get('input').value.trim(),m=/^(\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(\.\d{1,3})?(k)?$/i.exec(raw);
-     if(!m||m[2]&&!m[3])return put('[data-result]','Enter a whole count or a value like 5.8K.');
-     const n=Math.round(Number(raw.replace(/,|k/gi,''))*(m[3]?1000:1));
-     try{localStorage.setItem(fqKey,JSON.stringify({n,at:Date.now(),rounded:!!m[3]}));put('[data-result]','Reading saved on this browser.');paint()}catch{put('[data-result]','Browser storage unavailable.')}
+     clearTimeout(fqTimer);paint();
+     const recent=fqCache?.token===signed&&fqDay(fqCache.checked)===fqDay(Date.now())&&Date.now()-fqCache.checked<300000;
+     if(!document.hidden&&(force||!recent)){
+       retry.disabled=true;
+       if(!fqPending||fqPending.token!==signed||!fqPending.valid())fqPending={token:signed,valid,promise:read()};
+       const flight=fqPending;
+       let result;
+       try{result=await flight.promise}catch{result={error:'Usage unavailable. Open Firebase quota to check.'}}
+       if(fqPending===flight)fqPending=null;
+       if(!valid())return;
+       const prior=fqCache?.token===signed?fqCache.sample:null;
+       if(prior&&prior.day===fqDay(Date.now())&&(!result.sample||prior.through>result.sample.through))result.sample=prior;
+       fqCache={token:signed,checked:Date.now(),...result};retry.disabled=false;paint();
+     }
+     if(valid())fqTimer=setTimeout(()=>void check(),60000);
+   }
+   link.onclick=()=>{
+     if(!valid())return;
+     const oauth=globalThis.google?.accounts?.oauth2,email='bsscvb@boneshakerssocialclub.com';
+     const fail=()=>{if(valid()){link.disabled=false;put('[data-fq-alert]','Google connection incomplete. Use the Web Administrator account to retry.')}};
+     link.disabled=true;
+     try{
+       const scope='https://www.googleapis.com/auth/monitoring.read';
+       const client=oauth.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:scope+' https://www.googleapis.com/auth/userinfo.email',include_granted_scopes:true,login_hint:email,
+         error_callback:fail,callback:async r=>{
+           if(!valid())return;
+           if(r.error||!r.access_token||!oauth.hasGrantedAllScopes(r,scope))return fail();
+           try{
+             const res=await fetch('https://www.googleapis.com/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+r.access_token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+             const who=await res.json(),ttl=Number(r.expires_in);
+             if(!valid()||!res.ok||who.verified_email!==true||who.email?.toLowerCase()!==email||!Number.isFinite(ttl)||ttl<=60)return fail();
+             fqGrant={signed,token:r.access_token,until:Date.now()+(ttl-60)*1000};link.disabled=false;link.hidden=true;void check(true);
+           }catch{fail()}
+         }});
+       client.requestAccessToken({prompt:''});
+     }catch{fail()}
    };
-   get('[data-forget]').onclick=()=>{if(valid()){try{localStorage.removeItem(fqKey);paint();put('[data-result]','Saved reading cleared.')}catch{put('[data-result]','Browser storage unavailable.')}}};
-   void check(false);
+   retry.onclick=()=>void check(true);
+   void check();
  }
  function privateCommandCenter(target){
    // Reuse the original Command Center instruments with verified in-memory evidence only.
