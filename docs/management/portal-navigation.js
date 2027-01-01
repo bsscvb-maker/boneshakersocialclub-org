@@ -1367,15 +1367,18 @@
     }
     const fresh=document.getElementById('operationsOverviewFreshness');if(!fresh)return;
     const time=ms=>new Date(ms).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    const parts=commandGroups.map(name=>{const x=commandState.get(name);return commandLabels[name]+': '+(x.task?(x.at?'showing '+time(x.at)+'; updating':'loading once'):x.failed?(x.at?'last known '+time(x.at)+'; refresh failed':'unavailable; refresh to retry'):x.settled!==x.revision?(x.at?'last known '+time(x.at)+'; change pending':'change pending'):x.at?(x.restored?'cached ':'')+time(x.at):'not loaded');});
-    fresh.textContent=parts.join(' · ')+'. Last known totals stay visible. Only affected widgets update after changes here; use Refresh for changes made elsewhere. No background polling.';
+    const states=commandGroups.map(k=>commandState.get(k)), busy=states.some(x=>x.task);
+    const issues=commandGroups.filter(k=>commandState.get(k).failed);
+    const oldest=Math.min(...states.map(x=>x.at||0));
+    fresh.textContent=busy?'Updating dashboard…':issues.length?'Could not update '+issues.map(k=>commandLabels[k]).join(', ')+'. Previous values may be shown.':oldest?'Updated '+time(oldest)+(states.some(x=>x.restored)?' · Saved totals':''):'Waiting for totals';
     let controls=document.getElementById('commandRefreshGroups');
-    if(!controls){controls=document.createElement('div');controls.id='commandRefreshGroups';controls.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';fresh.after(controls);}
-    if(!controls.childElementCount)for(const name of commandGroups){
-      const button=document.createElement('button');button.type='button';button.className='sponsor-tab';button.textContent='Refresh '+commandLabels[name];button.dataset.commandRefresh=name;
-      button.onclick=()=>loadOperationsOverview(false,name);controls.append(button);
+    if(!controls){
+      controls=document.createElement('div');controls.id='commandRefreshGroups';
+      const button=document.createElement('button');button.type='button';
+      button.textContent='↻ Refresh dashboard';button.style.cssText='background:#191d23;color:#fff;border:1px solid #636973;border-radius:8px;font:600 14px system-ui;padding:10px 15px;cursor:pointer';
+      button.onclick=()=>loadOperationsOverview(true);controls.append(button);fresh.after(controls);
     }
-    for(const button of controls.querySelectorAll('[data-command-refresh]'))button.disabled=!!commandState.get(button.dataset.commandRefresh)?.task;
+    controls.querySelector('button').disabled=busy;
   }
   function commandStart(name,force){
     const state=commandState.get(name);
