@@ -1736,7 +1736,7 @@ function indexMemberBylaws(pages){
 function bylawLoadFailure(stage){const error=Error('Bylaw reader: '+stage);error.bylawStage=stage;return error;}
 async function extractMemberBylaws(request,onFirst){
  const started=performance.now();
- let delivered,first,task;
+ let delivered,first;
  const response=request.then(r=>{delivered=performance.now();return r;},()=>{throw bylawLoadFailure('request');});
  // Pin both existing PDF.js assets to the same version so a cached worker cannot mismatch the API.
  const library=import('/assets/vendor/pdfjs/pdf.min.mjs?v=5.6.205').catch(()=>{throw bylawLoadFailure('library');});
@@ -1746,33 +1746,52 @@ async function extractMemberBylaws(request,onFirst){
  let raw;
  try{raw=atob(p.base64);}catch{throw bylawLoadFailure('document');}
  if(!raw.startsWith('%PDF-'))throw bylawLoadFailure('document');
- const bytes=new Uint8Array(raw.length);
- for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
- pdfjs.GlobalWorkerOptions.workerSrc='/assets/vendor/pdfjs/pdf.worker.min.mjs?v=5.6.205';
- try{
-  // Let the library own its worker and use its built-in worker fallback.
-  task=pdfjs.getDocument({data:bytes,useSystemFonts:true,useWasm:false,isEvalSupported:false,stopAtErrors:false});
-  const pdf=await task.promise,pages=new Array(pdf.numPages);
-  async function readPage(number){
-   const page=await pdf.getPage(number);
-   try{
-    const data=await page.getTextContent();
-    pages[number-1]=data.items.map(x=>(x.str||'')+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').trim().replace(/^BoneShakers\s+Social\s+Club\s+Bylaws\s+\d+\s+REVISION\s+VERSION\s+[\d.]+\s*/i,'');
-   }finally{page.cleanup();}
+ const workerUrl='/assets/vendor/pdfjs/pdf.worker.min.mjs?v=5.6.205';
+ pdfjs.GlobalWorkerOptions.workerSrc=workerUrl;
+ async function parse(){
+  let task;
+  try{
+   // A PDF.js worker can transfer its byte buffer; rebuild it on a compatibility retry.
+   const bytes=new Uint8Array(raw.length);
+   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+   task=pdfjs.getDocument({data:bytes,useSystemFonts:true,useWasm:false,isEvalSupported:false,stopAtErrors:false,isOffscreenCanvasSupported:false,isImageDecoderSupported:false});
+   const pdf=await task.promise,pages=new Array(pdf.numPages);
+   async function readPage(number){
+    const page=await pdf.getPage(number);
+    try{
+     const data=await page.getTextContent();
+     pages[number-1]=data.items.map(x=>(x.str||'')+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').trim().replace(/^BoneShakers\s+Social\s+Club\s+Bylaws\s+\d+\s+REVISION\s+VERSION\s+[\d.]+\s*/i,'');
+    }finally{page.cleanup();}
+   }
+   await readPage(1);first??=performance.now();
+   if(pages[0].trim())onFirst(pages[0]);
+   for(let start=2;start<=pdf.numPages;start+=2){
+    await Promise.all(Array.from({length:Math.min(2,pdf.numPages-start+1)},(_,i)=>readPage(start+i)));
+   }
+   if(!pages.some(page=>page.trim()))throw bylawLoadFailure('text');
+   const result=indexMemberBylaws(pages);
+   if(!result.rows.length)throw bylawLoadFailure('text');
+   result.timing={request:delivered-started,first:first-started,total:performance.now()-started};
+   return result;
+  }finally{if(task)try{await task.destroy();}catch{/* A cleanup failure cannot discard a successfully indexed document. */}}
+ }
+ try{return await parse();}
+ catch(error){
+  if(error?.bylawStage)throw error;
+  // Some WebKit versions fail during worker messaging. Load the same local version's
+  // PDF.js main-thread worker handler and retry only once, using the same private bytes.
+  const failureType=e=>['TypeError','SyntaxError','InvalidPDFException','UnknownErrorException','DataCloneError','AbortError','Error'].includes(e?.name)?e.name:'Other';
+  console.warn('Bylaw PDF worker attempt failed: '+failureType(error));
+  try{
+   const module=await import(workerUrl);
+   if(!module.WorkerMessageHandler)throw Error('PDF worker unavailable');
+   globalThis.pdfjsWorker={WorkerMessageHandler:module.WorkerMessageHandler};
+   return await parse();
+  }catch(fallbackError){
+   console.warn('Bylaw PDF compatibility attempt failed: '+failureType(fallbackError));
+   throw fallbackError?.bylawStage?fallbackError:bylawLoadFailure('reader');
   }
-  // Show page one first and keep at most two later page reads in flight on memory-limited phones.
-  await readPage(1);first=performance.now();
-  if(pages[0].trim())onFirst(pages[0]);
-  for(let start=2;start<=pdf.numPages;start+=2){
-   await Promise.all(Array.from({length:Math.min(2,pdf.numPages-start+1)},(_,i)=>readPage(start+i)));
-  }
-  if(!pages.some(page=>page.trim()))throw bylawLoadFailure('text');
-  const result=indexMemberBylaws(pages);
-  if(!result.rows.length)throw bylawLoadFailure('text');
-  result.timing={request:delivered-started,first:first-started,total:performance.now()-started};
-  return result;
- }catch(error){throw error?.bylawStage?error:bylawLoadFailure('reader');}
- finally{if(task)try{await task.destroy();}catch{/* A cleanup failure cannot discard a successfully indexed document. */}}
+ }
 }
 function filterBylaws(rows,query,selection){
  let q=query.toLowerCase().trim().replace(/(\d+|[ivx]+)\s*[.:]\s*(\d+)/,'article $1 section $2').replace(/§/g,' section ');

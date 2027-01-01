@@ -26,6 +26,7 @@ async function run(browser,label,options){
   return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,document:{mimeType:'application/pdf',base64:officialPdf.toString('base64')}}},headers});
  });
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{const x=m.text();if(/^Bylaw PDF (?:worker|compatibility) attempt failed: [A-Za-z]+$/.test(x))console.log(label+': '+x);});
  try{
   await page.goto(origin+'/member-login/');
   await page.locator('.cockpit-v3').waitFor();
