@@ -317,10 +317,4 @@
  render();mountAdmin();window.BSSCMembershipNavigation={classify,areas,raw,openArea,openLeadership,reconcileElectionReport};
 })();
 
-/* Administration uses the existing owner and Google session, not a second portal. */
-import('./admin-workspace.mjs?v=20261225-admin1').then(m=>m.installAdminWorkspace({
- isOwner:()=>window.BSSCOneRoadAllowed===true&&document.getElementById('authGate')?.classList.contains('hidden'),
- getToken:()=>accessToken,
- getCurrentModule:()=>moduleLoadingKey,
- openModule:key=>showModule(key)
-})).catch(e=>console.warn('Administration workspace failed to initialize:',e?.message));
+/* portal-navigation.js installs Administration after the owner check. */
