@@ -1707,44 +1707,47 @@ function indexMemberBylaws(pages){
  }
  return {articles,rows:rows.filter(x=>x.n||x.body.trim()||!x.article)};
 }
+// Only the existing authenticated document response is used. Keep PDF bytes in memory.
+function bylawLoadFailure(stage){const error=Error('Bylaw reader: '+stage);error.bylawStage=stage;return error;}
 async function extractMemberBylaws(request,onFirst){
  const started=performance.now();
- let delivered,first;
- const response=request.then(r=>{delivered=performance.now();return r;});
- const prepare=import('/assets/vendor/pdfjs/pdf.min.mjs').then(async lib=>{
-  lib.GlobalWorkerOptions.workerSrc='/assets/vendor/pdfjs/pdf.worker.min.mjs';
-  const worker=new lib.PDFWorker();
-  try{await worker.promise;return {lib,worker};}catch(err){worker.destroy();throw err;}
- });
- let prepared;
- try{
- const [r,ready]=await Promise.all([response,prepare]);
- prepared=ready;
- const {lib:pdfjs,worker}=ready;
- const p=r.document;
- if(p?.mimeType!=='application/pdf'||typeof p.base64!=='string'||p.base64.length>2500000)throw Error('Invalid PDF');
- const raw=atob(p.base64);if(!raw.startsWith('%PDF-'))throw Error('Invalid PDF');
+ let delivered,first,task;
+ const response=request.then(r=>{delivered=performance.now();return r;},()=>{throw bylawLoadFailure('request');});
+ // Pin both existing PDF.js assets to the same version so a cached worker cannot mismatch the API.
+ const library=import('/assets/vendor/pdfjs/pdf.min.mjs?v=5.6.205').catch(()=>{throw bylawLoadFailure('library');});
+ const [r,pdfjs]=await Promise.all([response,library]);
+ const p=r?.document;
+ if(p?.mimeType!=='application/pdf'||typeof p.base64!=='string'||p.base64.length>2500000)throw bylawLoadFailure('document');
+ let raw;
+ try{raw=atob(p.base64);}catch{throw bylawLoadFailure('document');}
+ if(!raw.startsWith('%PDF-'))throw bylawLoadFailure('document');
  const bytes=new Uint8Array(raw.length);
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
- const task=pdfjs.getDocument({worker,data:bytes,useSystemFonts:true,useWasm:false,isEvalSupported:false,stopAtErrors:true});
+ pdfjs.GlobalWorkerOptions.workerSrc='/assets/vendor/pdfjs/pdf.worker.min.mjs?v=5.6.205';
  try{
-  const pdf=await task.promise,pages=[];
-  const order=[1,...Array.from({length:pdf.numPages-1},(_,i)=>i+2)];
-  async function readPages(){
-   while(order.length){
-    const number=order.shift();
-    const page=await pdf.getPage(number),data=await page.getTextContent();
+  // Let the library own its worker and use its built-in worker fallback.
+  task=pdfjs.getDocument({data:bytes,useSystemFonts:true,useWasm:false,isEvalSupported:false,stopAtErrors:false});
+  const pdf=await task.promise,pages=new Array(pdf.numPages);
+  async function readPage(number){
+   const page=await pdf.getPage(number);
+   try{
+    const data=await page.getTextContent();
     pages[number-1]=data.items.map(x=>(x.str||'')+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').trim().replace(/^BoneShakers\s+Social\s+Club\s+Bylaws\s+\d+\s+REVISION\s+VERSION\s+[\d.]+\s*/i,'');
-    page.cleanup();
-    if(number===1){first=performance.now();onFirst(pages[0]);}
-   }
+   }finally{page.cleanup();}
   }
-  await Promise.all(Array.from({length:6},readPages));
+  // Show page one first and keep at most two later page reads in flight on memory-limited phones.
+  await readPage(1);first=performance.now();
+  if(pages[0].trim())onFirst(pages[0]);
+  for(let start=2;start<=pdf.numPages;start+=2){
+   await Promise.all(Array.from({length:Math.min(2,pdf.numPages-start+1)},(_,i)=>readPage(start+i)));
+  }
+  if(!pages.some(page=>page.trim()))throw bylawLoadFailure('text');
   const result=indexMemberBylaws(pages);
+  if(!result.rows.length)throw bylawLoadFailure('text');
   result.timing={request:delivered-started,first:first-started,total:performance.now()-started};
   return result;
- }finally{await task.destroy();}
- }finally{if(prepared)prepared.worker.destroy();else prepare.then(x=>x.worker.destroy(),()=>{});}
+ }catch(error){throw error?.bylawStage?error:bylawLoadFailure('reader');}
+ finally{if(task)try{await task.destroy();}catch{/* A cleanup failure cannot discard a successfully indexed document. */}}
 }
 function filterBylaws(rows,query,selection){
  let q=query.toLowerCase().trim().replace(/(\d+|[ivx]+)\s*[.:]\s*(\d+)/,'article $1 section $2').replace(/§/g,' section ');
@@ -1804,21 +1807,23 @@ function markMemberBylaws(mount){
  cleanup.observe(root,{childList:true,subtree:true});
 }
 function bindBylaws(){
- const mount=root.querySelector('#bylaws-viewer'),button=root.querySelector('#show-bylaws'),uid=authorizedUid;
+ const mount=root.querySelector('#bylaws-viewer'),button=root.querySelector('#show-bylaws'),uid=authorizedUid,epoch=viewEpoch;
  if(!mount||!button)return;
+ const active=()=>mount.isConnected&&uid===authorizedUid&&epoch===viewEpoch&&auth.currentUser?.uid===uid&&memberDocKey()==='bylaws';
  protectBylawReader(mount);
  markMemberBylaws(mount);
  button.onclick=async()=>{
-  button.hidden=true;mount.textContent='Opening official bylaws…';
+  if(!active())return;
+  button.hidden=true;mount.setAttribute('role','status');mount.textContent='Opening official bylaws…';
   const request=readMemberDocument('/member-bylaws');
   const cached=bylawIndexes.has(request);
   if(!cached)bylawIndexes.set(request,extractMemberBylaws(request,text=>{
-   if(!mount.isConnected||uid!==authorizedUid||auth.currentUser?.uid!==uid)return;
+   if(!active())return;
    mount.innerHTML='<div class="bylaws-reader"><article class="bylaws-article"><h3>Distribution of bylaws</h3><p>'+esc(text.replace(/^Distribution of Bylaws:\s*/i,''))+'</p></article></div><p>Indexing articles and sections…</p>';
   }));
   try{
    const {articles,rows,timing}=await bylawIndexes.get(request);
-   if(!mount.isConnected||uid!==authorizedUid||auth.currentUser?.uid!==uid)return;
+   if(!active())return;
    mount.removeAttribute('role');
    mount.innerHTML='<div class="bylaws-shell"><aside class="bylaws-toc"><input type="search" placeholder="Article VI, 6.13, dues…" aria-label="Search bylaws"><select aria-label="Choose an article"><option value="">All articles</option>'+articles.map(a=>'<option value="'+a.id.toLowerCase()+'">'+esc(a.id+' · '+a.title)+'</option>').join('')+'</select><div role="status"></div><nav aria-label="Bylaw sections"></nav></aside><div class="bylaws-reader"></div></div>';
    const get=q=>mount.querySelector(q),input=get('input'),select=get('select'),nav=get('nav'),reader=get('.bylaws-reader');
@@ -1838,7 +1843,15 @@ function bindBylaws(){
     const seconds=ms=>(ms/1000).toFixed(2)+' s';
     get('[role=status]').title='Protected request '+seconds(timing.request)+' · First section '+seconds(timing.first)+' · Search ready '+seconds(timing.total);
    }
-  }catch{bylawIndexes.delete(request);if(mount.isConnected){mount.textContent='Unable to open bylaws.';button.hidden=false;}}
+  }catch(error){
+   bylawIndexes.delete(request);
+   // Retry must fetch again, including when an authorized response was malformed or PDF parsing failed.
+   if(memberDocuments.get('/member-bylaws')?.promise===request)memberDocuments.delete('/member-bylaws');
+   if(active()){
+    const message=({request:'The protected document request could not be completed.',document:'The protected service did not return a valid PDF.',library:'The PDF reader could not be loaded.',reader:'The PDF could not be read by this browser.',text:'The PDF did not contain searchable text.'})[error?.bylawStage]||'The bylaws reader could not finish.';
+    mount.setAttribute('role','status');mount.textContent=message+' Select Retry to request the official bylaws again.';button.hidden=false;
+   }
+  }
  };
 }
 const liveFormChoices=[['Guest waiver','/forms-live/guest-waiver.html','Official guest ride and event waiver.'],['Volunteer','/forms-live/volunteer.html','Volunteer for club events.'],['Funding request','/forms-live/request-funding.html','Submit a request for board review.'],['Event support','/forms-live/request-event-support.html','Request club event participation.']];
