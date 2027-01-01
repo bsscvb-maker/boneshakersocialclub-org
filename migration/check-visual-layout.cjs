@@ -11,31 +11,35 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  const page=await ctx.newPage();
  const sizes=[1920,1440,1280,1181,1180,768,390,320];
  for(const width of sizes){
-   await page.setViewportSize({width,height:width>=768?950:844});await page.goto('http://127.0.0.1:8765/admin.html');await page.locator('.nav-ready').waitFor();
-   const metrics=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:innerWidth,nav:document.querySelector('.mn-inner').scrollWidth,header:document.querySelector('.mn-inner').clientWidth,photo:document.querySelector('.account-image').getBoundingClientRect().toJSON(),copy:document.querySelector('.account-main').getBoundingClientRect().toJSON()}));
+   await page.setViewportSize({width,height:width>=768?950:844});await page.goto('http://127.0.0.1:8765/index.html');await page.locator('.nav-ready').waitFor();
+   const metrics=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:innerWidth,nav:document.querySelector('.mn-inner').scrollWidth,header:document.querySelector('.mn-inner').clientWidth}));
    assert(metrics.page<=width+1,JSON.stringify({width,...metrics}));
    assert(metrics.nav<=metrics.header+1,JSON.stringify({width,...metrics}));
-   if(width>980)assert(metrics.copy.x<metrics.photo.x);else assert(metrics.photo.y<metrics.copy.y);
    if(width>1180){await page.locator('.mn-account summary').click();assert(await page.locator('.mn-account[open] a[href="admin.html"]').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('.mn-account').getAttribute('open'),null)}
    else{await page.locator('.mn-toggle').click();await page.locator('.mn-account summary').click();assert(await page.locator('.mn-account[open] a[href="members.html"]').isVisible());await page.keyboard.press('Escape');await page.keyboard.press('Escape');assert.equal(await page.locator('.mn-toggle').getAttribute('aria-expanded'),'false')}
-   assert.equal(await page.locator('.account-action').getAttribute('href'),'/management/?reauth=1');
-   if(width===1920||width===390)await page.screenshot({path:'visual-results/admin-'+width+'.png',fullPage:true});
+   assert.equal(await page.locator('.mn-account a[href="admin.html"]').count(),1);
+   if(width===1920||width===390)await page.screenshot({path:'visual-results/navigation-'+width+'.png',fullPage:true});
    console.log('PASS',width, 'no horizontal overflow; menu and administration handoff');
  }
  await page.setViewportSize({width:1920,height:950});await page.goto('http://127.0.0.1:8765/index.html');
  for(const route of ['admin.html','members.html']){
    await page.locator('.mn-account summary').click();
    const [portalTab]=await Promise.all([ctx.waitForEvent('page'),page.locator('.mn-account a[href="'+route+'"]').click()]);
-   await portalTab.waitForURL(route==='members.html'?memberUrl:'http://127.0.0.1:8765/'+route);
+   await portalTab.waitForURL(route==='members.html'?memberUrl:'http://127.0.0.1:8765/management/?reauth=1');
    assert.equal(page.url(),'http://127.0.0.1:8765/index.html');
    assert.equal(await portalTab.evaluate(()=>window.opener===null),true);
-   if(route==='admin.html')assert.notEqual(await portalTab.locator('.account-action').getAttribute('target'),'_blank');
+   if(route==='admin.html')await portalTab.locator('#googleSignIn').waitFor();
    else await portalTab.getByRole('heading',{name:'Member login'}).waitFor();
    await portalTab.close();
    if(await page.locator('.mn-account').getAttribute('open')!==null)await page.keyboard.press('Escape');
  }
  for(const width of [1920,390,320]){
    await page.setViewportSize({width,height:900});
+   await page.goto('http://127.0.0.1:8765/admin.html');
+   await page.waitForURL('http://127.0.0.1:8765/management/?reauth=1');
+   await page.locator('#googleSignIn').waitFor();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'admin login overflows');
+   await page.screenshot({path:'visual-results/admin-'+width+'.png'});
    await page.goto('http://127.0.0.1:8765/members.html');
    await page.waitForURL(memberUrl);
    await page.getByRole('heading',{name:'Member login'}).waitFor();
@@ -52,7 +56,7 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  }
  await page.goto('http://127.0.0.1:8765/index.html');await page.screenshot({path:'visual-results/home-1920.png'});
  console.log('PASS member handoff and homepage screenshot');
- for(const file of require('node:fs').readdirSync('docs').filter(file=>file.endsWith('.html')&&file!=='members.html')){
+ for(const file of require('node:fs').readdirSync('docs').filter(file=>file.endsWith('.html')&&!['members.html','admin.html'].includes(file))){
    // The Search Console proof is deliberately plain text, not a navigable public page.
    if(file==='googlec2ef5eec7bfd3789.html'){
      assert.equal(require('node:fs').readFileSync('docs/'+file,'utf8').trim(),'google-site-verification: '+file);
@@ -177,7 +181,8 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
    await widget.getByText('65°F',{exact:true}).waitFor();
    await widget.screenshot({path:'visual-results/weather-home-'+width+'.png'});
    await checkEventWeather('bssc-event-weather[data-date="2027-01-05"]',/65°F/,/6:30 PM ET/);
-   await checkEventWeather('bssc-event-weather[data-date="2027-04-20"]',/Available within 7 days/,/7:00 PM ET/);
+   assert.equal(await wp.locator('[data-bssc-events] article.tile').count(),3);
+   await checkEventWeather('bssc-event-weather[data-date="2027-02-02"]',/Available within 7 days/,/6:30 PM ET/);
    await wp.goto('http://127.0.0.1:8765/events.html');
    await checkEventWeather('bssc-event-weather[data-date="2027-01-05"]',/65°F/,/6:30 PM ET/);
    await checkEventWeather('bssc-event-weather[data-date="2027-04-20"]',/Available within 7 days/,/7:00 PM ET/);
