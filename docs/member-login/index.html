@@ -540,7 +540,14 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 #member-reader .bylaws-article a{color:#94132a}
 #member-reader .bylaws-results{padding:12px;border-left:3px solid #c5354e;margin:12px 0}
 @media(max-width:900px){#member-reader .bylaws-shell{grid-template-columns:1fr}#member-reader .bylaws-toc{position:static;max-height:30vh}}
-</style><style>#bylaws-viewer .bylaws-toc button[aria-current=page]{background:#932037;color:white}#bylaws-viewer .actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}#bylaws-viewer .actions button{padding:8px;font-size:14px}#bylaws-viewer .actions span{font-size:14px}</style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
+</style><style>#bylaws-viewer .bylaws-toc button[aria-current=page]{background:#932037;color:white}#bylaws-viewer .actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}#bylaws-viewer .actions button{padding:8px;font-size:14px}#bylaws-viewer .actions span{font-size:14px}</style><style>
+#bylaws-viewer .bylaws-toc{display:flex;flex-direction:column;gap:9px;min-width:0}
+#bylaws-viewer .bylaws-toc :is(input,select){flex:none;box-sizing:border-box;width:100%;min-width:0;min-height:44px;color:white;background:#080a10;border:1px solid #484b54;border-radius:7px;padding:9px;font-size:16px}
+#bylaws-viewer nav{display:block;overflow:auto;min-height:72px}
+#bylaws-viewer [role=status]{font-size:.88rem;color:#c6c9d3}
+#bylaws-viewer .bylaws-article h4{font-size:1.1rem}
+@media(max-width:900px){#bylaws-viewer .bylaws-toc{max-height:none}#bylaws-viewer nav{max-height:22vh}#bylaws-viewer .bylaws-article{scroll-margin-top:120px}}
+</style></head><body><main id="app"><div class="signin"><img src="https://boneshakersocialclub.org/apple-touch-icon.png" alt="BoneShakers Social Club"><h1>Members Only</h1><p role="status">Connecting to the private member service…</p></div></main><script type="module">// Verified from existing Firebase console on 2026-12-21. Public web-app configuration, not a service credential.
 const firebaseConfig = Object.freeze({
   apiKey: "AIzaSyAL69asMTVDMO5tU9jmdzTmDzdlWr07OnY",
   authDomain: "bssc-members-portal.firebaseapp.com",
@@ -1433,51 +1440,100 @@ const BSSC_CODE_OF_CONDUCT_TEXT="1 REVISION VERSION 2.0\r\nBoneShakers Social Cl
     }
     function renderCodeOfConduct(){const host=root.querySelector('#member-reader');const clean=String(BSSC_CODE_OF_CONDUCT_TEXT||'').replace(/\u0002/g,'-').replace(/\r/g,'').replace(/^\s*\d+\s+REVISION VERSION[^\n]*$/gmi,'').trim();const sections=[...clean.matchAll(/^(\d+)\.\s+([^\n]+)$/gmi)].map((m,i,a)=>({n:m[1],title:m[2].trim(),start:m.index,end:a[i+1]?.index??clean.length}));host.innerHTML='<section class="records-hero"><div><h2>Code of Conduct</h2><p>Revision 2.0 · July 28, 2026</p></div><div class="records-hero-actions"><a class="open-btn" href="'+BSSC_CODE_OF_CONDUCT_PDF+'" target="_blank" rel="noopener">Download / View Current PDF</a></div></section><div class="bylaws-shell"><aside class="bylaws-toc"><input type="search" data-coc-search placeholder="Describe behavior or search words…" aria-label="Search Code of Conduct"><h3>Sections</h3><div data-coc-nav></div></aside><main class="bylaws-reader" data-coc-reader></main></div>';const nav=host.querySelector('[data-coc-nav]'),reader=host.querySelector('[data-coc-reader]'),search=host.querySelector('[data-coc-search]');const draw=()=>{const q=search.value.trim(),matches=searchCodeOfConduct(sections,clean,q);nav.innerHTML=matches.map(s=>'<button data-coc-section="'+s.n+'">Section '+s.n+'<small>'+esc(s.title)+'</small></button>').join('')||'<p class="minutes-muted">No matches.</p>';reader.innerHTML=(q?'<div class="bylaws-results"><strong>'+matches.length+' potentially relevant section'+(matches.length===1?'':'s')+' for “'+esc(search.value)+'”</strong></div>':'')+matches.map(s=>{const block=clean.slice(s.start,s.end).trim(),lines=block.split(/\n+/).filter(Boolean);return '<article class="bylaws-article" id="coc-'+s.n+'"><h2>'+esc(lines.shift())+'</h2>'+(q&&s.reasons.length?'<div class="bylaws-results"><strong>Why this may apply</strong><p>'+esc(s.reasons.join(' '))+'</p></div>':'')+lines.map(p=>'<p>'+esc(p)+'</p>').join('')+'</article>';}).join('')||'<div class="workspace-card">No relevant sections found. Try another description, or review all sections by clearing the search.</div>';host.querySelectorAll('[data-coc-section]').forEach(b=>b.onclick=()=>document.getElementById('coc-'+b.dataset.cocSection)?.scrollIntoView({behavior:'smooth',block:'start'}));};search.oninput=draw;draw();}
     
-function bindBylaws(){const button=root.querySelector('#show-bylaws'),mount=root.querySelector('#bylaws-viewer'),uid=authorizedUid;if(!button||!mount)return;button.onclick=async()=>{button.disabled=true;mount.textContent='Loading official bylaws…';try{const [r,pdfjs]=await Promise.all([readMemberDocument('/member-bylaws'),import('/assets/vendor/pdfjs/pdf.min.mjs')]);if(!mount.isConnected||authorizedUid!==uid||auth.currentUser?.uid!==uid||route()!=='documents')return;const p=r.document;if(p?.mimeType!=='application/pdf'||typeof p.base64!=='string'||p.base64.length>2500000)throw Error('Invalid PDF');const raw=atob(p.base64);if(!raw.startsWith('%PDF-'))throw Error('Invalid PDF');const bytes=Uint8Array.from(raw,ch=>ch.charCodeAt(0));if(!mount.isConnected||authorizedUid!==uid)return;pdfjs.GlobalWorkerOptions.workerSrc='/assets/vendor/pdfjs/pdf.worker.min.mjs';const task=pdfjs.getDocument({data:bytes,useSystemFonts:true,useWasm:false,isEvalSupported:false,stopAtErrors:true});const observer=new MutationObserver(()=>{if(!mount.isConnected){observer.disconnect();task.destroy().catch(()=>{});}});observer.observe(root,{childList:true,subtree:true});const pdf=await task.promise;if(!mount.isConnected||authorizedUid!==uid){observer.disconnect();await task.destroy();return;}mount.removeAttribute('role');
-mount.innerHTML='<div class="bylaws-shell"><aside class="bylaws-toc"><input type="search" placeholder="Search bylaws" aria-label="Search bylaws"><div role="status"></div><nav aria-label="Bylaw pages"></nav></aside><div class="bylaws-reader"><div class="actions"><button data-prev>‹ Previous</button><span aria-live="polite"></span><button data-next>Next ›</button></div><div class="bylaws-reading"></div></div></div>';
-const find=q=>mount.querySelector(q),search=find('input'),nav=find('nav'),status=find('[role=status]'),prev=find('[data-prev]'),next=find('[data-next]'),view=find('.bylaws-reading'),labels=[],texts=[];
-let current=1,seq=0;
-const active=()=>mount.isConnected&&authorizedUid===uid&&auth.currentUser?.uid===uid;
-async function show(n){
- if(!active()||n<1||n>pdf.numPages)return;
- current=n;const token=++seq;
- prev.disabled=n===1;next.disabled=n===pdf.numPages;
- find('span').textContent='Page '+n+' of '+pdf.numPages;
- nav.querySelectorAll('button').forEach(el=>el.setAttribute('aria-current',Number(el.value)===n?'page':'false'));
- view.textContent='Opening page…';
- try{
- const page=await pdf.getPage(n),viewport=page.getViewport({scale:1.8}),canvas=document.createElement('canvas');
- canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
- canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Bylaws page '+n);
- await page.render({canvasContext:canvas.getContext('2d'),viewport,canvas}).promise;
- if(active()&&token===seq){view.replaceChildren(canvas);if(texts[n])canvas.setAttribute('aria-label','Page '+n+' '+texts[n]);}
- }catch{if(active()&&token===seq)view.textContent='Page unavailable. Select the page to retry.';}
-}
-function draw(){
- const q=search.value.trim().toLowerCase(),hits=[];
- for(let n=1;n<=pdf.numPages;n++){
- const t=texts[n]||'',at=t.toLowerCase().indexOf(q);
- if(q&&at<0)continue;
- hits.push('<button value="'+n+'" aria-current="'+(current===n?'page':'false')+'">Page '+n+'<small>'+esc(q?t.slice(Math.max(0,at-24),at+58):labels[n]||'')+'</small></button>');
+const bylawIndexes=new WeakMap();
+function indexMemberBylaws(pages){
+ const articles=[],rows=[];
+ let article=null;
+ const add=(n,title,body)=>{const row={article,n,title,body};rows.push(row);return row};
+ const roman='I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII'.split(' ');
+ for(let i=0;i<pages.length;i++){
+  let page=pages[i].trim();
+  const head=page.match(/^Article\s+([IVX]+)\s*:\s*([^\n]+)/i);
+  if(head&&head[1]===roman[articles.length]){
+   article={id:head[1],num:articles.length+1,title:head[2].trim()};
+   articles.push(article);page=page.slice(head[0].length);
+   add(0,article.title,'');
+  }else if(i===0||i===1||/^Amendments to the Bylaws of Boneshakers Social Club:/i.test(page)){
+   article=null;add(0,['Distribution of bylaws','Table of contents'][i]||'Amendments and adoption','');
+  }
+  const matches=article?[...page.matchAll(/\bSection\s*(\d+)\s*[-–—]\s*/gi)]:[];
+  let pos=0;
+  for(const m of matches){
+   const last=rows.at(-1);
+   if(+m[1]!==last.n+1)continue;
+   last.body+='\n'+page.slice(pos,m.index);
+   pos=m.index+m[0].length;
+   const title=page.slice(pos).split(/\n|•/)[0].trim();
+   const label=title.length<=80?title:'';
+   add(+m[1],label,'');
+   if(label)pos+=label.length;
+  }
+  rows.at(-1).body+='\n'+page.slice(pos);
  }
- status.textContent=texts.length<=pdf.numPages?'Indexing pages…':q?hits.length+' matching pages':pdf.numPages+' pages';
- nav.innerHTML=hits.join('');
+ return {articles,rows:rows.filter(x=>x.n||x.body.trim()||!x.article)};
 }
-nav.onclick=e=>{const el=e.target.closest('button');if(el){show(Number(el.value));find('.actions').scrollIntoView({block:'center'});}};
-prev.onclick=()=>show(current-1);next.onclick=()=>show(current+1);search.oninput=draw;
-draw();await show(1);
-for(let n=1;n<=pdf.numPages&&active();n++){
+async function extractMemberBylaws(request){
+ const [r,pdfjs]=await Promise.all([request,import('/assets/vendor/pdfjs/pdf.min.mjs')]);
+ const p=r.document;
+ if(p?.mimeType!=='application/pdf'||typeof p.base64!=='string'||p.base64.length>2500000)throw Error('Invalid PDF');
+ const raw=atob(p.base64);if(!raw.startsWith('%PDF-'))throw Error('Invalid PDF');
+ pdfjs.GlobalWorkerOptions.workerSrc='/assets/vendor/pdfjs/pdf.worker.min.mjs';
+ const task=pdfjs.getDocument({data:Uint8Array.from(raw,ch=>ch.charCodeAt(0)),useSystemFonts:true,useWasm:false,isEvalSupported:false,stopAtErrors:true});
  try{
- const page=await pdf.getPage(n),data=await page.getTextContent();
- const parts=data.items.map(x=>x.str?.trim()).filter(Boolean);
- texts[n]=parts.join(' ').replace(/\s+/g,' ');
- labels[n]=parts.find(x=>/^(article |section |appendix )/i.test(x))||texts[n].slice(0,54);
- if(current===n&&find('canvas'))find('canvas').setAttribute('aria-label','Page '+n+' '+texts[n]);
- }catch{texts[n]='';}
- if(n%10===0)draw();
+  const pdf=await task.promise,pages=[];
+  for(let start=1;start<=pdf.numPages;start+=6){
+   await Promise.all(Array.from({length:Math.min(6,pdf.numPages-start+1)},async(_,i)=>{
+    const page=await pdf.getPage(start+i),data=await page.getTextContent();
+    pages[start+i-1]=data.items.map(x=>(x.str||'')+(x.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').trim().replace(/^BoneShakers\s+Social\s+Club\s+Bylaws\s+\d+\s+REVISION\s+VERSION\s+[\d.]+\s*/i,'');
+    page.cleanup();
+   }));
+  }
+  return indexMemberBylaws(pages);
+ }finally{await task.destroy();}
 }
-if(active())draw();
-}catch{if(mount.isConnected){mount.textContent='The official bylaws are temporarily unavailable.';button.hidden=false;button.disabled=false;}}};}
+function filterBylaws(rows,query,selection){
+ let q=query.toLowerCase().trim().replace(/(\d+|[ivx]+)\s*[.:]\s*(\d+)/,'article $1 section $2').replace(/§/g,' section ');
+ const a=q.match(/\b(?:art(?:icle)?\.?\s*)?([ivx]+|\d+)(?=\s+(?:sec|section)\b|$)/i);
+ const explicit=q.match(/\bart(?:icle)?\.?\s*([ivx]+|\d+)\b/i);
+ const sec=q.match(/\bsec(?:tion)?\.?\s*(\d+)\b/i);
+ const art=explicit||(!sec||a&&a.index<sec.index?a:null);
+ if(art)q=q.replace(art[0],' ');
+ if(sec)q=q.replace(sec[0],' ');
+ const words=q.split(/[^a-z0-9]+/).filter(Boolean);
+ return rows.filter(r=>{
+  const id=r.article?.id.toLowerCase(),num=String(r.article?.num);
+  if(selection&&id!==selection)return false;
+  if(art&&art[1]!==id&&art[1]!==num)return false;
+  if(sec&&+sec[1]!==r.n)return false;
+  const text=(r.title+' '+r.body+' '+(r.article?.title||'')).toLowerCase().replace(/\s+/g,' ');
+  return words.every(w=>text.includes(w));
+ });
+}
+function bindBylaws(){
+ const mount=root.querySelector('#bylaws-viewer'),button=root.querySelector('#show-bylaws'),uid=authorizedUid;
+ if(!mount||!button)return;
+ button.onclick=async()=>{
+  button.hidden=true;mount.textContent='Opening official bylaws…';
+  const request=readMemberDocument('/member-bylaws');
+  if(!bylawIndexes.has(request))bylawIndexes.set(request,extractMemberBylaws(request));
+  try{
+   const {articles,rows}=await bylawIndexes.get(request);
+   if(!mount.isConnected||uid!==authorizedUid||auth.currentUser?.uid!==uid)return;
+   mount.removeAttribute('role');
+   mount.innerHTML='<div class="bylaws-shell"><aside class="bylaws-toc"><input type="search" placeholder="Article VI, 6.13, dues…" aria-label="Search bylaws"><select aria-label="Choose an article"><option value="">All articles</option>'+articles.map(a=>'<option value="'+a.id.toLowerCase()+'">'+esc(a.id+' · '+a.title)+'</option>').join('')+'</select><div role="status"></div><nav aria-label="Bylaw sections"></nav></aside><div class="bylaws-reader"></div></div>';
+   const get=q=>mount.querySelector(q),input=get('input'),select=get('select'),nav=get('nav'),reader=get('.bylaws-reader');
+   function draw(){
+    const hits=filterBylaws(rows,input.value,select.value);
+    get('[role=status]').textContent=hits.length+' result'+(hits.length===1?'':'s');
+    nav.innerHTML=hits.map((r,i)=>'<button value="'+i+'">'+esc(r.article?'Article '+r.article.id+(r.n?' · Section '+r.n:''):r.title)+'<small>'+esc(r.article?r.title||r.body.trim().slice(0,60):'')+'</small></button>').join('');
+    reader.innerHTML=hits.map(r=>'<article class="bylaws-article">'+(r.article?'<h3>'+esc('Article '+r.article.id+' · '+r.article.title)+'</h3>':'<h3>'+esc(r.title)+'</h3>')+(r.n?'<h4>'+esc('Section '+r.n+(r.title?' — '+r.title:''))+'</h4>':'')+r.body.trim().replace(/([^.!?:;\n])\n(?=[a-z])/g,'$1 ').split(/\n+/).filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')+'</article>').join('')||'<p>No matches. Clear the search or select All articles.</p>';
+    nav.scrollTop=0;
+   }
+   nav.onclick=e=>{const b=e.target.closest('button');if(b)reader.children[Number(b.value)]?.scrollIntoView({block:'start'});};
+   input.oninput=draw;select.onchange=draw;draw();
+  }catch{bylawIndexes.delete(request);if(mount.isConnected){mount.textContent='Unable to open bylaws.';button.hidden=false;}}
+ };
+}
 const liveFormChoices=[['Guest waiver','/forms-live/guest-waiver.html','Official guest ride and event waiver.'],['Volunteer','/forms-live/volunteer.html','Volunteer for club events.'],['Funding request','/forms-live/request-funding.html','Submit a request for board review.'],['Event support','/forms-live/request-event-support.html','Request club event participation.']];
 const leadershipContactAddress='bsscvb@boneshakerssocialclub.com';
 function leadershipContactDraft(profile,subject,message){
@@ -1572,7 +1628,7 @@ function openMemberContact(member,directory,back){
  api('/member-relay-directory',{firstName:member.firstName,lastName:member.lastName}).then(r=>render(r.contact)).catch(()=>{if(active())body.textContent='Contact preferences are temporarily unavailable.';});
 }
 
-function docsPanel(){return restFilePanel();}
+function docsPanel(){if(!memberDocKey())import('/assets/vendor/pdfjs/pdf.min.mjs').catch(()=>{});return restFilePanel();}
 let patchObjectUrl=null;
 function releasePatchUrl(){if(patchObjectUrl){URL.revokeObjectURL(patchObjectUrl);patchObjectUrl=null;}}
 function loadPatchDiagram(){const mount=root.querySelector('#patch-diagram'),uid=authorizedUid,epoch=viewEpoch;if(!mount)return;readMemberDocument('/patch-diagram').then(result=>{if(!mount.isConnected||authorizedUid!==uid||viewEpoch!==epoch||auth.currentUser?.uid!==uid||route()!=='standards')return;const p=result.patchDiagram;if(p?.mimeType!=='application/pdf'||typeof p.base64!=='string'||p.base64.length>2000000)throw Error('Invalid diagram');const raw=atob(p.base64);if(!raw.startsWith('%PDF-'))throw Error('Invalid diagram');const start=raw.indexOf('\xff\xd8\xff'),end=raw.indexOf('\xff\xd9',start);if(start<0||end<=start)throw Error('Artwork unavailable');const bytes=Uint8Array.from(raw.slice(start,end+2),ch=>ch.charCodeAt(0));releasePatchUrl();patchObjectUrl=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));mount.innerHTML='<img class="patch-artwork" src="'+patchObjectUrl+'" alt="Official BoneShakers cut and patch placement diagram">';}).catch(()=>{if(mount.isConnected)mount.textContent='The official patch diagram is temporarily unavailable.';});}
