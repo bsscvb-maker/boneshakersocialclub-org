@@ -622,7 +622,35 @@ let auth,authSDK,session=null,viewEpoch=0,refreshSequence=0,loginAttempt=null,au
 let memberLandingUid=null;
 function memberLandingHistory(){const state=history.state;if(!state||typeof state!=='object'||!Object.hasOwn(state,'bsscMemberRefreshUid'))return state;const {bsscMemberRefreshUid,...rest}=state;return rest;}
 function resetMemberLanding(){memberLandingUid=null;if(location.hash||history.state?.bsscMemberRefreshUid)history.replaceState(memberLandingHistory(),'',location.pathname+location.search);}
-function enterMemberLanding(uid){if(memberLandingUid===uid)return;memberLandingUid=uid;const refresh=history.state?.bsscMemberRefreshUid===uid&&performance.getEntriesByType('navigation')[0]?.type==='reload';history.replaceState(memberLandingHistory(),'',refresh?location.href:'#dashboard');if(!refresh)window.scrollTo(0,0);}
+let portalPosition=0,portalEnd=0,portalTrail='';
+function stampPortalEntry(){
+ history.replaceState({...memberLandingHistory(),portalTrail,portalPosition},'');
+ try{sessionStorage.setItem('memberTrailEnd',JSON.stringify([portalTrail,portalEnd]));}catch{}
+}
+function enterMemberLanding(uid){
+ if(memberLandingUid===uid)return;
+ memberLandingUid=uid;
+ const state=history.state,kind=performance.getEntriesByType('navigation')[0]?.type;
+ const resume=state?.portalTrail?.startsWith(uid+':')&&['reload','back_forward'].includes(kind);
+ portalTrail=resume?state.portalTrail:uid+':'+crypto.randomUUID();
+ portalPosition=portalEnd=resume?state.portalPosition:0;
+ if(resume){
+  try{const [trail,end]=JSON.parse(sessionStorage.getItem('memberTrailEnd'));if(trail===portalTrail)portalEnd=Math.max(end,portalPosition);}catch{}
+ }else if(kind!=='reload'||!location.hash){
+  history.replaceState(memberLandingHistory(),'','#dashboard');
+  window.scrollTo(0,0);
+ }
+ stampPortalEntry();
+}
+function followMemberPage(){
+ if(!session||!memberLandingUid)return;
+ const state=history.state;
+ if(state?.portalTrail===portalTrail)portalPosition=state.portalPosition;
+ else if(state?.portalTrail){portalPosition=portalEnd=0;stampPortalEntry();}
+ else{portalEnd=++portalPosition;stampPortalEntry();}
+ render();
+ window.scrollTo(0,0);
+}
 
 // Keep authentication and private data bounded by actual human interaction.
 const IDLE_LIMIT_MS=60*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
@@ -1606,7 +1634,18 @@ function bindMemberMenu(){
 let dashboardSelection={uid:null,year:null};
 let lastAuditPage='';
 function logAuditPage(page){if(!session?.auditEnabled||session?.testAccount)return;const key=authorizedUid+':'+page;if(key===lastAuditPage)return;lastAuditPage=key;api('/audit/event',{event:'page',page}).catch(()=>{});}
-function bindPortalNavigation(){const b=root.querySelector('#portal-back'),f=root.querySelector('#portal-forward'),r=root.querySelector('#portal-refresh');if(!b||!f||!r)return;b.onclick=()=>history.back();f.onclick=()=>history.forward();r.onclick=()=>{if(authorizedUid&&session)history.replaceState({...history.state,bsscMemberRefreshUid:authorizedUid},'');location.reload();};}
+function bindPortalNavigation(){
+ const b=root.querySelector('#portal-back'),f=root.querySelector('#portal-forward'),r=root.querySelector('#portal-refresh');
+ if(!b||!f||!r)return;
+ b.disabled=portalPosition<=0;
+ f.disabled=portalPosition>=portalEnd;
+ for(const button of [b,f]){
+  button.style.opacity=button.disabled?'0.35':'1';
+  button.style.cursor=button.disabled?'default':'pointer';
+  button.onclick=()=>{if(button.disabled)return;b.disabled=f.disabled=true;history.go(button===b?-1:1);};
+ }
+ r.onclick=()=>location.reload();
+}
 function renderMailboxForms(){
  if(location.hash!=='#forms')history.replaceState(history.state,'','#forms');
  const p=session.profile||{},name=[p.firstName,p.lastName].filter(Boolean).join(' ');
@@ -1998,7 +2037,7 @@ async function refresh(ignition=null,quiet=false){
   if(current()){clearPrivate();identityGate(auth.currentUser,err?.accessDenied===true?'Membership access could not be authorized. Contact club leadership if this continues.':'Your sign-in is valid, but the club membership service could not be reached or access could not be confirmed. Please try again in a moment. You do not need to reset your password.');}
  }finally{if(backgroundRefresh===state)backgroundRefresh=null;}
 }
-window.addEventListener('hashchange',()=>{if(session)render()});
+window.addEventListener('hashchange',followMemberPage);
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else refresh(null,true);}});
