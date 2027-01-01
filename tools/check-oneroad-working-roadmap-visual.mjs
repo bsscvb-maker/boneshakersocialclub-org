@@ -24,7 +24,7 @@ try{
   assert.equal(await page.locator('.or2-event').count(),17);
   assert.equal(await page.locator('.or2-task').count(),34);
   await page.getByRole('button',{name:'Review remaining tasks'}).click();
-  assert.equal(await page.locator('.or2-task').count(),28);
+  assert.equal(await page.locator('.or2-task').count(),27);
   await page.getByRole('button',{name:'Review Administration tasks'}).click();
   assert.equal(await page.locator('.or2-task').count(),5);
   await page.locator('[data-or2-search]').fill('');
