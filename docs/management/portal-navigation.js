@@ -16,7 +16,7 @@
   `;
   document.head.append(style);
   for(const [label,keys] of [['Events',['bikenights','volunteers','bft']],['Club',['records','finance','membership','sponsors']],['Commerce',['marketplace','merchandiseCatalog','shipments']],['Operations',['storage','tracker']]]){
-    const buttons=keys.map(key=>nav.querySelector('[data-module="'+key+'"]'));
+    const buttons=keys.map(key=>nav.querySelector(key==='sponsors'?'[data-module="sponsors"],[data-module="sponsorsnew"]':'[data-module="'+key+'"]'));
     if(buttons.some(b=>!b))continue;
     const group=document.createElement('div');group.className='nav-group';group.setAttribute('role','group');group.setAttribute('aria-label',label);
     const h=document.createElement('div');h.className='nav-group-label';h.textContent=label;h.setAttribute('aria-hidden','true');
