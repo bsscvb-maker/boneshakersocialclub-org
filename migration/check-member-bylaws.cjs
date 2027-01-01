@@ -26,7 +26,6 @@ async function run(browser,label,options){
   return r.fulfill({json:{ok:true,data:{sparkReadOnly:true,document:{mimeType:'application/pdf',base64:officialPdf.toString('base64')}}},headers});
  });
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- page.on('console',m=>{const x=m.text();if(/^Bylaw PDF (?:worker|compatibility) attempt failed: [A-Za-z]+$/.test(x))console.log(label+': '+x);});
  try{
   await page.goto(origin+'/member-login/');
   await page.locator('.cockpit-v3').waitFor();
@@ -43,26 +42,6 @@ async function run(browser,label,options){
   await page.locator('#show-bylaws').click();
   const search=page.getByRole('searchbox',{name:'Search bylaws'}),article=page.locator('#bylaws-viewer .bylaws-article');
   try{await search.waitFor({timeout:30000});}catch(error){
-   // Diagnose library behavior separately with the local fixture only.
-   const diagnostic=await page.evaluate(async b64=>{
-    let stage='import',task;
-    try{
-     const lib=await import('/assets/vendor/pdfjs/pdf.min.mjs?v=5.6.205');
-     lib.GlobalWorkerOptions.workerSrc='/assets/vendor/pdfjs/pdf.worker.min.mjs?v=5.6.205';
-     stage='getDocument';
-     task=lib.getDocument({data:Uint8Array.from(atob(b64),x=>x.charCodeAt(0)),useSystemFonts:true,useWasm:false,isEvalSupported:false,stopAtErrors:false,isOffscreenCanvasSupported:false,isImageDecoderSupported:false});
-     stage='document promise';const pdf=await task.promise;
-     for(let n=1;n<=pdf.numPages;n++){stage='getPage '+n;const p=await pdf.getPage(n);stage='getTextContent '+n;await p.getTextContent();stage='cleanup '+n;p.cleanup();}
-     return {stage:'success'};
-    }catch(e){
-     const m=String(e?.message||'');
-     // Restrict logged diagnostics to engine-generated errors and vendor source positions.
-     const detail=/^(?:undefined is not (?:an object|a function)|null is not an object|Can(?:not|'t) (?:read|find|access|convert)|.* is not a function|.* is not a constructor|.* is not defined)/i.test(m)&&m.length<250&&/^[A-Za-z0-9 _.$'":(),?=\[\]<>-]+$/.test(m)?m:'omitted';
-     const frames=[...String(e?.stack||'').matchAll(/(pdf(?:\.worker)?\.min\.mjs)(?:\?v=[0-9.]+)?:(\d+):(\d+)/g)].slice(0,5).map(x=>x.slice(1));
-     return {stage,name:e?.name,detail,frames};
-    }finally{if(task)try{await task.destroy()}catch{}}
-   },officialPdf.toString('base64'));
-   console.log(label+': isolated PDF diagnostics '+JSON.stringify(diagnostic));
    const safeStatus=await page.locator('#bylaws-viewer').evaluate(e=>{const m=e.textContent.match(/^(The (?:PDF|protected|bylaws reader)[^.]*(?:\.|$))/);return m?m[0]:'Reader did not reach searchable state';});
    throw new Error(label+': '+safeStatus);
   }
