@@ -39,7 +39,7 @@ test('all portal inline scripts parse',()=>{
 });
 test('year persists across sections and missing attendance never reads another year',async()=>{
  const nodes={membershipStatus:{textContent:''},membershipContent:{innerHTML:''}};
- const c=vm.createContext({document:{querySelectorAll:()=>[],getElementById:id=>nodes[id]},membershipSheetConfig:{'2016':{},'2017':{},'2027':{},'Dashboard 2027':{},'2027 Attendance Dashboard':{}},currentMembershipSheet:'',reads:[]});
+ const c=vm.createContext({accessToken:'fixture-session',membershipRequestVersion:0,moduleLoadingKey:'membership',document:{querySelectorAll:()=>[],getElementById:id=>nodes[id]},membershipSheetConfig:{'2016':{},'2017':{},'2027':{},'Dashboard 2027':{},'2027 Attendance Dashboard':{}},currentMembershipSheet:'',reads:[]});
  const block=source.slice(source.indexOf("    let membershipYear ="),source.indexOf('    async function loadMembershipSheetSource('));
  vm.runInContext(block+"\nannualMembershipToolbar=()=>{};async function loadMembershipSheetSource(name){reads.push(name);}",c);
  await vm.runInContext("loadMembershipSheet('2016')",c);

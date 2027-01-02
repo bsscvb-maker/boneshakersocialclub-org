@@ -2624,7 +2624,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
       </div>
     </main>
   </div>
-  <script src="dues-matching.js?v=17"></script>
+  <script src="dues-matching.js?v=20270101-view-guard"></script>
   <script>
     let rosterHeaderCleanup = null;
     function setupRosterFloatingHeader(target) {
@@ -8544,6 +8544,7 @@ function createPortalDemand(getToken){
       ...Object.fromEntries(['2025','2024','2023','2022','2021','2020','2019','2018','2017','2016','2015','2014','2013','2012','2005'].map(year => [year,{range:`'${year}'!A1:Z1000`,columns:26,group:'Archives'}]))
     };
     let currentMembershipSheet = 'Dashboard 2027';
+    let membershipRequestVersion = 0;
 
 
     function yearCountNewMemberNames(rows, year) {
@@ -8943,11 +8944,14 @@ function createPortalDemand(getToken){
     }
 
 
-    async function renderMembershipAttendanceDashboard(rows, year = '2026') {
+    async function renderMembershipAttendanceDashboard(rows, year, isCurrent, read) {
+      if(!isCurrent())return;
       let honoraryCount=null;
-      try{const honoraryRows=await getSheetValues("'Honorary'!A1:E1000",MEMBERSHIP_SPREADSHEET_ID);honoraryCount=honoraryRows.slice(1).filter(r=>String(r[0]||'').trim().toLowerCase()==='active'&&String(r[4]||'').trim().toLowerCase()==='honorary').length;}catch(error){}
+      try{const honoraryRows=await read("'Honorary'!A1:E1000");honoraryCount=honoraryRows.slice(1).filter(r=>String(r[0]||'').trim().toLowerCase()==='active'&&String(r[4]||'').trim().toLowerCase()==='honorary').length;}catch(error){}
+      if(!isCurrent())return;
       let attendanceTimes=[];
-      try{attendanceTimes=await getSheetValues("'Attendance Update Times'!A1:E128",MEMBERSHIP_SPREADSHEET_ID);}catch(error){}
+      try{attendanceTimes=await read("'Attendance Update Times'!A1:E128");}catch(error){}
+      if(!isCurrent())return;
       const formatAttendanceTime=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?'Update time unavailable':date.toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'});};
 
       const target=document.getElementById('membershipContent'),status=document.getElementById('membershipStatus');
@@ -9407,8 +9411,11 @@ function createPortalDemand(getToken){
       controls.querySelector('[data-membership-attendance-view]')?.addEventListener('change',event=>{membershipAttendanceView=event.target.value;openMembershipSection(group);});
     }
     async function loadMembershipSheet(sheetName,force=false) {
+      const token=accessToken, request=++membershipRequestVersion;
+      const isCurrent=()=>Boolean(token)&&token===accessToken&&request===membershipRequestVersion&&moduleLoadingKey==='membership';
+      if(!isCurrent())return;
       const group=annualMembershipGroup(sheetName);
-      if(!group){annualMembershipToolbar(null);return loadMembershipSheetSource(sheetName,force);}
+      if(!group){annualMembershipToolbar(null);return loadMembershipSheetSource(sheetName,force,isCurrent);}
       if(!annualGroups.includes(sheetName)) {
         membershipYear=sheetName.match(/\d{4}/)[0];
         if(group===annualGroups[2])membershipAttendanceView=sheetName.endsWith('-Attendance')?'records':sheetName.endsWith('Summary')?'summary':'dashboard';
@@ -9422,17 +9429,19 @@ function createPortalDemand(getToken){
         document.getElementById('membershipContent').innerHTML='<div class="empty-state">No '+(group===annualGroups[0]?'membership dashboard':group===annualGroups[1]?'roster':'attendance '+membershipAttendanceView)+' is available for '+membershipYear+'. Choose another year or open Roster to see the available membership records.</div>';
         return;
       }
-      return loadMembershipSheetSource(source,force);
+      return loadMembershipSheetSource(source,force,isCurrent);
     }
 
-    async function loadMembershipSheetSource(sheetName, force = false) {
-      if (sheetName === 'BSSC LMS') { currentMembershipSheet=sheetName; if (!window.BSSCLms && document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load',resolve,{once:true})); if (!window.BSSCLms) throw new Error('LMS view could not be loaded. Refresh the portal.'); return window.BSSCLms.load(); }
-      if (sheetName === 'Sister Patches') { currentMembershipSheet=sheetName; if (!window.BSSCSisterMembership && document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load',resolve,{once:true})); if (!window.BSSCSisterMembership) throw new Error('Sister Patch view could not be loaded. Refresh the portal.'); return window.BSSCSisterMembership.load(); }
+    async function loadMembershipSheetSource(sheetName, force, isCurrent) {
+      if(!isCurrent())return;
+      if (sheetName === 'BSSC LMS') { currentMembershipSheet=sheetName; if (!window.BSSCLms && document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load',resolve,{once:true})); if(!isCurrent()||currentMembershipSheet!==sheetName)return; if (!window.BSSCLms) throw new Error('LMS view could not be loaded. Refresh the portal.'); return window.BSSCLms.load(); }
+      if (sheetName === 'Sister Patches') { currentMembershipSheet=sheetName; if (!window.BSSCSisterMembership && document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load',resolve,{once:true})); if(!isCurrent()||currentMembershipSheet!==sheetName)return; if (!window.BSSCSisterMembership) throw new Error('Sister Patch view could not be loaded. Refresh the portal.'); return window.BSSCSisterMembership.load(); }
       if (sheetName === 'BOD Election History') return window.BSSCBodNominations.selectYear(2026);
       if (sheetName === 'BOD Nominations 2027') return window.BSSCBodNominations.load();
       const config = membershipSheetConfig[sheetName];
       if (!config || !accessToken) return;
       currentMembershipSheet = sheetName;
+      const requestCurrent=isCurrent;isCurrent=()=>requestCurrent()&&currentMembershipSheet===sheetName;
       const status = document.getElementById('membershipStatus');
       const target = document.getElementById('membershipContent');
       status.classList.remove('lifer-summary');
@@ -9449,22 +9458,25 @@ function createPortalDemand(getToken){
         if (config.dashboard) reads.push(displayRead(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`));
         if (config.dashboard) reads.push(displayRead("'Officer List'!A1:D17"));
         let [rows,formulasOrRoster = [],officerRows = []] = await Promise.all(reads);
+        if(!isCurrent())return;
         if (sheetName === '2027' && window.bsscMembershipSource?.('2027') !== 'firestore') {
           const [previousRows,renewalRows] = await Promise.all([displayRead("'2026'!A1:AK900"),displayRead("'Vetting_Raw_2027'!A1:BD1000")]);
+          if(!isCurrent())return;
           rows = buildCurrentRenewalRoster(rows,previousRows,renewalRows,new Date(),formulasOrRoster);
         }
         if (/^\d{4}$/.test(sheetName)) rows = uppercaseRosterRoadNames(rows);
         if (config.dashboard) renderMembershipDashboard(rows,sheetName.replace('Dashboard ',''),formulasOrRoster,officerRows);
         else if (config.attendanceSummary) renderMembershipAttendanceSummary(rows);
-        else if (config.attendanceDashboard) await renderMembershipAttendanceDashboard(rows,sheetName.startsWith('2027') ? '2027' : '2026');
+        else if (config.attendanceDashboard) await renderMembershipAttendanceDashboard(rows,sheetName.startsWith('2027') ? '2027' : '2026',isCurrent,displayRead);
         else if (sheetName === 'Officer List') {
           let officerUpdates=[];
           try {
             const metadata=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID+'?fields=sheets.properties.title',{headers:{Authorization:'Bearer '+accessToken}});
-            if(metadata.ok&&(await metadata.json()).sheets.some(sheet=>sheet.properties.title==='Officer Updates')){
-              officerUpdates=await getSheetValues("'Officer Updates'!A1:E1000",MEMBERSHIP_SPREADSHEET_ID);
+            if(metadata.ok&&(await metadata.json()).sheets.some(sheet=>sheet.properties.title==='Officer Updates')&&isCurrent()){
+              officerUpdates=await displayRead("'Officer Updates'!A1:E1000");
             }
           } catch(error) { /* Officer update history is optional until the first saved update. */ }
+          if(!isCurrent())return;
           renderMembershipOfficerHistory(rows,formulasOrRoster,officerUpdates);
         }
         else {
@@ -9478,25 +9490,30 @@ function createPortalDemand(getToken){
               attendanceStatus = 'Attendance editing is unavailable until suspension dates can be loaded. Refresh to retry.';
             }
           }
+          if(!isCurrent())return;
           renderDataTable('membershipContent','membershipStatus',sheetName === '2026-Attendance' ? rows.slice(0,65) : rows,0,sheetName === 'Lifer' ? 8 : sheetName === '2027' ? roster2027SheetColumns + roster2027RenewalHeaders.length : config.columns,editOptions);
           if (attendanceStatus) status.textContent = attendanceStatus;
           if (sheetName === '2026-Attendance' && editOptions) addAttendanceEntryLauncher(rows);
           if (sheetName === '2027') {
-            await setup2027DuesReview(rows);
+            await setup2027DuesReview(rows,isCurrent,displayRead);
+            if(!isCurrent())return;
             setupMobileRosterView(rows, '2027');
           }
           if (/^\d{4}$/.test(sheetName) && sheetName !== '2027') {
-            await setupHistoricalDuesReview(rows, sheetName);
+            await setupHistoricalDuesReview(rows,sheetName,isCurrent,displayRead);
+            if(!isCurrent())return;
             setupMobileRosterView(rows, sheetName);
           }
           if (sheetName === '2026 - Non Renewal') {
-            await setupRenewalDecisionReview(rows);
+            await setupRenewalDecisionReview(rows,isCurrent);
           }
+          if(!isCurrent())return;
           if (!config.editable) {
             target.insertAdjacentHTML('afterbegin',`<div class="membership-system-note"><strong>Protected ${esc(config.group)} section.</strong> This view stays connected to Google Sheets, but portal editing is disabled to protect formulas, automation feeds, and historical records.</div>`);
           }
         }
       } catch (error) {
+        if(!isCurrent())return;
         target.innerHTML = '<div class="empty-state">This membership section could not be loaded.</div>';
         status.textContent = `${sheetName} could not load from Google Sheets. Confirm this Google account can access the Club Membership Roster workbook.`;
       }
@@ -9593,7 +9610,8 @@ function createPortalDemand(getToken){
       await updateSheetRanges(MEMBERSHIP_SPREADSHEET_ID,values.map((value,index)=>({range:"'Renewal Decisions'!"+columnNumberToLetters(index+1)+rowNumber,value})));
     }
 
-    async function setupRenewalDecisionReview(rows) {
+    async function setupRenewalDecisionReview(rows,isCurrent) {
+      if(!isCurrent())return;
       const target=document.getElementById('membershipContent');
       const status=document.getElementById('membershipStatus');
       const headers=(rows[0]||[]).map(value=>String(value||'').trim().toLowerCase());
@@ -9603,6 +9621,7 @@ function createPortalDemand(getToken){
         return;
       }
       const decisionRows=await loadRenewalDecisions();
+      if(!isCurrent())return;
       const decisions=new Map(decisionRows.slice(1).map(row=>[renewalDecisionKey(row[0],row[1]),row]));
       const members=rows.slice(1).filter(row=>String(row[indexes.first]||'').trim()||String(row[indexes.last]||'').trim()).map(row=>{
         const first=String(row[indexes.first]||'').trim(),last=String(row[indexes.last]||'').trim();

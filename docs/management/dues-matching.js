@@ -36,8 +36,8 @@ function duesMatchRecord(notes) {
   const match=String(notes||'').match(/\[PAYMENT_MATCH:(\{[^\n]*?\})\]/);
   try { return match ? JSON.parse(match[1]) : null; } catch { return null; }
 }
-async function duesReadContext(roster) {
-  const [ledger,prior,presidents]=await Promise.all([getSheetValues("'Dues Payments'!A1:O1000",MEMBERSHIP_SPREADSHEET_ID),getSheetValues("'2026'!A1:AK900",MEMBERSHIP_SPREADSHEET_ID),getSheetValues("'Past Presidents'!A1:I1000",MEMBERSHIP_SPREADSHEET_ID)]);
+async function duesReadContext(roster,readPrior=range=>getSheetValues(range,MEMBERSHIP_SPREADSHEET_ID)) {
+  const [ledger,prior,presidents]=await Promise.all([getSheetValues("'Dues Payments'!A1:O1000",MEMBERSHIP_SPREADSHEET_ID),readPrior("'2026'!A1:AK900"),getSheetValues("'Past Presidents'!A1:I1000",MEMBERSHIP_SPREADSHEET_ID)]);
   return {roster,people:duesPeople(roster),ledger,previous:duesPeople(prior),presidents};
 }
 function setupDuesNamePreviews(panel) {
@@ -68,11 +68,12 @@ function setupDuesNamePreviews(panel) {
   panel.addEventListener('wheel',event=>{if(!popup.contains(event.target))hide();},{passive:true});
 }
 
-async function setup2027DuesReview(rows) {
+async function setup2027DuesReview(rows,isCurrent=()=>currentMembershipSheet==='2027',readPrior) {
   const target=document.getElementById('membershipContent');
+  if(!isCurrent())return;
   try {
-    const context=await duesReadContext(rows);
-    if (currentMembershipSheet!=='2027') return;
+    const context=await duesReadContext(rows,readPrior);
+    if(!isCurrent())return;
     const pending=duesPending(context.ledger);
     const eligible=context.people.filter(p=>['active','prospect'].includes(p.status));
     const totalRenewed=eligible.length;
@@ -104,6 +105,7 @@ async function setup2027DuesReview(rows) {
       startingMembers=totalRenewed+nonRenewalKeys.size;
       nonRenewalMembers=nonRenewalMembers.filter(m=>!declinedKeys.has(duesNorm(m.first+'|'+m.last))&&!ineligibleKeys.has(duesNorm(m.first+'|'+m.last))).sort((a,b)=>a.last.localeCompare(b.last)||a.first.localeCompare(b.first));
     } catch(error) { leftToRenew=Math.max(0,startingMembers-totalRenewed-notReturningCount-notEligibleCount); }
+    if(!isCurrent())return;
     const panel=document.createElement('section');panel.className='dues-manager-launch';
     panel.style.cssText='display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;border-left:6px solid #c8102e;padding:16px 18px;';
     // Keep the preview names aligned with the records used for each count.
@@ -187,7 +189,7 @@ async function setup2027DuesReview(rows) {
     });
     if(pending.length && !tableEditModes.membershipContent) open();
   } catch(error) {
-    if(currentMembershipSheet==='2027') target.insertAdjacentHTML('afterbegin','<div class="membership-system-note" role="alert">Payment review could not load: '+esc(error.message)+'. Refresh the roster to retry.</div>');
+    if(isCurrent()) target.insertAdjacentHTML('afterbegin','<div class="membership-system-note" role="alert">Payment review could not load: '+esc(error.message)+'. Refresh the roster to retry.</div>');
   }
 }
 function open2027PaymentMatching(context,status,host=null) {
@@ -432,12 +434,13 @@ function historicalRenewalSummary(rows,previousRows) {
   const unknown=members.filter(p=>!known.has(p.key));
   return {members,starting,renewed,added,missing,paid,exempt,owes,unknown};
 }
-async function setupHistoricalDuesReview(rows,year) {
+async function setupHistoricalDuesReview(rows,year,isCurrent=()=>currentMembershipSheet===year,readPrior=range=>getSheetValues(range,MEMBERSHIP_SPREADSHEET_ID)) {
   const target=document.getElementById('membershipContent');
+  if(!isCurrent())return;
   let previousRows=null;
   const prior=String(Number(year)-1),config=membershipSheetConfig[prior];
-  if(config)try{previousRows=await getSheetValues(config.range,MEMBERSHIP_SPREADSHEET_ID);}catch(_){}
-  if(currentMembershipSheet!==year)return;
+  if(config)try{previousRows=await readPrior(config.range);}catch(_){}
+  if(!isCurrent())return;
   const panel=document.createElement('section');panel.className='dues-manager-launch';
   panel.style.cssText='display:block;border-left:6px solid #c8102e;padding:16px 18px;';
   try{
