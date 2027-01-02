@@ -48,17 +48,19 @@ test('management artwork loads only when a tile approaches viewport',()=>{
  const c=vm.createContext({document:{getElementById:()=>({querySelectorAll:()=>[card]}),body:{classList:{add(){}}},head:{append(){}},createElement:tag=>tag==='button'?art:{}},localStorage:{removeItem(){}},IntersectionObserver:class{constructor(fn){callback=fn}observe(el){observed=el}unobserve(el){assert.equal(el,art)}}});
  vm.runInContext(source('home-refresh.js'),c);assert.equal(observed,art);assert.equal(art.style.backgroundImage,undefined);callback([{target:art,isIntersecting:true}]);assert.equal(art.style.backgroundImage,'url(assets/portal-finance.webp)');
 });
-test('Management home overview preserves all seven ranges while batching membership and rendering independently',async()=>{
- const calls=[],batches=[],renders=[];let releaseFinance;
+test('Management home overview loads current membership on refresh without legacy roster batches and renders independently',async()=>{
+ const calls=[],batches=[],renders=[],rosterReads=[];let releaseFinance;
  const slowFinance=new Promise(resolve=>releaseFinance=resolve);
  const c=vm.createContext({document:{getElementById:()=>({})},accessToken:'session-a',operationsOverviewLoading:false,operationsOverviewLoadedAt:0,FINANCE_SPREADSHEET_ID:'finance',MEMBERSHIP_SPREADSHEET_ID:'membership',BFT_SPREADSHEET_ID:'bft',MARKETPLACE_SPREADSHEET_ID:'marketplace',financeAggregateReader:async()=>({read:async(_key,fallback)=>{await slowFinance;return {source:'sheets',legacy:await fallback()}}}),getSheetValues:async(...args)=>{calls.push(args);return []},getSheetRanges:async(...args)=>{batches.push(args);return [[],[]]},renderOperationsOverview:(...args)=>renders.push(args)});
- vm.runInContext(source('manager-overview.js')+'\nthis.load=loadOperationsOverview;',c);
+ c.readCurrentRoster=async force=>{rosterReads.push(force);return [['Status','First Name','Last Name','Director Position'],['Active','A','Member','Director'],['Suspended','B','Member','']]};
+ vm.runInContext(between(management,'function currentRosterSummary(','function readCurrentRoster(')+source('manager-overview.js')+'\nthis.load=loadOperationsOverview;',c);
  const running=c.load(true);await flush();
- assert.equal(batches.length,1);assert.equal(batches[0][0].length,2);assert.equal(batches[0][1],'membership');assert.equal(batches[0][2],false);
+ assert.equal(batches.length,0);assert.deepEqual(rosterReads,[true]);assert.equal(renders.at(-1)[0][1].value[15][2],1);
  assert.equal(calls.length,2);assert.ok(renders.some(([r,n,f,p])=>r[1].status==='fulfilled'&&r[4].status==='fulfilled'&&r[0].status==='pending'&&p===true&&f===false));
  releaseFinance();await running;assert.equal(calls.length,5);assert.ok(calls.every(x=>x[3]===false));assert.ok(calls.some(x=>x[0].includes('Transactions-2026')&&x[2]==='UNFORMATTED_VALUE'));
  const [result,native,failed,pending]=renders.at(-1);assert.equal(result.length,7);assert.ok(result.every(x=>x.status==='fulfilled'));assert.equal(failed,false);assert.equal(pending,false);
 });
+test('Current roster counts and on-demand behavior',()=>{require('./oneroad-2027-counts.cjs')});
 test('Management never paints an outstanding response after the authenticated session has changed',async()=>{
  let resolveFinance;const renders=[];const c=vm.createContext({document:{getElementById:()=>({})},accessToken:'session-a',operationsOverviewLoading:false,operationsOverviewLoadedAt:0,FINANCE_SPREADSHEET_ID:'finance',MEMBERSHIP_SPREADSHEET_ID:'membership',BFT_SPREADSHEET_ID:'bft',MARKETPLACE_SPREADSHEET_ID:'marketplace',financeAggregateReader:async()=>({read:()=>new Promise(resolve=>resolveFinance=resolve)}),getSheetValues:async()=>[],getSheetRanges:async()=>[[],[]],renderOperationsOverview:(...args)=>renders.push(args)});
  vm.runInContext(source('manager-overview.js')+'\nthis.load=loadOperationsOverview;',c);const running=c.load(true);await flush();assert.ok(renders.length);const before=renders.length;c.accessToken='session-b';resolveFinance({source:'firebase',view:{}});await running;assert.equal(renders.length,before);
