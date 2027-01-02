@@ -37,7 +37,7 @@ async function run(browser,label,options,missing=false){
  const settle=()=>page.waitForFunction(()=>!document.querySelector('[data-moto-state="running"]'),null,{timeout:8000});
  if(!missing){
   // The initial animation is brief, with the exact accessible result available immediately.
-  assert.equal(await page.locator('.cockpit-v3').evaluate(el=>el.style.getPropertyValue('--moto-sweep')),'900ms');
+  assert.equal(await page.locator('.cockpit-v3').evaluate(el=>el.style.getPropertyValue('--moto-sweep')),'500ms');
   assert.equal(await page.locator('.moto-dial.speed').getAttribute('aria-label'),'ATTENDANCE: 81.1%');
   await page.waitForFunction(()=>!document.querySelector('[data-moto-state="running"]'),null,{timeout:2500});
  }
