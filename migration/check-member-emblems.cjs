@@ -84,11 +84,11 @@ async function run(browser,label,opts,limited=false){
  }
  assert.deepEqual(errors,[]);
  // Public pages use existing published role labels only, not private roster calls.
- for(const [path,sel,total] of [['leadership.html','.public-role-emblem',9],['history.html','.legacy-recognition-emblems img',2]]){
+ for(const [path,sel,total] of [['leadership.html','.public-role-emblem',11],['history.html','.legacy-recognition-emblems img',2]]){
  await page.goto(origin+'/'+path);assert.equal(await page.locator(sel).count(),total);await decoded(page.locator(sel));await fits(page);
  if(path==='leadership.html'){
    const badges=await page.locator(sel).evaluateAll(images=>images.map(i=>i.src.split('/').pop()).sort());
-   assert.deepEqual(badges,['Director','Director','Director','President','Road-Captain','Secretary','Tail-Gunner','Treasurer','Vice-President'].map(role=>'BSSC-'+role+'.webp').sort());
+   assert.deepEqual(badges,['Director','Director','Director','Good-Will-Ambassador','President','Sergeant-at-Arms','Road-Captain','Secretary','Tail-Gunner','Treasurer','Vice-President'].map(role=>'BSSC-'+role+'.webp').sort());
    for(const name of ['David Reed','Toni Biffle','Austin Reiter','To be announced'])assert(await page.getByRole('heading',{name,exact:true}).first().isVisible(),name);
  }
  }
