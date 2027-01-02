@@ -1066,9 +1066,9 @@
     return request(action,data);
   };
   window.bsscNativeStorageRequest = async (action,data={}) => {
-    const actions=['portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection'];
+    const actions=['portalStorageNativeStatus','portalStorageSelect14','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection'];
     if (!actions.includes(action)) throw Error('Unknown Storage Inventory action.');
-    await window.bsscEmbeddedPortalAccess('storage',!['portalStorageNativeStatus','portalStorageNativeRead'].includes(action));
+    await window.bsscEmbeddedPortalAccess('storage',!['portalStorageNativeStatus','portalStorageSelect14','portalStorageNativeRead'].includes(action));
     return request(action,data);
   };
   const orderLookupRoot=document.getElementById('orderLookup');
@@ -1228,7 +1228,7 @@
       const financeLegacyWriterRpc=permissionService&&financeLegacyWriterActions.includes(action);
       if(financeLegacyWriterRpc&&!financeLegacyScopeAllowed(user,requestData?.scope))return Promise.reject(Error('Finance legacy writer role restricted.'));
       const scopedRequest = membershipRpc || financeTransactionRpc || financeAggregateRpc || financeControlRpc || financeLegacyWriterRpc || (permissionService &&
-        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceLookup10','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageSelect14','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceLookup10','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }

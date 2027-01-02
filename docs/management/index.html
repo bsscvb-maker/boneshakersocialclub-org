@@ -10879,15 +10879,35 @@ function createPortalDemand(getToken){
       }catch(error){document.getElementById('storageMessage').textContent='Unable to add section: '+error.message;button.disabled=false;}
     }
     let storageDemandToken=null;
-    window.BSSCInvalidateStorage=()=>{storageDemandToken=null;};
+    const inventoryCache14=new Map();
+    let inventorySession14=null,inventoryGeneration14=0;
+    window.BSSCInvalidateStorage=()=>{storageDemandToken=null;inventoryCache14.clear();inventorySession14=null;++inventoryGeneration14;storageLoading=false;storageShared=false;storageRows=[];storageNativeKeys=[];};
+    function selection14(){
+      const query=storageState.query.trim(), category=query?'':storageState.category;
+      return {category,query,all:!query&&!category&&storageBrowseAll};
+    }
+    async function fetchSelection14(selection,force,check){
+      const k=JSON.stringify(selection),old=!force&&inventoryCache14.get(k);
+      const reply=await window.bsscNativeStorageRequest('portalStorageSelect14',{...selection,cached14:old?.tag||''});
+      check();
+      if(!reply?.tag||reply.unchanged14&&old?.tag!==reply.tag)throw Error('Invalid inventory selection');
+      const result=reply.unchanged14?old:reply;
+      if(!Array.isArray(result.rows)||!Array.isArray(result.keys)||result.keys.length!==result.rows.length)throw Error('Incomplete selection');
+      if(inventoryCache14.size>=5)inventoryCache14.delete(inventoryCache14.keys().next().value);
+      inventoryCache14.set(k,result);
+      return result;
+    }
     async function loadStorage(force=true){
-      if(force===false&&storageShared&&storageDemandToken===accessToken){renderStorage();return;}
-      if(storageLoading)return;const requestToken=accessToken;storageLoading=true;storageShared=false;renderStorage();
-      const ensureSameSession=()=>{if(!requestToken||accessToken!==requestToken)throw new Error('Inventory session changed. Open again after signing in.');};
+      const selection=selection14(),requestToken=accessToken,gen=++inventoryGeneration14;
+      if(inventorySession14!==requestToken){inventoryCache14.clear();inventorySession14=requestToken;}
+      storageLoading=false;storageShared=false;storageRows=[];storageNativeKeys=[];
+      if(!selection.all&&!selection.query&&!selection.category){renderStorage();return;}
+      storageLoading=true;renderStorage();
+      const ensureSameSession=()=>{if(gen!==inventoryGeneration14||!requestToken||accessToken!==requestToken)throw new Error('Inventory session changed. Open again after signing in.');};
       try{
         ensureSameSession();
         const mode=await getStorageMode();ensureSameSession();storageNativeMode=mode;
-        if(storageNativeMode==='firestore'){const result=await window.bsscNativeStorageRequest('portalStorageNativeRead');ensureSameSession();acceptStorageNative(result);storageShared=true;storageDemandToken=requestToken;storageLoading=false;renderStorage();return;}
+        if(storageNativeMode==='firestore'){const result=await fetchSelection14(selection,force,ensureSameSession);ensureSameSession();acceptStorageNative(result);storageShared=true;storageDemandToken=requestToken;storageLoading=false;renderStorage();return;}
         const base='https://sheets.googleapis.com/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID;
         const metaResponse=await fetch(base+'?fields=sheets.properties.title',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(15000)});
         if(!metaResponse.ok)throw new Error('Unable to check shared inventory ('+metaResponse.status+').');
@@ -10901,7 +10921,7 @@ function createPortalDemand(getToken){
         // Loading is read-only. Display normalization happens in the existing
         // render helpers; inventory changes require an explicit edit.
         storageSections=nextSections;storageRows=rows.slice(1).map(row=>row.slice());window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='sheets';storageShared=true;storageDemandToken=requestToken;storageLoading=false;renderModuleLoading();renderStorage();
-      }catch(error){storageLoading=false;window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='unavailable';renderModuleLoading();renderStorage();document.getElementById('storageMessage').textContent=error.message+' Counts and item details are unavailable until shared inventory is verified; editing is disabled.';}
+      }catch(error){if(gen!==inventoryGeneration14)return;inventoryCache14.clear();storageRows=[];storageNativeKeys=[];storageLoading=false;window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='unavailable';renderModuleLoading();renderStorage();document.getElementById('storageMessage').textContent=error.message+' Counts and item details are unavailable until shared inventory is verified; editing is disabled.';}
     }
 
     function buildStorageCatalog(rows,generatedAt) {
@@ -10991,7 +11011,9 @@ function createPortalDemand(getToken){
       if(!accessToken||!storageShared){setStatus('Sign in and load shared inventory first.');return;}
       button.disabled=true;button.textContent='Preparing PDF…';setStatus('Preparing the complete catalog…');
       try {
-        const rows=storageRows.filter(row=>row[0]&&row[1]).map(row=>row.slice());
+        const token14=accessToken;
+        const source14=storageNativeMode==='firestore'?await fetchSelection14({category:'',query:'',all:true},false,()=>{if(accessToken!==token14)throw Error('Session changed')}):{rows:storageRows};
+        const rows=source14.rows.filter(row=>row[0]&&row[1]).map(row=>row.slice());
         if(!rows.length)throw new Error('No storage items are available to export.');
         const now=new Date();
         await loadStoragePdfLibrary();
@@ -11012,10 +11034,10 @@ function createPortalDemand(getToken){
       const host=document.getElementById('storageWorkspace');
       const options=(i,label)=>'<option value="">'+label+'</option>'+(i===2?storageCategoryNames():[...new Set(storageRows.filter(r=>r[0]).map(r=>r[i]).filter(Boolean))].sort()).map(v=>'<option value="'+esc(v)+'">'+esc(i===2?(storageCategoryLabels[v]||v):v)+'</option>').join('');
       host.innerHTML='<section class="workspace-card"><div class="storage-toolbar"><label class="storage-search">Search all supplies<input id="storageSearch" type="search" placeholder="Search items, colors, or locations…" value="'+esc(storageState.query)+'"></label><button class="open-btn" id="storageAdd" '+(!storageShared?'disabled':'')+'>Add item</button><button class="open-btn" id="storageCatalog" style="background:#c8102e;border-color:#c8102e" '+(!storageShared||storageLoading?'disabled':'')+'>Download PDF Catalog</button><button class="sponsor-tab" id="storageRefresh" '+(storageLoading?'disabled':'')+'>Refresh</button></div><div class="storage-toolbar"><h2>Choose a category</h2><button class="sponsor-tab" id="storageAddSection" '+(!storageShared?'disabled':'')+'>Add New Category</button></div><div class="storage-categories" id="storageCategories"></div><div class="storage-filters"><label>Category<select id="storageCategory">'+options(2,'All categories')+'</select></label><label>Color<select id="storageColor">'+options(4,'All colors')+'</select></label><label>Status<select id="storageStatus">'+options(6,'All statuses')+'</select></label><button class="sponsor-tab" id="storageClear">Clear filters</button></div><p id="storageMessage" role="status">'+(storageLoading?'Loading shared inventory…':storageShared?'':'Choose a category or submit a search to load inventory.')+'</p><div id="storageAnswer" aria-live="polite"></div><div class="storage-grid" id="storageResults"></div><div class="storage-pagination" id="storagePagination"></div></section><div id="storageEditor"></div>';
-      for(const [id,key] of [['storageSearch','query'],['storageCategory','category'],['storageColor','color'],['storageStatus','status']]){const el=document.getElementById(id);el.value=storageState[key];el.addEventListener(key==='query'?'input':'change',()=>{storageState[key]=el.value;if(key==='query'){storageState.category='';document.getElementById('storageCategory').value='';if(!storageShared||storageDemandToken!==accessToken){document.getElementById('storageAnswer').textContent=el.value.trim()?'Press Enter to search shared inventory.':'';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}}else if(key==='category'&&el.value){void loadStorage(false);return;}renderStorageResults();});}const search=document.getElementById('storageSearch');search.addEventListener('keydown',event=>{if(event.key==='Enter'&&storageState.query.trim()){event.preventDefault();void loadStorage(false);}});
+      for(const [id,key] of [['storageSearch','query'],['storageCategory','category'],['storageColor','color'],['storageStatus','status']]){const el=document.getElementById(id);el.value=storageState[key];el.addEventListener(key==='query'?'input':'change',()=>{storageState[key]=el.value;if(key==='query'){storageState.category='';document.getElementById('storageCategory').value='';storageBrowseAll=false;++inventoryGeneration14;storageLoading=false;storageShared=false;storageRows=[];storageNativeKeys=[];{document.getElementById('storageAnswer').textContent=el.value.trim()?'Press Enter to search shared inventory.':'';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}}else if(key==='category'){storageBrowseAll=false;storageState.query='';void loadStorage(false);return;}renderStorageResults();});}const search=document.getElementById('storageSearch');search.addEventListener('keydown',event=>{if(event.key==='Enter'&&storageState.query.trim()){event.preventDefault();void loadStorage(false);}});
       document.getElementById('storageCatalog').onclick=downloadStorageCatalog;document.getElementById('storageAddSection').onclick=addStorageSection;document.getElementById('storageRefresh').onclick=()=>{if(storageBrowseAll||Object.values(storageState).some(Boolean))void loadStorage(true);else renderStorage();};document.getElementById('storageAdd').onclick=()=>editStorage();
-      document.getElementById('storageClear').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=false;renderStorage();};
-      host.querySelectorAll('[data-storage-query]').forEach(b=>b.onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageState.query=b.dataset.storageQuery;void loadStorage(false);});renderStorageResults();
+      document.getElementById('storageClear').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=false;++inventoryGeneration14;storageLoading=false;storageShared=false;storageRows=[];renderStorage();};
+      host.querySelectorAll('[data-storage-query]').forEach(b=>b.onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=false;storageState.query=b.dataset.storageQuery;void loadStorage(false);});renderStorageResults();
     }
     const storagePictures={"Awards & Keepsakes":["gift","cup"],"Event Supplies":["box","tent"],"Office Supplies":["box","clipboard"],"Poker Run":["card","dice"],"Discard":["box","bin"],"Seasonal":["card","gift"],"Table Supplies":["gift","plate"],"Signs & Displays":["tent","sign"],"Storage & Containers":["bin","box"],"Needs checking":["clipboard","search"],"All Supplies":["cup","box","tent"]};
     const storageSymbols='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="st13-cup"><path d="M17 13H5Q5 35 24 33M47 13H59Q59 35 40 33M32 36V52M18 57H46" fill="none" stroke="#efb650" stroke-width="6"/><path fill="#ffd36c" d="M13 5H51L48 26Q32 56 16 26Z"/><path fill="#a66720" d="M32 11l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/></g><g id="st13-box"><path fill="#ca8953" d="M4 16L32 5 60 16V49L32 61 4 49Z"/><path fill="#f6c78e" d="M4 16L32 5 60 16 32 28Z"/><path fill="#99623f" d="M32 28L60 16V49L32 61Z"/><path fill="#fff0bd" d="M15 12L23 9 50 20V34L43 37V23Z"/><path stroke="white" stroke-width="5" d="M11 38l13 5"/></g><g id="st13-clipboard"><rect x="10" y="7" width="44" height="54" rx="4" fill="#83adcc"/><path fill="white" d="M15 13H49V55H15Z"/><rect x="22" y="3" width="20" height="13" rx="4" fill="#47566e"/><path stroke="#667891" stroke-width="3" d="M21 24H42M21 31H42M21 38H36"/><path fill="none" stroke="#149371" stroke-width="5" d="M30 44l6 6 13-14"/></g><g id="st13-card"><rect x="11" y="3" width="42" height="58" rx="5" fill="#fff"/><path fill="#d82e40" d="M32 47C-4 18 25 12 32 23C39 12 68 18 32 47M16 10l4-4 4 4-4 5z"/></g><g id="st13-dice"><rect x="8" y="8" width="48" height="48" rx="9" fill="#d82e40"/><circle cx="18" cy="18" r="4" fill="white"/><circle cx="18" cy="46" r="4" fill="white"/><circle cx="46" cy="46" r="4" fill="white"/><circle cx="46" cy="18" r="4" fill="white"/><circle cx="32" cy="32" r="4" fill="white"/></g><g id="st13-tent"><path stroke="#e5ecf4" stroke-width="4" d="M8 30V59M56 30V59"/><path fill="#ea4d48" d="M2 26L32 4 62 26V35H2Z"/><path fill="white" d="M32 4L20 26H44Z"/><path fill="#99212b" d="M2 26H62V34H2Z"/></g><g id="st13-gift"><path fill="#e34046" d="M8 26H56V59H8Z"/><path fill="#ff6e60" d="M4 18H60V30H4Z"/><path stroke="#ffdc80" fill="none" stroke-width="6" d="M32 59V19C8 19 14-8 32 17C50-8 56 19 32 19"/></g><g id="st13-plate"><circle cx="32" cy="32" r="29" fill="#f3f7ff"/><circle cx="32" cy="32" r="20" fill="#dae4f0" stroke="#92adcb" stroke-width="2"/><path fill="none" stroke="#53627e" stroke-width="3" d="M23 16V48M18 16V28H28V16M39 16V48M39 16Q30 32 39 32"/></g><g id="st13-sign"><path stroke="#c5d1de" stroke-width="5" d="M32 6V61M12 61H52"/><path fill="#d92e41" d="M4 9H47L62 23 47 38H4Z"/><path fill="white" d="M12 20H36V14L48 23 36 32V26H12Z"/></g><g id="st13-bin"><path fill="#91acbb" d="M10 16H54L49 60H15Z"/><path stroke="#46596e" stroke-width="4" d="M24 24V52M32 24V52M40 24V52"/><path stroke="#dceaf2" stroke-width="7" d="M5 13H59M24 5H40"/></g><g id="st13-search"><path stroke="#fcbe50" stroke-width="10" d="M39 39L59 59"/><circle cx="26" cy="26" r="20" stroke="#e7eff5" stroke-width="7" fill="#417194"/><path stroke="white" stroke-width="4" fill="none" d="M15 25Q16 15 26 15"/></g></defs></svg>';
@@ -11030,18 +11052,18 @@ function createPortalDemand(getToken){
       const categories=storageCategoryNames();
       const categoryHost=document.getElementById('storageCategories');
       const sectionButton=(rows,label,attributes,selected)=>{
-        if(!verifiedInventory)return '<button class="storage-category '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="Open to load shared inventory">'+storagePicture(label)+'<strong>'+esc(label)+'</strong><span>Open to load</span></button>';
+        if(!verifiedInventory||(!storageBrowseAll&&(!attributes.startsWith('data-storage-section=')||!selected)))return '<button class="storage-category '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="Open to load shared inventory">'+storagePicture(label)+'<strong>'+esc(label)+'</strong><span>Open to load</span></button>';
         const missing=rows.filter(r=>!/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(String(r[10]||''))).length;
         const complete=rows.length>0&&missing===0;
         return '<button class="storage-category '+(complete?'photos-complete':'photos-missing')+' '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="'+esc(missing?missing+' item(s) missing a picture':rows.length?'All items have pictures':'No items yet')+'">'+storagePicture(label)+'<strong>'+esc(label)+'</strong><span>'+rows.length+' item types</span></button>';
       };
-      categoryHost.innerHTML=storageSymbols+categories.map(category=>sectionButton(storageRows.filter(r=>r[0]&&(r[2]||'Uncategorized')===category),storageCategoryLabels[category]||category,'data-storage-section="'+esc(category)+'"',storageState.category===category)).join('')+sectionButton(storageRows.filter(r=>r[0]),'All Supplies','data-storage-all',storageBrowseAll&&!storageState.category);
-      categoryHost.querySelectorAll('[data-storage-section]').forEach(button=>button.onclick=()=>{storageState.category=button.dataset.storageSection;storageState.query='';storageState.status='';storageState.color='';void loadStorage(false);});
+      categoryHost.innerHTML=storageSymbols+categories.map(category=>sectionButton(storageRows.filter(r=>r[0]&&storageCanonicalCategory(r[2]||'Uncategorized')===category),storageCategoryLabels[category]||category,'data-storage-section="'+esc(category)+'"',storageState.category===category)).join('')+sectionButton(storageRows.filter(r=>r[0]),'All Supplies','data-storage-all',storageBrowseAll&&!storageState.category);
+      categoryHost.querySelectorAll('[data-storage-section]').forEach(button=>button.onclick=()=>{storageBrowseAll=false;storageState.category=button.dataset.storageSection;storageState.query='';storageState.status='';storageState.color='';void loadStorage(false);});
       categoryHost.querySelector('[data-storage-all]').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=true;void loadStorage(false);};
       if(storageLoading){document.getElementById('storageAnswer').textContent='Loading shared inventory…';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}if(!storageBrowseAll&&!Object.values(storageState).some(Boolean)){document.getElementById('storageAnswer').innerHTML='<p class="storage-help"></p>';document.getElementById('storageResults').innerHTML='';document.getElementById('storagePagination').innerHTML='';return;}
 
       if(!verifiedInventory){document.getElementById('storageAnswer').textContent='Open a category or submit a search to verify shared inventory.';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}
-      const found=storageRows.map((r,i)=>({r,row:i+2})).filter(({r})=>r[0]&&storageMatches(r,storageState.query)&&(!storageState.category||(r[2]||'Uncategorized')===storageState.category)&&(!storageState.color||r[4]===storageState.color)&&(!storageState.status||r[6]===storageState.status)).sort((a,b)=>a.r[1].localeCompare(b.r[1]));
+      const found=storageRows.map((r,i)=>({r,row:i+2})).filter(({r})=>r[0]&&storageMatches(r,storageState.query)&&(!storageState.category||storageCanonicalCategory(r[2]||'Uncategorized')===storageState.category)&&(!storageState.color||r[4]===storageState.color)&&(!storageState.status||r[6]===storageState.status)).sort((a,b)=>a.r[1].localeCompare(b.r[1]));
       const usable=found.filter(x=>x.r[6]==='Listed'),unchecked=found.filter(x=>x.r[6]==='Needs checking'),removed=found.filter(x=>x.r[6]==='Remove / trash');
       document.getElementById('storageAnswer').innerHTML='<div class="storage-answer"><strong>'+found.length+' matching item types</strong><span>'+usable.length+' listed · '+unchecked.length+' need checking · '+removed.length+' marked for removal</span></div>';
       document.getElementById('storageResults').innerHTML=found.length?found.map(({r,row})=>'<article class="storage-item '+(r[6]==='Remove / trash'?'storage-remove':'')+'"><div class="storage-item-top"><span>'+esc(r[2])+'</span><span class="storage-badge">'+esc(r[6])+'</span></div>'+storagePhotoMarkup(r[10],r[1])+'<h2>'+esc(r[1])+'</h2><div class="storage-quantity">Quantity - '+esc(r[3]||'Count not recorded')+'</div><dl>'+'<dt>Location</dt><dd>'+esc(storageLocation(r[5]))+'</dd><dt>Last checked</dt><dd>'+esc(r[8]||'Not recorded')+'</dd></dl>'+(storageCleanNotes(r[7])?'<p>'+esc(storageCleanNotes(r[7]))+'</p>':'')+'<button class="sponsor-tab" data-storage-edit="'+row+'" '+(!storageShared?'disabled':'')+'>Edit / Update Count</button></article>').join(''):'<div class="empty-state"><strong>No matching inventory records.</strong><p>This does not confirm we have none. Try fewer words, clear the filters, or add the item after checking storage.</p></div>';
@@ -11570,7 +11592,7 @@ document.addEventListener('click',function(event){
 <script src="website-analytics.js?v=20261229-demand-all1"></script>
 <script src="firebase-analytics.js?v=20261231-demand2"></script>
 <script src="commerce-lookup.js?v=10"></script>
-<script src="portal-navigation.js?v=20270102-storage13"></script>
+<script src="portal-navigation.js?v=20270102-storage14"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261229-demand-all1"></script>

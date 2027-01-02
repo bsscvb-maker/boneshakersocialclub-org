@@ -149,7 +149,7 @@ test('storage load is read-only on missing, empty, mismatched and valid inventor
  const header=['Item ID','Item','Category','Quantity','Color','Location','Status','Notes','Last Checked','Updated At','Photo'];
  for(const [exists,rows,ok] of [[false,[],false],[true,[],false],[true,[header.slice(0,10)],false],[true,[header,['id','Item']],true]]){
   const writes=[],message={};
-  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageHeaders:header,storageNativeMode:'unknown',window:{},renderModuleLoading(){},getStorageMode:async()=> 'sheets',renderStorage(){},accessToken:'synthetic',MEMBERSHIP_SPREADSHEET_ID:'synthetic',fetch:async()=>({ok:true,json:async()=>({sheets:exists?[{properties:{title:'Storage Inventory'}}]:[]})}),getSheetValues:async()=>rows,writePortalSheetRequest:async(...args)=>writes.push(args),document:{getElementById:()=>message},AbortSignal};
+  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageState:{category:'',query:''},storageBrowseAll:true,storageHeaders:header,storageNativeMode:'unknown',window:{},renderModuleLoading(){},getStorageMode:async()=> 'sheets',renderStorage(){},accessToken:'synthetic',MEMBERSHIP_SPREADSHEET_ID:'synthetic',fetch:async()=>({ok:true,json:async()=>({sheets:exists?[{properties:{title:'Storage Inventory'}}]:[]})}),getSheetValues:async()=>rows,writePortalSheetRequest:async(...args)=>writes.push(args),document:{getElementById:()=>message},AbortSignal};
   vm.createContext(ctx);vm.runInContext(code,ctx);await ctx.loadStorage();
   assert.equal(writes.length,0);assert.equal(ctx.storageShared,ok);assert.equal(ctx.storageLoading,false);assert.equal(ctx.window.BSSCOperationalSources.storage,ok?'sheets':'unavailable');
  }
@@ -179,8 +179,25 @@ test('active native inventory loads only from broker and disables mutations on f
  for(const ok of [true,false]){
   let legacyReads=0,nativeReads=0;const message={};
   const header=['Item ID','Item','Category','Quantity','Color','Location','Status','Notes','Last Checked','Updated At','Photo'];
-  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageHeaders:header,storageNativeKeys:[],storageSections:[],storageNativeRevision:'',storageNativeMode:'unknown',getStorageMode:async()=> 'firestore',accessToken:'synthetic',window:{bsscNativeStorageRequest:async()=>{nativeReads++;return ok?{source:'firestore',headers:header,rows:[Array(11).fill('')],keys:['doc'],sections:[],revision:'verified'}:{source:'firestore'}}},fetch:async()=>{legacyReads++;throw Error('legacy read forbidden')},renderStorage(){},renderModuleLoading(){},document:{getElementById:()=>message}};
+  const ctx={storageLoading:false,storageShared:false,storageRows:[],storageSeed:[],storageState:{category:'',query:''},storageBrowseAll:true,storageHeaders:header,storageNativeKeys:[],storageSections:[],storageNativeRevision:'',storageNativeMode:'unknown',getStorageMode:async()=> 'firestore',accessToken:'synthetic',window:{bsscNativeStorageRequest:async()=>{nativeReads++;return ok?{source:'firestore',tag:'fixture',headers:header,rows:[Array(11).fill('')],keys:['doc'],sections:[],revision:'verified'}:{source:'firestore'}}},fetch:async()=>{legacyReads++;throw Error('legacy read forbidden')},renderStorage(){},renderModuleLoading(){},document:{getElementById:()=>message}};
   vm.createContext(ctx);vm.runInContext(extract('function acceptStorageNative(result){','async function verifyStorageWriteSource(')+'\n'+code,ctx);await ctx.loadStorage();
   assert.equal(ctx.window.BSSCOperationalSources.storage,ok?'firestore':'unavailable');assert.equal(nativeReads,1);assert.equal(legacyReads,0);assert.equal(ctx.storageShared,ok);
  }
+});
+
+test('Inventory selects only the requested scope, rechecks grants and drops stale data',async()=>{
+ const code=extract('let storageDemandToken=null;','function buildStorageCatalog(');
+ const calls=[];let denied=false,display=null;
+ const ctx={storageState:{category:'Awards & Keepsakes',query:''},storageBrowseAll:false,accessToken:'fixture',storageRows:[],storageNativeKeys:[],storageShared:false,storageLoading:false,storageNativeMode:'unknown',renderStorage(){},renderModuleLoading(){},document:{getElementById:()=>({})},getStorageMode:async()=>'firestore',acceptStorageNative:r=>{display=r},window:{bsscNativeStorageRequest:async(action,d)=>{
+ calls.push([action,d]);if(denied)throw Error('Denied');return d.cached14?{tag:d.cached14,unchanged14:true}:{tag:d.category||d.query,rows:[[d.category||d.query]],keys:['one']};
+ }}};
+ vm.createContext(ctx);vm.runInContext(code,ctx);
+ await ctx.loadStorage(false);assert.equal(display.tag,'Awards & Keepsakes');
+ ctx.storageState={category:'',query:'tickets'};await ctx.loadStorage(false);assert.equal(display.tag,'tickets');
+ await ctx.loadStorage(false);assert.equal(calls[2][1].cached14,'tickets');
+ assert(calls.every(([a,r])=>a==='portalStorageSelect14'&&!r.all));assert.equal(calls[0][1].query,'');assert.equal(calls[1][1].category,'');
+ denied=true;await ctx.loadStorage(false);assert.equal(ctx.storageShared,false);assert.equal(ctx.storageRows.length,0);
+ denied=false;await ctx.loadStorage(false);assert.equal(calls.at(-1)[1].cached14,'');
+ ctx.accessToken='new';await ctx.loadStorage(false);assert.equal(calls.at(-1)[1].cached14,'');
+ ctx.storageState.query='';await ctx.loadStorage(false);assert.equal(calls.length,6);
 });
