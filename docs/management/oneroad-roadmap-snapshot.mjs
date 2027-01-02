@@ -57,7 +57,7 @@ export const roadmap = {
       "Add read-count instrumentation/regression tests",
       "Measure module open, return, detail click, edit and manual refresh",
       "In progress",
-      "PR #219 owner probe: directory paused at 55 s, one directory request; zero session requests before lock; 54 docs cold, one revision and zero repeat roster queries. Live cached returns: Storage ~529 ms, Sponsor 181 ms, BFT selected year 325 ms, Finance 2026 ~2.5 s (same loaded time). UI timings do not prove billed reads. Exact per-action reads and 1–2 s sign-in remain open."
+      "PR #219 owner probe: 54 docs cold, one revision and zero repeat roster queries; directory paused at 55 s, one directory request, zero session requests before lock. PR #225 / Pages #701: live Storage category cached return 347 ms. Sponsor 181 ms, BFT 325 ms, Finance 2026 ~2.5 s. Timings do not prove billed reads; exact per-action reads and 1–2 s login remain open."
     ],
     [
       "FND-08",
@@ -145,7 +145,7 @@ export const roadmap = {
       "Target queries for product/order/shipment/person/year",
       "Specific selection loads only matching data",
       "In progress",
-      "Run 366 verified storefront filters. Jan 1 live Marketplace moved from loading to Firebase ready; selecting Pullover Hoodie displayed product detail. Verify product/order/shipment/member/year query scope, billed reads and remaining drilldowns; no orders modified."
+      "Run 366 storefront filters passed. Jan 1 live Marketplace Firebase ready; Pullover Hoodie detail opened. Shipments loaded Cloud Firestore: Current and History both opened; Current return succeeded via keyboard (pointer return not yet verified). Verify query scope and person/year/order lookup; no records changed."
     ],
     [
       "MOD-09",
@@ -169,7 +169,7 @@ export const roadmap = {
       "Build static category collages",
       "Optimized images; no inventory document reads on dashboard",
       "Planned",
-      "PR #221 / Pages #697 opens category dashboard with Source not checked and no item records before selection. Jan 1 live: category counts appeared (Poker Run 3; All Supplies 56). Static imagery/count reconciliation still open; no redesign authorized."
+      "PR #225 / Pages #701 live: cold Storage displays Open to load for each category, Source not checked, no item results; formerly misleading seed counts suppressed. Explicit Poker Run loaded 2 actual item types and All Supplies 90 from Firestore. Existing visual layout preserved; static imagery and exact initial reads remain open."
     ],
     [
       "MOD-12",
@@ -177,7 +177,7 @@ export const roadmap = {
       "Load inventory only on category/search action",
       "Selected category or submitted search only; cache results",
       "In progress",
-      "PR #221 / Pages #697 removed automatic all-supply load; ticket search returned 7 item types via Firestore; cached return ~529 ms. Jan 1 category selection Poker Run triggered inventory load; selected result remained loading during check. Backend full inventory fetch, scope and billed reads still open."
+      "PR #221 / Pages #697 removed automatic all-supply load; ticket search returned 7 item types. PR #225 / Pages #701 guards session/token changes and suppresses seed results. Live Poker Run retrieved 2 types from Firestore; cached round trip 347 ms. Backend full inventory query scoping, failure/revocation tests and exact billed reads remain open."
     ],
     [
       "MOD-13",
@@ -193,7 +193,7 @@ export const roadmap = {
       "Run regression/read-count acceptance suite",
       "Every module passes functional, security, mobile and read checks",
       "In progress",
-      "PR #221 all applicable checks and Pages #697 passed; PR #223 three applicable checks and Pages #699 passed. Live owner tested Storage, Membership, Sponsor donor detail/cache, BFT year/cache, Finance historical/cache, Marketplace product detail and Task Tracker queue (6 active, 115 completed). No production records modified. Exact reads/security/real-device/full acceptance remain open."
+      "PR #221 / Pages #697, #223 / #699, #224 / #700 and #225 / #701 deployed. PR #225 passed five applicable checks; postmerge OneRoad #321 and preview #932 passed. Live Storage category/cached return, Membership, Sponsors, BFT, Finance, Marketplace, Task Tracker and Shipment Current/History tested. No production records modified. Exact reads, security, real devices and full acceptance remain open."
     ],
     [
       "REL-02",
@@ -201,7 +201,7 @@ export const roadmap = {
       "Deploy 2.0 and monitor launch",
       "Production launch verified; rollback ready; planning Google source can be retired",
       "Planned",
-      "Targeted fixes only: PR #221 / Pages #697 and PR #223 / Pages #699. Version 1.0 archive opened after deployment (43/44 migration, 7/15 operational). Do not launch until source reconciliation, security, read acceptance and rollback verified."
+      "Targeted fixes only: #221 / Pages #697, #223 / #699, #224 / #700 evidence and #225 / #701 Storage. Version 1.0 archive verified earlier (43/44 migration, 7/15 operational). Do not launch until source reconciliation, security, read acceptance and rollback verified. One-time controlled testing resumes Jan 2 at 03:30 Eastern."
     ],
     [
       "FND-11",
@@ -217,7 +217,7 @@ export const roadmap = {
       "Emergency read containment and baseline",
       "Inventory high-read triggers, measure actual daily usage and set baseline versus target below 5,000 reads/day",
       "In progress",
-      "Jan 1 refreshed Firebase console: Spark $0, 45.4% of 50K daily reads (~22,700 used, ~27,300 left, ~17,300 usable after 10K reserve). Provider reporting may lag. Archive estimate 34,950 remaining migration reads exceeds current discretionary reads; no bulk migration or billing upgrade. Sustained <5K/day proof remains open."
+      "Jan 1 official Firebase meter last refreshed: Spark $0, 48.6% of 50K daily reads (~24,300 used, ~25,700 left, ~15,700 usable after 10K reserve); reporting may lag. Archive estimates 34,950 remaining migration reads; no bulk migration or billing upgrade. Jan 2 03:30 ET follow-up scheduled. Sustained <5K/day proof remains open."
     ],
     [
       "FND-13",
