@@ -234,7 +234,7 @@
         else if(button){if(typeof button.onclick==='function')await button.onclick.call(button,new Event('click'));else button.click();}
         else if(Object.values(window.portalViewAdapters||{}).some(a=>a.module===key&&a.refresh))await Object.values(window.portalViewAdapters).find(a=>a.module===key&&a.refresh).refresh();
         else if(key==='membership')await loadMembershipSheet(currentMembershipSheet,true);
-        else if(key==='bft')await loadBftData();else if(key==='bikenights')await loadBikeNightData();else if(key==='marketplace')await loadMarketplaceData();else if(key==='sponsors')await loadSponsorData();else if(key==='storage')await loadStorage();else if(key==='admin')await loadAdminSystemStatus(true);else handled=false;
+        else if(key==='bft')await loadBftData();else if(key==='bikenights')await loadBikeNightData();else if(key==='marketplace')await loadMarketplaceData();else if(key==='sponsors')await loadSponsorData();else if(key==='storage'){if(storageBrowseAll||Object.values(storageState).some(Boolean))await loadStorage();else renderStorage();}else if(key==='admin')await loadAdminSystemStatus(true);else handled=false;
       }
       announce(handled?'Refresh requested':'No refresh action is available for this view');
     }catch(error){announce('Could not refresh. '+error.message);}
@@ -455,7 +455,7 @@
       if(key==='admin'){
         if(!window.BSSCAdminWorkspace?.currentSection?.())await showModule(key);
         window.BSSCAdminWorkspace?.restoreSection?.(page||'overview');
-      }else await showModule(key);
+      }else await showModule(key,key==='finance'&&!!page);
       if (key === 'sponsorsnew' && page) {
         const host = document.getElementById('sponsorshipsNewWorkspace');
         const view = Object.keys(sponsorViews).find(key => sponsorViews[key] === page);
@@ -680,7 +680,7 @@
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=UTF-8'},
       body: JSON.stringify({...data, action, token}),
-      signal: AbortSignal.timeout(action.startsWith('portalFinance')?120000:(action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative')||action.startsWith('portalFinanceLegacyWriter'))?60000:20000)
+      signal: AbortSignal.timeout((action==='portalHomeSummary15'||action.startsWith('portalFinance'))?120000:(action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative')||action.startsWith('portalFinanceLegacyWriter'))?60000:20000)
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw Error(result.error || 'The portal access service is unavailable.');
@@ -1023,12 +1023,12 @@
     restrictMembershipPicker();
     return result;
   };
-  loadMembershipSheetSource = async function(name, force, isCurrent) {
+  loadMembershipSheetSource = async function(name, force, isCurrent, ...options) {
     if (typeof isCurrent !== 'function' || !isCurrent()) return;
     const user = await identity();
     if (!isCurrent()) return;
     if (!user.isAdmin && isLimited(user) && !canUse(user,'membership',membershipPermission(name))) return;
-    return previousMembershipSource(name,force,isCurrent);
+    return previousMembershipSource(name,force,isCurrent,...options);
   };
   function activeTab(key) {
     if (key === 'membership') return {getAttribute:() => annualMembershipGroup(currentMembershipSheet) || currentMembershipSheet};
@@ -1066,11 +1066,21 @@
     return request(action,data);
   };
   window.bsscNativeStorageRequest = async (action,data={}) => {
-    const actions=['portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection'];
+    const actions=['portalStorageNativeStatus','portalStorageSelect14','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection'];
     if (!actions.includes(action)) throw Error('Unknown Storage Inventory action.');
-    await window.bsscEmbeddedPortalAccess('storage',!['portalStorageNativeStatus','portalStorageNativeRead'].includes(action));
+    await window.bsscEmbeddedPortalAccess('storage',!['portalStorageNativeStatus','portalStorageSelect14','portalStorageNativeRead'].includes(action));
     return request(action,data);
   };
+  const orderLookupRoot=document.getElementById('orderLookup');
+  if(orderLookupRoot && window.mountCommerceLookup){
+    const clearLookup=window.mountCommerceLookup(orderLookupRoot,{session:()=>accessToken,request:async criteria=>{
+      await window.bsscEmbeddedPortalAccess('marketplace',false);
+      return request('portalMarketplaceLookup10',criteria);
+    }});
+    new MutationObserver(()=>{if(!gate.classList.contains('hidden'))clearLookup();}).observe(gate,{attributes:true,attributeFilter:['class']});
+    document.getElementById('signOut')?.addEventListener('click',clearLookup);
+    window.addEventListener('commerce-saved',clearLookup);
+  }
   window.bsscNativeMarketplaceRequest = async (action,data={}) => {
     if (!['portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action)) throw Error('Unknown Marketplace action.');
     await window.bsscEmbeddedPortalAccess('marketplace',action==='portalMarketplaceNativeMutate');
@@ -1217,8 +1227,9 @@
       if(financeControlRpc&&!canUse(user,'finance','finance/control'))return Promise.reject(Error('Finance Control role restricted.'));
       const financeLegacyWriterRpc=permissionService&&financeLegacyWriterActions.includes(action);
       if(financeLegacyWriterRpc&&!financeLegacyScopeAllowed(user,requestData?.scope))return Promise.reject(Error('Finance legacy writer role restricted.'));
-      const scopedRequest = membershipRpc || financeTransactionRpc || financeAggregateRpc || financeControlRpc || financeLegacyWriterRpc || (permissionService &&
-        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
+      if(permissionService&&action==='portalHomeSummary15'&&user?.isAdmin!==true)throw Error('Admin access required');
+      const scopedRequest = (permissionService&&action==='portalHomeSummary15'&&user?.isAdmin===true) || membershipRpc || financeTransactionRpc || financeAggregateRpc || financeControlRpc || financeLegacyWriterRpc || (permissionService &&
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageSelect14','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceLookup10','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }
@@ -1277,7 +1288,7 @@
   const commandAuthorized=()=>!!accessToken&&sessionUser?.isAdmin===true&&typeof sessionUser.email==='string'&&gate.classList.contains('hidden');
   const commandLabels={finance:'Finance totals',membership:'Membership',goal:'Fundraising goal',marketplace:'Marketplace'};
   // Store only validated aggregate numbers and observation times, never source rows.
-  const commandStorageKey='bssc-command-display-v1';
+  const commandStorageKey='bssc-command-display-v3';
   const financeFields=['cash','general','bft','lifetime','impact2025','impact2026'];
   const exact=(v,k)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.hasOwn(v,x));
   const validAmount=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=Number.MAX_SAFE_INTEGER/100;
@@ -1304,10 +1315,9 @@
         const [r,c,l]=value.legacy.map(x=>x.value),f=l.length>1?bftFundraiserTotals(l,c):null;
         v={cash:commandAmount(r[6]?.[1]),general:commandAmount(r[11]?.[1]),bft:commandAmount(r[11]?.[5]),lifetime:commandAmount(r[6]?.[5]),impact2025:commandAmount(c[25]?.[4]),impact2026:commandAmount(c[27]?.[1]),fundraiser:f?{income:f.income,expenses:f.expenses,available:f.available}:null};
       }
-    }else if(name==='membership'&&Array.isArray(value)&&value.length===2&&value.every(Array.isArray)){
-      const [summary,rows]=value,active=String(summary[15]?.[2]??'').trim(),status=(rows[0]||[]).findIndex(x=>String(x).trim().toLowerCase()==='status');
-      if(active&&status>=0)v={active:Number(active.replace(/,/g,'')),prospects:rows.slice(1).filter(r=>String(r[status]||'').trim().toLowerCase()==='prospect').length};
-    }else if(name==='goal'&&Array.isArray(value)){
+    }else if(name==='membership'){
+      v=value;
+    }else if((name==='marketplace'||name==='goal')&&!Array.isArray(value)){v=value;}else if(name==='goal'&&Array.isArray(value)){
       const amount=commandAmount(findCommandValue(value,'Goal Amount'));if(amount!==null)v={amount};
     }else if(name==='marketplace'&&Array.isArray(value))v={due:commandAmount(value[6]?.[16]),profit:commandAmount(value[6]?.[11]),merchandise:commandAmount(value[18]?.[1])};
     if(!validCommandValue(name,v))throw Error('Summary unavailable');return v;
@@ -1354,15 +1364,21 @@
     return true;
   }
   function commandResult(name){const x=commandState.get(name);return x?.result||((x?.task||x?.settled===-1)?commandPending:commandUnavailable);}
-  function commandRead(name,force=false){
-    if(name==='finance')return financeAggregateReader().then(reader=>reader.read('home',()=>Promise.allSettled([
-      getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-      getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-      getSheetValues("'Transactions-2026'!A1:Q2500",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE',false)
-    ])));
-    if(name==='membership')return getSheetRanges(["'Dashboard 2026'!A1:Z80","'2026'!A1:AH855"],MEMBERSHIP_SPREADSHEET_ID,false);
-    if(name==='goal')return getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false);
-    return typeof window.bsscNativeMarketplaceRequest==='function'?loadHomeMarketplaceSummary(force):getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false);
+  async function commandRead(name,manual=false){
+    // The completed 2026 campaign target is fixed. Current balances stay dynamic.
+    if(name==='goal')return {amount:14000};
+    if(name==='membership'){
+      const r=await window.bsscNativeMembershipRequest('portalMembershipNativeStatus',{sheet:'2027',overview11:true});
+      if(!r?.totals11)throw Error('Update totals in Membership');
+      return {active:r.totals11.active,prospects:r.totals11.prospects};
+    }
+    const r=await request('portalHomeSummary15',{part:name,manual:manual===true});
+    if(name==='finance'){
+      const {projectFinanceAggregate}=await import('./finance-aggregate-native-portal.mjs?v=20261227-aggregate-stage1');
+      return {source:'firebase',view:projectFinanceAggregate(r.snapshot,'home')};
+    }
+    if(![r.due,r.profit,r.merchandise].every(x=>typeof x==='string'))throw Error('Invalid Marketplace totals');
+    return {due:commandAmount(r.due),profit:commandAmount(r.profit),merchandise:commandAmount(r.merchandise)};
   }
   function commandPaint(){
     if(!commandAuthorized()||!commandHome()||commandToken!==accessToken||commandEmail!==sessionUser.email)return;
@@ -1370,17 +1386,22 @@
     const empty=r=>({status:r.status,value:[]}),f=finance.status==='fulfilled'?finance.value:null;
     const native=f?{...Object.fromEntries(financeFields.map(k=>[k,f[k]===null?'—':money(f[k])])),fundraiser:f.fundraiser}:null;
     const display={membership:members.status==='fulfilled'?members.value:null,goal:bft.status==='fulfilled'?bft.value:null,marketplace:market.status==='fulfilled'?market.value:null};
-    const key=JSON.stringify([finance,members,bft,market]);
+    const deferred=!commandState.get('membership').result&&!commandState.get('membership').task;
+    const key=JSON.stringify([finance,members,bft,market,deferred]);
     if(key!==commandPaintKey||!commandCards()?.childElementCount){
       commandPaintKey=key;const fallback=empty(finance);
       renderOperationsOverview([fallback,empty(members),empty(bft),empty(market),empty(members),fallback,fallback],native,finance.status==='rejected',[...commandState.values()].some(x=>x.task),display);
     }
+    if(deferred){
+      const tile=Array.from(commandCards()?.children||[]).find(c=>c.querySelector('span')?.textContent==='Active Members');
+      if(tile){const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Show 2027 counts';button.onclick=()=>loadOperationsOverview(false,'membership');tile.replaceChildren(tile.querySelector('span'),button);}
+    }
     const fresh=document.getElementById('operationsOverviewFreshness');if(!fresh)return;
     const time=ms=>new Date(ms).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    const states=commandGroups.map(k=>commandState.get(k)), busy=states.some(x=>x.task);
+    const states=commandGroups.filter(k=>!deferred||k!=='membership').map(k=>commandState.get(k)), busy=states.some(x=>x.task);
     const issues=commandGroups.filter(k=>commandState.get(k).failed);
     const oldest=Math.min(...states.map(x=>x.at||0));
-    fresh.textContent=busy?'Updating dashboard…':issues.length?'Could not update '+issues.map(k=>commandLabels[k]).join(', ')+'. Previous values may be shown.':oldest?'Updated '+time(oldest)+(states.some(x=>x.restored)?' · Saved totals':''):'Waiting for totals';
+    fresh.textContent=busy?'Updating dashboard…':issues.length?'Could not update '+issues.map(k=>commandLabels[k]).join(', ')+'. Select Refresh dashboard for current figures. Previous values may be shown.':oldest?'Updated '+time(oldest)+(states.some(x=>x.restored)?' · Saved totals':''):'Waiting for totals';
     let controls=document.getElementById('commandRefreshGroups');
     if(!controls){
       controls=document.createElement('div');controls.id='commandRefreshGroups';
@@ -1390,12 +1411,24 @@
     }
     controls.querySelector('button').disabled=busy;
   }
+  const commandDay=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York'});
+  function expireCommandDay(now){
+    const today=commandDay.format(now);
+    for(const state of commandState.values()){
+      if(state.at&&!state.task&&commandDay.format(state.at)!==today){
+        Object.assign(state,{newDay:true,at:0,result:null,failed:false,restored:false,settled:-1});
+        commandPaintKey=null;
+      }
+    }
+  }
   function commandStart(name,force){
     const state=commandState.get(name);
     if(state.task)return state.task;
     if(!force&&state.settled===state.revision)return Promise.resolve();
     const epoch=commandEpoch,token=commandToken,revision=state.revision;
-    state.task=Promise.resolve().then(()=>commandRead(name,force)).then(value=>{
+    const refreshSource=force===true;
+    state.newDay=false;
+    state.task=Promise.resolve().then(()=>commandRead(name,refreshSource)).then(value=>{
       if(epoch!==commandEpoch||token!==accessToken||!commandAuthorized())return;
       if(state.revision!==revision)return;
       state.result={status:'fulfilled',value:commandProject(name,value)};state.at=Date.now();state.failed=false;state.restored=false;
@@ -1414,12 +1447,16 @@
     return state.task;
   }
   loadOperationsOverview=function(force=false,only=null){
-    if(!commandAuthorized()||!commandHome()||!commandSession())return Promise.resolve();
+    if(document.hidden||!commandAuthorized()||!commandHome()||!commandSession())return Promise.resolve();
+    expireCommandDay(Date.now());
     commandPaint(); // show authenticated cached numbers synchronously before any provider request
     const names=commandGroups.includes(only)?[only]:commandGroups;
-    const tasks=names.map(name=>commandStart(name,force===true||only===name));
+    const tasks=names.filter(name=>name!=='membership'||only===name||commandState.get(name).result).map(name=>commandStart(name,force===true||(only===name&&name!=='membership')));
     commandPaint();return Promise.allSettled(tasks);
   };
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&commandHome()&&commandAuthorized())void loadOperationsOverview();
+  });
   function dirtyCommand(...names){
     if(!commandAuthorized()||!commandSession())return;
     const touched=[...new Set(names)].filter(name=>commandState.has(name));if(!touched.length)return;
@@ -1443,7 +1480,7 @@
       if(['portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection'].includes(action))window.BSSCInvalidatePortalDomains?.('storage');
       if(action==='portalEventsSave')window.BSSCInvalidatePortalDomains?.('events');
       if(action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave')dirtyCommand('membership');
-      if(action==='portalMarketplaceNativeMutate')dirtyCommand('marketplace');
+      if(action==='portalMarketplaceNativeMutate'){dirtyCommand('marketplace');window.dispatchEvent(new Event('commerce-saved'));}
     }
     return result;
   };
@@ -1563,7 +1600,15 @@
   window.addEventListener('portalviewrestored',event=>{
     if(event.detail?.module==='oneroad'&&window.BSSCOneRoadAllowed&&window.BSSCOneRoad)window.BSSCOneRoad.render(document.getElementById('detailTasks'),oneRoadOptions(sessionUser,accessToken));
   });
-  showModule = async function(key) {
+  function financeEntry(user,explicitTab){
+    if(explicitTab===true||!canUse(user,'finance','finance/dashboard'))return;
+    const tabs=[...document.querySelectorAll('[data-finance-tab]')];
+    const summary=tabs.find(t=>t.dataset.financeTab==='dashboard'&&!t.hidden&&!t.disabled&&!t.classList.contains('finance-user-hidden'));
+    if(!summary)return;
+    tabs.forEach(t=>t.classList.toggle('active',t===summary));
+    document.querySelectorAll('[data-finance-panel]').forEach(p=>p.classList.toggle('active',p.dataset.financePanel==='dashboard'));
+  }
+  showModule = async function(key,explicitFinanceTab=false) {
     try {
       const user = await identity();
       updateLinks(user);
@@ -1571,6 +1616,7 @@
         return showAccountHome(user);
       }
       if (key === 'home') return showAccountHome(user);
+      if(key==='finance')financeEntry(user,explicitFinanceTab);
       restrictTabs(user,key);
       if(key==='oneroad'){
         const token=accessToken;

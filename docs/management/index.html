@@ -1308,6 +1308,7 @@ try{const saved=new URLSearchParams(location.search).get('reauth')==='1'?null:JS
     .storage-item > button {margin-top:auto;align-self:flex-start}
     .storage-photo-editor {border-top:1px solid #ddd;margin-top:16px;padding-top:16px}.storage-photo-editor label {display:grid;gap:8px;font-weight:700}.storage-photo-editor input[type=file] {max-width:100%}
     .storage-categories {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:16px 0 24px}
+    .storage-art {display:block;width:100%;height:86px;margin:0 auto 12px;border-radius:8px;background:radial-gradient(ellipse at 50% 80%,#46576a,#1b2635 78%);pointer-events:none}
     .storage-category {min-height:100px;padding:18px;text-align:left;border:2px solid #ddd;border-radius:12px;background:#f8f8fa;color:#161616;cursor:pointer}
     .storage-category strong,.storage-category span {display:block}.storage-category strong {font-size:1.1rem}.storage-category span {margin-top:8px;color:#555}
     .storage-category:hover,.storage-category.selected {border-color:var(--gold);background:#fce8ec}.storage-category:focus-visible {outline:3px solid var(--gold);outline-offset:3px}
@@ -2497,6 +2498,12 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
             <section class="sponsor-panel" data-bike-panel="scorecard"><div class="coming-soon"><h2>Club Scorecard</h2><div class="data-status" id="bikeScorecardStatus">Sign in to load the club scorecard.</div><div id="bikeScorecardTable"></div></div></section>
             <section class="sponsor-panel" data-bike-panel="raw"><div class="coming-soon"><h2>Raw Data - Bike Nights</h2><div class="data-status" id="bikeRawStatus">Sign in to load bike-night records.</div><div id="bikeRawTable"></div></div></section>
           </div><div class="bft-workspace" id="marketplaceWorkspace">
+<section class="commerce-lookup" id="orderLookup" aria-label="Marketplace search">
+<style>.commerce-lookup{padding:16px;background:#fff;color:#172338;border:1px solid #d1d9e1;border-radius:12px;margin:12px 0}.commerce-lookup form{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.commerce-lookup label{display:grid;gap:5px;font:600 14px system-ui;min-width:0;flex:1 1 145px}.commerce-lookup [hidden]{display:none!important}.commerce-lookup :is(input,select,button){box-sizing:border-box;min-width:0;max-width:100%;min-height:44px;padding:9px;border-radius:7px;border:1px solid #9baabe;font:16px system-ui;color:#152641;background:white}.commerce-lookup button{background:#142c46;color:white;padding:9px 18px;cursor:pointer}.commerce-lookup dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;border-top:1px solid #dde3ea;padding:12px 0}.commerce-lookup dt{font-weight:bold}.commerce-lookup dd{margin:0;overflow-wrap:anywhere}.commerce-lookup p:empty{display:none}@media(max-width:520px){.commerce-lookup form>*{flex:1 1 100%}}</style>
+<form><label>Find by<select name="kind"><option value="order">Order ID</option><option value="product">Product</option><option value="personYear">Member and year</option></select></label>
+<label>Search<input name="selection" required maxlength="500" autocomplete="off"></label>
+<label hidden>Year<input name="year" type="number" min="2000" max="2099" value="2027" required></label>
+<button type="submit">Search</button></form><p role="status"></p><button type="button" hidden data-index>Prepare order index</button><div data-results></div></section>
             <div class="sponsor-tabs" aria-label="Marketplace sections">
               <button class="sponsor-tab active" data-market-tab="dashboard">Dashboard</button>
               <button class="sponsor-tab" data-market-tab="fulfillment">Fulfillment Tracker</button>
@@ -2507,7 +2514,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
               <button class="sponsor-tab" data-market-tab="history">Sales History</button>
               <button class="sponsor-tab" data-market-tab="reference">Merchandise Pricing Reference</button>
             </div>
-            <section class="sponsor-panel active" data-market-panel="dashboard"><div class="data-status" id="marketDashboardStatus">Sign in to load Marketplace performance.</div><div id="marketDashboard"></div></section>
+            <section class="sponsor-panel active" data-market-panel="dashboard"><div class="data-status" id="marketDashboardStatus">Choose a section to open the full report.</div><div id="marketDashboard"></div></section>
             <section class="sponsor-panel" data-market-panel="fulfillment"><div class="coming-soon"><h2>Marketplace Order Management</h2><p>Receive items, hand out orders, and record cancellations, refunds, or damaged merchandise.</p><div class="data-status" id="marketFulfillmentStatus">Sign in to load fulfillment records.</div><div id="marketReceiving"></div><details><summary>View original Fulfillment Tracker</summary><div id="marketFulfillmentTable"></div></details></div></section>
             <dialog class="receive-modal" id="receiveOrderDialog" aria-labelledby="receiveOrderTitle"><h2 id="receiveOrderTitle">Receive Merchandise</h2><p>Choose what arrived. Matching pieces go to the oldest unfilled orders first.</p>
               <form id="receiveOrderForm"><label>Item<select id="receiveProduct" required></select></label><label>Size<select id="receiveSize" required></select></label>
@@ -3488,7 +3495,7 @@ function createPortalDemand(getToken){
       const cards = [
         membershipCard,
         `<article class="operations-kpi"><span>Cash on Hand</span><strong>${esc(nativeFinance ? nativeFinance.cash : String(financeRows[6]?.[1] || '—'))}</strong><div class="operations-fund-breakdown"><div>Bikes for Tykes <b>${esc(nativeFinance ? nativeFinance.bft : fundBalance(financeRows[11]?.[5]))}</b></div><div>General Fund <b>${esc(nativeFinance ? nativeFinance.general : fundBalance(financeRows[11]?.[1]))}</b></div></div></article>`,
-        `<article class="operations-kpi"><span>Lifetime Community Impact</span><strong>${esc(nativeFinance ? nativeFinance.lifetime : String(financeRows[6]?.[5] || '—'))}</strong><div class="operations-fund-breakdown"><div>2025 Full Year <b>${esc(nativeFinance ? nativeFinance.impact2025 : fundBalance(impactRows[25]?.[4]))}</b></div><div>2026 Year to Date <b>${esc(nativeFinance ? nativeFinance.impact2026 : fundBalance(impactRows[27]?.[1]))}</b></div></div></article>`,
+        `<article class="operations-kpi"><span>Lifetime Community Impact</span><strong>${esc(nativeFinance ? nativeFinance.lifetime : String(financeRows[6]?.[5] || '—'))}</strong><div class="operations-fund-breakdown"><div>2025 Full Year <b>${esc(nativeFinance ? nativeFinance.impact2025 : fundBalance(impactRows[25]?.[4]))}</b></div><div>2026 Full Year <b>${esc(nativeFinance ? nativeFinance.impact2026 : fundBalance(impactRows[27]?.[1]))}</b></div></div></article>`,
         statsCard('Bikes for Tykes Raised to Date',bftRaised,[['Fundraising costs',bftTotals ? money(bftTotals.expenses) : '—',false],['Net raised',bftTotals ? money(bftTotals.available) : '—',!!bftTotals && bftTotals.available > 0]]),
         statsCard('Marketplace Cash to Collect',marketplace.status==='pending' ? 'Loading…' : marketplaceDue ? money(marketplaceDue) : 'Unavailable',[['Net profit',marketplaceProfit !== null ? money(marketplaceProfit) : '—',marketplaceProfit > 0],['Profit margin',marketplaceMargin,marketplaceProfit > 0]])
       ];
@@ -3562,7 +3569,9 @@ function createPortalDemand(getToken){
       };
       const membershipBatch=async()=>{
         try {
-          const [summary,roster]=await getSheetRanges(["'Dashboard 2026'!A1:Z80","'2026'!A1:AH855"],MEMBERSHIP_SPREADSHEET_ID,false);
+          if(!force)throw Error('Select refresh to load current membership');
+          const roster=await readCurrentRoster(true),summary=Array.from({length:16},()=>[]);
+          summary[15][2]=currentRosterSummary(roster).active;
           results[1]={status:'fulfilled',value:summary};
           results[4]={status:'fulfilled',value:roster};
         } catch(error) { results[1]=results[4]={status:'rejected',reason:error}; }
@@ -3573,7 +3582,7 @@ function createPortalDemand(getToken){
           settle(0,async()=> (await financeAggregateReader()).read('home',()=>Promise.allSettled([
             getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
             getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-            getSheetValues("'Transactions-2026'!A1:Q2500",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE',false)
+            Promise.resolve([]) // Home uses summaries only. Keep the legacy ledger slot empty.
           ]))),
           membershipBatch(),
           settle(2,()=>getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false)),
@@ -4283,7 +4292,7 @@ function createPortalDemand(getToken){
           );
         }
       }
-      const provider=(targetId==='financeTransactions2026Table'&&financeTransactionScreenCapture?.source==='firebase')||(['bikeRawTable','bikeScorecardTable'].includes(targetId)&&window.BSSCOperationalSources?.bikenights==='firestore')?'Cloud Firestore':'Google Sheets';
+      const provider=targetId==='financeTransactions2025Table'||(targetId==='financeTransactions2026Table'&&financeTransactionScreenCapture?.source==='firebase')||(['bikeRawTable','bikeScorecardTable'].includes(targetId)&&window.BSSCOperationalSources?.bikenights==='firestore')?'Cloud Firestore':'Google Sheets';
       tableRenderCache[targetId] = {targetId, statusId, rows, headerRowIndex, maxColumns, editOptions};
       if (!rows.length || !rows[headerRowIndex]) {
         target.innerHTML = '<div class="empty-state">No records found.</div>';
@@ -4445,10 +4454,10 @@ function createPortalDemand(getToken){
         }));
       }
       const newTransaction = target.querySelector('[data-new-transaction="true"]');
-      if (newTransaction) newTransaction.addEventListener('click', () => {try{openNewTransactionForm(targetId,finalHeaders);}catch(error){showPendingFinanceSave();alert(error.message);}});
+      if (newTransaction) newTransaction.addEventListener('click', async () => {try{if(await prepareTransactionEditor(newTransaction))openNewTransactionForm(targetId,finalHeaders);}catch(error){showPendingFinanceSave();alert(error.message);}});
       const newDonation = target.querySelector('[data-new-bft-donation]');
       if (newDonation) newDonation.addEventListener('click', () => openNewBftDonationForm(targetId, headers, rows));
-      if (isTransaction2026 && editMode) target.querySelectorAll('[data-pick-transaction]').forEach(checkbox => checkbox.addEventListener('change', () => {
+      if (isTransaction2026 && editMode) target.querySelectorAll('[data-pick-transaction]').forEach(checkbox => checkbox.addEventListener('change', async () => {
         const row = checkbox.closest('[data-transaction-row]');
         if (!checkbox.checked) {
           target.querySelector('.transaction-edit-entry')?.remove();
@@ -4457,7 +4466,7 @@ function createPortalDemand(getToken){
         }
         target.querySelectorAll('[data-pick-transaction]').forEach(other => { if (other !== checkbox) other.checked = false; });
         const item = indexedData.find(candidate => candidate.sourceIndex === Number(row.dataset.sourceIndex));
-        if (item) {try{openTransactionEditForm(targetId,finalHeaders,item.row,Number(row.dataset.transactionRow),row);}catch(error){showPendingFinanceSave();alert(error.message);}}
+        if (item) {try{if(await prepareTransactionEditor(checkbox))openTransactionEditForm(targetId,finalHeaders,item.row,Number(row.dataset.transactionRow),row);}catch(error){showPendingFinanceSave();alert(error.message);}}
       }));
       if (isBftTracking && editMode) target.querySelectorAll('[data-pick-bft-row]').forEach(checkbox => checkbox.addEventListener('change', () => {
         const row = checkbox.closest('[data-transaction-row]');
@@ -6906,6 +6915,22 @@ function createPortalDemand(getToken){
       return candidates;
     }
 
+    // Only an explicit editor action needs catalog and historical payee suggestions.
+    async function prepareTransactionEditor(control) {
+      const token=accessToken,capture=financeTransactionScreenCapture;
+      const current=()=>token&&accessToken===token&&capture?.write&&financeTransactionScreenCapture===capture&&
+        control.isConnected&&control.closest('[data-finance-panel="transactions2026"]')?.classList.contains('active')&&
+        moduleLoadingKey==='finance'&&(control.type!=='checkbox'||control.checked);
+      if(!current()||control.disabled)return false;
+      control.disabled=true;
+      try {
+        const [catalog,history]=await Promise.all([window.bsscCatalog66('transactions2026'),window.bsscFinanceHistory(true)]);
+        if(!current())return false;
+        buildFinanceTransactionOptions(catalog.rows,capture.rows,history);
+        return true;
+      } finally {control.disabled=false;}
+    }
+
     function buildFinanceTransactionOptions(listRows, transactionRows, historicalRows = []) {
       const unique = values => [...new Set(values.map(value => String(value || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b));
       const allTransactionRows = [transactionRows,...(historicalRows.length ? [historicalRows] : [])];
@@ -8616,7 +8641,31 @@ function createPortalDemand(getToken){
       }catch(error){if(dialog.isConnected)dialog.querySelector('.year-count-members-list').textContent='Names could not be loaded. Close this window and try again.';}
     }
 
+    function currentRosterSummary(rows) {
+      const [headers,...records]=rows;
+      const col=name=>headers.findIndex(h=>String(h).trim().toLowerCase()===name);
+      const status=col('status'),first=col('first name'),last=col('last name'),roles=col('director position');
+      if([status,first,last,roles].includes(-1)||!records.length)throw Error('Current roster unavailable');
+      const hasStatus=(r,s)=>String(r[status]||'').trim().toLowerCase()===s;
+      const active=records.filter(r=>hasStatus(r,'active'));
+      const prospects=records.filter(r=>hasStatus(r,'prospect')).length;
+      const directors=active.filter(r=>String(r[roles]||'').split(/[;,]/).some(role=>/^director$/i.test(role.trim())))
+        .map(r=>['Director',[r[first],r[last]].map(v=>String(v||'').trim()).join(' ').trim()]);
+      return {active:active.length,prospects,directors};
+    }
+    function readCurrentRoster(force=false) {
+      const range="'2027'!1:856";
+      return window.BSSCPortalDemand.read('membership',[range,'FORMATTED_VALUE'],force===true,
+        ()=>getSheetValues(range,MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE'));
+    }
     function renderMembershipDashboard(rows, year, rosterRows = [], officerRows = []) {
+      const current=String(year)==='2027'?currentRosterSummary(rosterRows):null;
+      if(current){
+        rows=rows.map(r=>r.slice());
+        rows[15][2]=current.active;
+        rows[17][2]=current.prospects;
+        rows[19][2]=current.active+' / '+(current.active+current.prospects);
+      }
       const target = document.getElementById('membershipContent');
       const status = document.getElementById('membershipStatus');
       const cell = (row,column) => String((rows[row - 1] && rows[row - 1][column - 1]) ?? '').trim();
@@ -8638,7 +8687,7 @@ function createPortalDemand(getToken){
       const officers = leadershipActive ? rows.slice(5,10).map(row => [row[1],row[2]]) : [];
       const assignedRoles = leadershipActive ? rows.slice(10,12).map(row => [row[1],row[2]]).concat(officerRows.slice(1).filter(row => /^good will ambassador$/i.test(String(row[0] || '').trim()) && /president assigned/i.test(String(row[2] || ''))).map(row => ['Good Will Ambassador',String(row[2] || '').replace(/\s*\(president assigned\)/i,'').trim()])) : [];
       // The two current director seats are the first two Director entries in the latest 2026 update.
-      const directors = leadershipActive ? officerRows.slice(1).filter(row => String(row[0] || '').trim().toLowerCase() === 'director').slice(0,2).map(row => ['Director',String(row[2] || '').trim()]) : [];
+      const directors = leadershipActive && current ? current.directors : leadershipActive ? officerRows.slice(1).filter(row => String(row[0] || '').trim().toLowerCase() === 'director').slice(0,2).map(row => ['Director',String(row[2] || '').trim()]) : [];
       const compactRows = items => items.map(item => `<div class="membership-highlight-row"><span>${esc(item[0])}</span><strong>${esc(item[1] || '—')}</strong></div>`).join('');
       const leadershipSections = `<section class="membership-highlight"><h3>Board Members — Officers</h3><div class="membership-highlight-grid">${compactRows(officers)}</div>${leadershipActive ? '' : '<p>Officers will appear January 1, '+esc(year)+'.</p>'}</section><section class="membership-highlight"><h3>Board Members — Directors</h3><div class="membership-highlight-grid">${compactRows(directors)}</div></section><section class="membership-highlight"><h3>President-Appointed Roles — Non-Board</h3><div class="membership-highlight-grid">${compactRows(assignedRoles)}</div></section>`;
       const compliance = [[cell(5,5),cell(5,6)],[cell(6,5),cell(6,6)],[cell(7,5),cell(7,6)],[cell(8,5),cell(8,6)]];
@@ -8701,7 +8750,7 @@ function createPortalDemand(getToken){
       });
       const summaryButton = target.querySelector('[data-open-attendance-summary]');
       if (summaryButton) summaryButton.addEventListener('click',() => openMembershipSection(`${year} Attendance Summary`));
-      status.textContent = `Dashboard ${year} loaded live from Google Sheets. Formula results are read-only here.`;
+      status.textContent = current ? `Dashboard ${year} · Counts and directors from current roster. Other figures from Google Sheets.` : `Dashboard ${year} loaded live from Google Sheets. Formula results are read-only here.`;
     }
 
     function renderMembershipAttendanceSummary(rows) {
@@ -9418,7 +9467,34 @@ function createPortalDemand(getToken){
       return loadMembershipSheetSource(source,force,isCurrent);
     }
 
-    async function loadMembershipSheetSource(sheetName, force, isCurrent) {
+    async function membershipOverview11(target,status,current,openReport,prepare=false) {
+      const session=accessToken;
+      const valid=()=>session===accessToken&&current();
+      status.textContent=prepare?'Updating totals from the roster…':'Loading Membership totals…';
+      target.replaceChildren();
+      try {
+        const result=await window.bsscNativeMembershipRequest('portalMembershipNativeStatus',{sheet:'2027',overview11:true,prepare11:prepare});
+        if(!valid())return;
+        const totals=result.totals11;
+        if(result.needsRefresh11===true&&!prepare){
+          status.textContent='Membership changed. Update totals from the roster once.';
+          target.innerHTML='<button type="button" class="membership-tab">Update totals</button>';
+          target.firstElementChild.onclick=()=>valid()&&membershipOverview11(target,status,current,openReport,true);
+          return;
+        }
+        const fields=[['active','Active'],['prospects','Prospects'],['suspended','Suspended'],['other','Other']];
+        if(!totals||!fields.every(([k])=>Number.isSafeInteger(totals[k])&&totals[k]>=0))throw Error();
+        status.textContent='2027 Membership · Firebase';
+        target.innerHTML='<section class="membership-highlight"><h3>2027 Membership totals</h3>'+
+          fields.map(([key,label])=>'<div class="membership-highlight-row"><span>'+label+'</span><strong>'+totals[key]+'</strong></div>').join('')+
+          '</section><button type="button" class="membership-tab">View full report and roster details</button>';
+        target.lastElementChild.onclick=()=>valid()&&openReport();
+      } catch {
+        if(valid()){target.replaceChildren();status.textContent='Membership totals unavailable. Check access or retry.';}
+      }
+    }
+
+    async function loadMembershipSheetSource(sheetName, force, isCurrent, fullReport=false) {
       if(!isCurrent())return;
       if (sheetName === 'BSSC LMS') { currentMembershipSheet=sheetName; if (!window.BSSCLms && document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load',resolve,{once:true})); if(!isCurrent()||currentMembershipSheet!==sheetName)return; if (!window.BSSCLms) throw new Error('LMS view could not be loaded. Refresh the portal.'); return window.BSSCLms.load(); }
       if (sheetName === 'Sister Patches') { currentMembershipSheet=sheetName; if (!window.BSSCSisterMembership && document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load',resolve,{once:true})); if(!isCurrent()||currentMembershipSheet!==sheetName)return; if (!window.BSSCSisterMembership) throw new Error('Sister Patch view could not be loaded. Refresh the portal.'); return window.BSSCSisterMembership.load(); }
@@ -9431,6 +9507,7 @@ function createPortalDemand(getToken){
       const status = document.getElementById('membershipStatus');
       const target = document.getElementById('membershipContent');
       status.classList.remove('lifer-summary');
+      if(sheetName==='Dashboard 2027'&&!fullReport)return membershipOverview11(target,status,isCurrent,()=>loadMembershipSheetSource(sheetName,force,requestCurrent,true));
       status.textContent = `Loading ${sheetName} from Google Sheets…`;
       target.innerHTML = '<div class="empty-state">Loading membership records…</div>';
       try {
@@ -9441,7 +9518,7 @@ function createPortalDemand(getToken){
         const displayRead=(r,opt='FORMATTED_VALUE')=>window.BSSCPortalDemand.read(nativeArchive?'membership-archive':'membership',[r,opt],force===true,()=>getSheetValues(r,MEMBERSHIP_SPREADSHEET_ID,opt));
         const reads = [displayRead(range)];
         if (config.editable) reads.push(displayRead(range,'FORMULA'));
-        if (config.dashboard) reads.push(displayRead(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`));
+        if (config.dashboard) reads.push(sheetName==='Dashboard 2027' ? readCurrentRoster(force) : displayRead(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`));
         if (config.dashboard) reads.push(displayRead("'Officer List'!A1:D17"));
         let [rows,formulasOrRoster = [],officerRows = []] = await Promise.all(reads);
         if(!isCurrent())return;
@@ -9926,15 +10003,15 @@ function createPortalDemand(getToken){
       if (!config) return;
       document.getElementById(config.status).textContent = `Loading ${config.sheet}…`;
       try {
-        let rows,formulas=[],listRows=[],historicalRows=[],catalogVersion,canEdit=config.editable;
+        let rows,formulas=[],catalogVersion,canEdit=config.editable;
         if(key==='transactions2026'){
           const token=accessToken,controller=await financeTransactionScreen();
-          const [capture,list,history]=await Promise.all([controller.load(),window.bsscCatalog66('transactions2026').then(x=>x.rows),window.bsscFinanceHistory(true)]);
+          const capture=await controller.load();
           if(token!==accessToken)throw Error('Finance sign-in changed; reload.');
           await rememberFinanceReportRows(capture,token);
           if(token!==accessToken)throw Error('Finance sign-in changed; reload.');
           financeTransactionScreenCapture=capture;refreshFinanceReconciliationCount(capture.rows);
-          ({rows,formulas}=capture);listRows=list;historicalRows=history;canEdit=config.editable&&capture.write;
+          ({rows,formulas}=capture);canEdit=config.editable&&capture.write;
          }else if(key==='eventbudgets'){const capture=await window.financeBudget68('eventbudgets');rows=capture.rows;canEdit=capture.write;catalogVersion=capture.version;formulas=rows.map(r=>r.map(()=>''));}else if(key==='transactionlist'){
           const catalog=await window.bsscCatalog66('transactionlist');
           rows=catalog.rows;canEdit=catalog.write;formulas=rows.map(row=>row.map(()=>''));
@@ -9947,7 +10024,6 @@ function createPortalDemand(getToken){
         if (key === 'transactions2026'&&financeTransactionScreenCapture.source==='sheets'&&canEdit) {
           await (await financeTransactionScreen()).legacyWrite(financeTransactionScreenCapture);
         }
-        if (key === 'transactions2026') buildFinanceTransactionOptions(listRows,rows,historicalRows);
         const editOptions = canEdit ? {sheetName:config.sheet,spreadsheetId:FINANCE_SPREADSHEET_ID,formulaRows:formulas,catalogVersion,reverseRows:key === 'transactions2026', loadedAt:new Date()} : null;
         if (key === 'tally') renderFinanceTally(rows);
         else renderDataTable(config.target,config.status,rows,config.header,config.columns,editOptions);
@@ -10106,7 +10182,7 @@ function createPortalDemand(getToken){
         const connected = portalConnectionStates.filter(state => state === 'connected').length;
         const unavailable = portalConnectionStates.filter(state => state === 'error').length;
         const checking = connections.length - connected - unavailable;
-        if (connected === connections.length) setPortalHealth('operational',`${connected} of ${connections.length} modules connected · Checks rotate every 30 seconds`);
+        if (connected === connections.length) setPortalHealth('operational',`${connected} of ${connections.length} modules connected · Checked on demand`);
         else if (unavailable >= Math.ceil(connections.length / 2) || (unavailable === connections.length && checking === 0)) setPortalHealth('critical',`${connected} of ${connections.length} modules connected · ${unavailable} unavailable`);
         else if (checking === connections.length && connected === 0) setPortalHealth('checking','Verifying connected systems…');
         else setPortalHealth('degraded',`${connected} of ${connections.length} modules connected · ${unavailable} unavailable · ${checking} checking`);
@@ -10128,7 +10204,7 @@ function createPortalDemand(getToken){
         setPortalHealth('critical','Google access is unavailable');
         return;
       }
-      if (!portalHealthTimer) portalHealthTimer = window.setInterval(loadAdminSystemStatus,30000);
+      // System health checks run only on explicit user request.
       loadPortalPublishStatus();
       loadUptimeRobotStatus();
       portalHealthCheckRunning = true;
@@ -10701,7 +10777,7 @@ function createPortalDemand(getToken){
     const STORAGE_DEFAULT_LOCATION='CubeSmart Holland Road';
     function storageLocation(value){const text=String(value||'').trim();return !text||/^(location )?not recorded$/i.test(text)?STORAGE_DEFAULT_LOCATION:text;}
     const storageHeaders=['Item ID','Item','Category','Quantity','Color','Location','Status','Notes','Last Checked','Updated At','Photo'];
-    const storageSeed=[["STO-001", "Folded American flag in triangular display case", "Displays & awards", "1 set", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-002", "Big John, Founding President, and his wife", "Displays & awards", "1 photo", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-003", "Big John", "Displays & awards", "1 photo", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-004", "Mutts with a Mission Certificate of Appreciation", "Displays & awards", "1 framed", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-005", "Beachside 81 Food Drive Certificate of Appreciation", "Displays & awards", "1 framed", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-006", "Neptune and Christmas parade participation awards", "Displays & awards", "1 box", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-007", "BSSC banner", "Signs & display equipment", "1 shown", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-008", "Display stands", "Signs & display equipment", "2", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-009", "Black posts and metal rods", "Signs & display equipment", "Bundle(s)", "Black", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-010", "Sandwich-board display", "Signs & display equipment", "1", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-011", "NOTICE - Enter Only sign", "Signs & display equipment", "1", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-012", "Motorcycle Parking Only sign", "Signs & display equipment", "1", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-013", "No Beer Beyond This Point sign", "Signs & display equipment", "1", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-014", "Metal wire sign stakes / supports", "Signs & display equipment", "Several", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-015", "Yellow CAUTION barrier tape", "Signs & display equipment", "At least 5 rolls", "Yellow", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-016", "Black and red plastic forks, spoons and knives", "Serving & table supplies", "1 supply group", "Black, Red", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-017", "Napkin and utensil holder", "Serving & table supplies", "1 boxed", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-018", "Clear plastic pitchers", "Serving & table supplies", "About 4", "Clear", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-019", "Blue pitcher lids", "Serving & table supplies", "Group", "Blue", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-020", "Paper plates", "Serving & table supplies", "Count TBD", "", "Location not recorded", "Needs checking", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-021", "Black rectangular plastic tablecloths, 54 x 108 inches", "Serving & table supplies", "At least 2 packaged; 1 opened", "Black", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-022", "Round natural-edge wood slice / display base", "Serving & table supplies", "1 shown", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-023", "Bagged rolls / spools - types unidentified", "Serving & table supplies", "Group", "", "Location not recorded", "Needs checking", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-024", "Folded black supplies - identity unconfirmed", "Serving & table supplies", "Stack", "Black", "Location not recorded", "Needs checking", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-025", "Brown arrow box", "Serving & table supplies", "1", "Brown", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-026", "Unidentified blue item", "Serving & table supplies", "1 shown", "Blue", "Location not recorded", "Needs checking", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-027", "White box - contents unidentified", "Serving & table supplies", "1", "White", "Location not recorded", "Needs checking", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-028", "Gray box labeled Poker Run Cards / BSSC / Dice", "Poker run", "1", "Gray", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-029", "Poker-stop bags with playing cards and sheets", "Poker run", "5 complete setups", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-030", "Plastic clipboard with storage compartment", "Poker run", "1", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-031", "HUSKY red-and-black tool bag", "Event Equipment", "1", "Black, Red", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-032", "Portable plastic clothing rack", "Event Equipment", "1", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-033", "Large cooler", "Event Equipment", "1", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-034", "Megaphone with rechargeable batteries", "Event Equipment", "1 set", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-035", "Harley-Davidson diecast metal trucks / panel vans", "Seasonal & keepsakes", "1 box", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-036", "Club Christmas contents", "Seasonal & keepsakes", "1 labeled box", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-037", "Second Office Depot paper box beneath flag", "Seasonal & keepsakes", "1", "", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-038", "Christmas tree", "Seasonal & keepsakes", "1 reported", "", "Location not recorded", "Needs checking", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-039", "Black wire shelving unit", "Storage bins & shelving", "1", "Black", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-040", "Black attached-lid tote", "Storage bins & shelving", "1", "Black", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-041", "Blue tote with blue lid", "Storage bins & shelving", "1", "Blue", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-042", "Empty clear bin with red lid", "Storage bins & shelving", "1 confirmed", "Red, Clear", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-043", "Second clear bin with red lid", "Storage bins & shelving", "1 additional shown", "Red, Clear", "Location not recorded", "Listed", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-044", "Lime-green bin and all contents", "Remove / trash", "1 bin + contents", "Lime-green", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-045", "Wood beside portable clothing rack", "Remove / trash", "Visible wood", "", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-046", "Black chalkboard with old merchandise pricing", "Remove / trash", "1", "Black", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-047", "Clear rectangular decorative container", "Remove / trash", "1", "Clear", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-048", "Blue-and-white patterned roll", "Remove / trash", "1 shown", "Blue, White", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-049", "Light-blue folded material", "Remove / trash", "1 shown", "Blue", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-050", "Additional white sign lying under tape", "Remove / trash", "1 shown", "White", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-051", "Keys / key bunch", "Remove / trash", "1 group", "", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-052", "Silver round padlock", "Remove / trash", "1", "Silver", "Location not recorded", "Remove / trash", "Source: reviewed storage inventory, October 2, 2026.", "2026-10-02", ""], ["STO-053", "Black pens", "Needs checking", "Not recorded", "Black", "Location not recorded", "Needs checking", "Not confirmed in the supplied PDF. Check stock, quantity and color.", "2026-10-02", ""], ["STO-054", "Blue pens", "Needs checking", "Not recorded", "Blue", "Location not recorded", "Needs checking", "Not confirmed in the supplied PDF. Check stock, quantity and color.", "2026-10-02", ""], ["STO-055", "Easels", "Needs checking", "Not recorded", "Not recorded", "Location not recorded", "Needs checking", "Not confirmed in the supplied PDF. Check stock, quantity and color.", "2026-10-02", ""], ["STO-056", "Raffle ticket rolls", "Needs checking", "Not recorded", "Not recorded", "Location not recorded", "Needs checking", "Not confirmed in the supplied PDF. Check stock, quantity and color.", "2026-10-02", ""]];
+    const storageDashboardSections=Object.freeze(["Office Supplies","Displays & awards","Signs & display equipment","Serving & table supplies","Poker run","Event Equipment","Seasonal & keepsakes","Storage bins & shelving","Remove / trash","Needs checking"]);
     function storageCleanNotes(value){return String(value||'').replace(/Source: reviewed storage inventory, October 2, 2026\.?/gi,'').trim();}
     function storagePhotoMarkup(photo,name){return /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(String(photo||''))?'<img class="storage-photo" src="'+esc(photo)+'" alt="'+esc(name||'Item photo')+'" loading="lazy" role="button" tabindex="0" aria-label="'+esc('Enlarge photo: '+(name||'Item photo'))+'" title="Click to enlarge">':'<div class="storage-photo storage-photo-pending" role="img" aria-label="Picture pending"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="10" width="36" height="28" rx="4"/><circle cx="17" cy="19" r="3"/><path d="m8 34 11-10 8 7 6-6 7 9"/></svg><span>Picture pending</span></div>';}
 
@@ -10742,8 +10818,7 @@ function createPortalDemand(getToken){
         throw new Error('This photo is too detailed. Try a smaller image.');
       }finally{bitmap.close();}
     }
-    storageSeed.forEach(row=>{row[7]=storageCleanNotes(row[7]);row[5]=storageLocation(row[5]);});
-    let storageRows=storageSeed.map(r=>r.slice()),storageShared=false,storageLoading=false;
+    let storageRows=[],storageShared=false,storageLoading=false;
     let storageNativeMode='unknown',storageNativeRevision='',storageNativeKeys=[];
     async function getStorageMode(){
       if(typeof window.bsscNativeStorageRequest!=='function')throw Error('Refresh to connect Inventory.');
@@ -10763,7 +10838,7 @@ function createPortalDemand(getToken){
     let storageBrowseAll=false;
     function storageTokens(q){return q.toLowerCase().replace(/[^a-z0-9 -]/g,' ').split(/\s+/).filter(w=>w&&!['do','i','we','have','a','an','the','of','how','many','what','about','are','they','is','there','any','set','me','show','our','and','in','stock','rolls'].includes(w)).map(w=>w==='tickets'?'ticket':w.endsWith('s')?w.slice(0,-1):w);}
     function storageMatches(row,q){const hay=row.slice(1,8).join(' ').toLowerCase().replace(/[^a-z0-9 -]/g,' ').split(/\s+/).map(w=>w.endsWith('s')?w.slice(0,-1):w);return storageTokens(q).every(t=>hay.includes(t));}
-    let storageSections=['Office Supplies'];
+    let storageSections=storageDashboardSections.slice();
     function storageCanonicalCategory(value){
       const name=String(value||'').trim();
       if(/^(event supplies|event equipment|tools & event equipment)$/i.test(name))return 'Event Supplies';
@@ -10804,15 +10879,35 @@ function createPortalDemand(getToken){
       }catch(error){document.getElementById('storageMessage').textContent='Unable to add section: '+error.message;button.disabled=false;}
     }
     let storageDemandToken=null;
-    window.BSSCInvalidateStorage=()=>{storageDemandToken=null;};
+    const inventoryCache14=new Map();
+    let inventorySession14=null,inventoryGeneration14=0;
+    window.BSSCInvalidateStorage=()=>{storageDemandToken=null;inventoryCache14.clear();inventorySession14=null;++inventoryGeneration14;storageLoading=false;storageShared=false;storageRows=[];storageNativeKeys=[];};
+    function selection14(){
+      const query=storageState.query.trim(), category=query?'':storageState.category;
+      return {category,query,all:!query&&!category&&storageBrowseAll};
+    }
+    async function fetchSelection14(selection,force,check){
+      const k=JSON.stringify(selection),old=!force&&inventoryCache14.get(k);
+      const reply=await window.bsscNativeStorageRequest('portalStorageSelect14',{...selection,cached14:old?.tag||''});
+      check();
+      if(!reply?.tag||reply.unchanged14&&old?.tag!==reply.tag)throw Error('Invalid inventory selection');
+      const result=reply.unchanged14?old:reply;
+      if(!Array.isArray(result.rows)||!Array.isArray(result.keys)||result.keys.length!==result.rows.length)throw Error('Incomplete selection');
+      if(inventoryCache14.size>=5)inventoryCache14.delete(inventoryCache14.keys().next().value);
+      inventoryCache14.set(k,result);
+      return result;
+    }
     async function loadStorage(force=true){
-      if(force===false&&storageShared&&storageDemandToken===accessToken){renderStorage();return;}
-      if(storageLoading)return;const requestToken=accessToken;storageLoading=true;storageShared=false;renderStorage();
-      const ensureSameSession=()=>{if(!requestToken||accessToken!==requestToken)throw new Error('Inventory session changed. Open again after signing in.');};
+      const selection=selection14(),requestToken=accessToken,gen=++inventoryGeneration14;
+      if(inventorySession14!==requestToken){inventoryCache14.clear();inventorySession14=requestToken;}
+      storageLoading=false;storageShared=false;storageRows=[];storageNativeKeys=[];
+      if(!selection.all&&!selection.query&&!selection.category){renderStorage();return;}
+      storageLoading=true;renderStorage();
+      const ensureSameSession=()=>{if(gen!==inventoryGeneration14||!requestToken||accessToken!==requestToken)throw new Error('Inventory session changed. Open again after signing in.');};
       try{
         ensureSameSession();
         const mode=await getStorageMode();ensureSameSession();storageNativeMode=mode;
-        if(storageNativeMode==='firestore'){const result=await window.bsscNativeStorageRequest('portalStorageNativeRead');ensureSameSession();acceptStorageNative(result);storageShared=true;storageDemandToken=requestToken;storageLoading=false;renderStorage();return;}
+        if(storageNativeMode==='firestore'){const result=await fetchSelection14(selection,force,ensureSameSession);ensureSameSession();acceptStorageNative(result);storageShared=true;storageDemandToken=requestToken;storageLoading=false;renderStorage();return;}
         const base='https://sheets.googleapis.com/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID;
         const metaResponse=await fetch(base+'?fields=sheets.properties.title',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(15000)});
         if(!metaResponse.ok)throw new Error('Unable to check shared inventory ('+metaResponse.status+').');
@@ -10826,7 +10921,7 @@ function createPortalDemand(getToken){
         // Loading is read-only. Display normalization happens in the existing
         // render helpers; inventory changes require an explicit edit.
         storageSections=nextSections;storageRows=rows.slice(1).map(row=>row.slice());window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='sheets';storageShared=true;storageDemandToken=requestToken;storageLoading=false;renderModuleLoading();renderStorage();
-      }catch(error){storageLoading=false;window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='unavailable';renderModuleLoading();renderStorage();document.getElementById('storageMessage').textContent=error.message+' Counts and item details are unavailable until shared inventory is verified; editing is disabled.';}
+      }catch(error){if(gen!==inventoryGeneration14)return;inventoryCache14.clear();storageRows=[];storageNativeKeys=[];storageLoading=false;window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='unavailable';renderModuleLoading();renderStorage();document.getElementById('storageMessage').textContent=error.message+' Counts and item details are unavailable until shared inventory is verified; editing is disabled.';}
     }
 
     function buildStorageCatalog(rows,generatedAt) {
@@ -10916,7 +11011,9 @@ function createPortalDemand(getToken){
       if(!accessToken||!storageShared){setStatus('Sign in and load shared inventory first.');return;}
       button.disabled=true;button.textContent='Preparing PDF…';setStatus('Preparing the complete catalog…');
       try {
-        const rows=storageRows.filter(row=>row[0]&&row[1]).map(row=>row.slice());
+        const token14=accessToken;
+        const source14=storageNativeMode==='firestore'?await fetchSelection14({category:'',query:'',all:true},false,()=>{if(accessToken!==token14)throw Error('Session changed')}):{rows:storageRows};
+        const rows=source14.rows.filter(row=>row[0]&&row[1]).map(row=>row.slice());
         if(!rows.length)throw new Error('No storage items are available to export.');
         const now=new Date();
         await loadStoragePdfLibrary();
@@ -10936,11 +11033,18 @@ function createPortalDemand(getToken){
     function renderStorage(){
       const host=document.getElementById('storageWorkspace');
       const options=(i,label)=>'<option value="">'+label+'</option>'+(i===2?storageCategoryNames():[...new Set(storageRows.filter(r=>r[0]).map(r=>r[i]).filter(Boolean))].sort()).map(v=>'<option value="'+esc(v)+'">'+esc(i===2?(storageCategoryLabels[v]||v):v)+'</option>').join('');
-      host.innerHTML='<section class="workspace-card"><div class="storage-toolbar"><label class="storage-search">Search all supplies<input id="storageSearch" type="search" placeholder="Search items, colors, or locations…" value="'+esc(storageState.query)+'"></label><button class="open-btn" id="storageAdd" '+(!storageShared?'disabled':'')+'>Add item</button><button class="open-btn" id="storageCatalog" style="background:#c8102e;border-color:#c8102e" '+(!storageShared||storageLoading?'disabled':'')+'>Download PDF Catalog</button><button class="sponsor-tab" id="storageRefresh" '+(storageLoading?'disabled':'')+'>Refresh</button></div><div class="storage-toolbar"><h2>Choose a category</h2><button class="sponsor-tab" id="storageAddSection" '+(!storageShared?'disabled':'')+'>Add New Category</button></div><div class="storage-categories" id="storageCategories"></div><div class="storage-filters"><label>Category<select id="storageCategory">'+options(2,'All categories')+'</select></label><label>Color<select id="storageColor">'+options(4,'All colors')+'</select></label><label>Status<select id="storageStatus">'+options(6,'All statuses')+'</select></label><button class="sponsor-tab" id="storageClear">Clear filters</button></div><p id="storageMessage" role="status">'+(storageLoading?'Loading shared inventory…':storageShared?'':'PDF inventory · Shared records have not loaded.')+'</p><div id="storageAnswer" aria-live="polite"></div><div class="storage-grid" id="storageResults"></div><div class="storage-pagination" id="storagePagination"></div></section><div id="storageEditor"></div>';
-      for(const [id,key] of [['storageSearch','query'],['storageCategory','category'],['storageColor','color'],['storageStatus','status']]){const el=document.getElementById(id);el.value=storageState[key];el.addEventListener(key==='query'?'input':'change',()=>{storageState[key]=el.value;if(key==='query'){storageState.category='';document.getElementById('storageCategory').value='';if(!storageShared||storageDemandToken!==accessToken){document.getElementById('storageAnswer').textContent=el.value.trim()?'Press Enter to search shared inventory.':'';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}}else if(key==='category'&&el.value){void loadStorage(false);return;}renderStorageResults();});}const search=document.getElementById('storageSearch');search.addEventListener('keydown',event=>{if(event.key==='Enter'&&storageState.query.trim()){event.preventDefault();void loadStorage(false);}});
+      host.innerHTML='<section class="workspace-card"><div class="storage-toolbar"><label class="storage-search">Search all supplies<input id="storageSearch" type="search" placeholder="Search items, colors, or locations…" value="'+esc(storageState.query)+'"></label><button class="open-btn" id="storageAdd" '+(!storageShared?'disabled':'')+'>Add item</button><button class="open-btn" id="storageCatalog" style="background:#c8102e;border-color:#c8102e" '+(!storageShared||storageLoading?'disabled':'')+'>Download PDF Catalog</button><button class="sponsor-tab" id="storageRefresh" '+(storageLoading?'disabled':'')+'>Refresh</button></div><div class="storage-toolbar"><h2>Choose a category</h2><button class="sponsor-tab" id="storageAddSection" '+(!storageShared?'disabled':'')+'>Add New Category</button></div><div class="storage-categories" id="storageCategories"></div><div class="storage-filters"><label>Category<select id="storageCategory">'+options(2,'All categories')+'</select></label><label>Color<select id="storageColor">'+options(4,'All colors')+'</select></label><label>Status<select id="storageStatus">'+options(6,'All statuses')+'</select></label><button class="sponsor-tab" id="storageClear">Clear filters</button></div><p id="storageMessage" role="status">'+(storageLoading?'Loading shared inventory…':storageShared?'':'Choose a category or submit a search to load inventory.')+'</p><div id="storageAnswer" aria-live="polite"></div><div class="storage-grid" id="storageResults"></div><div class="storage-pagination" id="storagePagination"></div></section><div id="storageEditor"></div>';
+      for(const [id,key] of [['storageSearch','query'],['storageCategory','category'],['storageColor','color'],['storageStatus','status']]){const el=document.getElementById(id);el.value=storageState[key];el.addEventListener(key==='query'?'input':'change',()=>{storageState[key]=el.value;if(key==='query'){storageState.category='';document.getElementById('storageCategory').value='';storageBrowseAll=false;++inventoryGeneration14;storageLoading=false;storageShared=false;storageRows=[];storageNativeKeys=[];{document.getElementById('storageAnswer').textContent=el.value.trim()?'Press Enter to search shared inventory.':'';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}}else if(key==='category'){storageBrowseAll=false;storageState.query='';void loadStorage(false);return;}renderStorageResults();});}const search=document.getElementById('storageSearch');search.addEventListener('keydown',event=>{if(event.key==='Enter'&&storageState.query.trim()){event.preventDefault();void loadStorage(false);}});
       document.getElementById('storageCatalog').onclick=downloadStorageCatalog;document.getElementById('storageAddSection').onclick=addStorageSection;document.getElementById('storageRefresh').onclick=()=>{if(storageBrowseAll||Object.values(storageState).some(Boolean))void loadStorage(true);else renderStorage();};document.getElementById('storageAdd').onclick=()=>editStorage();
-      document.getElementById('storageClear').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=false;renderStorage();};
-      host.querySelectorAll('[data-storage-query]').forEach(b=>b.onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageState.query=b.dataset.storageQuery;void loadStorage(false);});renderStorageResults();
+      document.getElementById('storageClear').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=false;++inventoryGeneration14;storageLoading=false;storageShared=false;storageRows=[];renderStorage();};
+      host.querySelectorAll('[data-storage-query]').forEach(b=>b.onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=false;storageState.query=b.dataset.storageQuery;void loadStorage(false);});renderStorageResults();
+    }
+    const storagePictures={"Awards & Keepsakes":["gift","cup"],"Event Supplies":["box","tent"],"Office Supplies":["box","clipboard"],"Poker Run":["card","dice"],"Discard":["box","bin"],"Seasonal":["card","gift"],"Table Supplies":["gift","plate"],"Signs & Displays":["tent","sign"],"Storage & Containers":["bin","box"],"Needs checking":["clipboard","search"],"All Supplies":["cup","box","tent"]};
+    const storageSymbols='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="st13-cup"><path d="M17 13H5Q5 35 24 33M47 13H59Q59 35 40 33M32 36V52M18 57H46" fill="none" stroke="#efb650" stroke-width="6"/><path fill="#ffd36c" d="M13 5H51L48 26Q32 56 16 26Z"/><path fill="#a66720" d="M32 11l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/></g><g id="st13-box"><path fill="#ca8953" d="M4 16L32 5 60 16V49L32 61 4 49Z"/><path fill="#f6c78e" d="M4 16L32 5 60 16 32 28Z"/><path fill="#99623f" d="M32 28L60 16V49L32 61Z"/><path fill="#fff0bd" d="M15 12L23 9 50 20V34L43 37V23Z"/><path stroke="white" stroke-width="5" d="M11 38l13 5"/></g><g id="st13-clipboard"><rect x="10" y="7" width="44" height="54" rx="4" fill="#83adcc"/><path fill="white" d="M15 13H49V55H15Z"/><rect x="22" y="3" width="20" height="13" rx="4" fill="#47566e"/><path stroke="#667891" stroke-width="3" d="M21 24H42M21 31H42M21 38H36"/><path fill="none" stroke="#149371" stroke-width="5" d="M30 44l6 6 13-14"/></g><g id="st13-card"><rect x="11" y="3" width="42" height="58" rx="5" fill="#fff"/><path fill="#d82e40" d="M32 47C-4 18 25 12 32 23C39 12 68 18 32 47M16 10l4-4 4 4-4 5z"/></g><g id="st13-dice"><rect x="8" y="8" width="48" height="48" rx="9" fill="#d82e40"/><circle cx="18" cy="18" r="4" fill="white"/><circle cx="18" cy="46" r="4" fill="white"/><circle cx="46" cy="46" r="4" fill="white"/><circle cx="46" cy="18" r="4" fill="white"/><circle cx="32" cy="32" r="4" fill="white"/></g><g id="st13-tent"><path stroke="#e5ecf4" stroke-width="4" d="M8 30V59M56 30V59"/><path fill="#ea4d48" d="M2 26L32 4 62 26V35H2Z"/><path fill="white" d="M32 4L20 26H44Z"/><path fill="#99212b" d="M2 26H62V34H2Z"/></g><g id="st13-gift"><path fill="#e34046" d="M8 26H56V59H8Z"/><path fill="#ff6e60" d="M4 18H60V30H4Z"/><path stroke="#ffdc80" fill="none" stroke-width="6" d="M32 59V19C8 19 14-8 32 17C50-8 56 19 32 19"/></g><g id="st13-plate"><circle cx="32" cy="32" r="29" fill="#f3f7ff"/><circle cx="32" cy="32" r="20" fill="#dae4f0" stroke="#92adcb" stroke-width="2"/><path fill="none" stroke="#53627e" stroke-width="3" d="M23 16V48M18 16V28H28V16M39 16V48M39 16Q30 32 39 32"/></g><g id="st13-sign"><path stroke="#c5d1de" stroke-width="5" d="M32 6V61M12 61H52"/><path fill="#d92e41" d="M4 9H47L62 23 47 38H4Z"/><path fill="white" d="M12 20H36V14L48 23 36 32V26H12Z"/></g><g id="st13-bin"><path fill="#91acbb" d="M10 16H54L49 60H15Z"/><path stroke="#46596e" stroke-width="4" d="M24 24V52M32 24V52M40 24V52"/><path stroke="#dceaf2" stroke-width="7" d="M5 13H59M24 5H40"/></g><g id="st13-search"><path stroke="#fcbe50" stroke-width="10" d="M39 39L59 59"/><circle cx="26" cy="26" r="20" stroke="#e7eff5" stroke-width="7" fill="#417194"/><path stroke="white" stroke-width="4" fill="none" d="M15 25Q16 15 26 15"/></g></defs></svg>';
+    function storagePicture(label){
+      const items=Object.hasOwn(storagePictures,label)?storagePictures[label]:['box','search'];
+      const poses=items.length===3?['translate(18 15) rotate(-12 32 32) scale(.78)','translate(94 14) rotate(10 32 32) scale(.8)','translate(54 5)']:['translate(27 12) rotate(-12 32 32) scale(.85)','translate(72 5) rotate(8 32 32)'];
+      return '<svg class="storage-art" viewBox="0 0 160 80" aria-hidden="true" focusable="false"><ellipse cx="80" cy="69" rx="59" ry="6" fill="#111a25"/>'+items.map((id,i)=>'<use href="#st13-'+id+'" transform="'+poses[i]+'"/>').join('')+'</svg>';
     }
     const storageCategoryLabels={"Displays & awards":"Awards & Keepsakes","Awards & Keepsakes":"Awards & Keepsakes","Office Supplies":"Office Supplies","Poker run":"Poker Run","Remove / trash":"Discard","Seasonal & keepsakes":"Seasonal","Serving & table supplies":"Table Supplies","Signs & display equipment":"Signs & Displays","Storage bins & shelving":"Storage & Containers","Storage & Containers":"Storage & Containers","Event Equipment":"Event Supplies","Event Supplies":"Event Supplies"};
     function renderStorageResults(){
@@ -10948,18 +11052,18 @@ function createPortalDemand(getToken){
       const categories=storageCategoryNames();
       const categoryHost=document.getElementById('storageCategories');
       const sectionButton=(rows,label,attributes,selected)=>{
-        if(!verifiedInventory)return '<button class="storage-category '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="Open to load shared inventory"><strong>'+esc(label)+'</strong><span>Open to load</span></button>';
+        if(!verifiedInventory||(!storageBrowseAll&&(!attributes.startsWith('data-storage-section=')||!selected)))return '<button class="storage-category '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="Open to load shared inventory">'+storagePicture(label)+'<strong>'+esc(label)+'</strong><span>Open to load</span></button>';
         const missing=rows.filter(r=>!/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(String(r[10]||''))).length;
         const complete=rows.length>0&&missing===0;
-        return '<button class="storage-category '+(complete?'photos-complete':'photos-missing')+' '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="'+esc(missing?missing+' item(s) missing a picture':rows.length?'All items have pictures':'No items yet')+'"><strong>'+esc(label)+'</strong><span>'+rows.length+' item types</span></button>';
+        return '<button class="storage-category '+(complete?'photos-complete':'photos-missing')+' '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="'+esc(missing?missing+' item(s) missing a picture':rows.length?'All items have pictures':'No items yet')+'">'+storagePicture(label)+'<strong>'+esc(label)+'</strong><span>'+rows.length+' item types</span></button>';
       };
-      categoryHost.innerHTML=categories.map(category=>sectionButton(storageRows.filter(r=>r[0]&&(r[2]||'Uncategorized')===category),storageCategoryLabels[category]||category,'data-storage-section="'+esc(category)+'"',storageState.category===category)).join('')+sectionButton(storageRows.filter(r=>r[0]),'All Supplies','data-storage-all',storageBrowseAll&&!storageState.category);
-      categoryHost.querySelectorAll('[data-storage-section]').forEach(button=>button.onclick=()=>{storageState.category=button.dataset.storageSection;storageState.query='';storageState.status='';storageState.color='';void loadStorage(false);});
+      categoryHost.innerHTML=storageSymbols+categories.map(category=>sectionButton(storageRows.filter(r=>r[0]&&storageCanonicalCategory(r[2]||'Uncategorized')===category),storageCategoryLabels[category]||category,'data-storage-section="'+esc(category)+'"',storageState.category===category)).join('')+sectionButton(storageRows.filter(r=>r[0]),'All Supplies','data-storage-all',storageBrowseAll&&!storageState.category);
+      categoryHost.querySelectorAll('[data-storage-section]').forEach(button=>button.onclick=()=>{storageBrowseAll=false;storageState.category=button.dataset.storageSection;storageState.query='';storageState.status='';storageState.color='';void loadStorage(false);});
       categoryHost.querySelector('[data-storage-all]').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=true;void loadStorage(false);};
       if(storageLoading){document.getElementById('storageAnswer').textContent='Loading shared inventory…';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}if(!storageBrowseAll&&!Object.values(storageState).some(Boolean)){document.getElementById('storageAnswer').innerHTML='<p class="storage-help"></p>';document.getElementById('storageResults').innerHTML='';document.getElementById('storagePagination').innerHTML='';return;}
 
       if(!verifiedInventory){document.getElementById('storageAnswer').textContent='Open a category or submit a search to verify shared inventory.';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}
-      const found=storageRows.map((r,i)=>({r,row:i+2})).filter(({r})=>r[0]&&storageMatches(r,storageState.query)&&(!storageState.category||(r[2]||'Uncategorized')===storageState.category)&&(!storageState.color||r[4]===storageState.color)&&(!storageState.status||r[6]===storageState.status)).sort((a,b)=>a.r[1].localeCompare(b.r[1]));
+      const found=storageRows.map((r,i)=>({r,row:i+2})).filter(({r})=>r[0]&&storageMatches(r,storageState.query)&&(!storageState.category||storageCanonicalCategory(r[2]||'Uncategorized')===storageState.category)&&(!storageState.color||r[4]===storageState.color)&&(!storageState.status||r[6]===storageState.status)).sort((a,b)=>a.r[1].localeCompare(b.r[1]));
       const usable=found.filter(x=>x.r[6]==='Listed'),unchecked=found.filter(x=>x.r[6]==='Needs checking'),removed=found.filter(x=>x.r[6]==='Remove / trash');
       document.getElementById('storageAnswer').innerHTML='<div class="storage-answer"><strong>'+found.length+' matching item types</strong><span>'+usable.length+' listed · '+unchecked.length+' need checking · '+removed.length+' marked for removal</span></div>';
       document.getElementById('storageResults').innerHTML=found.length?found.map(({r,row})=>'<article class="storage-item '+(r[6]==='Remove / trash'?'storage-remove':'')+'"><div class="storage-item-top"><span>'+esc(r[2])+'</span><span class="storage-badge">'+esc(r[6])+'</span></div>'+storagePhotoMarkup(r[10],r[1])+'<h2>'+esc(r[1])+'</h2><div class="storage-quantity">Quantity - '+esc(r[3]||'Count not recorded')+'</div><dl>'+'<dt>Location</dt><dd>'+esc(storageLocation(r[5]))+'</dd><dt>Last checked</dt><dd>'+esc(r[8]||'Not recorded')+'</dd></dl>'+(storageCleanNotes(r[7])?'<p>'+esc(storageCleanNotes(r[7]))+'</p>':'')+'<button class="sponsor-tab" data-storage-edit="'+row+'" '+(!storageShared?'disabled':'')+'>Edit / Update Count</button></article>').join(''):'<div class="empty-state"><strong>No matching inventory records.</strong><p>This does not confirm we have none. Try fewer words, clear the filters, or add the item after checking storage.</p></div>';
@@ -11167,9 +11271,9 @@ function createPortalDemand(getToken){
           }, {once:true});
           moduleLoadingStates.set('shipments', {pending:1,loaded:false,error:false});
           renderModuleLoading();
-          frame.src = 'shipments.html?v=20261226-oneroad';
+          frame.src = 'shipments.html?v=20270102-lookup';
         }
-      } else if (key === 'storage') { taskGrid.innerHTML='';document.getElementById('storageWorkspace').classList.add('active');if(storageBrowseAll||Object.values(storageState).some(Boolean))loadStorage(false);else {if(storageDemandToken!==accessToken){storageRows=storageSeed.map(r=>r.slice());storageSections=['Office Supplies'];storageShared=false;storageNativeKeys=[];storageNativeRevision='';storageNativeMode='unknown';}renderStorage();}
+      } else if (key === 'storage') { taskGrid.innerHTML='';document.getElementById('storageWorkspace').classList.add('active');if(storageBrowseAll||Object.values(storageState).some(Boolean))loadStorage(false);else {if(storageDemandToken!==accessToken){storageRows=[];storageSections=storageDashboardSections.slice();storageShared=false;storageNativeKeys=[];storageNativeRevision='';storageNativeMode='unknown';}renderStorage();}
       } else if (key === 'records' || key === 'volunteers') {
         taskGrid.innerHTML='';
         document.getElementById(key+'Workspace').classList.add('active');
@@ -11194,7 +11298,7 @@ function createPortalDemand(getToken){
       } else if (key === 'marketplace') {
         taskGrid.innerHTML = '';
         marketplaceWorkspace.classList.add('active');
-        loadMarketplaceData(false);
+        if(!marketplaceWorkspace.querySelector('[data-market-tab="dashboard"].active'))loadMarketplaceData(false);
       } else if (key === 'admin') {
         taskGrid.innerHTML = '';
         adminWorkspace.classList.add('active');
@@ -11425,7 +11529,7 @@ function createPortalDemand(getToken){
 <script src="event-center.js?v=20261229-demand-all1"></script>
 <script src="club-receipts.js?v=20261220-modal-safety"></script>
 <script src="home-refresh.js?v=20261227-performance1"></script>
-<script src="sponsorships-new.js?v=20261226-native-workbook-v16"></script>
+<script src="sponsorships-new.js?v=20270102-summary12"></script>
 <script src="bft-results.js?v=20261226-bft-authority"></script>
 <link rel="stylesheet" href="forms-tools-working.css?v=20261019-5">
 <script src="forms-tools-data.js?v=20261019-3"></script>
@@ -11487,7 +11591,8 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261229-demand-all1"></script>
 <script src="firebase-analytics.js?v=20261231-demand2"></script>
-<script src="portal-navigation.js?v=20270101-membership-wrapper-guard229"></script>
+<script src="commerce-lookup.js?v=10"></script>
+<script src="portal-navigation.js?v=20270102-release16"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261229-demand-all1"></script>

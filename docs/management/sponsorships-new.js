@@ -301,6 +301,41 @@ function showRaw(r){
  document.body.append(dialog);dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.showModal();
 }
 
+// Only the explicit report buttons can request the workbook or BFT tracker.
+let generation12=0;
+function forget12(){
+ ++version;loadedToken=null;loaded=false;loading=false;records=[];failed=[];reviewedRows=[];reviewedReady=false;reviewError='';
+ delete host.dataset.requestSource;
+ host.replaceChildren();
+}
+async function overview12(){
+ const seq=++generation12,token=accessToken;
+ forget12();view='dashboard';
+ const valid=()=>seq===generation12&&token===accessToken&&!host.hidden;
+ host.textContent='Loading Sponsorship totals…';
+ if(!token){host.textContent='Sign in to view Sponsorships.';return}
+ const details=mode=>{
+  if(!valid())return;
+  ++generation12;
+  view=mode;selected=q=type=personType=year='';
+  followFilter=mode==='ask'?'due':'all';sortMode=mode==='ask'?'followup':'name';
+  return load(true);
+ };
+ const controls='<div class="sn-nav"><button class="sponsor-tab" data-sn-view="donors">View donors and gifts</button><button class="sponsor-tab" data-sn-view="ask">Ask again</button><button class="sponsor-tab" data-full12>Open full report</button></div>';
+ host.innerHTML='<div data-totals12>Loading Sponsorship totals…</div>'+controls;
+ host.querySelectorAll('[data-sn-view],[data-full12]').forEach(b=>b.onclick=()=>details(b.dataset.snView||'dashboard'));
+ try{
+  const response=await fetch('https://script.google.com/macros/s/AKfycbzzZqAZYGunM9wUhd3TMh4tYNILksey7pGzcM2whlqnmQTyDwqn_HmDpNZvgEvzqgKU/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'portalSponsorSummary12',token}),signal:AbortSignal.timeout(20000)});
+  const r=await response.json();
+  if(!valid())return;
+  const t=r.summary12;
+  if(!response.ok||r.ok!==true||!t||![t.donors,t.gifts,t.at].every(Number.isSafeInteger)||![t.cash,t.noncash].every(Number.isFinite))throw Error();
+  const asOf=new Date(t.at).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'});
+  host.querySelector('[data-totals12]').innerHTML='<div class="sn-command"><div class="sn-head"><h2>Sponsorship totals</h2></div><div class="sn-metrics">'+
+    [['Donors',t.donors],['Gifts',t.gifts],['Cash given',money(t.cash)],['Noncash value',money(t.noncash)]].map(([l,v])=>'<div class="sn-metric"><span>'+l+'</span><strong>'+esc(v)+'</strong></div>').join('')+
+    '</div><p class="sn-note">As of '+esc(asOf)+' ET. Open the full report for current records.</p></div>';
+ }catch{if(valid()){forget12();host.textContent='Sponsorship totals unavailable. Check access and reopen Sponsorships.'}}
+}
 async function load(force=false){
  const activeToken=accessToken;
  // Do not reuse a private donor workbook or a pending request across sessions.
@@ -344,6 +379,6 @@ async function load(force=false){
 // Retire the original module after its replacement navigation has been built.
 document.querySelectorAll('[data-module="sponsors"],[data-module-card="sponsors"],[data-mobile-module="sponsors"]').forEach(element=>element.remove());
 window.portalViewAdapters=window.portalViewAdapters||{};
-window.portalViewAdapters.sponsorships={module:'sponsorsnew',refresh:()=>load(true),capture:()=>({selected,q,type,year,personType,view,followFilter,sortMode}),restore:s=>{selected=s.selected;q=s.q;type=s.type;year=s.year;personType=s.personType;view=s.view;followFilter=s.followFilter;sortMode=s.sortMode}};
-const originalShow=showModule;showModule=function(moduleKey){if(moduleKey==='sponsors')moduleKey=key;host.hidden=true;originalShow(moduleKey);if(moduleKey===key){document.getElementById('detailTasks').innerHTML='';host.hidden=false;load()}};
+window.portalViewAdapters.sponsorships={module:'sponsorsnew',refresh:()=>loaded?load(true):overview12(),capture:()=>({selected,q,type,year,personType,view,followFilter,sortMode}),restore:s=>{selected=s.selected;q=s.q;type=s.type;year=s.year;personType=s.personType;view=s.view;followFilter=s.followFilter;sortMode=s.sortMode}};
+const originalShow=showModule;showModule=function(moduleKey){if(moduleKey==='sponsors')moduleKey=key;host.hidden=true;++generation12;forget12();originalShow(moduleKey);if(moduleKey===key){document.getElementById('detailTasks').innerHTML='';host.hidden=false;overview12()}};
 })();

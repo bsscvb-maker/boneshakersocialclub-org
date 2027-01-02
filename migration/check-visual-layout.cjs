@@ -196,5 +196,16 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  }
  assert(weatherRequests.includes('/points/36.7595,-76.0091'));
  await weatherCtx.close();
+ await require('./check-commerce-lookup.cjs')(browser);
+ await require('./check-sponsor-entry.cjs')(browser);
+ await require('./check-storage-pictures.cjs')(browser);
+ for(const file of ['membership-totals11','sponsorship-summary12','oneroad-2027-counts']){
+   require('node:child_process').execFileSync(process.execPath,['tests/'+file+'.cjs'],{stdio:'inherit'});
+ }
+ const phone={newPage:()=>browser.newPage({...require('playwright').devices['Pixel 5'],isMobile:true,hasTouch:true})};
+ await require('./check-commerce-lookup.cjs')(phone);
+ await require('./check-sponsor-entry.cjs')(phone);
+ await require('./check-storage-pictures.cjs')(phone);
+ console.log('PASS Android emulation only: Commerce, Sponsorships, Storage');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
