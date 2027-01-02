@@ -57,7 +57,7 @@ export const roadmap = {
       "Add read-count instrumentation/regression tests",
       "Measure module open, return, detail click, edit and manual refresh",
       "In progress",
-      "Usage relay tested in run 302. Record actual open, return, detail, save and refresh deltas by module. Resolve recurring roster reads."
+      "Owner test, PR 219: directory paused at 55 s and stayed locked through 138 s. One directory request, zero session requests before lock. Owner probe: 54 documents cold, one revision and zero roster queries on repeat. Confirm billed reads per action and full login time."
     ],
     [
       "FND-08",
