@@ -1023,12 +1023,12 @@
     restrictMembershipPicker();
     return result;
   };
-  loadMembershipSheetSource = async function(name, force, isCurrent) {
+  loadMembershipSheetSource = async function(name, force, isCurrent, ...options) {
     if (typeof isCurrent !== 'function' || !isCurrent()) return;
     const user = await identity();
     if (!isCurrent()) return;
     if (!user.isAdmin && isLimited(user) && !canUse(user,'membership',membershipPermission(name))) return;
-    return previousMembershipSource(name,force,isCurrent);
+    return previousMembershipSource(name,force,isCurrent,...options);
   };
   function activeTab(key) {
     if (key === 'membership') return {getAttribute:() => annualMembershipGroup(currentMembershipSheet) || currentMembershipSheet};
