@@ -58,7 +58,7 @@ jobs:
           node <<'JS'
           const { chromium } = require('playwright');
           const routes = [
-            ['Public', 'https://boneshakerssocialclub.org/', 'BoneShakers Social Club'],
+            ['Public', 'https://boneshakerssocialclub.org/', 'Ride with us next'],
             ['Members Only', 'https://boneshakerssocialclub.org/member-login/', 'Member login'],
             ['Management', 'https://boneshakerssocialclub.org/management/', 'BSSC Management Portal']
           ];
@@ -194,13 +194,14 @@ jobs:
           set -euo pipefail
           since=$(date -u -d '48 hours ago' '+%Y-%m-%dT%H:%M:%SZ')
           {
-            for trigger in schedule workflow_run push; do
+            for trigger in schedule workflow_run push workflow_dispatch; do
               gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/runs" \
                 -f branch="$GITHUB_REF_NAME" -f status=completed -f event="$trigger" \
                 -f "created=>=$since" -F per_page=100 --jq '.workflow_runs[]'
             done
           } | jq -s '
-            map(select(.name != "Nightly management health"))
+            map(select(.event != "workflow_dispatch" or .name == "API Integrations Public Health"))
+            | map(select(.name != "Nightly management health"))
             | group_by(.workflow_id) | map(max_by(.created_at))
           ' > "$RUNNER_TEMP/portal-workflows.json"
           jq -r '.[] | [.name, .conclusion, .html_url] | @tsv' "$RUNNER_TEMP/portal-workflows.json"
