@@ -2249,7 +2249,7 @@ let motoObserver, motoRun=0;
 function showDashboardGauges(panel){
  motoObserver?.disconnect();
  const run=++motoRun;
- if(!panel||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(!panel)return;
  const instruments=[...panel.querySelectorAll('.moto-instrument')].filter(el=>el.querySelector('.moto-dial'));
  const observer=motoObserver=new IntersectionObserver(entries=>{
   for(const entry of entries){
@@ -2280,7 +2280,7 @@ function paintMotoDial(instrument,progress){
 function startMotoCounters(cockpit,run){
  if(!cockpit)return;
  // Values are already rendered from the authorized session. Animate only once per sign-in epoch.
- const firstMotion=(run!==undefined||dashboardMotionEpoch!==viewEpoch)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const firstMotion=run!==undefined||dashboardMotionEpoch!==viewEpoch;
  cockpit.style.setProperty('--moto-delay',firstMotion?MOTO_DELAY_MS+'ms':'0ms');
  cockpit.style.setProperty('--moto-sweep',firstMotion?MOTO_SWEEP_MS+'ms':'0ms');
  if(!firstMotion)return;
