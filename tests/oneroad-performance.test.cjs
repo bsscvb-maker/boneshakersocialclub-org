@@ -57,7 +57,7 @@ test('Management home overview loads current membership on refresh without legac
  const running=c.load(true);await flush();
  assert.equal(batches.length,0);assert.deepEqual(rosterReads,[true]);assert.equal(renders.at(-1)[0][1].value[15][2],1);
  assert.equal(calls.length,2);assert.ok(renders.some(([r,n,f,p])=>r[1].status==='fulfilled'&&r[4].status==='fulfilled'&&r[0].status==='pending'&&p===true&&f===false));
- releaseFinance();await running;assert.equal(calls.length,5);assert.ok(calls.every(x=>x[3]===false));assert.ok(calls.some(x=>x[0].includes('Transactions-2026')&&x[2]==='UNFORMATTED_VALUE'));
+ releaseFinance();await running;assert.equal(calls.length,4);assert.ok(calls.every(x=>x[3]===false));assert.ok(!calls.some(x=>x[0].includes('Transactions-2026')));
  const [result,native,failed,pending]=renders.at(-1);assert.equal(result.length,7);assert.ok(result.every(x=>x.status==='fulfilled'));assert.equal(failed,false);assert.equal(pending,false);
 });
 test('Current roster counts and on-demand behavior',()=>{require('./oneroad-2027-counts.cjs')});

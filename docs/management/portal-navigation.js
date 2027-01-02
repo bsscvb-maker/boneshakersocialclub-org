@@ -1357,7 +1357,7 @@
     if(name==='finance')return financeAggregateReader().then(reader=>reader.read('home',()=>Promise.allSettled([
       getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
       getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-      getSheetValues("'Transactions-2026'!A1:Q2500",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE',false)
+      Promise.resolve([]) // Home uses summaries only. Keep the legacy ledger slot empty.
     ])));
     if(name==='membership')return readCurrentRoster(force).then(rows=>{const {active,prospects}=currentRosterSummary(rows);return {active,prospects};});
     if(name==='goal')return getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false);
@@ -1394,6 +1394,16 @@
     }
     controls.querySelector('button').disabled=busy;
   }
+  const commandDay=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York'});
+  function expireCommandDay(now){
+    const today=commandDay.format(now);
+    for(const state of commandState.values()){
+      if(state.at&&!state.task&&commandDay.format(state.at)!==today){
+        Object.assign(state,{at:0,result:null,failed:false,restored:false,settled:-1});
+        commandPaintKey=null;
+      }
+    }
+  }
   function commandStart(name,force){
     const state=commandState.get(name);
     if(state.task)return state.task;
@@ -1419,9 +1429,10 @@
   }
   loadOperationsOverview=function(force=false,only=null){
     if(!commandAuthorized()||!commandHome()||!commandSession())return Promise.resolve();
+    expireCommandDay(Date.now());
     commandPaint(); // show authenticated cached numbers synchronously before any provider request
     const names=commandGroups.includes(only)?[only]:commandGroups;
-    const tasks=names.filter(name=>name!=='membership'||force||only===name||commandState.get(name).result).map(name=>commandStart(name,force===true||(only===name&&name!=='membership')));
+    const tasks=names.filter(name=>name!=='membership'||only===name||commandState.get(name).result).map(name=>commandStart(name,force===true||(only===name&&name!=='membership')));
     commandPaint();return Promise.allSettled(tasks);
   };
   function dirtyCommand(...names){

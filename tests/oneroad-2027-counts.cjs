@@ -13,8 +13,21 @@ const filter=nav.split('const tasks=names.filter(')[1].split(').map(name=>comman
 const selected=(force,only,result)=>vm.runInNewContext("['membership'].filter("+filter+")",{force,only,commandState:new Map([['membership',{result}]])}).length;
 assert.equal(selected(false,null,null),0);
 assert.equal(selected(false,'membership',null),1);
-assert.equal(selected(true,null,null),1);
+assert.equal(selected(true,null,null),0);
 assert.equal(selected(false,null,summary),1);
 assert(!nav.includes("'2026'!A1:AH855"));
 assert(!page.slice(page.indexOf("async function loadOperationsOverview"),page.indexOf("async function loadOperationsOverview")+3300).includes("'2026'!A1:AH855"));
 console.log('Roster count, director selection and on-demand checks passed');
+const finance={revision:0,settled:-1},membership={revision:0,settled:-1};
+let calls=0,now=Date.parse('2027-01-02T04:58:00Z');
+const home={commandPaintKey:null,commandState:new Map([['finance',finance],['membership',membership]]),commandGroups:['finance','membership'],commandEpoch:1,commandToken:'x',accessToken:'x',commandAuthorized:()=>true,commandHome:()=>true,commandSession:()=>true,commandPaint(){},saveCommand(){},commandRead(name){assert.equal(name,'finance');return ++calls},commandProject:(name,v)=>v,Date:{now:()=>now}};
+vm.runInNewContext(nav.slice(nav.indexOf('const commandDay='),nav.indexOf('  function dirtyCommand(')),home);
+(async()=>{
+ await Promise.all([home.loadOperationsOverview(),home.loadOperationsOverview()]);
+ assert.equal(calls,1);
+ now+=60000;await home.loadOperationsOverview();assert.equal(calls,1);
+ now+=60000;await home.loadOperationsOverview();assert.equal(calls,2);
+ await home.loadOperationsOverview();assert.equal(calls,2);
+ await home.loadOperationsOverview(true);assert.equal(calls,3);
+ assert.equal(finance.result.value,3);
+})().catch(e=>{console.error(e);process.exitCode=1});
