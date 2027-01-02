@@ -55,7 +55,7 @@ const history={currency:'USD',historicalCoverage:[{date:'2025-11-05',year:'2026'
     if(label!=='desktop')await page.getByRole('button',{name:'Menu',exact:true}).click();
     if(destination){const summary=nav.locator('summary').filter({hasText:destination[0]});if(!await summary.evaluate(el=>el.parentElement.open))await summary.click();}
     await nav.getByRole('button',{name:destination?.[1]||name,exact:true}).click();
-    if(name==='Kutt & Patch Standards')await page.getByRole('button',{name:'Kutt & Patch Placement Guide',exact:true}).click();
+    if(name==='Kutt & Patch Standards')await page.locator('.club-library button[data-route="standards"]').filter({hasText:'Kutt & Patch Placement Guide'}).click();
     else if(name!=='Club Documents'&&destination&&destination[1]!==name){await tab.click();}
    }
    await page.getByRole('heading',{name:heading,exact:true}).waitFor();
