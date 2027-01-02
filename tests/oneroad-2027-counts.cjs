@@ -36,3 +36,18 @@ vm.runInNewContext(nav.slice(nav.indexOf('const commandDay='),nav.indexOf('  fun
  await home.loadOperationsOverview(true);assert.equal(calls,3);
  assert.equal(finance.result.value,3);
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const entry=nav.slice(nav.indexOf('function financeEntry('),nav.indexOf('  showModule = async function(key,explicitFinanceTab'));
+function checkEntry(explicit,grant,hidden){
+ const parts=['dashboard','transactions2026'].map(key=>({dataset:{financeTab:key,financePanel:key},active:key==='transactions2026',classList:{contains:()=>hidden&&key==='dashboard',toggle(k,on){parts.find(x=>x.dataset.financeTab===key).active=on}}}));
+ vm.runInNewContext(entry+';financeEntry({},explicit)',{explicit,canUse:()=>grant,document:{querySelectorAll:()=>parts}});
+ return parts.filter(n=>n.active).map(n=>n.dataset.financeTab).join();
+}
+assert.equal(checkEntry(false,true,false),'dashboard');
+assert.equal(checkEntry(true,true,false),'transactions2026');
+assert.equal(checkEntry(false,false,false),'transactions2026');
+assert.equal(checkEntry(false,true,true),'transactions2026');
+assert(nav.includes("if(key==='finance')financeEntry(user,explicitFinanceTab)"));
+assert(nav.includes("showModule(key,key==='finance'&&!!page)"));
+assert(page.includes("const provider=targetId==='financeTransactions2025Table'||"));
+assert(nav.includes("data.source!=='firebase'||data.sheet!=='Transactions-2025'"));

@@ -455,7 +455,7 @@
       if(key==='admin'){
         if(!window.BSSCAdminWorkspace?.currentSection?.())await showModule(key);
         window.BSSCAdminWorkspace?.restoreSection?.(page||'overview');
-      }else await showModule(key);
+      }else await showModule(key,key==='finance'&&!!page);
       if (key === 'sponsorsnew' && page) {
         const host = document.getElementById('sponsorshipsNewWorkspace');
         const view = Object.keys(sponsorViews).find(key => sponsorViews[key] === page);
@@ -1583,7 +1583,15 @@
   window.addEventListener('portalviewrestored',event=>{
     if(event.detail?.module==='oneroad'&&window.BSSCOneRoadAllowed&&window.BSSCOneRoad)window.BSSCOneRoad.render(document.getElementById('detailTasks'),oneRoadOptions(sessionUser,accessToken));
   });
-  showModule = async function(key) {
+  function financeEntry(user,explicitTab){
+    if(explicitTab===true||!canUse(user,'finance','finance/dashboard'))return;
+    const tabs=[...document.querySelectorAll('[data-finance-tab]')];
+    const summary=tabs.find(t=>t.dataset.financeTab==='dashboard'&&!t.hidden&&!t.disabled&&!t.classList.contains('finance-user-hidden'));
+    if(!summary)return;
+    tabs.forEach(t=>t.classList.toggle('active',t===summary));
+    document.querySelectorAll('[data-finance-panel]').forEach(p=>p.classList.toggle('active',p.dataset.financePanel==='dashboard'));
+  }
+  showModule = async function(key,explicitFinanceTab=false) {
     try {
       const user = await identity();
       updateLinks(user);
@@ -1591,6 +1599,7 @@
         return showAccountHome(user);
       }
       if (key === 'home') return showAccountHome(user);
+      if(key==='finance')financeEntry(user,explicitFinanceTab);
       restrictTabs(user,key);
       if(key==='oneroad'){
         const token=accessToken;
