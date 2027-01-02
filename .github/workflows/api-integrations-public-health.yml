@@ -32,7 +32,8 @@ jobs:
           block=script.split('const apiProviders=[',1)[1].split('];',1)[0]
           ids=re.findall(r"^  \['([^']+)'",block,re.M)
           assert ids==['github','search-console','pagespeed','facebook','instagram','weather','vdot','nhtsa','calendar','gmail','drive','dmarc-dns']
-          assert "if(k==='integrations'){await apiManager(target,current);return}" in script
+          assert "if(k==='integrations'){await apiManager(target,current,force);return}" in script
+          assert "async function apiManager(target,current,force){if(!owner())return;" in script
           assert "active&&owner()&&workspace()?.classList.contains('active')" in script
           probe=pathlib.Path('.github/workflows/api-integrations-public-health.yml').read_text().rsplit("python3 - <<'PY'",1)[1]
           compile(textwrap.dedent(probe.split('\n          PY',1)[0]),'<public probes>','exec')
