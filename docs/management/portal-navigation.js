@@ -1071,6 +1071,16 @@
     await window.bsscEmbeddedPortalAccess('storage',!['portalStorageNativeStatus','portalStorageNativeRead'].includes(action));
     return request(action,data);
   };
+  const orderLookupRoot=document.getElementById('orderLookup');
+  if(orderLookupRoot && window.mountCommerceLookup){
+    const clearLookup=window.mountCommerceLookup(orderLookupRoot,{session:()=>accessToken,request:async criteria=>{
+      await window.bsscEmbeddedPortalAccess('marketplace',false);
+      return request('portalMarketplaceLookup10',criteria);
+    }});
+    new MutationObserver(()=>{if(!gate.classList.contains('hidden'))clearLookup();}).observe(gate,{attributes:true,attributeFilter:['class']});
+    document.getElementById('signOut')?.addEventListener('click',clearLookup);
+    window.addEventListener('commerce-saved',clearLookup);
+  }
   window.bsscNativeMarketplaceRequest = async (action,data={}) => {
     if (!['portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action)) throw Error('Unknown Marketplace action.');
     await window.bsscEmbeddedPortalAccess('marketplace',action==='portalMarketplaceNativeMutate');
@@ -1218,7 +1228,7 @@
       const financeLegacyWriterRpc=permissionService&&financeLegacyWriterActions.includes(action);
       if(financeLegacyWriterRpc&&!financeLegacyScopeAllowed(user,requestData?.scope))return Promise.reject(Error('Finance legacy writer role restricted.'));
       const scopedRequest = membershipRpc || financeTransactionRpc || financeAggregateRpc || financeControlRpc || financeLegacyWriterRpc || (permissionService &&
-        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
+        (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceLookup10','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
       }
@@ -1463,7 +1473,7 @@
       if(['portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection'].includes(action))window.BSSCInvalidatePortalDomains?.('storage');
       if(action==='portalEventsSave')window.BSSCInvalidatePortalDomains?.('events');
       if(action==='portalMembershipNativeMutate'||action==='portalMembershipRenewalDecisionSave')dirtyCommand('membership');
-      if(action==='portalMarketplaceNativeMutate')dirtyCommand('marketplace');
+      if(action==='portalMarketplaceNativeMutate'){dirtyCommand('marketplace');window.dispatchEvent(new Event('commerce-saved'));}
     }
     return result;
   };
