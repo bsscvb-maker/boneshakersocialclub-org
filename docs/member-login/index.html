@@ -2245,10 +2245,42 @@ function motoSvgCounter(value,display,percent=false){
   return /\d/.test(c)?'<rect x="'+(x-w/2+1)+'" y="162" width="'+(w-2)+'" height="27" rx="2.5" class="moto-digit-tile"/><path d="M '+(x-w/2+2)+' 175.5 H '+(x+w/2-2)+'" class="moto-digit-split"/><text x="'+x+'" y="184" class="moto-digit-value moto-roll-character">'+c+'</text>':'<text x="'+x+'" y="183" class="moto-digit-value moto-counter-symbol moto-roll-character">'+esc(c)+'</text>';
  }).join('')+'</g>';
 }
-function startMotoCounters(cockpit){
+let motoObserver, motoRun=0;
+function showDashboardGauges(panel){
+ motoObserver?.disconnect();
+ const run=++motoRun;
+ if(!panel||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const instruments=[...panel.querySelectorAll('.moto-instrument')].filter(el=>el.querySelector('.moto-dial'));
+ const observer=motoObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(entry.intersectionRatio<.45||run!==motoRun)continue;
+   observer.unobserve(entry.target);
+   startMotoCounters(entry.target.closest('.moto-instrument'),run);
+  }
+ },{threshold:.45});
+ for(const instrument of instruments){
+  const dial=instrument.querySelector('.moto-dial');
+  if(!dial.querySelector('.moto-needle'))continue;
+  paintMotoDial(instrument,0);
+  instrument.querySelectorAll('[data-moto-counter] .moto-roll-character').forEach(el=>{if(/\d/.test(el.textContent))el.textContent='0';});
+  observer.observe(dial);
+ }
+}
+function paintMotoDial(instrument,progress){
+ const needle=instrument.querySelector('.moto-needle'),arc=instrument.querySelector('.moto-fill');
+ if(needle){
+  needle.style.animation='none';
+  needle.style.transform='rotate('+(-135+(135+parseFloat(needle.style.getPropertyValue('--angle')))*progress)+'deg)';
+ }
+ if(arc){
+  arc.style.animation='none';
+  arc.style.strokeDasharray=parseFloat(arc.style.getPropertyValue('--fill'))*progress+' 100';
+ }
+}
+function startMotoCounters(cockpit,run){
  if(!cockpit)return;
  // Values are already rendered from the authorized session. Animate only once per sign-in epoch.
- const firstMotion=dashboardMotionEpoch!==viewEpoch&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const firstMotion=(run!==undefined||dashboardMotionEpoch!==viewEpoch)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  cockpit.style.setProperty('--moto-delay',firstMotion?MOTO_DELAY_MS+'ms':'0ms');
  cockpit.style.setProperty('--moto-sweep',firstMotion?MOTO_SWEEP_MS+'ms':'0ms');
  if(!firstMotion)return;
@@ -2274,8 +2306,9 @@ function startMotoCounters(cockpit){
  meters.forEach(m=>{m.el.dataset.motoState='running';draw(m,0,false);});
  let lastDraw=-Infinity;
  const frame=now=>{
-  if(!cockpit.isConnected)return;
+  if(!cockpit.isConnected||run!==undefined&&run!==motoRun)return;
   const t=Math.min(1,Math.max(0,(now-start)/MOTO_SWEEP_MS));
+  if(run!==undefined)paintMotoDial(cockpit,t*t*(3-2*t));
   if(t===1||now-lastDraw>=45){
    const eased=t*t*(3-2*t);meters.forEach(m=>{draw(m,eased,t===1);if(t===1)m.el.dataset.motoState='complete';});lastDraw=now;
   }
@@ -2478,9 +2511,9 @@ function render(){
  const closeMenu=bindMemberMenu();bindPortalNavigation();bindAuthorityPreview();const registryLink=root.querySelector('.authority-links a[href="#admin-account-access"]');if(registryLink)registryLink.onclick=e=>{e.preventDefault();root.querySelector('#admin-account-access')?.scrollIntoView({block:'start'});};
  if(page==='garage'||page==='club-garage'){const mount=root.querySelector('#garage-mount'),uid=authorizedUid,epoch=viewEpoch;const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch;import('./garage.mjs?v=20261227-private-vin1').then(mod=>{if(active())return mod.mountGarage(mount,page==='club-garage',api,active);}).catch(()=>{if(active())mount.textContent='Garage temporarily unavailable.';});}
  if(page==='calendar')bindClubCalendar();if(page==='leadership')loadLeadership();if(page==='impact')loadImpact();if(page==='standards')loadPatchDiagram();if(page==='documents')openMemberReader();if(page==='forms')bindLiveForms();if(page==='contact')bindLeadershipContact();if(page==='training')bindCertificate();if(page==='voting')loadElection();if(page==='settings')bindSettings();
- if(page==='dashboard'&&!loginCheck)startMotoCounters(root.querySelector('.cockpit-v3'));
+ showDashboardGauges(page==='dashboard'&&!loginCheck?root.querySelector('.cockpit-v3'):null);
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
- root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{if(location.hash!=='#'+b.dataset.route){location.hash=b.dataset.route;window.scrollTo(0,0);}closeMenu();});
+ root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{if(page==='dashboard'&&b.dataset.route==='dashboard'&&!loginCheck){closeMenu();window.scrollTo(0,0);showDashboardGauges(root.querySelector('.cockpit-v3'));return;}if(location.hash!=='#'+b.dataset.route){location.hash=b.dataset.route;window.scrollTo(0,0);}closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
  if(yearPicker)yearPicker.onchange=()=>{dashboardSelection={uid:authorizedUid,year:yearPicker.value};render();root.querySelector('#dashboard-year')?.focus({preventScroll:true});};
  if(page==='profile'){bindProfileCard(p);bindMemberRidingProfile();bindMemberProfileReview();const bio=root.querySelector('#member-bio-editor'),uid=authorizedUid,epoch=viewEpoch,active=()=>bio?.isConnected&&viewEpoch===epoch&&authorizedUid===uid&&auth.currentUser?.uid===uid&&route()==='profile';if(bio)import('./biography.mjs?v=20261227-onboarding1').then(mod=>{if(active())return mod.mountBiographyEditor(bio,api,active,()=>session.ridingPreference);}).catch(()=>{if(active())bio.textContent='Biography temporarily unavailable.';});}
