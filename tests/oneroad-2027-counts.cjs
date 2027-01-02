@@ -21,7 +21,7 @@ console.log('Roster count, director selection and on-demand checks passed');
 const finance={revision:0,settled:-1},membership={revision:0,settled:-1};
 let calls=0,now=Date.parse('2027-01-02T04:58:00Z');
 let visible;
-const home={document:{hidden:true,addEventListener(type,fn){assert.equal(type,'visibilitychange');visible=fn}},commandPaintKey:null,commandState:new Map([['finance',finance],['membership',membership]]),commandGroups:['finance','membership'],commandEpoch:1,commandToken:'x',accessToken:'x',commandAuthorized:()=>true,commandHome:()=>true,commandSession:()=>true,commandPaint(){},saveCommand(){},commandRead(name,force){assert.equal(name,'finance');assert.equal(force,calls>0);return ++calls},commandProject:(name,v)=>v,Date:{now:()=>now}};
+const home={document:{hidden:true,addEventListener(type,fn){assert.equal(type,'visibilitychange');visible=fn}},commandPaintKey:null,commandState:new Map([['finance',finance],['membership',membership]]),commandGroups:['finance','membership'],commandEpoch:1,commandToken:'x',accessToken:'x',commandAuthorized:()=>true,commandHome:()=>true,commandSession:()=>true,commandPaint(){},saveCommand(){},commandRead(name,force){assert.equal(name,'finance');assert.equal(force,calls===2);return ++calls},commandProject:(name,v)=>v,Date:{now:()=>now}};
 vm.runInNewContext(nav.slice(nav.indexOf('const commandDay='),nav.indexOf('  function dirtyCommand(')),home);
 (async()=>{
  await home.loadOperationsOverview();assert.equal(calls,0);
@@ -84,3 +84,17 @@ async function checkLedgerDemand(){
  console.log('Finance view, return, history, editor and account change tests passed');
 }
 checkLedgerDemand().catch(e=>{console.error(e);process.exitCode=1});
+
+assert(!page.includes('setInterval(loadAdminSystemStatus'));
+(async()=>{
+ const requests=[];
+ const ctx={window:{bsscNativeMembershipRequest:async(a,d)=>{assert.equal(a,'portalMembershipNativeStatus');assert.equal(d.overview11,true);return {totals11:{active:48,prospects:5}}}},commandAmount:Number,request:async(a,d)=>{requests.push([a,d.manual]);return {due:'1',profit:'2',merchandise:'3'}}};
+ vm.runInNewContext(nav.slice(nav.indexOf('async function commandRead('),nav.indexOf('  function commandPaint(')),ctx);
+ assert.equal((await ctx.commandRead('goal')).amount,14000);
+ assert.equal((await ctx.commandRead('membership')).active,48);
+ assert.equal(requests.length,0);
+ assert.equal((await ctx.commandRead('marketplace')).due,1);
+ await ctx.commandRead('marketplace',true);
+ assert.deepEqual(requests,[['portalHomeSummary15',false],['portalHomeSummary15',true]]);
+ console.log('Home summary-only routing and manual refresh passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

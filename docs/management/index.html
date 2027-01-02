@@ -3495,7 +3495,7 @@ function createPortalDemand(getToken){
       const cards = [
         membershipCard,
         `<article class="operations-kpi"><span>Cash on Hand</span><strong>${esc(nativeFinance ? nativeFinance.cash : String(financeRows[6]?.[1] || '—'))}</strong><div class="operations-fund-breakdown"><div>Bikes for Tykes <b>${esc(nativeFinance ? nativeFinance.bft : fundBalance(financeRows[11]?.[5]))}</b></div><div>General Fund <b>${esc(nativeFinance ? nativeFinance.general : fundBalance(financeRows[11]?.[1]))}</b></div></div></article>`,
-        `<article class="operations-kpi"><span>Lifetime Community Impact</span><strong>${esc(nativeFinance ? nativeFinance.lifetime : String(financeRows[6]?.[5] || '—'))}</strong><div class="operations-fund-breakdown"><div>2025 Full Year <b>${esc(nativeFinance ? nativeFinance.impact2025 : fundBalance(impactRows[25]?.[4]))}</b></div><div>2026 Year to Date <b>${esc(nativeFinance ? nativeFinance.impact2026 : fundBalance(impactRows[27]?.[1]))}</b></div></div></article>`,
+        `<article class="operations-kpi"><span>Lifetime Community Impact</span><strong>${esc(nativeFinance ? nativeFinance.lifetime : String(financeRows[6]?.[5] || '—'))}</strong><div class="operations-fund-breakdown"><div>2025 Full Year <b>${esc(nativeFinance ? nativeFinance.impact2025 : fundBalance(impactRows[25]?.[4]))}</b></div><div>2026 Full Year <b>${esc(nativeFinance ? nativeFinance.impact2026 : fundBalance(impactRows[27]?.[1]))}</b></div></div></article>`,
         statsCard('Bikes for Tykes Raised to Date',bftRaised,[['Fundraising costs',bftTotals ? money(bftTotals.expenses) : '—',false],['Net raised',bftTotals ? money(bftTotals.available) : '—',!!bftTotals && bftTotals.available > 0]]),
         statsCard('Marketplace Cash to Collect',marketplace.status==='pending' ? 'Loading…' : marketplaceDue ? money(marketplaceDue) : 'Unavailable',[['Net profit',marketplaceProfit !== null ? money(marketplaceProfit) : '—',marketplaceProfit > 0],['Profit margin',marketplaceMargin,marketplaceProfit > 0]])
       ];
@@ -10182,7 +10182,7 @@ function createPortalDemand(getToken){
         const connected = portalConnectionStates.filter(state => state === 'connected').length;
         const unavailable = portalConnectionStates.filter(state => state === 'error').length;
         const checking = connections.length - connected - unavailable;
-        if (connected === connections.length) setPortalHealth('operational',`${connected} of ${connections.length} modules connected · Checks rotate every 30 seconds`);
+        if (connected === connections.length) setPortalHealth('operational',`${connected} of ${connections.length} modules connected · Checked on demand`);
         else if (unavailable >= Math.ceil(connections.length / 2) || (unavailable === connections.length && checking === 0)) setPortalHealth('critical',`${connected} of ${connections.length} modules connected · ${unavailable} unavailable`);
         else if (checking === connections.length && connected === 0) setPortalHealth('checking','Verifying connected systems…');
         else setPortalHealth('degraded',`${connected} of ${connections.length} modules connected · ${unavailable} unavailable · ${checking} checking`);
@@ -10204,7 +10204,7 @@ function createPortalDemand(getToken){
         setPortalHealth('critical','Google access is unavailable');
         return;
       }
-      if (!portalHealthTimer) portalHealthTimer = window.setInterval(loadAdminSystemStatus,30000);
+      // System health checks run only on explicit user request.
       loadPortalPublishStatus();
       loadUptimeRobotStatus();
       portalHealthCheckRunning = true;
@@ -11592,7 +11592,7 @@ document.addEventListener('click',function(event){
 <script src="website-analytics.js?v=20261229-demand-all1"></script>
 <script src="firebase-analytics.js?v=20261231-demand2"></script>
 <script src="commerce-lookup.js?v=10"></script>
-<script src="portal-navigation.js?v=20270102-storage14"></script>
+<script src="portal-navigation.js?v=20270102-command15"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261229-demand-all1"></script>

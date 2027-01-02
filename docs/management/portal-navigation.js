@@ -680,7 +680,7 @@
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=UTF-8'},
       body: JSON.stringify({...data, action, token}),
-      signal: AbortSignal.timeout(action.startsWith('portalFinance')?120000:(action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative')||action.startsWith('portalFinanceLegacyWriter'))?60000:20000)
+      signal: AbortSignal.timeout((action==='portalHomeSummary15'||action.startsWith('portalFinance'))?120000:(action.startsWith('portalTask')||action.startsWith('portalStorage')||action.startsWith('portalMarketplace')||action.startsWith('portalFinanceNative')||action.startsWith('portalFinanceLegacyWriter'))?60000:20000)
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw Error(result.error || 'The portal access service is unavailable.');
@@ -1227,7 +1227,8 @@
       if(financeControlRpc&&!canUse(user,'finance','finance/control'))return Promise.reject(Error('Finance Control role restricted.'));
       const financeLegacyWriterRpc=permissionService&&financeLegacyWriterActions.includes(action);
       if(financeLegacyWriterRpc&&!financeLegacyScopeAllowed(user,requestData?.scope))return Promise.reject(Error('Finance legacy writer role restricted.'));
-      const scopedRequest = membershipRpc || financeTransactionRpc || financeAggregateRpc || financeControlRpc || financeLegacyWriterRpc || (permissionService &&
+      if(permissionService&&action==='portalHomeSummary15'&&user?.isAdmin!==true)throw Error('Admin access required');
+      const scopedRequest = (permissionService&&action==='portalHomeSummary15'&&user?.isAdmin===true) || membershipRpc || financeTransactionRpc || financeAggregateRpc || financeControlRpc || financeLegacyWriterRpc || (permissionService &&
         (['portalAccess','portalBikeRead','portalSecretaryRead','portalSecretaryWrite','portalTaskNativeRead','portalTaskNativeSave','portalTaskIntakeNativeRead','portalTaskIntakeNativeUpdate','portalStorageNativeStatus','portalStorageSelect14','portalStorageNativeRead','portalStorageNativeSave','portalStorageNativeArchive','portalStorageNativeAddSection','portalMarketplaceLookup10','portalMarketplaceNativeStatus','portalMarketplaceNativeRead','portalMarketplaceNativeMutate'].includes(action) || (eventsBrokerReady && ['portalEventsStatus','portalEventsList','portalEventsSave'].includes(action)) || (bikeBrokerReady && ['portalBikeCutoverStatus','portalBikeCutoverList','portalBikeCutoverSave','portalBikeCutoverCreate'].includes(action)) || ['portalBftOpsStatus','portalBftOpsRead','portalBftOpsSave'].includes(action) || ['portalClubRecordsStatus','portalClubRecordsRead','portalClubRecordsSave'].includes(action)));
       if (!scopedRequest && !presidentEmailRequest && !canUse(user,moduleLoadingKey,tabKey(moduleLoadingKey,activeTab(moduleLoadingKey)),true)) {
         return Promise.reject(Error('This portal section is read only for your account.'));
@@ -1287,7 +1288,7 @@
   const commandAuthorized=()=>!!accessToken&&sessionUser?.isAdmin===true&&typeof sessionUser.email==='string'&&gate.classList.contains('hidden');
   const commandLabels={finance:'Finance totals',membership:'Membership',goal:'Fundraising goal',marketplace:'Marketplace'};
   // Store only validated aggregate numbers and observation times, never source rows.
-  const commandStorageKey='bssc-command-display-v2';
+  const commandStorageKey='bssc-command-display-v3';
   const financeFields=['cash','general','bft','lifetime','impact2025','impact2026'];
   const exact=(v,k)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.hasOwn(v,x));
   const validAmount=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=Number.MAX_SAFE_INTEGER/100;
@@ -1316,7 +1317,7 @@
       }
     }else if(name==='membership'){
       v=value;
-    }else if(name==='goal'&&Array.isArray(value)){
+    }else if((name==='marketplace'||name==='goal')&&!Array.isArray(value)){v=value;}else if(name==='goal'&&Array.isArray(value)){
       const amount=commandAmount(findCommandValue(value,'Goal Amount'));if(amount!==null)v={amount};
     }else if(name==='marketplace'&&Array.isArray(value))v={due:commandAmount(value[6]?.[16]),profit:commandAmount(value[6]?.[11]),merchandise:commandAmount(value[18]?.[1])};
     if(!validCommandValue(name,v))throw Error('Summary unavailable');return v;
@@ -1363,15 +1364,21 @@
     return true;
   }
   function commandResult(name){const x=commandState.get(name);return x?.result||((x?.task||x?.settled===-1)?commandPending:commandUnavailable);}
-  function commandRead(name,force=false){
-    if(name==='finance')return financeAggregateReader().then(reader=>reader.read('home',()=>Promise.allSettled([
-      getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-      getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
-      Promise.resolve([]) // Home uses summaries only. Keep the legacy ledger slot empty.
-    ])));
-    if(name==='membership')return readCurrentRoster(force).then(rows=>{const {active,prospects}=currentRosterSummary(rows);return {active,prospects};});
-    if(name==='goal')return getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false);
-    return typeof window.bsscNativeMarketplaceRequest==='function'?loadHomeMarketplaceSummary(force):getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false);
+  async function commandRead(name,manual=false){
+    // The completed 2026 campaign target is fixed. Current balances stay dynamic.
+    if(name==='goal')return {amount:14000};
+    if(name==='membership'){
+      const r=await window.bsscNativeMembershipRequest('portalMembershipNativeStatus',{sheet:'2027',overview11:true});
+      if(!r?.totals11)throw Error('Update totals in Membership');
+      return {active:r.totals11.active,prospects:r.totals11.prospects};
+    }
+    const r=await request('portalHomeSummary15',{part:name,manual:manual===true});
+    if(name==='finance'){
+      const {projectFinanceAggregate}=await import('./finance-aggregate-native-portal.mjs?v=20261227-aggregate-stage1');
+      return {source:'firebase',view:projectFinanceAggregate(r.snapshot,'home')};
+    }
+    if(![r.due,r.profit,r.merchandise].every(x=>typeof x==='string'))throw Error('Invalid Marketplace totals');
+    return {due:commandAmount(r.due),profit:commandAmount(r.profit),merchandise:commandAmount(r.merchandise)};
   }
   function commandPaint(){
     if(!commandAuthorized()||!commandHome()||commandToken!==accessToken||commandEmail!==sessionUser.email)return;
@@ -1394,7 +1401,7 @@
     const states=commandGroups.filter(k=>!deferred||k!=='membership').map(k=>commandState.get(k)), busy=states.some(x=>x.task);
     const issues=commandGroups.filter(k=>commandState.get(k).failed);
     const oldest=Math.min(...states.map(x=>x.at||0));
-    fresh.textContent=busy?'Updating dashboard…':issues.length?'Could not update '+issues.map(k=>commandLabels[k]).join(', ')+'. Previous values may be shown.':oldest?'Updated '+time(oldest)+(states.some(x=>x.restored)?' · Saved totals':''):'Waiting for totals';
+    fresh.textContent=busy?'Updating dashboard…':issues.length?'Could not update '+issues.map(k=>commandLabels[k]).join(', ')+'. Select Refresh dashboard for current figures. Previous values may be shown.':oldest?'Updated '+time(oldest)+(states.some(x=>x.restored)?' · Saved totals':''):'Waiting for totals';
     let controls=document.getElementById('commandRefreshGroups');
     if(!controls){
       controls=document.createElement('div');controls.id='commandRefreshGroups';
@@ -1419,7 +1426,7 @@
     if(state.task)return state.task;
     if(!force&&state.settled===state.revision)return Promise.resolve();
     const epoch=commandEpoch,token=commandToken,revision=state.revision;
-    const refreshSource=force||state.newDay===true;
+    const refreshSource=force===true;
     state.newDay=false;
     state.task=Promise.resolve().then(()=>commandRead(name,refreshSource)).then(value=>{
       if(epoch!==commandEpoch||token!==accessToken||!commandAuthorized())return;
