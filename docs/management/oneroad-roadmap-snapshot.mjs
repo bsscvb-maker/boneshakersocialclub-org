@@ -193,7 +193,7 @@ export const roadmap = {
       "Run regression/read-count acceptance suite",
       "Every module passes functional, security, mobile and read checks",
       "In progress",
-      "Run 39 passed API validation and Lighthouse. Confirm all five public probes on main, both member browser engines, and module-specific functional, security and read tests."
+      "Member login run 214 passed Chromium and WebKit. API run 50 on main passed validation, weather, DMARC, GitHub, NHTSA and Lighthouse. PageSpeed returned 429 (daily quota). Recheck PageSpeed and finish functional, security, mobile and read tests for each module."
     ],
     [
       "REL-02",
