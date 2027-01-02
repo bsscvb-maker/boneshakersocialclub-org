@@ -2325,11 +2325,13 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
  }
 }
 </style>
-</head>
+<style>
+.or-brand{position:relative;display:block;overflow:hidden;border-radius:12px;background:#000;aspect-ratio:1;margin:0 auto 14px;width:min(100%,clamp(190px,34vh,320px))}.or-brand.or-mini{width:clamp(128px,14vw,166px);margin:0 auto 10px}body .or-brand>img,body .or-brand>svg{display:block!important;position:absolute!important;inset:0;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;padding:0!important;mix-blend-mode:normal!important;border:0!important;border-radius:0!important}#authGate{overflow-y:auto;align-items:safe center}#authGate .auth-card h1,.command-hero-copy .command-eyebrow{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#dashboard .command-hero-copy .or-mini{margin:0 0 10px}
+</style></head>
 <body>
   <section class="auth-gate" id="authGate">
     <div class="auth-card">
-      <img class="auth-logo" src="assets/club-skull.webp" alt="BoneShakers Social Club logo">
+      <div class="or-brand or-full" role="img" aria-label="BSSC OneRoad Management Portal"><img src="/assets/oneroad-bssc.webp" width="1254" height="1254" alt=""><svg aria-hidden="true" viewBox="0 0 1254 1254"><rect x="235" y="781" width="784" height="56" fill="black"/><text x="627" y="830" text-anchor="middle" textLength="884" lengthAdjust="spacingAndGlyphs" font-family="Arial,sans-serif" font-size="54" letter-spacing="10" font-weight="900" fill="white">MANAGEMENT PORTAL</text></svg></div>
       <h1>BSSC Management Portal</h1>
       <button class="google-btn" id="googleSignIn"><svg class="google-icon" aria-hidden="true" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.77 7.18l7.73 6C44.41 38.03 46.98 31.87 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.2A23.9 23.9 0 0 0 0 24c0 3.87.93 7.51 2.56 10.78z"/><path fill="#34A853" d="M24 48c6.48 0 11.92-2.13 15.89-5.8l-7.73-6C30.01 37.65 27.25 38.5 24 38.5c-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign in with Google</span></button>
       <div class="auth-error" id="authError"></div>
@@ -2392,7 +2394,7 @@ body header.topbar:not([hidden]) :is(button,input,a):focus-visible{outline:2px s
 
           <section class="operations-overview" aria-labelledby="operationsOverviewTitle">
             <header class="operations-overview-head">
-              <div class="command-hero-copy"><span class="command-eyebrow">BONESHAKERS SOCIAL CLUB</span><h1 id="operationsOverviewTitle">Club Command Center</h1><p>Your club at a glance.</p></div>
+              <div class="command-hero-copy"><div class="or-brand or-mini" role="img" aria-label="BSSC OneRoad Management Portal"><img src="/assets/oneroad-bssc.webp" width="1254" height="1254" alt=""><svg aria-hidden="true" viewBox="0 0 1254 1254"><rect x="235" y="781" width="784" height="56" fill="black"/><text x="627" y="830" text-anchor="middle" textLength="884" lengthAdjust="spacingAndGlyphs" font-family="Arial,sans-serif" font-size="54" letter-spacing="10" font-weight="900" fill="white">MANAGEMENT PORTAL</text></svg></div><span class="command-eyebrow">BONESHAKERS SOCIAL CLUB</span><h1 id="operationsOverviewTitle">Club Command Center</h1><p>Your club at a glance.</p></div>
               <div class="operations-overview-meta"><div class="portal-health visible checking home-portal-health" data-portal-health="true" role="status" aria-live="polite"><span class="portal-health-dot" aria-hidden="true"></span><div class="portal-health-copy"><span class="portal-health-label">Overall Portal Health</span><strong data-portal-health-status="true">Checking</strong><small data-portal-health-detail="true">Verifying connected systems…</small></div></div></div>
             </header>
             <div class="operations-kpis" id="operationsOverviewCards">
