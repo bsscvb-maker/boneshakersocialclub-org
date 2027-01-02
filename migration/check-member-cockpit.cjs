@@ -161,9 +161,10 @@ async function run(browser,label,options,missing=false){
  await page.evaluate(()=>location.hash='attendance');
  await page.getByRole('heading',{name:'My Attendance',exact:true}).waitFor();
  if(!missing&&label==='desktop'){
-  const signInFrom=async hash=>{await page.evaluate(value=>location.hash=value,hash);await page.locator('#member-email').fill('synthetic@example.invalid');await page.locator('#member-password').fill('synthetic-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.locator('.cockpit-v3').waitFor({timeout:30000});assert.equal(new URL(page.url()).hash,'#dashboard');};
+  const signInFrom=async hash=>{if(hash)await page.evaluate(value=>location.hash=value,hash);await page.locator('#member-email').fill('synthetic@example.invalid');await page.locator('#member-password').fill('synthetic-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.locator('.cockpit-v3').waitFor({timeout:30000});assert.equal(new URL(page.url()).hash,'#dashboard');};
   await page.locator('#logout').click();await page.getByRole('heading',{name:'Member login'}).waitFor();assert.equal(new URL(page.url()).hash,'');await signInFrom('profile');
-  await page.evaluate(()=>location.hash='attendance');await page.getByRole('heading',{name:'My Attendance',exact:true}).waitFor();await page.evaluate(()=>sessionStorage.setItem('bssc-member-idle-v1',JSON.stringify({uid:'synthetic',time:Date.now()-61*60*1000})));await page.reload();await page.getByText('You were signed out after 60 minutes of inactivity. Please sign in again.',{exact:true}).waitFor();assert.equal(new URL(page.url()).hash,'');await signInFrom('forms');
+  await page.evaluate(()=>location.hash='attendance');await page.getByRole('heading',{name:'My Attendance',exact:true}).waitFor();await page.evaluate(()=>sessionStorage.setItem('bssc-member-idle-v1',JSON.stringify({uid:'synthetic',time:Date.now()-61*60*1000})));await page.reload();await page.getByText('You were signed out after 60 minutes of inactivity. Please sign in again.',{exact:true}).waitFor();assert.equal(new URL(page.url()).hash,'');// The expired session has already cleared the URL. Reauthenticate from that login screen.
+  await signInFrom();
   await page.evaluate(()=>location.hash='attendance');await page.getByRole('heading',{name:'My Attendance',exact:true}).waitFor();console.log('PASS fresh authenticated visit, sign-out, inactivity timeout, and re-login all land on Dashboard');
  }
  if(!missing){
