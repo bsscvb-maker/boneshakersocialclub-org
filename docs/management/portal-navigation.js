@@ -1399,7 +1399,7 @@
     const today=commandDay.format(now);
     for(const state of commandState.values()){
       if(state.at&&!state.task&&commandDay.format(state.at)!==today){
-        Object.assign(state,{at:0,result:null,failed:false,restored:false,settled:-1});
+        Object.assign(state,{newDay:true,at:0,result:null,failed:false,restored:false,settled:-1});
         commandPaintKey=null;
       }
     }
@@ -1409,7 +1409,9 @@
     if(state.task)return state.task;
     if(!force&&state.settled===state.revision)return Promise.resolve();
     const epoch=commandEpoch,token=commandToken,revision=state.revision;
-    state.task=Promise.resolve().then(()=>commandRead(name,force)).then(value=>{
+    const refreshSource=force||state.newDay===true;
+    state.newDay=false;
+    state.task=Promise.resolve().then(()=>commandRead(name,refreshSource)).then(value=>{
       if(epoch!==commandEpoch||token!==accessToken||!commandAuthorized())return;
       if(state.revision!==revision)return;
       state.result={status:'fulfilled',value:commandProject(name,value)};state.at=Date.now();state.failed=false;state.restored=false;
@@ -1428,13 +1430,16 @@
     return state.task;
   }
   loadOperationsOverview=function(force=false,only=null){
-    if(!commandAuthorized()||!commandHome()||!commandSession())return Promise.resolve();
+    if(document.hidden||!commandAuthorized()||!commandHome()||!commandSession())return Promise.resolve();
     expireCommandDay(Date.now());
     commandPaint(); // show authenticated cached numbers synchronously before any provider request
     const names=commandGroups.includes(only)?[only]:commandGroups;
     const tasks=names.filter(name=>name!=='membership'||only===name||commandState.get(name).result).map(name=>commandStart(name,force===true||(only===name&&name!=='membership')));
     commandPaint();return Promise.allSettled(tasks);
   };
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&commandHome()&&commandAuthorized())void loadOperationsOverview();
+  });
   function dirtyCommand(...names){
     if(!commandAuthorized()||!commandSession())return;
     const touched=[...new Set(names)].filter(name=>commandState.has(name));if(!touched.length)return;

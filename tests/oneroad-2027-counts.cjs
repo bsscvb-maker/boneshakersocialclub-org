@@ -20,13 +20,18 @@ assert(!page.slice(page.indexOf("async function loadOperationsOverview"),page.in
 console.log('Roster count, director selection and on-demand checks passed');
 const finance={revision:0,settled:-1},membership={revision:0,settled:-1};
 let calls=0,now=Date.parse('2027-01-02T04:58:00Z');
-const home={commandPaintKey:null,commandState:new Map([['finance',finance],['membership',membership]]),commandGroups:['finance','membership'],commandEpoch:1,commandToken:'x',accessToken:'x',commandAuthorized:()=>true,commandHome:()=>true,commandSession:()=>true,commandPaint(){},saveCommand(){},commandRead(name){assert.equal(name,'finance');return ++calls},commandProject:(name,v)=>v,Date:{now:()=>now}};
+let visible;
+const home={document:{hidden:true,addEventListener(type,fn){assert.equal(type,'visibilitychange');visible=fn}},commandPaintKey:null,commandState:new Map([['finance',finance],['membership',membership]]),commandGroups:['finance','membership'],commandEpoch:1,commandToken:'x',accessToken:'x',commandAuthorized:()=>true,commandHome:()=>true,commandSession:()=>true,commandPaint(){},saveCommand(){},commandRead(name,force){assert.equal(name,'finance');assert.equal(force,calls>0);return ++calls},commandProject:(name,v)=>v,Date:{now:()=>now}};
 vm.runInNewContext(nav.slice(nav.indexOf('const commandDay='),nav.indexOf('  function dirtyCommand(')),home);
 (async()=>{
+ await home.loadOperationsOverview();assert.equal(calls,0);
+ home.document.hidden=false;visible();
  await Promise.all([home.loadOperationsOverview(),home.loadOperationsOverview()]);
  assert.equal(calls,1);
  now+=60000;await home.loadOperationsOverview();assert.equal(calls,1);
- now+=60000;await home.loadOperationsOverview();assert.equal(calls,2);
+ now+=60000;home.document.hidden=true;await home.loadOperationsOverview();assert.equal(calls,1);
+ home.document.hidden=false;visible();await home.loadOperationsOverview();assert.equal(calls,2);
+ visible();visible();
  await home.loadOperationsOverview();assert.equal(calls,2);
  await home.loadOperationsOverview(true);assert.equal(calls,3);
  assert.equal(finance.result.value,3);
