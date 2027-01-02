@@ -3562,7 +3562,9 @@ function createPortalDemand(getToken){
       };
       const membershipBatch=async()=>{
         try {
-          const [summary,roster]=await getSheetRanges(["'Dashboard 2026'!A1:Z80","'2026'!A1:AH855"],MEMBERSHIP_SPREADSHEET_ID,false);
+          if(!force)throw Error('Select refresh to load current membership');
+          const roster=await readCurrentRoster(true),summary=Array.from({length:16},()=>[]);
+          summary[15][2]=currentRosterSummary(roster).active;
           results[1]={status:'fulfilled',value:summary};
           results[4]={status:'fulfilled',value:roster};
         } catch(error) { results[1]=results[4]={status:'rejected',reason:error}; }
@@ -8616,7 +8618,31 @@ function createPortalDemand(getToken){
       }catch(error){if(dialog.isConnected)dialog.querySelector('.year-count-members-list').textContent='Names could not be loaded. Close this window and try again.';}
     }
 
+    function currentRosterSummary(rows) {
+      const [headers,...records]=rows;
+      const col=name=>headers.findIndex(h=>String(h).trim().toLowerCase()===name);
+      const status=col('status'),first=col('first name'),last=col('last name'),roles=col('director position');
+      if([status,first,last,roles].includes(-1)||!records.length)throw Error('Current roster unavailable');
+      const hasStatus=(r,s)=>String(r[status]||'').trim().toLowerCase()===s;
+      const active=records.filter(r=>hasStatus(r,'active'));
+      const prospects=records.filter(r=>hasStatus(r,'prospect')).length;
+      const directors=active.filter(r=>String(r[roles]||'').split(/[;,]/).some(role=>/^director$/i.test(role.trim())))
+        .map(r=>['Director',[r[first],r[last]].map(v=>String(v||'').trim()).join(' ').trim()]);
+      return {active:active.length,prospects,directors};
+    }
+    function readCurrentRoster(force=false) {
+      const range="'2027'!1:856";
+      return window.BSSCPortalDemand.read('membership',[range,'FORMATTED_VALUE'],force===true,
+        ()=>getSheetValues(range,MEMBERSHIP_SPREADSHEET_ID,'FORMATTED_VALUE'));
+    }
     function renderMembershipDashboard(rows, year, rosterRows = [], officerRows = []) {
+      const current=String(year)==='2027'?currentRosterSummary(rosterRows):null;
+      if(current){
+        rows=rows.map(r=>r.slice());
+        rows[15][2]=current.active;
+        rows[17][2]=current.prospects;
+        rows[19][2]=current.active+' / '+(current.active+current.prospects);
+      }
       const target = document.getElementById('membershipContent');
       const status = document.getElementById('membershipStatus');
       const cell = (row,column) => String((rows[row - 1] && rows[row - 1][column - 1]) ?? '').trim();
@@ -8638,7 +8664,7 @@ function createPortalDemand(getToken){
       const officers = leadershipActive ? rows.slice(5,10).map(row => [row[1],row[2]]) : [];
       const assignedRoles = leadershipActive ? rows.slice(10,12).map(row => [row[1],row[2]]).concat(officerRows.slice(1).filter(row => /^good will ambassador$/i.test(String(row[0] || '').trim()) && /president assigned/i.test(String(row[2] || ''))).map(row => ['Good Will Ambassador',String(row[2] || '').replace(/\s*\(president assigned\)/i,'').trim()])) : [];
       // The two current director seats are the first two Director entries in the latest 2026 update.
-      const directors = leadershipActive ? officerRows.slice(1).filter(row => String(row[0] || '').trim().toLowerCase() === 'director').slice(0,2).map(row => ['Director',String(row[2] || '').trim()]) : [];
+      const directors = leadershipActive && current ? current.directors : leadershipActive ? officerRows.slice(1).filter(row => String(row[0] || '').trim().toLowerCase() === 'director').slice(0,2).map(row => ['Director',String(row[2] || '').trim()]) : [];
       const compactRows = items => items.map(item => `<div class="membership-highlight-row"><span>${esc(item[0])}</span><strong>${esc(item[1] || '—')}</strong></div>`).join('');
       const leadershipSections = `<section class="membership-highlight"><h3>Board Members — Officers</h3><div class="membership-highlight-grid">${compactRows(officers)}</div>${leadershipActive ? '' : '<p>Officers will appear January 1, '+esc(year)+'.</p>'}</section><section class="membership-highlight"><h3>Board Members — Directors</h3><div class="membership-highlight-grid">${compactRows(directors)}</div></section><section class="membership-highlight"><h3>President-Appointed Roles — Non-Board</h3><div class="membership-highlight-grid">${compactRows(assignedRoles)}</div></section>`;
       const compliance = [[cell(5,5),cell(5,6)],[cell(6,5),cell(6,6)],[cell(7,5),cell(7,6)],[cell(8,5),cell(8,6)]];
@@ -8701,7 +8727,7 @@ function createPortalDemand(getToken){
       });
       const summaryButton = target.querySelector('[data-open-attendance-summary]');
       if (summaryButton) summaryButton.addEventListener('click',() => openMembershipSection(`${year} Attendance Summary`));
-      status.textContent = `Dashboard ${year} loaded live from Google Sheets. Formula results are read-only here.`;
+      status.textContent = current ? `Dashboard ${year} · Counts and directors from current roster. Other figures from Google Sheets.` : `Dashboard ${year} loaded live from Google Sheets. Formula results are read-only here.`;
     }
 
     function renderMembershipAttendanceSummary(rows) {
@@ -9441,7 +9467,7 @@ function createPortalDemand(getToken){
         const displayRead=(r,opt='FORMATTED_VALUE')=>window.BSSCPortalDemand.read(nativeArchive?'membership-archive':'membership',[r,opt],force===true,()=>getSheetValues(r,MEMBERSHIP_SPREADSHEET_ID,opt));
         const reads = [displayRead(range)];
         if (config.editable) reads.push(displayRead(range,'FORMULA'));
-        if (config.dashboard) reads.push(displayRead(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`));
+        if (config.dashboard) reads.push(sheetName==='Dashboard 2027' ? readCurrentRoster(force) : displayRead(`'${sheetName.replace('Dashboard ','')}'!A1:${sheetName.includes('2026') ? 'AH' : 'AK'}900`));
         if (config.dashboard) reads.push(displayRead("'Officer List'!A1:D17"));
         let [rows,formulasOrRoster = [],officerRows = []] = await Promise.all(reads);
         if(!isCurrent())return;
@@ -11487,7 +11513,7 @@ document.addEventListener('click',function(event){
 
 <script src="website-analytics.js?v=20261229-demand-all1"></script>
 <script src="firebase-analytics.js?v=20261231-demand2"></script>
-<script src="portal-navigation.js?v=20270101-membership-wrapper-guard229"></script>
+<script src="portal-navigation.js?v=20270102-roster-counts"></script>
 <script src="bssc-lms.js?v=20261217-recent-training"></script>
 <script src="sister-membership.js?v=20261120-voting1"></script>
 <script src="bod-nominations-results.js?v=20261229-demand-all1"></script>

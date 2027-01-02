@@ -1277,7 +1277,7 @@
   const commandAuthorized=()=>!!accessToken&&sessionUser?.isAdmin===true&&typeof sessionUser.email==='string'&&gate.classList.contains('hidden');
   const commandLabels={finance:'Finance totals',membership:'Membership',goal:'Fundraising goal',marketplace:'Marketplace'};
   // Store only validated aggregate numbers and observation times, never source rows.
-  const commandStorageKey='bssc-command-display-v1';
+  const commandStorageKey='bssc-command-display-v2';
   const financeFields=['cash','general','bft','lifetime','impact2025','impact2026'];
   const exact=(v,k)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.hasOwn(v,x));
   const validAmount=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=Number.MAX_SAFE_INTEGER/100;
@@ -1304,9 +1304,8 @@
         const [r,c,l]=value.legacy.map(x=>x.value),f=l.length>1?bftFundraiserTotals(l,c):null;
         v={cash:commandAmount(r[6]?.[1]),general:commandAmount(r[11]?.[1]),bft:commandAmount(r[11]?.[5]),lifetime:commandAmount(r[6]?.[5]),impact2025:commandAmount(c[25]?.[4]),impact2026:commandAmount(c[27]?.[1]),fundraiser:f?{income:f.income,expenses:f.expenses,available:f.available}:null};
       }
-    }else if(name==='membership'&&Array.isArray(value)&&value.length===2&&value.every(Array.isArray)){
-      const [summary,rows]=value,active=String(summary[15]?.[2]??'').trim(),status=(rows[0]||[]).findIndex(x=>String(x).trim().toLowerCase()==='status');
-      if(active&&status>=0)v={active:Number(active.replace(/,/g,'')),prospects:rows.slice(1).filter(r=>String(r[status]||'').trim().toLowerCase()==='prospect').length};
+    }else if(name==='membership'){
+      v=value;
     }else if(name==='goal'&&Array.isArray(value)){
       const amount=commandAmount(findCommandValue(value,'Goal Amount'));if(amount!==null)v={amount};
     }else if(name==='marketplace'&&Array.isArray(value))v={due:commandAmount(value[6]?.[16]),profit:commandAmount(value[6]?.[11]),merchandise:commandAmount(value[18]?.[1])};
@@ -1360,7 +1359,7 @@
       getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID,'FORMATTED_VALUE',false),
       getSheetValues("'Transactions-2026'!A1:Q2500",FINANCE_SPREADSHEET_ID,'UNFORMATTED_VALUE',false)
     ])));
-    if(name==='membership')return getSheetRanges(["'Dashboard 2026'!A1:Z80","'2026'!A1:AH855"],MEMBERSHIP_SPREADSHEET_ID,false);
+    if(name==='membership')return readCurrentRoster(force).then(rows=>{const {active,prospects}=currentRosterSummary(rows);return {active,prospects};});
     if(name==='goal')return getSheetValues("'DashBoard'!A1:G40",BFT_SPREADSHEET_ID,'FORMATTED_VALUE',false);
     return typeof window.bsscNativeMarketplaceRequest==='function'?loadHomeMarketplaceSummary(force):getSheetValues("'Dashboard'!A1:V22",MARKETPLACE_SPREADSHEET_ID,'FORMATTED_VALUE',false);
   }
@@ -1370,14 +1369,19 @@
     const empty=r=>({status:r.status,value:[]}),f=finance.status==='fulfilled'?finance.value:null;
     const native=f?{...Object.fromEntries(financeFields.map(k=>[k,f[k]===null?'—':money(f[k])])),fundraiser:f.fundraiser}:null;
     const display={membership:members.status==='fulfilled'?members.value:null,goal:bft.status==='fulfilled'?bft.value:null,marketplace:market.status==='fulfilled'?market.value:null};
-    const key=JSON.stringify([finance,members,bft,market]);
+    const deferred=!commandState.get('membership').result&&!commandState.get('membership').task;
+    const key=JSON.stringify([finance,members,bft,market,deferred]);
     if(key!==commandPaintKey||!commandCards()?.childElementCount){
       commandPaintKey=key;const fallback=empty(finance);
       renderOperationsOverview([fallback,empty(members),empty(bft),empty(market),empty(members),fallback,fallback],native,finance.status==='rejected',[...commandState.values()].some(x=>x.task),display);
     }
+    if(deferred){
+      const tile=Array.from(commandCards()?.children||[]).find(c=>c.querySelector('span')?.textContent==='Active Members');
+      if(tile){const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Show 2027 counts';button.onclick=()=>loadOperationsOverview(false,'membership');tile.replaceChildren(tile.querySelector('span'),button);}
+    }
     const fresh=document.getElementById('operationsOverviewFreshness');if(!fresh)return;
     const time=ms=>new Date(ms).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    const states=commandGroups.map(k=>commandState.get(k)), busy=states.some(x=>x.task);
+    const states=commandGroups.filter(k=>!deferred||k!=='membership').map(k=>commandState.get(k)), busy=states.some(x=>x.task);
     const issues=commandGroups.filter(k=>commandState.get(k).failed);
     const oldest=Math.min(...states.map(x=>x.at||0));
     fresh.textContent=busy?'Updating dashboard…':issues.length?'Could not update '+issues.map(k=>commandLabels[k]).join(', ')+'. Previous values may be shown.':oldest?'Updated '+time(oldest)+(states.some(x=>x.restored)?' · Saved totals':''):'Waiting for totals';
@@ -1417,7 +1421,7 @@
     if(!commandAuthorized()||!commandHome()||!commandSession())return Promise.resolve();
     commandPaint(); // show authenticated cached numbers synchronously before any provider request
     const names=commandGroups.includes(only)?[only]:commandGroups;
-    const tasks=names.map(name=>commandStart(name,force===true||only===name));
+    const tasks=names.filter(name=>name!=='membership'||force||only===name||commandState.get(name).result).map(name=>commandStart(name,force===true||(only===name&&name!=='membership')));
     commandPaint();return Promise.allSettled(tasks);
   };
   function dirtyCommand(...names){
