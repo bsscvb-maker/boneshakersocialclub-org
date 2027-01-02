@@ -48,8 +48,8 @@ export const roadmap = {
       "Foundation",
       "Build shared load-once/cache/on-demand pattern",
       "Reusable pattern; no background polling; targeted invalidation",
-      "In progress",
-      "Run 302 covers cache clearing and stale responses. Verify reusable invalidation and no polling on every module."
+      "Implemented",
+      "Production createPortalDemand passed isolated concurrent load, return, detail, manual refresh, targeted invalidation, stale response and sign-out tests. Live read counts remain under MOD and FND-07."
     ],
     [
       "FND-07",
