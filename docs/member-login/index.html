@@ -797,7 +797,7 @@ const PAUSE_MS=15*60*1000, POLICY_MS=60000;
 const IDLE_LIMIT_MS=60*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
 let idleUid=null,lastMemberActivity=0,idleTimer=null,idleNotice='',lastPolicyCheck=0,idleSigningOut=false,idleExpiredUid=null,lastCalendarYear=null;
 function idleSave(){try{sessionStorage.setItem(IDLE_STORAGE_KEY,JSON.stringify({uid:idleUid,time:lastMemberActivity}));}catch{}}
-function idleClear(){clearTimeout(directoryLockTimer);directorySample=null;clearTimeout(idleTimer);idleTimer=null;idleUid=null;lastMemberActivity=0;try{sessionStorage.removeItem(IDLE_STORAGE_KEY);}catch{}}
+function idleClear(){if(idleDiagnostic)document.title="Members Only | BoneShakers Social Club";clearTimeout(directoryLockTimer);directorySample=null;clearTimeout(idleTimer);idleTimer=null;idleUid=null;lastMemberActivity=0;try{sessionStorage.removeItem(IDLE_STORAGE_KEY);}catch{}}
 function idleExpire(){
  if(idleSigningOut||!auth?.currentUser)return true;
  idleSigningOut=true;idleExpiredUid=auth.currentUser.uid;idleNotice='You were signed out after 60 minutes of inactivity. Please sign in again.';
@@ -827,7 +827,7 @@ function ownerIdleView(){
 function identifyIdleOwner(uid){
  if(!uid||uid===ownerIdleUid||!globalThis.crypto?.subtle)return;
  crypto.subtle.digest('SHA-256',new TextEncoder().encode(uid)).then(buf=>{
-  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'){ownerIdleUid=uid;console.info('Members idle v2 ready, API calls',memberApiCalls);armDirectoryLock();}
+  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'){ownerIdleUid=uid;updateIdleDiagnostic();armDirectoryLock();}
  }).catch(()=>{});
 }
 let directoryLockTimer=null;
@@ -1026,10 +1026,15 @@ function signInPage(status=''){
   finally{loginAttempt=null;release();}
  };
 }
-let memberApiCalls=0;
+let memberApiCalls=0,hiddenCount=0;
+const idleDiagnostic=new URLSearchParams(location.search).get('idle-check')==='1';
+function updateIdleDiagnostic(){
+ if(!idleDiagnostic||!ownerIdleUid||auth?.currentUser?.uid!==ownerIdleUid)return;
+ document.title='Members Only | API calls '+memberApiCalls+' | Tab hides '+hiddenCount+' | '+(document.hidden?'away':'visible');
+}
 async function api(path,body,{signal}={}){
  memberApiCalls++;
- if(ownerIdleUid&&auth?.currentUser?.uid===ownerIdleUid)console.info('Members idle v2 API calls',memberApiCalls);
+ updateIdleDiagnostic();
  const user=auth.currentUser;if(!user)throw Error('Please sign in.');
  if(backendMode==='spark'){
   if(!sparkApiUrl)throw Error('Private Spark API is not connected.');
@@ -2810,7 +2815,8 @@ window.addEventListener('hashchange',followMemberPage);
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()&&!dashboardPaused()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&!dashboardPaused()&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{
- if(ownerIdleUid&&auth?.currentUser?.uid===ownerIdleUid)console.info('Members idle v2',document.hidden?'hidden':'visible','API calls',memberApiCalls);
+ if(document.hidden)hiddenCount++;
+ updateIdleDiagnostic();
  if(session)policyRefresh();else if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(!dashboardPaused())refresh(null,true);}
 });
 void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261226-01',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
