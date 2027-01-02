@@ -162,8 +162,8 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 @media(max-width:350px){.mx-grid{grid-template-columns:1fr}.mx-card-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{body.mx-printing,body.mx-printing #app,body.mx-printing .app-shell,body.mx-printing .main,body.mx-printing .content{background:#fff!important;color:#111!important;display:block!important;overflow:visible!important;padding:0!important;margin:0!important;max-width:none!important}body.mx-printing .side,body.mx-printing .top,body.mx-printing .footer,body.mx-printing .mx>.mx-head,body.mx-printing .mx>.mx-grid,body.mx-printing .mx>.mx-surface,body.mx-printing .mx>.muted{display:none!important}body.mx-printing .mx-print{display:block!important;color:#111!important;font:12pt/1.45 system-ui,sans-serif}body.mx-printing .mx-print table{width:100%;border-collapse:collapse}body.mx-printing .mx-print td,body.mx-printing .mx-print th{border-bottom:1px solid #b7b7b7;padding:8px;text-align:left}body.mx-printing .mx-print p{margin:12px 0}}
 /* Ignition-style rolling digits. Keep the static metric accessible and never animate N/A. */
-.cockpit-v3{--moto-sweep:500ms;--moto-ease:cubic-bezier(.333333,0,.666667,1)}
-.cockpit-v3 .moto-fill,.cockpit-v3 .moto-needle{animation-duration:var(--moto-sweep);animation-timing-function:var(--moto-ease)}
+.cockpit-v3{--moto-sweep:0ms;--moto-ease:cubic-bezier(.333333,0,.666667,1)}
+.cockpit-v3 .moto-fill,.cockpit-v3 .moto-needle{animation-delay:var(--moto-delay,0ms);animation-duration:var(--moto-sweep);animation-timing-function:var(--moto-ease)}
 .cockpit-v3 .moto-roll{display:inline-flex;align-items:center;justify-content:center;gap:.08em;max-width:100%;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:middle;letter-spacing:0}
 .cockpit-v3 .moto-roll-cell{display:inline-grid;place-items:center;flex:0 0 auto;min-width:.68em;height:1.28em;overflow:hidden;border:1px solid #43535d;border-radius:.13em;background:linear-gradient(#142028 0 47%,#080c11 49% 51%,#23313b 53%);box-shadow:inset 0 1px 2px #000a;color:inherit;text-shadow:0 0 .25em currentColor}
 .cockpit-v3 .moto-roll-character{display:block;line-height:1;will-change:transform;transform:translateY(0)}
@@ -2219,7 +2219,7 @@ function bindMemberRidingProfile(){
 }
 function route(){if(memberDocKey())return 'documents';const key=location.hash.slice(1);if(key==='card')return 'profile';if(key==='benefits'&&!benefitsEligible())return 'dashboard';if(['garage','club-garage'].includes(key)&&session?.garageEnabled!==true)return 'dashboard';return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
 // Display values come only from the verified metric calculation; final values remain accessible.
-const MOTO_SWEEP_MS=500;
+const MOTO_SWEEP_MS=2500, MOTO_DELAY_MS=300;
 let dashboardMotionEpoch=null;
 function motoCounterSpec(value,percent=false,minWidth=1){
  if(typeof value!=='number'||!Number.isFinite(value)||value<0||(!percent&&!Number.isSafeInteger(value))||percent&&value>100)return null;
@@ -2248,13 +2248,14 @@ function motoSvgCounter(value,display,percent=false){
 function startMotoCounters(cockpit){
  if(!cockpit)return;
  // Values are already rendered from the authorized session. Animate only once per sign-in epoch.
- const firstMotion=dashboardMotionEpoch!==viewEpoch;
+ const firstMotion=dashboardMotionEpoch!==viewEpoch&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ cockpit.style.setProperty('--moto-delay',firstMotion?MOTO_DELAY_MS+'ms':'0ms');
  cockpit.style.setProperty('--moto-sweep',firstMotion?MOTO_SWEEP_MS+'ms':'0ms');
  if(!firstMotion)return;
  dashboardMotionEpoch=viewEpoch;
  const meters=[...cockpit.querySelectorAll('[data-moto-counter]')].map(el=>({el,chars:[...el.querySelectorAll('.moto-roll-character')],value:Number(el.dataset.value),decimals:Number(el.dataset.decimals),width:Number(el.dataset.width),suffix:el.dataset.suffix||'',last:null}));
  if(!meters.length)return;
- const start=performance.now();
+ const start=performance.now()+MOTO_DELAY_MS;
  const draw=(m,progress,final=false)=>{
   const value=final?m.value:m.value*progress;
   const formatted=(m.decimals?value.toFixed(m.decimals):String(Math.floor(value+0.000001))).padStart(m.width+(m.decimals?m.decimals+1:0),'0')+m.suffix;
