@@ -9466,7 +9466,34 @@ function createPortalDemand(getToken){
       return loadMembershipSheetSource(source,force,isCurrent);
     }
 
-    async function loadMembershipSheetSource(sheetName, force, isCurrent) {
+    async function membershipOverview11(target,status,current,openReport,prepare=false) {
+      const session=accessToken;
+      const valid=()=>session===accessToken&&current();
+      status.textContent=prepare?'Updating totals from the roster…':'Loading Membership totals…';
+      target.replaceChildren();
+      try {
+        const result=await window.bsscNativeMembershipRequest('portalMembershipNativeStatus',{sheet:'2027',overview11:true,prepare11:prepare});
+        if(!valid())return;
+        const totals=result.totals11;
+        if(result.needsRefresh11===true&&!prepare){
+          status.textContent='Membership changed. Update totals from the roster once.';
+          target.innerHTML='<button type="button" class="membership-tab">Update totals</button>';
+          target.firstElementChild.onclick=()=>valid()&&membershipOverview11(target,status,current,openReport,true);
+          return;
+        }
+        const fields=[['active','Active'],['prospects','Prospects'],['suspended','Suspended'],['other','Other']];
+        if(!totals||!fields.every(([k])=>Number.isSafeInteger(totals[k])&&totals[k]>=0))throw Error();
+        status.textContent='2027 Membership · Firebase';
+        target.innerHTML='<section class="membership-highlight"><h3>2027 Membership totals</h3>'+
+          fields.map(([key,label])=>'<div class="membership-highlight-row"><span>'+label+'</span><strong>'+totals[key]+'</strong></div>').join('')+
+          '</section><button type="button" class="membership-tab">View full report and roster details</button>';
+        target.lastElementChild.onclick=()=>valid()&&openReport();
+      } catch {
+        if(valid()){target.replaceChildren();status.textContent='Membership totals unavailable. Check access or retry.';}
+      }
+    }
+
+    async function loadMembershipSheetSource(sheetName, force, isCurrent, fullReport=false) {
       if(!isCurrent())return;
       if (sheetName === 'BSSC LMS') { currentMembershipSheet=sheetName; if (!window.BSSCLms && document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load',resolve,{once:true})); if(!isCurrent()||currentMembershipSheet!==sheetName)return; if (!window.BSSCLms) throw new Error('LMS view could not be loaded. Refresh the portal.'); return window.BSSCLms.load(); }
       if (sheetName === 'Sister Patches') { currentMembershipSheet=sheetName; if (!window.BSSCSisterMembership && document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load',resolve,{once:true})); if(!isCurrent()||currentMembershipSheet!==sheetName)return; if (!window.BSSCSisterMembership) throw new Error('Sister Patch view could not be loaded. Refresh the portal.'); return window.BSSCSisterMembership.load(); }
@@ -9479,6 +9506,7 @@ function createPortalDemand(getToken){
       const status = document.getElementById('membershipStatus');
       const target = document.getElementById('membershipContent');
       status.classList.remove('lifer-summary');
+      if(sheetName==='Dashboard 2027'&&!fullReport)return membershipOverview11(target,status,isCurrent,()=>loadMembershipSheetSource(sheetName,force,requestCurrent,true));
       status.textContent = `Loading ${sheetName} from Google Sheets…`;
       target.innerHTML = '<div class="empty-state">Loading membership records…</div>';
       try {
