@@ -10803,24 +10803,26 @@ function createPortalDemand(getToken){
     window.BSSCInvalidateStorage=()=>{storageDemandToken=null;};
     async function loadStorage(force=true){
       if(force===false&&storageShared&&storageDemandToken===accessToken){renderStorage();return;}
-      if(storageLoading)return;storageLoading=true;storageShared=false;renderStorage();
+      if(storageLoading)return;const requestToken=accessToken;storageLoading=true;storageShared=false;renderStorage();
+      const ensureSameSession=()=>{if(!requestToken||accessToken!==requestToken)throw new Error('Inventory session changed. Open again after signing in.');};
       try{
-        if(!accessToken)throw new Error('Sign in with Google to load and update shared inventory.');
-        storageNativeMode=await getStorageMode();
-        if(storageNativeMode==='firestore'){acceptStorageNative(await window.bsscNativeStorageRequest('portalStorageNativeRead'));storageShared=true;storageDemandToken=accessToken;storageLoading=false;renderStorage();return;}
+        ensureSameSession();
+        const mode=await getStorageMode();ensureSameSession();storageNativeMode=mode;
+        if(storageNativeMode==='firestore'){const result=await window.bsscNativeStorageRequest('portalStorageNativeRead');ensureSameSession();acceptStorageNative(result);storageShared=true;storageDemandToken=requestToken;storageLoading=false;renderStorage();return;}
         const base='https://sheets.googleapis.com/v4/spreadsheets/'+MEMBERSHIP_SPREADSHEET_ID;
         const metaResponse=await fetch(base+'?fields=sheets.properties.title',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(15000)});
         if(!metaResponse.ok)throw new Error('Unable to check shared inventory ('+metaResponse.status+').');
-        const meta=await metaResponse.json();
-        if(meta.sheets.some(sheet=>sheet.properties.title==='Storage Sections')){const sections=await getSheetValues("'Storage Sections'!A1:A1000",MEMBERSHIP_SPREADSHEET_ID);storageSections=[...new Set(['Office Supplies',...sections.map(row=>String(row[0]||'').trim()).filter(Boolean)])];}
+        const meta=await metaResponse.json();ensureSameSession();
+        let nextSections=['Office Supplies'];
+        if(meta.sheets.some(sheet=>sheet.properties.title==='Storage Sections')){const sections=await getSheetValues("'Storage Sections'!A1:A1000",MEMBERSHIP_SPREADSHEET_ID);ensureSameSession();nextSections=[...new Set(['Office Supplies',...sections.map(row=>String(row[0]||'').trim()).filter(Boolean)])];}
         if(!meta.sheets.some(x=>x.properties.title==='Storage Inventory'))throw new Error('Storage Inventory source is missing. No records were created or imported.');
-        const rows=await getSheetValues("'Storage Inventory'!A1:K10000",MEMBERSHIP_SPREADSHEET_ID);
+        const rows=await getSheetValues("'Storage Inventory'!A1:K10000",MEMBERSHIP_SPREADSHEET_ID);ensureSameSession();
         if(!rows.length)throw new Error('Storage Inventory returned no header. Existing data was preserved.');
         if(JSON.stringify(rows[0])!==JSON.stringify(storageHeaders))throw new Error('Storage Inventory columns do not match. Existing data was preserved.');
         // Loading is read-only. Display normalization happens in the existing
         // render helpers; inventory changes require an explicit edit.
-        storageRows=rows.slice(1).map(row=>row.slice());window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='sheets';storageShared=true;storageDemandToken=accessToken;storageLoading=false;renderModuleLoading();renderStorage();
-      }catch(error){storageLoading=false;window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='unavailable';renderModuleLoading();renderStorage();document.getElementById('storageMessage').textContent=error.message+' Showing '+(storageRows===storageSeed?'':'the last available ')+'inventory; editing is disabled until shared records load.';}
+        storageSections=nextSections;storageRows=rows.slice(1).map(row=>row.slice());window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='sheets';storageShared=true;storageDemandToken=requestToken;storageLoading=false;renderModuleLoading();renderStorage();
+      }catch(error){storageLoading=false;window.BSSCOperationalSources=window.BSSCOperationalSources||{};window.BSSCOperationalSources.storage='unavailable';renderModuleLoading();renderStorage();document.getElementById('storageMessage').textContent=error.message+' Counts and item details are unavailable until shared inventory is verified; editing is disabled.';}
     }
 
     function buildStorageCatalog(rows,generatedAt) {
@@ -10938,9 +10940,11 @@ function createPortalDemand(getToken){
     }
     const storageCategoryLabels={"Displays & awards":"Awards & Keepsakes","Awards & Keepsakes":"Awards & Keepsakes","Office Supplies":"Office Supplies","Poker run":"Poker Run","Remove / trash":"Discard","Seasonal & keepsakes":"Seasonal","Serving & table supplies":"Table Supplies","Signs & display equipment":"Signs & Displays","Storage bins & shelving":"Storage & Containers","Storage & Containers":"Storage & Containers","Event Equipment":"Event Supplies","Event Supplies":"Event Supplies"};
     function renderStorageResults(){
+      const verifiedInventory=storageShared&&Boolean(accessToken)&&storageDemandToken===accessToken;
       const categories=storageCategoryNames();
       const categoryHost=document.getElementById('storageCategories');
       const sectionButton=(rows,label,attributes,selected)=>{
+        if(!verifiedInventory)return '<button class="storage-category '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="Open to load shared inventory"><strong>'+esc(label)+'</strong><span>Open to load</span></button>';
         const missing=rows.filter(r=>!/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(String(r[10]||''))).length;
         const complete=rows.length>0&&missing===0;
         return '<button class="storage-category '+(complete?'photos-complete':'photos-missing')+' '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="'+esc(missing?missing+' item(s) missing a picture':rows.length?'All items have pictures':'No items yet')+'"><strong>'+esc(label)+'</strong><span>'+rows.length+' item types</span></button>';
@@ -10950,6 +10954,7 @@ function createPortalDemand(getToken){
       categoryHost.querySelector('[data-storage-all]').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=true;void loadStorage(false);};
       if(storageLoading){document.getElementById('storageAnswer').textContent='Loading shared inventory…';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}if(!storageBrowseAll&&!Object.values(storageState).some(Boolean)){document.getElementById('storageAnswer').innerHTML='<p class="storage-help"></p>';document.getElementById('storageResults').innerHTML='';document.getElementById('storagePagination').innerHTML='';return;}
 
+      if(!verifiedInventory){document.getElementById('storageAnswer').textContent='Open a category or submit a search to verify shared inventory.';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}
       const found=storageRows.map((r,i)=>({r,row:i+2})).filter(({r})=>r[0]&&storageMatches(r,storageState.query)&&(!storageState.category||(r[2]||'Uncategorized')===storageState.category)&&(!storageState.color||r[4]===storageState.color)&&(!storageState.status||r[6]===storageState.status)).sort((a,b)=>a.r[1].localeCompare(b.r[1]));
       const usable=found.filter(x=>x.r[6]==='Listed'),unchecked=found.filter(x=>x.r[6]==='Needs checking'),removed=found.filter(x=>x.r[6]==='Remove / trash');
       document.getElementById('storageAnswer').innerHTML='<div class="storage-answer"><strong>'+found.length+' matching item types</strong><span>'+usable.length+' listed · '+unchecked.length+' need checking · '+removed.length+' marked for removal</span></div>';
