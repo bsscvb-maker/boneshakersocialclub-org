@@ -175,12 +175,16 @@ async function run(browser,label,options,missing=false){
   await page.evaluate(()=>location.hash='attendance');await page.getByRole('heading',{name:'My Attendance',exact:true}).waitFor();console.log('PASS fresh authenticated visit, sign-out, inactivity timeout, and re-login all land on Dashboard');
  }
  if(!missing){
+  // Tab focus alone must not force a read. Advance past the policy interval for each access check.
+  const baseline=await page.evaluate(()=>Date.now());
+  await page.clock.setFixedTime(new Date(baseline+61000));
   hold=true;const before=calls;
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForTimeout(150);
   assert.equal(await page.getByRole('heading',{name:'My Attendance',exact:true}).count(),1);
   await page.waitForTimeout(850);assert.ok(calls>before);
   if(label==='desktop'){stall=true;hold=false;}else{deny=true;hold=false;}
+  await page.clock.setFixedTime(new Date(baseline+122000));
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   await page.getByRole('heading',{name:'Membership check'}).waitFor({timeout:15000});
   assert.equal(await page.locator('.app-shell').count(),0);
