@@ -9,6 +9,22 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  await ctx.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8765/')?route.continue():route.abort());
  await ctx.route('https://www.gstatic.com/firebasejs/**',route=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:route.request().url().includes('firebase-app.js')?'export const initializeApp=x=>x;':'export const getAuth=()=>({currentUser:null});export const browserSessionPersistence={};export const setPersistence=async()=>{};export const onIdTokenChanged=(_,cb)=>queueMicrotask(()=>cb(null));'}));
  const page=await ctx.newPage();
+ const brandPage=await ctx.newPage();
+ for(const portal of ['management','member-login']){
+   await brandPage.goto(portal==='management'?'http://127.0.0.1:8765/management/?reauth=1':memberUrl);
+   const logo=brandPage.locator(portal==='management'?'#authGate .or-full':'.login-fields .or-full');
+   await logo.waitFor({timeout:10000});
+   await logo.locator('img').evaluate(img=>img.decode());
+   for(const width of [390,1440]){
+     await brandPage.setViewportSize({width,height:844});
+     const box=await logo.boundingBox();
+     assert(box && box.width>=180 && box.x>=0 && box.x+box.width<=width && Math.abs(box.height-box.width)<2);
+     if(portal==='management')assert.equal(await logo.locator('text').textContent(),'MANAGEMENT PORTAL');
+     await logo.screenshot({path:'visual-results/'+portal+'-logo-'+width+'.png'});
+     console.log('PASS',portal,'OneRoad logo',width);
+   }
+ }
+ await brandPage.close();
  const sizes=[1920,1440,1280,1181,1180,768,390,320];
  for(const width of sizes){
    await page.setViewportSize({width,height:width>=768?950:844});await page.goto('http://127.0.0.1:8765/index.html');await page.locator('.nav-ready').waitFor();
