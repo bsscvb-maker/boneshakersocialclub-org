@@ -796,7 +796,7 @@ function followMemberPage(){
 const IDLE_LIMIT_MS=60*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
 let idleUid=null,lastMemberActivity=0,idleTimer=null,idleNotice='',lastPolicyCheck=0,idleSigningOut=false,idleExpiredUid=null,lastCalendarYear=null;
 function idleSave(){try{sessionStorage.setItem(IDLE_STORAGE_KEY,JSON.stringify({uid:idleUid,time:lastMemberActivity}));}catch{}}
-function idleClear(){clearTimeout(idleTimer);idleTimer=null;idleUid=null;lastMemberActivity=0;try{sessionStorage.removeItem(IDLE_STORAGE_KEY);}catch{}}
+function idleClear(){clearTimeout(directoryLockTimer);directorySample=null;clearTimeout(idleTimer);idleTimer=null;idleUid=null;lastMemberActivity=0;try{sessionStorage.removeItem(IDLE_STORAGE_KEY);}catch{}}
 function idleExpire(){
  if(idleSigningOut||!auth?.currentUser)return true;
  idleSigningOut=true;idleExpiredUid=auth.currentUser.uid;idleNotice='You were signed out after 60 minutes of inactivity. Please sign in again.';
@@ -816,15 +816,32 @@ function idleStart(uid){
 }
 let ownerIdleUid=null;
 function ownerIdleView(){
- if(!authorizedUid||authorizedUid!==ownerIdleUid)return false;
+ if(!authorizedUid)return false;
+ // Opt-in timing pages can only request an earlier privacy lock. No access is granted here.
+ if(route()==='directory'&&ownerTrialTiming)return true;
+ if(authorizedUid!==ownerIdleUid)return false;
  const page=route();
  return page==='dashboard'||page==='directory'||page==='club-garage';
 }
 function identifyIdleOwner(uid){
  if(!uid||uid===ownerIdleUid||!globalThis.crypto?.subtle)return;
  crypto.subtle.digest('SHA-256',new TextEncoder().encode(uid)).then(buf=>{
-  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237')ownerIdleUid=uid;
+  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'){ownerIdleUid=uid;armDirectoryLock();}
  }).catch(()=>{});
+}
+let directoryLockTimer=null;
+let directorySample=null;
+function armDirectoryLock(){
+ clearTimeout(directoryLockTimer);
+ if(!session||!authorizedUid||route()!=='directory'||!ownerIdleView())return;
+ const uid=authorizedUid,epoch=viewEpoch;
+ function lock(){
+  if(epoch!==viewEpoch||authorizedUid!==uid||!session||route()!=='directory'||idleCheck())return;
+  const left=55000-(Date.now()-lastMemberActivity);
+  if(left>0){directoryLockTimer=setTimeout(lock,left);return;}
+  if(!pauseDashboard())directoryLockTimer=setTimeout(lock,5000);
+ }
+ directoryLockTimer=setTimeout(lock,Math.max(1,55000-(Date.now()-lastMemberActivity)));
 }
 function memberActivity(e){if(e.type==='pointermove'&&(ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid&&route()==='dashboard')))return;if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
 for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
@@ -836,13 +853,19 @@ function pauseDashboard(onTabChange=false){
  const mount=page==='directory'?'#directory-results':page==='club-garage'?'#garage-mount':'.command-center.cockpit-v3';
  if(!idleUid||idleUid!==authorizedUid||auth.currentUser.uid!==authorizedUid||
     (!(onTabChange&&quick)&&Date.now()-lastMemberActivity<(quick?55000:180000))||(!ownerView&&page!=='dashboard')||session.roleOnly||
-    !root.querySelector(mount)||root.querySelector('form,dialog[open],[contenteditable=true]'))return false;
+    !root.querySelector(mount)||root.querySelector(page==='directory'?'#member-contact-form,dialog[open],[contenteditable=true]':'form,dialog[open],[contenteditable=true]'))return false;
  const uid=authorizedUid;
+ backgroundRefresh=null;
  viewEpoch++;refreshSequence++;session=null;authorizedUid=null;
  financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();
  releasePatchUrl();
  root.innerHTML='<section class="signin"><h1>Dashboard paused</h1><p>For your privacy, your dashboard is hidden while you’re away.</p><button type="button" id="resume-membership">Resume dashboard</button> <button type="button" id="paused-logout">Sign out</button></section>';
  if(ownerView&&page!=='dashboard'){root.querySelector('h1').textContent='Session paused';root.querySelector('p').textContent='Your private information is hidden while you’re away.';root.querySelector('#resume-membership').textContent='Resume '+(page==='directory'?'Member Directory':'Club Garage');}
+ if(ownerTrialTiming&&page==='directory'&&directorySample){
+  const sample=document.createElement('p');
+  sample.textContent='Directory test · '+Math.round((Date.now()-directorySample.start)/1000)+' s · Directory requests '+directorySample.directory+' · Session requests '+directorySample.session;
+  root.append(sample);directorySample=null;
+ }
  if(ownerTrialTiming&&ownerTrialUid===uid&&ownerLoginSeconds){
   const timing=document.createElement('p');timing.textContent='Sign-in to dashboard '+ownerLoginSeconds;root.append(timing);
  }
@@ -851,7 +874,18 @@ function pauseDashboard(onTabChange=false){
  resume.pausedUid=uid;
  resume.onclick=e=>{
   if(!e.isTrusted||idleCheck()||auth.currentUser?.uid!==uid||backgroundRefresh||loginAttempt||resume.disabled)return;
-  memberActivity(e);resume.disabled=true;void refresh();
+  memberActivity(e);resume.disabled=true;
+  const began=ownerTrialTiming?performance.now():null;
+  void refresh().then(()=>{
+   if(began===null||authorizedUid!==uid||!session||route()!=='dashboard')return;
+   const panel=root.querySelector('.command-center.cockpit-v3');
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(!panel?.isConnected||authorizedUid!==uid)return;
+    const note=document.createElement('p');
+    note.textContent='Dashboard resume '+((performance.now()-began)/1000).toFixed(2)+' s';
+    panel.prepend(note);
+   }));
+  });
  };
  return true;
 }
@@ -1021,6 +1055,10 @@ async function api(path,body,{signal}={}){
    throw Error('Private API configuration is invalid.');
   const trial=operation==='session'&&!!loginAttempt&&loginCheck&&loginClock?.auth&&new URLSearchParams(location.search).get('trial')==='owner2';
   if(trial&&(Date.now()>=1830315600000||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user.uid))),n=>n.toString(16).padStart(2,'0')).join('')!=='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'))throw Error('Test unavailable');
+  if(ownerTrialTiming&&directorySample&&route()==='directory'){
+   if(operation==='session')directorySample.session++;
+   if(operation==='memberDirectory')directorySample.directory++;
+  }
   const response=await fetch(trial?'https://oneroad-owner-sync-v2.bsscvb.workers.dev/session':endpoint.href,{redirect:trial?'error':'follow',method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({operation,idToken:await user.getIdToken(),...payload}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
   const data=await response.json();
   if(trial&&loginClock&&data.ok&&data.elapsed){ownerTrialUid=user.uid;loginClock.worker=data.elapsed;lastAuditPage=user.uid+':dashboard';}
@@ -2328,6 +2366,7 @@ function renderMailboxForms(){
 function render(){
  releasePatchUrl();
  if(!session)return;
+ if(route()!=='directory')directorySample=null;
  if(session.roleOnly===true){renderMailboxForms();loadFormArt();return;}
  const p=session.profile,page=route(),name=[p.firstName,p.lastName].filter(Boolean).join(' '),year=p.year,
  attendance=(session.attendance||[]).find(x=>String(x.year)===String(year)),recent=session.mostRecentEvent;
@@ -2452,6 +2491,8 @@ function render(){
  }).catch(()=>{if(historyBox.isConnected&&viewEpoch===currentEpoch&&authorizedUid===currentUid){if(page==='dues'){const status=historyBox.querySelector('[role=status]');if(status)status.textContent='Additional dues records are temporarily unavailable. Verified payments above remain visible.';}else historyBox.textContent='Your private financial history is temporarily unavailable.';}});}
  const directory=root.querySelector('#directory-results');
  if(page==='directory'&&directory){
+  armDirectoryLock();
+  if(ownerTrialTiming&&!directorySample)directorySample={start:Date.now(),session:0,directory:0};
   const currentSession=session;
   Promise.all([cachedMemberRead('directory'),prospectMode()?Promise.resolve(new Map()):publishedPresidentTerms()]).then(([data,terms])=>{
    if(session!==currentSession||route()!=='directory'||!directory.isConnected)return;
