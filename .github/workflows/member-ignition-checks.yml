@@ -44,13 +44,19 @@ jobs:
         run: |
           python3 -m http.server 8765 --directory docs > /tmp/bssc-member-server.log 2>&1 &
           for attempt in {1..10}; do curl -fsS http://127.0.0.1:8765/member-login/ >/dev/null && break; sleep 1; done
-          COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-profile-card.cjs
-          node migration/garage/security-test.cjs
-          node migration/garage/browser-test.cjs
-          node migration/member-history/test.cjs
-          node migration/member-history/preview-test.cjs
-          node migration/check-member-ignition.cjs
-          COCKPIT_SCREENSHOTS=/tmp/cockpit-shots node migration/check-member-cockpit.cjs
+          # Independent mock suites share only the static server. Report all failures.
+          export COCKPIT_SCREENSHOTS=/tmp/cockpit-shots
+          failed=0
+          node migration/check-member-cockpit.cjs &
+          cockpit=$!
+          node migration/member-history/test.cjs || failed=1
+          node migration/member-history/preview-test.cjs || failed=1
+          wait "$cockpit" || failed=1
+          node migration/check-member-ignition.cjs || failed=1
+          node migration/check-profile-card.cjs || failed=1
+          node migration/garage/security-test.cjs || failed=1
+          node migration/garage/browser-test.cjs || failed=1
+          exit "$failed"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
