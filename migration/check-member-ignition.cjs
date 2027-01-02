@@ -84,13 +84,13 @@ async function run(browser, label, options, blockVideo=false){
  else await page.waitForFunction(()=>document.querySelector('.ignition-stage')?.dataset.state==='on',{},{timeout:12000});
  await page.getByRole('heading',{name:'Verify your email'}).waitFor({timeout:15000});assert.equal(await page.locator('.app-shell').count(),0);
  await page.clock.install();
- await page.clock.fastForward(14*60*1000);
+ await page.clock.fastForward(59*60*1000);
  await page.getByRole('heading',{name:'Verify your email'}).waitFor();
  await page.keyboard.press('Shift');
- await page.clock.fastForward(14*60*1000);
+ await page.clock.fastForward(59*60*1000);
  await page.getByRole('heading',{name:'Verify your email'}).waitFor();
  await page.clock.fastForward(60*1000);
- await page.getByText('You were signed out after 15 minutes of inactivity. Please sign in again.').waitFor();
+ await page.getByText('You were signed out after 60 minutes of inactivity. Please sign in again.').waitFor();
  await openOptions();await page.getByRole('button',{name:'Set up member access'}).click();
  await page.locator('#setup-email').fill('blocked@example.invalid');
  await page.locator('#setup-password').fill('test-setup-password');
