@@ -34,3 +34,33 @@ test('dues display may cache prior-year data without caching live payment ledger
  await scope.duesReadContext([[]],async range=>{prior.push(range);return [[]];});assert.deepEqual(prior,["'2026'!A1:AK900"]);assert.deepEqual(fresh,["'Dues Payments'!A1:O1000","'Past Presidents'!A1:I1000"]);
  fresh.length=0;await scope.duesReadContext([[]]);assert.deepEqual(fresh,["'Dues Payments'!A1:O1000","'2026'!A1:AK900","'Past Presidents'!A1:I1000"]);
 });
+
+// Run the actual production wrapper assignments together, not only the underlying loader.
+function membershipWrapperFixture({identity=async()=>({isAdmin:true}),canUse=()=>true,read=async()=>('ready')}={}){
+ const script=fs.readFileSync(__dirname+'/../portal-navigation.js','utf8');
+ const status={textContent:'Source: Google Sheets'},note={textContent:'Original'};
+ const calls=[];
+ const scope={loadMembershipSheetSource:null,identity,isLimited:()=>true,canUse,membershipPermission:name=>'membership/'+name,
+  previousMembershipSource:async(...args)=>{calls.push(args);return read(...args);},nativeYear:()=>true,sources:new Map([['2027','firestore']]),currentMembershipSheet:'2027',archiveYears:new Set(),
+  document:{getElementById:()=>status,querySelector:()=>note}};
+ vm.createContext(scope);vm.runInContext(section(script,'  loadMembershipSheetSource = async function','  function activeTab'),scope);
+ scope.oldLoad=scope.loadMembershipSheetSource;
+ vm.runInContext(section(script,' loadMembershipSheetSource=async function(sheet,...args){','})();'),scope);
+ return {scope,status,note,calls};
+}
+test('live Membership wrapper stack forwards the exact guard through the authorization layer',async()=>{
+ const {scope,calls,status}=membershipWrapperFixture(); const guard=()=>true;
+ assert.equal(await scope.loadMembershipSheetSource('2027',false,guard),'ready');
+ assert.equal(calls.length,1);assert.equal(calls[0][0],'2027');assert.equal(calls[0][1],false);assert.equal(calls[0][2],guard);assert.match(status.textContent,/Source: Firebase/);
+ await scope.loadMembershipSheetSource('2027',false);assert.equal(calls.length,1);
+});
+test('authorization wrapper cannot read after navigation changes during identity resolution or when denied',async()=>{
+ let resolve;let active=true;const identity=()=>new Promise(r=>resolve=r);
+ const {scope,calls}=membershipWrapperFixture({identity});const pending=scope.loadMembershipSheetSource('2027',false,()=>active);
+ active=false;resolve({isAdmin:true});await pending;assert.equal(calls.length,0);
+ const denied=membershipWrapperFixture({identity:async()=>({isAdmin:false}),canUse:()=>false});await denied.scope.loadMembershipSheetSource('2027',false,()=>true);assert.equal(denied.calls.length,0);
+});
+test('native Membership source wrapper does not relabel the current screen after a stale response',async()=>{
+ let finish,started;const entered=new Promise(r=>started=r);const {scope,status}=membershipWrapperFixture({read:()=>new Promise(r=>{finish=r;started();})});let active=true;
+ const pending=scope.loadMembershipSheetSource('2027',false,()=>active);await entered;active=false;status.textContent='Current view';finish('ready');await pending;assert.equal(status.textContent,'Current view');
+});
