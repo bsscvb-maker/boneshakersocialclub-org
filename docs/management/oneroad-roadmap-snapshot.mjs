@@ -48,8 +48,8 @@ export const roadmap = {
       "Foundation",
       "Build shared load-once/cache/on-demand pattern",
       "Reusable pattern; no background polling; targeted invalidation",
-      "In progress",
-      "Run 302 covers cache clearing and stale responses. Verify reusable invalidation and no polling on every module."
+      "Implemented",
+      "Production createPortalDemand passed isolated concurrent load, return, detail, manual refresh, targeted invalidation, stale response and sign-out tests. Live read counts remain under MOD and FND-07."
     ],
     [
       "FND-07",
@@ -73,7 +73,7 @@ export const roadmap = {
       "Security/permissions regression",
       "Member and financial access rules unchanged",
       "In progress",
-      "Run 302 covers membership access boundaries. Test revocation, role denials and finance access end to end. Member check 198 failed."
+      "Run 302 passed isolated membership guards. Recheck active-session revocation, backend denials and financial access. Browser regression results are separate from permission acceptance."
     ],
     [
       "FND-10",
@@ -193,7 +193,7 @@ export const roadmap = {
       "Run regression/read-count acceptance suite",
       "Every module passes functional, security, mobile and read checks",
       "In progress",
-      "Runs 302 and 366 passed targeted tests. Close API validation, member checks and production read evidence for every module."
+      "Run 39 passed API validation and Lighthouse. Confirm all five public probes on main, both member browser engines, and module-specific functional, security and read tests."
     ],
     [
       "REL-02",
@@ -224,8 +224,8 @@ export const roadmap = {
       "Foundation",
       "Cross-device working checkpoint",
       "Roadmap and decisions saved in Google Drive; code and fixtures saved to a separate GitHub working branch; resume from another PC",
-      "In progress",
-      "Google plan and GitHub fixtures located. Verify resume from a second computer using the same revision."
+      "Implemented",
+      "Checkpoint cab3856b on checkpoint/oneroad-2027-01-01. Restored both roadmap modules and both test fixtures from GitHub into a clean workspace. Node tests passed without credentials. The Google plan contains 34 tasks and 22 decisions."
     ],
     [
       "FND-14",
@@ -365,6 +365,21 @@ export const roadmap = {
       "Mobile phone compatibility",
       "Support iPhone and Android. Review Safari on iPhone and Chrome on Android, touch controls, layout, same-section refresh and read behavior.",
       "Actual-device verification required; no carrier integration."
+    ],
+    [
+      "Administration layout",
+      "Exactly six top-level drawer cards: System Health; User Access & Security; Integrations; Analytics & Reporting; Configuration; Maintenance & Administration. Compact gauges and critical alerts above; individual tools inside drawers.",
+      "Approved Dec 31. No unnecessary read/fetch from unopened drawers. Inventory each existing tool and confirm mapping, gauges and alerts before live release."
+    ],
+    [
+      "Access & Permissions console",
+      "Direct Administration card for role-based access. BSSC Administrator sees everything and hand-picks what President, Vice President, Treasurer, Secretary and other roles may see/do.",
+      "Reuse existing permission mechanism where practical. Role grants to be approved individually. UI visibility is not authorization; enforce backend rules and audit changes."
+    ],
+    [
+      "Administration audit",
+      "Review each existing feature for function, adequacy and keep/improve/consolidate/remove disposition.",
+      "Use Google roadmap for decisions and mock fixtures for design and test. Production remains unchanged until explicit release approval."
     ]
   ],
   "timeline": [
