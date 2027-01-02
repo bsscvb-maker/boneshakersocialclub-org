@@ -41,7 +41,7 @@ export const roadmap = {
       "Define Firebase cutover and Google retirement",
       "Production source verified; no unintended Sheets/Apps Script dependency",
       "In progress",
-      "2027 membership still reports Google Sheets as its live source. Inventory dependencies, reconcile Firebase totals and test rollback before retirement."
+      "PR #221 / Pages #697: fresh 2027 Membership default is fixed and live, but Dashboard 2027 still loads Google Sheets and the Sponsorship dashboard uses a full workbook plus BFT Sheets. Native source reconciliation and rollback remain open. Archive estimates 34,950 reads for remaining work; do not exceed the 10,000-read reserve."
     ],
     [
       "FND-06",
@@ -57,7 +57,7 @@ export const roadmap = {
       "Add read-count instrumentation/regression tests",
       "Measure module open, return, detail click, edit and manual refresh",
       "In progress",
-      "Owner test, PR 219: directory paused at 55 s and stayed locked through 138 s. One directory request, zero session requests before lock. Owner probe: 54 documents cold, one revision and zero roster queries on repeat. Confirm billed reads per action and full login time."
+      "PR #219 owner test: directory paused at 55 s, one directory request and zero session requests before lock. Owner probe: 54 documents cold, one revision and zero repeat roster queries. PR #221 Storage returns to a cached search in ~529 ms. UI timing is not billed-read evidence; verify per-action counts and 1–2 s sign-in."
     ],
     [
       "FND-08",
@@ -89,7 +89,7 @@ export const roadmap = {
       "Implement load-once behavior",
       "One initial load; zero repeat reads on return; no polling",
       "In progress",
-      "Run 302 passed planning and rollback tests. Measure first open, return and idle reads."
+      "Run 302 passed planning/rollback checks. Jan 1 live test: 2027 Firestore dashboard opened and returned in ~889 ms. Repeat and idle billed-read measurement still open."
     ],
     [
       "MOD-02",
@@ -97,7 +97,7 @@ export const roadmap = {
       "Match Bike Nights loading behavior",
       "Same load-once/cache; no unapproved redesign",
       "In progress",
-      "Run 302 verified event creation and revision guards. Verify cached return and no polling."
+      "Run 302 passed event creation/revision guards. Jan 1 live test: selected 2027, two events, Ready Firestore; return to year selector ~703 ms. Exact return/idle reads still open."
     ],
     [
       "MOD-03",
@@ -113,7 +113,7 @@ export const roadmap = {
       "Separate visual dashboard from record loading",
       "Cards render immediately; records load on collection click",
       "In progress",
-      "Live Club Records navigation exists. Verify no records load before a collection is selected."
+      "Jan 1 live test: Club Records navigation and collection cards visible; minute collections load on selection. Verify actual reads before selection and across return/idle."
     ],
     [
       "MOD-05",
@@ -121,7 +121,7 @@ export const roadmap = {
       "Zero-read minutes/year navigation",
       "Create Agenda, Board, General, JR, BFT and year picker are zero-read",
       "In progress",
-      "Year and minutes controls exist. Measure all six navigation actions independently before acceptance."
+      "Jan 1 live test: Board, General, BFT and JR minute selectors rendered; year selectors available. Measure Create Agenda and all six navigation actions independently; confirm no billed reads."
     ],
     [
       "MOD-06",
@@ -129,7 +129,7 @@ export const roadmap = {
       "Load current-year dashboard once",
       "Current-year summary once; return navigation adds zero reads",
       "In progress",
-      "Balance tests passed in run 302. Measure current-year summary and repeat visits."
+      "Run 302 balance tests passed. Live Finance shows Firebase summary but 2026 title/control and 2027 draft budget. Verify authorized current-year financial source without relabeling historical records; measure repeat visits."
     ],
     [
       "MOD-07",
@@ -153,7 +153,7 @@ export const roadmap = {
       "Build 2027 summary dashboard",
       "Summary only; no full roster scan on entry",
       "In progress",
-      "Live dashboard offered 2027 but opened on 2026. Verify default year and summary-only loads without full roster scans."
+      "PR #221 / Pages #697 deployed. Fresh authenticated tab opened Dashboard 2027 and rendered 2027 Membership Growth; regression assertion added. Source still Google Sheets and dashboard reads roster data, so summary-only Firebase acceptance remains open."
     ],
     [
       "MOD-10",
@@ -161,7 +161,7 @@ export const roadmap = {
       "Apply dashboard-first behavior",
       "Summary once; sponsor detail on demand; no polling",
       "In progress",
-      "Run 302 exercised sponsor reads and intake. Verify on-demand details and idle traffic."
+      "Run 302 exercised sponsor intake and reads. Live dashboard loaded donor records (60 donors, 79 gifts). Source inspection confirmed full workbook and BFT reads on entry; a verified summary endpoint and on-demand detail are still required."
     ],
     [
       "MOD-11",
@@ -169,7 +169,7 @@ export const roadmap = {
       "Build static category collages",
       "Optimized images; no inventory document reads on dashboard",
       "Planned",
-      "No verified static category collage release. Confirm images and zero inventory reads on open."
+      "PR #221 / Pages #697 now opens the existing category dashboard with Source not checked and no item results before selection. Static category imagery and correct seed category counts are not verified; no redesign authorized. Do not mark complete."
     ],
     [
       "MOD-12",
@@ -177,7 +177,7 @@ export const roadmap = {
       "Load inventory only on category/search action",
       "Selected category or submitted search only; cache results",
       "In progress",
-      "Run 302 verified read-only storage guards. Measure category and search scoping and cache reuse."
+      "PR #221 / Pages #697: removed automatic all-supply load; typing ticket remained Source not checked, Enter returned 7 matching item types via Firestore. Cached return ~529 ms. Initial category dashboard verified; backend still fetches full inventory on explicit load, so category/search query scoping and billed reads remain open."
     ],
     [
       "MOD-13",
@@ -193,7 +193,7 @@ export const roadmap = {
       "Run regression/read-count acceptance suite",
       "Every module passes functional, security, mobile and read checks",
       "In progress",
-      "Member login run 214 passed Chromium and WebKit. API run 50 on main passed validation, weather, DMARC, GitHub, NHTSA and Lighthouse. PageSpeed returned 429 (daily quota). Recheck PageSpeed and finish functional, security, mobile and read tests for each module."
+      "PR #221 passed all five applicable checks (two skipped) and post-merge OneRoad #319 / preview #924; Pages #697 succeeded. Live Storage and Membership verified. Security, exact per-action reads, real-device and full module acceptance still open; keep 1.0 live."
     ],
     [
       "REL-02",
@@ -201,7 +201,7 @@ export const roadmap = {
       "Deploy 2.0 and monitor launch",
       "Production launch verified; rollback ready; planning Google source can be retired",
       "Planned",
-      "No 2.0 cutover approved. Rehearse rollback, retain 1.0, approve release and monitor production."
+      "PR #221 published targeted fixes only; not a 2.0 cutover. Version 1.0 archive opened after deployment (43/44 migration, 7/15 operational). Source reconciliation, verified rollback and launch approval remain open."
     ],
     [
       "FND-11",
@@ -217,7 +217,7 @@ export const roadmap = {
       "Emergency read containment and baseline",
       "Inventory high-read triggers, measure actual daily usage and set baseline versus target below 5,000 reads/day",
       "In progress",
-      "Usage relay has measurements but no sustained daily proof below 5,000. Verify 10,000 reserve and free operation."
+      "Jan 1 refreshed Firebase console: Spark $0, 22K/50K reads (44.1%), ~28K left (~18K usable after reserve); reporting may lag. 1.0 archive estimate 34,950 remaining migration reads exceeds today's discretionary reads. No bulk migration, no billing upgrade; daily <5K sustained proof remains open."
     ],
     [
       "FND-13",
@@ -241,7 +241,7 @@ export const roadmap = {
       "Build six Administration drawer cards and compact gauge/alert dashboard",
       "Exactly six top-level drawers: System Health; User Access & Security; Integrations; Analytics & Reporting; Configuration; Maintenance & Administration. Open drawer to reveal individual tools; no unnecessary fetch for unopened drawers; responsive and preserve refresh state",
       "In progress",
-      "Six groups mapped in Administration Drawers. Production still shows individual tools. Verify drawer state and deferred loads."
+      "Jan 1 live Administration showed six groups (Users, Diagnostics, Club Administration, OneRoad, Integrations, Analytics). No redesign requested. Exact originally planned drawer map/deferred-load acceptance remains open."
     ],
     [
       "ADM-02",
@@ -273,7 +273,7 @@ export const roadmap = {
       "Reduce redundant Administration sign-in navigation",
       "Review account-to-portal route and remove unnecessary landing step without weakening authentication; mobile and desktop testing",
       "In progress",
-      "Run 366 verified protected admin redirect. Confirm redundant steps removed in an authenticated desktop and phone session."
+      "Jan 1 authenticated Web Administrator reached management and archive; fresh tab reused existing session without additional sign-in. Run 366 protected redirect passed. Confirm actual phone route and full login time before acceptance."
     ]
   ],
   "decisions": [
