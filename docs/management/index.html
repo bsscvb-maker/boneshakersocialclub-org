@@ -8543,7 +8543,7 @@ function createPortalDemand(getToken){
       '2025 - Non Renewal':{range:"'2025 - Non Renewal'!A1:Z1000",columns:26,group:'System & Automation'},
       ...Object.fromEntries(['2025','2024','2023','2022','2021','2020','2019','2018','2017','2016','2015','2014','2013','2012','2005'].map(year => [year,{range:`'${year}'!A1:Z1000`,columns:26,group:'Archives'}]))
     };
-    let currentMembershipSheet = 'Dashboard 2026';
+    let currentMembershipSheet = 'Dashboard 2027';
 
 
     function yearCountNewMemberNames(rows, year) {
@@ -10756,7 +10756,7 @@ function createPortalDemand(getToken){
       if(await getStorageMode()!==expected)throw Error('Inventory source changed. Refresh before saving.');
     }
     const storageState={query:'',category:'',status:'',color:''};
-    let storageBrowseAll=true;
+    let storageBrowseAll=false;
     function storageTokens(q){return q.toLowerCase().replace(/[^a-z0-9 -]/g,' ').split(/\s+/).filter(w=>w&&!['do','i','we','have','a','an','the','of','how','many','what','about','are','they','is','there','any','set','me','show','our','and','in','stock','rolls'].includes(w)).map(w=>w==='tickets'?'ticket':w.endsWith('s')?w.slice(0,-1):w);}
     function storageMatches(row,q){const hay=row.slice(1,8).join(' ').toLowerCase().replace(/[^a-z0-9 -]/g,' ').split(/\s+/).map(w=>w.endsWith('s')?w.slice(0,-1):w);return storageTokens(q).every(t=>hay.includes(t));}
     let storageSections=['Office Supplies'];
@@ -10931,10 +10931,10 @@ function createPortalDemand(getToken){
       const host=document.getElementById('storageWorkspace');
       const options=(i,label)=>'<option value="">'+label+'</option>'+(i===2?storageCategoryNames():[...new Set(storageRows.filter(r=>r[0]).map(r=>r[i]).filter(Boolean))].sort()).map(v=>'<option value="'+esc(v)+'">'+esc(i===2?(storageCategoryLabels[v]||v):v)+'</option>').join('');
       host.innerHTML='<section class="workspace-card"><div class="storage-toolbar"><label class="storage-search">Search all supplies<input id="storageSearch" type="search" placeholder="Search items, colors, or locations…" value="'+esc(storageState.query)+'"></label><button class="open-btn" id="storageAdd" '+(!storageShared?'disabled':'')+'>Add item</button><button class="open-btn" id="storageCatalog" style="background:#c8102e;border-color:#c8102e" '+(!storageShared||storageLoading?'disabled':'')+'>Download PDF Catalog</button><button class="sponsor-tab" id="storageRefresh" '+(storageLoading?'disabled':'')+'>Refresh</button></div><div class="storage-toolbar"><h2>Choose a category</h2><button class="sponsor-tab" id="storageAddSection" '+(!storageShared?'disabled':'')+'>Add New Category</button></div><div class="storage-categories" id="storageCategories"></div><div class="storage-filters"><label>Category<select id="storageCategory">'+options(2,'All categories')+'</select></label><label>Color<select id="storageColor">'+options(4,'All colors')+'</select></label><label>Status<select id="storageStatus">'+options(6,'All statuses')+'</select></label><button class="sponsor-tab" id="storageClear">Clear filters</button></div><p id="storageMessage" role="status">'+(storageLoading?'Loading shared inventory…':storageShared?'':'PDF inventory · Shared records have not loaded.')+'</p><div id="storageAnswer" aria-live="polite"></div><div class="storage-grid" id="storageResults"></div><div class="storage-pagination" id="storagePagination"></div></section><div id="storageEditor"></div>';
-      for(const [id,key] of [['storageSearch','query'],['storageCategory','category'],['storageColor','color'],['storageStatus','status']]){const el=document.getElementById(id);el.value=storageState[key];el.addEventListener(key==='query'?'input':'change',()=>{storageState[key]=el.value;if(key==='query'){storageState.category='';document.getElementById('storageCategory').value='';}renderStorageResults();});}
-      document.getElementById('storageCatalog').onclick=downloadStorageCatalog;document.getElementById('storageAddSection').onclick=addStorageSection;document.getElementById('storageRefresh').onclick=loadStorage;document.getElementById('storageAdd').onclick=()=>editStorage();
-      document.getElementById('storageClear').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=true;renderStorage();};
-      host.querySelectorAll('[data-storage-query]').forEach(b=>b.onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageState.query=b.dataset.storageQuery;renderStorage();});renderStorageResults();
+      for(const [id,key] of [['storageSearch','query'],['storageCategory','category'],['storageColor','color'],['storageStatus','status']]){const el=document.getElementById(id);el.value=storageState[key];el.addEventListener(key==='query'?'input':'change',()=>{storageState[key]=el.value;if(key==='query'){storageState.category='';document.getElementById('storageCategory').value='';if(!storageShared||storageDemandToken!==accessToken){document.getElementById('storageAnswer').textContent=el.value.trim()?'Press Enter to search shared inventory.':'';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}}else if(key==='category'&&el.value){void loadStorage(false);return;}renderStorageResults();});}const search=document.getElementById('storageSearch');search.addEventListener('keydown',event=>{if(event.key==='Enter'&&storageState.query.trim()){event.preventDefault();void loadStorage(false);}});
+      document.getElementById('storageCatalog').onclick=downloadStorageCatalog;document.getElementById('storageAddSection').onclick=addStorageSection;document.getElementById('storageRefresh').onclick=()=>{if(storageBrowseAll||Object.values(storageState).some(Boolean))void loadStorage(true);else renderStorage();};document.getElementById('storageAdd').onclick=()=>editStorage();
+      document.getElementById('storageClear').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=false;renderStorage();};
+      host.querySelectorAll('[data-storage-query]').forEach(b=>b.onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageState.query=b.dataset.storageQuery;void loadStorage(false);});renderStorageResults();
     }
     const storageCategoryLabels={"Displays & awards":"Awards & Keepsakes","Awards & Keepsakes":"Awards & Keepsakes","Office Supplies":"Office Supplies","Poker run":"Poker Run","Remove / trash":"Discard","Seasonal & keepsakes":"Seasonal","Serving & table supplies":"Table Supplies","Signs & display equipment":"Signs & Displays","Storage bins & shelving":"Storage & Containers","Storage & Containers":"Storage & Containers","Event Equipment":"Event Supplies","Event Supplies":"Event Supplies"};
     function renderStorageResults(){
@@ -10946,9 +10946,9 @@ function createPortalDemand(getToken){
         return '<button class="storage-category '+(complete?'photos-complete':'photos-missing')+' '+(selected?'selected':'')+'" '+attributes+' aria-pressed="'+selected+'" title="'+esc(missing?missing+' item(s) missing a picture':rows.length?'All items have pictures':'No items yet')+'"><strong>'+esc(label)+'</strong><span>'+rows.length+' item types</span></button>';
       };
       categoryHost.innerHTML=categories.map(category=>sectionButton(storageRows.filter(r=>r[0]&&(r[2]||'Uncategorized')===category),storageCategoryLabels[category]||category,'data-storage-section="'+esc(category)+'"',storageState.category===category)).join('')+sectionButton(storageRows.filter(r=>r[0]),'All Supplies','data-storage-all',storageBrowseAll&&!storageState.category);
-      categoryHost.querySelectorAll('[data-storage-section]').forEach(button=>button.onclick=()=>{storageState.category=button.dataset.storageSection;storageState.query='';storageState.status='';storageState.color='';renderStorage();});
-      categoryHost.querySelector('[data-storage-all]').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=true;renderStorage();};
-      if(!storageBrowseAll&&!Object.values(storageState).some(Boolean)){document.getElementById('storageAnswer').innerHTML='<p class="storage-help"></p>';document.getElementById('storageResults').innerHTML='';document.getElementById('storagePagination').innerHTML='';return;}
+      categoryHost.querySelectorAll('[data-storage-section]').forEach(button=>button.onclick=()=>{storageState.category=button.dataset.storageSection;storageState.query='';storageState.status='';storageState.color='';void loadStorage(false);});
+      categoryHost.querySelector('[data-storage-all]').onclick=()=>{Object.keys(storageState).forEach(k=>storageState[k]='');storageBrowseAll=true;void loadStorage(false);};
+      if(storageLoading){document.getElementById('storageAnswer').textContent='Loading shared inventory…';document.getElementById('storageResults').replaceChildren();document.getElementById('storagePagination').replaceChildren();return;}if(!storageBrowseAll&&!Object.values(storageState).some(Boolean)){document.getElementById('storageAnswer').innerHTML='<p class="storage-help"></p>';document.getElementById('storageResults').innerHTML='';document.getElementById('storagePagination').innerHTML='';return;}
 
       const found=storageRows.map((r,i)=>({r,row:i+2})).filter(({r})=>r[0]&&storageMatches(r,storageState.query)&&(!storageState.category||(r[2]||'Uncategorized')===storageState.category)&&(!storageState.color||r[4]===storageState.color)&&(!storageState.status||r[6]===storageState.status)).sort((a,b)=>a.r[1].localeCompare(b.r[1]));
       const usable=found.filter(x=>x.r[6]==='Listed'),unchecked=found.filter(x=>x.r[6]==='Needs checking'),removed=found.filter(x=>x.r[6]==='Remove / trash');
@@ -11160,7 +11160,7 @@ function createPortalDemand(getToken){
           renderModuleLoading();
           frame.src = 'shipments.html?v=20261226-oneroad';
         }
-      } else if (key === 'storage') { taskGrid.innerHTML='';document.getElementById('storageWorkspace').classList.add('active');loadStorage(false);
+      } else if (key === 'storage') { taskGrid.innerHTML='';document.getElementById('storageWorkspace').classList.add('active');if(storageBrowseAll||Object.values(storageState).some(Boolean))loadStorage(false);else {if(storageDemandToken!==accessToken){storageRows=storageSeed.map(r=>r.slice());storageSections=['Office Supplies'];storageShared=false;storageNativeKeys=[];storageNativeRevision='';storageNativeMode='unknown';}renderStorage();}
       } else if (key === 'records' || key === 'volunteers') {
         taskGrid.innerHTML='';
         document.getElementById(key+'Workspace').classList.add('active');
