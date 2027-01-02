@@ -81,3 +81,38 @@ test('Member login no longer prefetches private dues, directory and finance whil
  assert.ok(member.includes("cachedMemberRead('directory')"));
  assert.ok(member.includes("api('/session',undefined,{signal})"));
 });
+
+// FND-06: exercise the exact shared production helper without a portal session.
+test('shared load-on-demand cache isolates modules, refreshes explicitly and rejects stale work',async()=>{
+ const start=management.indexOf('function createPortalDemand(');
+ const end=management.indexOf('window.BSSCPortalDemand=createPortalDemand',start);
+ assert.ok(start>=0 && end>start);
+ const source=management.slice(start,end);
+ assert.doesNotMatch(source,/\b(?:setInterval|setTimeout|fetch|onSnapshot|requestAnimationFrame)\s*\(/);
+ const create=vm.runInNewContext('('+source.trim()+')',{structuredClone});
+ let token='fixture',calls=0;
+ const cache=create(()=>token);
+ const pull=(domain,key='summary',refresh=false)=>cache.read(domain,key,refresh,async()=>[{n:++calls}]);
+ const [a,b]=await Promise.all([pull('membership'),pull('membership')]);
+ a[0].n=0;
+ assert.equal(b[0].n,1);
+ assert.equal((await pull('membership'))[0].n,1);
+ await pull('bft');
+ await pull('membership','detail');
+ assert.equal(calls,3);
+ cache.invalidate('membership');
+ assert.equal((await pull('bft'))[0].n,2);
+ assert.equal((await pull('membership'))[0].n,4);
+ assert.equal((await pull('membership','summary',true))[0].n,5);
+ assert.equal((await pull('membership'))[0].n,5);
+ const stale=pull('membership','pending');
+ cache.invalidate('membership');
+ await assert.rejects(stale,/Data changed/);
+ const pending=pull('bft','late');
+ token='new-session';
+ await assert.rejects(pending,/Session changed/);
+ assert.equal((await pull('bft'))[0].n,8);
+ token=null;
+ await assert.rejects(pull('membership'),/Sign in/);
+ assert.equal(calls,8);
+});
