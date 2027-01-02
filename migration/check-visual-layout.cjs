@@ -197,5 +197,6 @@ require('node:fs').mkdirSync('visual-results',{recursive:true});
  assert(weatherRequests.includes('/points/36.7595,-76.0091'));
  await weatherCtx.close();
  await require('./check-commerce-lookup.cjs')(browser);
+ await require('./check-sponsor-entry.cjs')(browser);
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -117,7 +117,12 @@ test('sponsorship review disables partial exports and supports real refresh',()=
  let exports=0;
  const context={loading:false,loaded:true,reviewedReady:true,failed:[],downloadCsv(){exports++},filteredDonors:()=>[]};
  vm.runInNewContext(fn+';exportDonors()',context);
- assert.equal(exports,1);assert.match(src,/refresh:\(\)=>load\(true\)/);
+ assert.equal(exports,1);const adapter=src.split('\n').find(l=>l.startsWith('window.portalViewAdapters.sponsorships='));
+ const calls=[],ctx={window:{portalViewAdapters:{}},loaded:false,overview12:()=>calls.push('summary'),load:force=>calls.push(force)};
+ vm.runInNewContext(adapter,ctx);
+ ctx.window.portalViewAdapters.sponsorships.refresh();
+ ctx.loaded=true;ctx.window.portalViewAdapters.sponsorships.refresh();
+ assert.deepEqual(calls,['summary',true]);
 });
 test('native tracker checks additional fields and legacy bookmarks redirect without Sheets writes',()=>{
  const src=fs.readFileSync(path.join(root,'docs/management/task-tracker-command.html'),'utf8');
