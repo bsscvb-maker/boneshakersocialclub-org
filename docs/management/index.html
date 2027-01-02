@@ -6794,7 +6794,6 @@ function createPortalDemand(getToken){
     let financeControlRows = [];
     let financePriorYearRows = [];
     let financeControlTransactionRows = [];
-    let financePayPalRestorePromise = null;
     // Only the Transactions-2026 screen uses this bridge. Do not globally route
     // report-only users to the raw ledger or enable native source prematurely.
     let financeTransactionScreenInstance=null,financeTransactionScreenLoad=null,financeTransactionScreenCapture=null;
@@ -6880,44 +6879,31 @@ function createPortalDemand(getToken){
       if(financeTransactionScreenInstance?.hasPending()){event.preventDefault();event.returnValue='';}
     });
 
-    async function restorePayPalTransferRows(rows) {
+    function countLegacyPayPalReviewRows(rows) {
       if (!rows || rows.length < 2) return 0;
-      if (financePayPalRestorePromise) return financePayPalRestorePromise;
-      financePayPalRestorePromise = (async () => {
-        const headers = rows[0].map(value => String(value || '').trim().toLowerCase());
-        const descriptionColumn = headers.indexOf('description');
-        const payeeColumn = headers.indexOf('payee/payer');
-        const amountColumn = headers.indexOf('amount');
-        const typeColumn = headers.indexOf('type');
-        const noteColumn = headers.indexOf('note');
-        if ([descriptionColumn,payeeColumn,amountColumn,typeColumn].some(index => index < 0)) return 0;
-        const updates = [];
-        let restored = 0;
-        rows.slice(1).forEach((row,index) => {
-          const description = String(row[descriptionColumn] || '').trim();
-          const payee = String(row[payeeColumn] || '').trim();
-          const type = String(row[typeColumn] || '').trim();
-          const rawAmount = String(row[amountColumn] || '').trim();
-          if(!rawAmount||!/^\(?-?\$?[\d,]+(?:\.\d+)?\)?$/.test(rawAmount))return; // Never treat a blank amount as a confirmed zero.
-          const amount = Number(rawAmount.replace(/[$,()]/g,'')) * (rawAmount.includes('(') ? -1 : 1);
-          const existingNote = noteColumn >= 0 ? String(row[noteColumn] || '').trim() : '';
-          const savedAmount = existingNote.match(/PayPal bank transfer:\s*\$?([\d,]+(?:\.\d{1,2})?)/i);
-          if (!/paypal\s+to\s+bank\s+transfer/i.test(description) || !/paypal/i.test(payee) || !/^transfer\s*in$/i.test(type) || !Number.isFinite(amount) || amount !== 0 || !savedAmount) return;
-          const sheetRow = index + 2;
-          const transferAmount = Number(savedAmount[1].replace(/,/g,''));
-          if (!Number.isFinite(transferAmount) || transferAmount <= 0) return;
-          updates.push({range:`'Transactions-2026'!${columnNumberToLetters(amountColumn + 1)}${sheetRow}`,value:transferAmount});
-          if (noteColumn >= 0) {
-            const restoredNote = existingNote.replace(/\s*\(tracking only; excluded from cash totals\)/i,'');
-            updates.push({range:`'Transactions-2026'!${columnNumberToLetters(noteColumn + 1)}${sheetRow}`,value:restoredNote});
-          }
-          restored += 1;
-        });
-        if (updates.length) await updateSheetRanges(FINANCE_SPREADSHEET_ID,updates);
-        return restored;
-      })();
-      try { return await financePayPalRestorePromise; }
-      finally { financePayPalRestorePromise = null; }
+      const headers = rows[0].map(value => String(value || '').trim().toLowerCase());
+      const descriptionColumn = headers.indexOf('description');
+      const payeeColumn = headers.indexOf('payee/payer');
+      const amountColumn = headers.indexOf('amount');
+      const typeColumn = headers.indexOf('type');
+      const noteColumn = headers.indexOf('note');
+      if ([descriptionColumn,payeeColumn,amountColumn,typeColumn].some(index => index < 0)) return 0;
+      let candidates = 0;
+      rows.slice(1).forEach((row) => {
+        const description = String(row[descriptionColumn] || '').trim();
+        const payee = String(row[payeeColumn] || '').trim();
+        const type = String(row[typeColumn] || '').trim();
+        const rawAmount = String(row[amountColumn] ?? '').trim();
+        if(!rawAmount||!/^\(?-?\$?[\d,]+(?:\.\d+)?\)?$/.test(rawAmount))return; // Never treat a blank amount as a confirmed zero.
+        const amount = Number(rawAmount.replace(/[$,()]/g,'')) * (rawAmount.includes('(') ? -1 : 1);
+        const existingNote = noteColumn >= 0 ? String(row[noteColumn] || '').trim() : '';
+        const savedAmount = existingNote.match(/PayPal bank transfer:\s*\$?([\d,]+(?:\.\d{1,2})?)/i);
+        if (!/paypal\s+to\s+bank\s+transfer/i.test(description) || !/paypal/i.test(payee) || !/^transfer\s*in$/i.test(type) || !Number.isFinite(amount) || amount !== 0 || !savedAmount) return;
+        const transferAmount = Number(savedAmount[1].replace(/,/g,''));
+        if (!Number.isFinite(transferAmount) || transferAmount <= 0) return;
+        candidates += 1;
+      });
+      return candidates;
     }
 
     function buildFinanceTransactionOptions(listRows, transactionRows, historicalRows = []) {
@@ -7414,15 +7400,15 @@ function createPortalDemand(getToken){
             getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID),
             getSheetValues("'Control-2026'!A1:H40",FINANCE_SPREADSHEET_ID)
           ]);
-          const restored=await restorePayPalTransferRows(transactions);
-          if(restored){rows=await getSheetValues("'Dashboard-2026'!A1:AF80",FINANCE_SPREADSHEET_ID);loadedFinanceTabs.delete('control');transactions=await getSheetValues("'Transactions-2026'!A1:Q",FINANCE_SPREADSHEET_ID);}
-          return {rows,transactions,controlRows};
+          const paypalReviewCount=countLegacyPayPalReviewRows(transactions);
+          return {rows,transactions,controlRows,paypalReviewCount};
         });
         if(!token || token!==accessToken)return;
         if(result.source==='firebase')renderFinanceNativeDashboard(result.view);
         else renderFinanceDashboard(result.legacy.rows,result.legacy.controlRows,result.legacy.transactions);
         financeSnapshotSession=token;
         document.getElementById('financeDashboardStatus').textContent += ' • Loaded '+new Date().toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})+'. Select Refresh for new figures.';
+        if(result.source==='sheets'&&result.legacy.paypalReviewCount)document.getElementById('financeDashboardStatus').textContent += ' • Historical PayPal transfer rows need manual reconciliation; no records changed.';
         loadedFinanceTabs.add('dashboard');
       }catch(error){
         if(accessToken!==token)return;
@@ -9960,8 +9946,6 @@ function createPortalDemand(getToken){
         }
         if (key === 'transactions2026'&&financeTransactionScreenCapture.source==='sheets'&&canEdit) {
           await (await financeTransactionScreen()).legacyWrite(financeTransactionScreenCapture);
-          const restored = await restorePayPalTransferRows(rows);
-          if (restored) { loadedFinanceTabs.delete('dashboard'); await loadFinanceTab(key,true); return; }
         }
         if (key === 'transactions2026') buildFinanceTransactionOptions(listRows,rows,historicalRows);
         const editOptions = canEdit ? {sheetName:config.sheet,spreadsheetId:FINANCE_SPREADSHEET_ID,formulaRows:formulas,catalogVersion,reverseRows:key === 'transactions2026', loadedAt:new Date()} : null;
@@ -9971,6 +9955,7 @@ function createPortalDemand(getToken){
           const table = document.getElementById(config.target).querySelector('.data-table');
           table?.parentElement?.scrollTo({top:0});
           showPendingFinanceSave();
+          if(financeTransactionScreenCapture.source==='sheets'&&countLegacyPayPalReviewRows(rows))document.getElementById(config.status).textContent += ' • Historical PayPal transfer rows need manual reconciliation; no records changed.';
         }
         loadedFinanceTabs.add(key);
       } catch (error) { if(key==='transactions2026'){financeTransactionScreenCapture=null;document.getElementById(config.status).textContent='Transaction source could not be verified. '+(error.message||'Refresh after signing in.');showPendingFinanceSave();}else document.getElementById(config.status).textContent = `${config.sheet} could not load. ${error.message||"Please refresh."}`; }

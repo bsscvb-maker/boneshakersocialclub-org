@@ -6,6 +6,7 @@ on:
       - 'tools/oneroad-server/**'
       - 'docs/management/tests/oneroad-*.test.*'
       - 'docs/management/tests/membership-navigation.test.cjs'
+      - 'docs/management/tests/finance-readonly.test.cjs'
       - 'docs/management/membership-native-adapter.mjs'
       - 'docs/management/membership-renewal-projection.mjs'
       - 'docs/management/membership-current-render.mjs'
@@ -28,6 +29,7 @@ on:
       - 'tools/oneroad-server/**'
       - 'docs/management/tests/oneroad-*.test.*'
       - 'docs/management/tests/membership-navigation.test.cjs'
+      - 'docs/management/tests/finance-readonly.test.cjs'
       - 'docs/management/membership-native-adapter.mjs'
       - 'docs/management/membership-renewal-projection.mjs'
       - 'docs/management/membership-current-render.mjs'
@@ -63,4 +65,4 @@ jobs:
       - name: Test Membership and Finance adapters, roster derivation, role guard and balance parity
         run: node --test tests/membership-native-adapter.test.mjs tests/membership-renewal-projection.test.mjs tests/membership-current-render.test.mjs tests/membership-transport-guard.test.mjs tests/finance-native-balances.test.mjs
       - name: Test performance and navigation safeguards
-        run: node --test tests/oneroad-performance.test.cjs docs/management/tests/membership-navigation.test.cjs
+        run: node --test tests/oneroad-performance.test.cjs docs/management/tests/membership-navigation.test.cjs docs/management/tests/finance-readonly.test.cjs

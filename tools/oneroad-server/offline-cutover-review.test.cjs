@@ -157,15 +157,16 @@ test('Sheets validation distinguishes confirmed empty range from malformed or in
  ctx.payload={valueRanges:[{range:'A1',values:[['yes']]}]};await assert.rejects(ctx.getSheetRanges(['A1','B1'],'synthetic'));
  ctx.payload={valueRanges:[{range:'A1',values:[['yes']]},{range:'B1'}]};const rows=await ctx.getSheetRanges(['A1','B1'],'synthetic');assert.equal(rows[0][0][0],'yes');assert.equal(rows[1].length,0);
 });
-test('finance PayPal restoration does not confuse blank or malformed amounts with zero',async()=>{
- const code=extract('async function restorePayPalTransferRows(rows)','function buildFinanceTransactionOptions');
+test('finance PayPal review flags only confirmed zero amounts without changing rows',()=>{
+ const code=extract('function countLegacyPayPalReviewRows(rows)','function buildFinanceTransactionOptions');
  const updates=[];
- const ctx={financePayPalRestorePromise:null,columnNumberToLetters:()=> 'X',FINANCE_SPREADSHEET_ID:'synthetic',updateSheetRanges:async(...args)=>updates.push(args)};
+ const ctx={updateSheetRanges:async(...args)=>updates.push(args)};
  vm.createContext(ctx);vm.runInContext(code,ctx);
  const head=['Description','Payee/Payer','Amount','Type','Note'];
- const row=amount=>['PayPal to bank transfer','PayPal',amount,'Transfer In','PayPal bank transfer: $42.00'];
- for(const a of ['', ' ', '()','not recorded'])assert.equal(await ctx.restorePayPalTransferRows([head,row(a)]),0);
- assert.equal(updates.length,0);assert.equal(await ctx.restorePayPalTransferRows([head,row('$0.00')]),1);assert.equal(updates.length,1);
+ const row=amount=>Object.freeze(['PayPal to bank transfer','PayPal',amount,'Transfer In','PayPal bank transfer: $42.00']);
+ for(const a of ['', ' ', '()','not recorded'])assert.equal(ctx.countLegacyPayPalReviewRows([head,row(a)]),0);
+ for(const a of ['$0.00',0]){const r=row(a);assert.equal(ctx.countLegacyPayPalReviewRows([head,r]),1);assert.equal(r[2],a);}
+ assert.equal(updates.length,0);
 });
 
 test('active native inventory loads only from broker and disables mutations on failure',async()=>{
