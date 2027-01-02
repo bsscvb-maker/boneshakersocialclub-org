@@ -793,6 +793,7 @@ function followMemberPage(){
 }
 
 // Keep authentication and private data bounded by actual human interaction.
+const PAUSE_MS=15*60*1000, POLICY_MS=60000;
 const IDLE_LIMIT_MS=60*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
 let idleUid=null,lastMemberActivity=0,idleTimer=null,idleNotice='',lastPolicyCheck=0,idleSigningOut=false,idleExpiredUid=null,lastCalendarYear=null;
 function idleSave(){try{sessionStorage.setItem(IDLE_STORAGE_KEY,JSON.stringify({uid:idleUid,time:lastMemberActivity}));}catch{}}
@@ -806,7 +807,7 @@ function idleExpire(){
  return true;
 }
 function idleCheck(){if(idleSigningOut||(idleExpiredUid&&auth?.currentUser?.uid===idleExpiredUid))return true;if(!idleUid||!auth?.currentUser)return false;if(Date.now()-lastMemberActivity>=IDLE_LIMIT_MS)return idleExpire();return false;}
-function idleSchedule(){clearTimeout(idleTimer);if(idleUid)idleTimer=setTimeout(()=>{if(!idleCheck())idleSchedule();},Math.max(1,IDLE_LIMIT_MS-(Date.now()-lastMemberActivity)));}
+function idleSchedule(){clearTimeout(idleTimer);if(idleUid)idleTimer=setTimeout(()=>{if(idleCheck())return;if(session)pauseDashboard();idleSchedule();},Math.max(1,(Date.now()-lastMemberActivity<PAUSE_MS?PAUSE_MS:IDLE_LIMIT_MS)-(Date.now()-lastMemberActivity)));}
 function idleStart(uid){
  if(idleExpiredUid===uid)return false;
  if(idleUid===uid)return !idleCheck();
@@ -826,7 +827,7 @@ function ownerIdleView(){
 function identifyIdleOwner(uid){
  if(!uid||uid===ownerIdleUid||!globalThis.crypto?.subtle)return;
  crypto.subtle.digest('SHA-256',new TextEncoder().encode(uid)).then(buf=>{
-  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'){ownerIdleUid=uid;armDirectoryLock();}
+  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'){ownerIdleUid=uid;console.info('Members idle v2 ready, API calls',memberApiCalls);armDirectoryLock();}
  }).catch(()=>{});
 }
 let directoryLockTimer=null;
@@ -837,22 +838,29 @@ function armDirectoryLock(){
  const uid=authorizedUid,epoch=viewEpoch;
  function lock(){
   if(epoch!==viewEpoch||authorizedUid!==uid||!session||route()!=='directory'||idleCheck())return;
-  const left=55000-(Date.now()-lastMemberActivity);
+  const left=PAUSE_MS-(Date.now()-lastMemberActivity);
   if(left>0){directoryLockTimer=setTimeout(lock,left);return;}
   if(!pauseDashboard())directoryLockTimer=setTimeout(lock,5000);
  }
- directoryLockTimer=setTimeout(lock,Math.max(1,55000-(Date.now()-lastMemberActivity)));
+ directoryLockTimer=setTimeout(lock,Math.max(1,PAUSE_MS-(Date.now()-lastMemberActivity)));
 }
-function memberActivity(e){if(e.type==='pointermove'&&(ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid&&route()==='dashboard')))return;if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
+function memberActivity(e){
+ if(!e.isTrusted||!idleUid||idleCheck()||document.hidden||dashboardPaused())return;
+ if(session&&pauseDashboard())return;
+ const now=Date.now();
+ if(now-lastMemberActivity<1000)return;
+ lastMemberActivity=now;idleSave();idleSchedule();
+}
 for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
 // An unattended dashboard holds no private view and does not poll the roster.
 // Resume always takes the full authorization path. Keep the original sign-out timer.
 function dashboardPaused(){return root.querySelector('#resume-membership')?.pausedUid===auth?.currentUser?.uid&&!!auth?.currentUser?.uid;}
-function pauseDashboard(onTabChange=false){
- const ownerView=ownerIdleView(),page=route(),quick=ownerView||!!(ownerTrialUid&&ownerTrialUid===authorizedUid);
+function pauseDashboard(){
+ if(!session||Date.now()-lastMemberActivity<PAUSE_MS)return false;
+ const ownerView=ownerIdleView(),page=route();
  const mount=page==='directory'?'#directory-results':page==='club-garage'?'#garage-mount':'.command-center.cockpit-v3';
  if(!idleUid||idleUid!==authorizedUid||auth.currentUser.uid!==authorizedUid||
-    (!(onTabChange&&quick)&&Date.now()-lastMemberActivity<(quick?55000:180000))||(!ownerView&&page!=='dashboard')||session.roleOnly||
+    (!ownerView&&page!=='dashboard')||session.roleOnly||
     !root.querySelector(mount)||root.querySelector(page==='directory'?'#member-contact-form,dialog[open],[contenteditable=true]':'form,dialog[open],[contenteditable=true]'))return false;
  const uid=authorizedUid;
  backgroundRefresh=null;
@@ -874,7 +882,7 @@ function pauseDashboard(onTabChange=false){
  resume.pausedUid=uid;
  resume.onclick=e=>{
   if(!e.isTrusted||idleCheck()||auth.currentUser?.uid!==uid||backgroundRefresh||loginAttempt||resume.disabled)return;
-  memberActivity(e);resume.disabled=true;
+  lastMemberActivity=Date.now();idleSave();idleSchedule();resume.disabled=true;
   const began=ownerTrialTiming?performance.now():null;
   void refresh().then(()=>{
    if(began===null||authorizedUid!==uid||!session||route()!=='dashboard')return;
@@ -889,12 +897,13 @@ function pauseDashboard(onTabChange=false){
  };
  return true;
 }
-function policyRefresh(force=false){
- if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt||backgroundRefresh)return;
+function policyRefresh(){
+ if(idleCheck()||!session||!auth?.currentUser||pauseDashboard()||document.hidden||loginAttempt||backgroundRefresh)return;
  const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());
  const changed=lastCalendarYear!==null&&lastCalendarYear!==year;lastCalendarYear=year;
- if((ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid))&&Date.now()-lastMemberActivity>=55000&&pauseDashboard())return;
- if(force||changed||Date.now()-lastPolicyCheck>=60000){if(pauseDashboard())return;lastPolicyCheck=Date.now();refresh(null,!changed);}
+ // A static dashboard needs no roster polling. Keep active and sensitive views on the normal policy schedule.
+ if(!changed&&route()==='dashboard'&&!session.roleOnly&&Date.now()-lastMemberActivity>=55000)return;
+ if(changed||Date.now()-lastPolicyCheck>=POLICY_MS)void refresh(null,!changed);
 }
 setInterval(policyRefresh,5000);
 
@@ -1017,7 +1026,10 @@ function signInPage(status=''){
   finally{loginAttempt=null;release();}
  };
 }
+let memberApiCalls=0;
 async function api(path,body,{signal}={}){
+ memberApiCalls++;
+ if(ownerIdleUid&&auth?.currentUser?.uid===ownerIdleUid)console.info('Members idle v2 API calls',memberApiCalls);
  const user=auth.currentUser;if(!user)throw Error('Please sign in.');
  if(backendMode==='spark'){
   if(!sparkApiUrl)throw Error('Private Spark API is not connected.');
@@ -2399,7 +2411,10 @@ function renderMailboxForms(){
 }
 function render(){
  releasePatchUrl();
- if(!session)return;
+ if(!session||idleCheck())return;
+ if(!session.roleOnly&&route()!=='dashboard'&&Date.now()-lastPolicyCheck>=POLICY_MS){
+  if(!backgroundRefresh){void refresh();return;}
+ }
  if(route()!=='directory')directorySample=null;
  if(session.roleOnly===true){renderMailboxForms();loadFormArt();return;}
  const p=session.profile,page=route(),name=[p.firstName,p.lastName].filter(Boolean).join(' '),year=p.year,
@@ -2784,6 +2799,7 @@ async function refresh(ignition=null,quiet=false,redraw=false){
   identifyIdleOwner(uid);
   enterMemberLanding(uid);
   if(!unchanged)render();
+  if(session)pauseDashboard();
   if(ignition&&loginClock)showLoginTime(loginClock);
  }catch(err){
   if(ignition)await ignition;
@@ -2794,9 +2810,8 @@ window.addEventListener('hashchange',followMemberPage);
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()&&!dashboardPaused()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&!dashboardPaused()&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{
- // The isolated owner dashboard clears its private view instead of polling on tab return.
- if(session&&auth?.currentUser&&(ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid))&&!loginAttempt&&!backgroundRefresh&&!idleCheck()&&pauseDashboard(true))return;
- if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else if(!dashboardPaused())refresh(null,true);}
+ if(ownerIdleUid&&auth?.currentUser?.uid===ownerIdleUid)console.info('Members idle v2',document.hidden?'hidden':'visible','API calls',memberApiCalls);
+ if(session)policyRefresh();else if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(!dashboardPaused())refresh(null,true);}
 });
 void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261226-01',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
