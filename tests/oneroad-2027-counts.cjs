@@ -51,3 +51,36 @@ assert(nav.includes("if(key==='finance')financeEntry(user,explicitFinanceTab)"))
 assert(nav.includes("showModule(key,key==='finance'&&!!page)"));
 assert(page.includes("const provider=targetId==='financeTransactions2025Table'||"));
 assert(nav.includes("data.source!=='firebase'||data.sheet!=='Transactions-2025'"));
+
+async function checkLedgerDemand(){
+ const calls=[], builds=[];
+ const capture={source:'firebase',write:true,rows:[['current']],formulas:[]};
+ const fixture={FINANCE_SPREADSHEET_ID:'fixture',accessToken:'A',moduleLoadingKey:'finance',loadedFinanceTabs:new Set(),financeTransactionScreenCapture:null,
+  financeTabConfig:{transactions2026:{editable:true},transactions2025:{editable:false}},
+  document:{readyState:'complete',getElementById:()=>({querySelector:()=>null})},
+  financeTransactionScreen:async()=>({load:async()=>{calls.push(2026);return capture}}),
+  window:{bsscFinanceHistory:async()=>{calls.push(2025);return [['prior']]},bsscCatalog66:async()=>{calls.push('catalog');return {rows:[]}}},
+  rememberFinanceReportRows(){},refreshFinanceReconciliationCount(){},renderDataTable(){},showPendingFinanceSave(){},
+  buildFinanceTransactionOptions(...args){builds.push(args)}
+ };
+ vm.runInNewContext(page.slice(page.indexOf('async function loadFinanceTab('),page.indexOf('function setPortalHealth('))+
+ page.slice(page.indexOf('async function prepareTransactionEditor('),page.indexOf('function buildFinanceTransactionOptions(')),fixture);
+ await fixture.loadFinanceTab('transactions2026');
+ await fixture.loadFinanceTab('transactions2026');
+ assert.deepEqual(calls,[2026]);
+ assert(fixture.loadedFinanceTabs.has('transactions2026'));
+ await fixture.loadFinanceTab('transactions2025');
+ await fixture.loadFinanceTab('transactions2026');
+ await fixture.loadFinanceTab('transactions2025');
+ assert.deepEqual(calls,[2026,2025]);
+ const btn={isConnected:true,closest:()=>({classList:{contains:()=>true}})};
+ capture.write=false;assert.equal(await fixture.prepareTransactionEditor(btn),false);
+ assert.deepEqual(calls,[2026,2025]);
+ capture.write=true;const first=fixture.prepareTransactionEditor(btn);
+ assert.equal(await fixture.prepareTransactionEditor(btn),false);
+ assert.equal(await first,true);assert.equal(builds.length,1);assert.equal(builds[0][2][0][0],'prior');
+ const pending=fixture.prepareTransactionEditor(btn);fixture.accessToken='B';
+ assert.equal(await pending,false);assert.equal(btn.disabled,false);assert.equal(builds.length,1);
+ console.log('Finance view, return, history, editor and account change tests passed');
+}
+checkLedgerDemand().catch(e=>{console.error(e);process.exitCode=1});

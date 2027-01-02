@@ -4447,10 +4447,10 @@ function createPortalDemand(getToken){
         }));
       }
       const newTransaction = target.querySelector('[data-new-transaction="true"]');
-      if (newTransaction) newTransaction.addEventListener('click', () => {try{openNewTransactionForm(targetId,finalHeaders);}catch(error){showPendingFinanceSave();alert(error.message);}});
+      if (newTransaction) newTransaction.addEventListener('click', async () => {try{if(await prepareTransactionEditor(newTransaction))openNewTransactionForm(targetId,finalHeaders);}catch(error){showPendingFinanceSave();alert(error.message);}});
       const newDonation = target.querySelector('[data-new-bft-donation]');
       if (newDonation) newDonation.addEventListener('click', () => openNewBftDonationForm(targetId, headers, rows));
-      if (isTransaction2026 && editMode) target.querySelectorAll('[data-pick-transaction]').forEach(checkbox => checkbox.addEventListener('change', () => {
+      if (isTransaction2026 && editMode) target.querySelectorAll('[data-pick-transaction]').forEach(checkbox => checkbox.addEventListener('change', async () => {
         const row = checkbox.closest('[data-transaction-row]');
         if (!checkbox.checked) {
           target.querySelector('.transaction-edit-entry')?.remove();
@@ -4459,7 +4459,7 @@ function createPortalDemand(getToken){
         }
         target.querySelectorAll('[data-pick-transaction]').forEach(other => { if (other !== checkbox) other.checked = false; });
         const item = indexedData.find(candidate => candidate.sourceIndex === Number(row.dataset.sourceIndex));
-        if (item) {try{openTransactionEditForm(targetId,finalHeaders,item.row,Number(row.dataset.transactionRow),row);}catch(error){showPendingFinanceSave();alert(error.message);}}
+        if (item) {try{if(await prepareTransactionEditor(checkbox))openTransactionEditForm(targetId,finalHeaders,item.row,Number(row.dataset.transactionRow),row);}catch(error){showPendingFinanceSave();alert(error.message);}}
       }));
       if (isBftTracking && editMode) target.querySelectorAll('[data-pick-bft-row]').forEach(checkbox => checkbox.addEventListener('change', () => {
         const row = checkbox.closest('[data-transaction-row]');
@@ -6906,6 +6906,22 @@ function createPortalDemand(getToken){
         candidates += 1;
       });
       return candidates;
+    }
+
+    // Only an explicit editor action needs catalog and historical payee suggestions.
+    async function prepareTransactionEditor(control) {
+      const token=accessToken,capture=financeTransactionScreenCapture;
+      const current=()=>token&&accessToken===token&&capture?.write&&financeTransactionScreenCapture===capture&&
+        control.isConnected&&control.closest('[data-finance-panel="transactions2026"]')?.classList.contains('active')&&
+        moduleLoadingKey==='finance'&&(control.type!=='checkbox'||control.checked);
+      if(!current()||control.disabled)return false;
+      control.disabled=true;
+      try {
+        const [catalog,history]=await Promise.all([window.bsscCatalog66('transactions2026'),window.bsscFinanceHistory(true)]);
+        if(!current())return false;
+        buildFinanceTransactionOptions(catalog.rows,capture.rows,history);
+        return true;
+      } finally {control.disabled=false;}
     }
 
     function buildFinanceTransactionOptions(listRows, transactionRows, historicalRows = []) {
@@ -9952,15 +9968,15 @@ function createPortalDemand(getToken){
       if (!config) return;
       document.getElementById(config.status).textContent = `Loading ${config.sheet}…`;
       try {
-        let rows,formulas=[],listRows=[],historicalRows=[],catalogVersion,canEdit=config.editable;
+        let rows,formulas=[],catalogVersion,canEdit=config.editable;
         if(key==='transactions2026'){
           const token=accessToken,controller=await financeTransactionScreen();
-          const [capture,list,history]=await Promise.all([controller.load(),window.bsscCatalog66('transactions2026').then(x=>x.rows),window.bsscFinanceHistory(true)]);
+          const capture=await controller.load();
           if(token!==accessToken)throw Error('Finance sign-in changed; reload.');
           await rememberFinanceReportRows(capture,token);
           if(token!==accessToken)throw Error('Finance sign-in changed; reload.');
           financeTransactionScreenCapture=capture;refreshFinanceReconciliationCount(capture.rows);
-          ({rows,formulas}=capture);listRows=list;historicalRows=history;canEdit=config.editable&&capture.write;
+          ({rows,formulas}=capture);canEdit=config.editable&&capture.write;
          }else if(key==='eventbudgets'){const capture=await window.financeBudget68('eventbudgets');rows=capture.rows;canEdit=capture.write;catalogVersion=capture.version;formulas=rows.map(r=>r.map(()=>''));}else if(key==='transactionlist'){
           const catalog=await window.bsscCatalog66('transactionlist');
           rows=catalog.rows;canEdit=catalog.write;formulas=rows.map(row=>row.map(()=>''));
@@ -9973,7 +9989,6 @@ function createPortalDemand(getToken){
         if (key === 'transactions2026'&&financeTransactionScreenCapture.source==='sheets'&&canEdit) {
           await (await financeTransactionScreen()).legacyWrite(financeTransactionScreenCapture);
         }
-        if (key === 'transactions2026') buildFinanceTransactionOptions(listRows,rows,historicalRows);
         const editOptions = canEdit ? {sheetName:config.sheet,spreadsheetId:FINANCE_SPREADSHEET_ID,formulaRows:formulas,catalogVersion,reverseRows:key === 'transactions2026', loadedAt:new Date()} : null;
         if (key === 'tally') renderFinanceTally(rows);
         else renderDataTable(config.target,config.status,rows,config.header,config.columns,editOptions);
