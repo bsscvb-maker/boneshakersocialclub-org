@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync('index.html','utf8');
 const annual=source.slice(source.indexOf("    let membershipYear ="),source.indexOf('    async function loadMembershipSheet(sheetName,force=false)'));
 const context=vm.createContext({});vm.runInContext(annual,context);
-const run=code=>vm.runInContext(code,context);
+const run=code=>vm.runInContext(code,context);test('fresh membership entry uses the current 2027 summary',()=>{assert.match(source,/let currentMembershipSheet = 'Dashboard 2027';/);assert.equal(run('membershipYear'),'2027');assert.equal(run("annualMembershipSource('Membership Dashboard',membershipYear)"),'Dashboard 2027');});
 test('all annual sections collapse into three groups',()=>{
  for(const name of ['2016','2017','2026','2027'])assert.equal(run('annualMembershipGroup('+JSON.stringify(name)+')'),'Membership Roster');
  assert.equal(run("annualMembershipGroup('Dashboard 2026')"),'Membership Dashboard');
