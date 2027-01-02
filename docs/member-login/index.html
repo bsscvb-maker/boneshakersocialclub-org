@@ -162,8 +162,8 @@ html{overflow-x:hidden}.top .actions{margin-top:0}.ignition-video{background:#00
 @media(max-width:350px){.mx-grid{grid-template-columns:1fr}.mx-card-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{body.mx-printing,body.mx-printing #app,body.mx-printing .app-shell,body.mx-printing .main,body.mx-printing .content{background:#fff!important;color:#111!important;display:block!important;overflow:visible!important;padding:0!important;margin:0!important;max-width:none!important}body.mx-printing .side,body.mx-printing .top,body.mx-printing .footer,body.mx-printing .mx>.mx-head,body.mx-printing .mx>.mx-grid,body.mx-printing .mx>.mx-surface,body.mx-printing .mx>.muted{display:none!important}body.mx-printing .mx-print{display:block!important;color:#111!important;font:12pt/1.45 system-ui,sans-serif}body.mx-printing .mx-print table{width:100%;border-collapse:collapse}body.mx-printing .mx-print td,body.mx-printing .mx-print th{border-bottom:1px solid #b7b7b7;padding:8px;text-align:left}body.mx-printing .mx-print p{margin:12px 0}}
 /* Ignition-style rolling digits. Keep the static metric accessible and never animate N/A. */
-.cockpit-v3{--moto-sweep:500ms;--moto-ease:cubic-bezier(.333333,0,.666667,1)}
-.cockpit-v3 .moto-fill,.cockpit-v3 .moto-needle{animation-duration:var(--moto-sweep);animation-timing-function:var(--moto-ease)}
+.cockpit-v3{--moto-sweep:0ms;--moto-ease:cubic-bezier(.333333,0,.666667,1)}
+.cockpit-v3 .moto-fill,.cockpit-v3 .moto-needle{animation-delay:var(--moto-delay,0ms);animation-duration:var(--moto-sweep);animation-timing-function:var(--moto-ease)}
 .cockpit-v3 .moto-roll{display:inline-flex;align-items:center;justify-content:center;gap:.08em;max-width:100%;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:middle;letter-spacing:0}
 .cockpit-v3 .moto-roll-cell{display:inline-grid;place-items:center;flex:0 0 auto;min-width:.68em;height:1.28em;overflow:hidden;border:1px solid #43535d;border-radius:.13em;background:linear-gradient(#142028 0 47%,#080c11 49% 51%,#23313b 53%);box-shadow:inset 0 1px 2px #000a;color:inherit;text-shadow:0 0 .25em currentColor}
 .cockpit-v3 .moto-roll-character{display:block;line-height:1;will-change:transform;transform:translateY(0)}
@@ -793,10 +793,11 @@ function followMemberPage(){
 }
 
 // Keep authentication and private data bounded by actual human interaction.
+const PAUSE_MS=15*60*1000, POLICY_MS=60000;
 const IDLE_LIMIT_MS=60*60*1000, IDLE_STORAGE_KEY='bssc-member-idle-v1';
 let idleUid=null,lastMemberActivity=0,idleTimer=null,idleNotice='',lastPolicyCheck=0,idleSigningOut=false,idleExpiredUid=null,lastCalendarYear=null;
 function idleSave(){try{sessionStorage.setItem(IDLE_STORAGE_KEY,JSON.stringify({uid:idleUid,time:lastMemberActivity}));}catch{}}
-function idleClear(){clearTimeout(directoryLockTimer);directorySample=null;clearTimeout(idleTimer);idleTimer=null;idleUid=null;lastMemberActivity=0;try{sessionStorage.removeItem(IDLE_STORAGE_KEY);}catch{}}
+function idleClear(){if(idleDiagnostic)document.title="Members Only | BoneShakers Social Club";clearTimeout(directoryLockTimer);directorySample=null;clearTimeout(idleTimer);idleTimer=null;idleUid=null;lastMemberActivity=0;try{sessionStorage.removeItem(IDLE_STORAGE_KEY);}catch{}}
 function idleExpire(){
  if(idleSigningOut||!auth?.currentUser)return true;
  idleSigningOut=true;idleExpiredUid=auth.currentUser.uid;idleNotice='You were signed out after 60 minutes of inactivity. Please sign in again.';
@@ -806,7 +807,7 @@ function idleExpire(){
  return true;
 }
 function idleCheck(){if(idleSigningOut||(idleExpiredUid&&auth?.currentUser?.uid===idleExpiredUid))return true;if(!idleUid||!auth?.currentUser)return false;if(Date.now()-lastMemberActivity>=IDLE_LIMIT_MS)return idleExpire();return false;}
-function idleSchedule(){clearTimeout(idleTimer);if(idleUid)idleTimer=setTimeout(()=>{if(!idleCheck())idleSchedule();},Math.max(1,IDLE_LIMIT_MS-(Date.now()-lastMemberActivity)));}
+function idleSchedule(){clearTimeout(idleTimer);if(idleUid)idleTimer=setTimeout(()=>{if(idleCheck())return;if(session)pauseDashboard();idleSchedule();},Math.max(1,(Date.now()-lastMemberActivity<PAUSE_MS?PAUSE_MS:IDLE_LIMIT_MS)-(Date.now()-lastMemberActivity)));}
 function idleStart(uid){
  if(idleExpiredUid===uid)return false;
  if(idleUid===uid)return !idleCheck();
@@ -826,7 +827,7 @@ function ownerIdleView(){
 function identifyIdleOwner(uid){
  if(!uid||uid===ownerIdleUid||!globalThis.crypto?.subtle)return;
  crypto.subtle.digest('SHA-256',new TextEncoder().encode(uid)).then(buf=>{
-  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'){ownerIdleUid=uid;armDirectoryLock();}
+  if(authorizedUid===uid&&Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')==='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'){ownerIdleUid=uid;updateIdleDiagnostic();armDirectoryLock();}
  }).catch(()=>{});
 }
 let directoryLockTimer=null;
@@ -837,22 +838,29 @@ function armDirectoryLock(){
  const uid=authorizedUid,epoch=viewEpoch;
  function lock(){
   if(epoch!==viewEpoch||authorizedUid!==uid||!session||route()!=='directory'||idleCheck())return;
-  const left=55000-(Date.now()-lastMemberActivity);
+  const left=PAUSE_MS-(Date.now()-lastMemberActivity);
   if(left>0){directoryLockTimer=setTimeout(lock,left);return;}
   if(!pauseDashboard())directoryLockTimer=setTimeout(lock,5000);
  }
- directoryLockTimer=setTimeout(lock,Math.max(1,55000-(Date.now()-lastMemberActivity)));
+ directoryLockTimer=setTimeout(lock,Math.max(1,PAUSE_MS-(Date.now()-lastMemberActivity)));
 }
-function memberActivity(e){if(e.type==='pointermove'&&(ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid&&route()==='dashboard')))return;if(!e.isTrusted||!idleUid||idleCheck())return;const now=Date.now();if(now-lastMemberActivity<1000)return;lastMemberActivity=now;idleSave();idleSchedule();}
+function memberActivity(e){
+ if(!e.isTrusted||!idleUid||idleCheck()||document.hidden||dashboardPaused())return;
+ if(session&&pauseDashboard())return;
+ const now=Date.now();
+ if(now-lastMemberActivity<1000)return;
+ lastMemberActivity=now;idleSave();idleSchedule();
+}
 for(const event of ['pointerdown','pointermove','keydown','touchstart','wheel'])window.addEventListener(event,memberActivity,{passive:true});
 // An unattended dashboard holds no private view and does not poll the roster.
 // Resume always takes the full authorization path. Keep the original sign-out timer.
 function dashboardPaused(){return root.querySelector('#resume-membership')?.pausedUid===auth?.currentUser?.uid&&!!auth?.currentUser?.uid;}
-function pauseDashboard(onTabChange=false){
- const ownerView=ownerIdleView(),page=route(),quick=ownerView||!!(ownerTrialUid&&ownerTrialUid===authorizedUid);
+function pauseDashboard(){
+ if(!session||Date.now()-lastMemberActivity<PAUSE_MS)return false;
+ const ownerView=ownerIdleView(),page=route();
  const mount=page==='directory'?'#directory-results':page==='club-garage'?'#garage-mount':'.command-center.cockpit-v3';
  if(!idleUid||idleUid!==authorizedUid||auth.currentUser.uid!==authorizedUid||
-    (!(onTabChange&&quick)&&Date.now()-lastMemberActivity<(quick?55000:180000))||(!ownerView&&page!=='dashboard')||session.roleOnly||
+    (!ownerView&&page!=='dashboard')||session.roleOnly||
     !root.querySelector(mount)||root.querySelector(page==='directory'?'#member-contact-form,dialog[open],[contenteditable=true]':'form,dialog[open],[contenteditable=true]'))return false;
  const uid=authorizedUid;
  backgroundRefresh=null;
@@ -874,7 +882,7 @@ function pauseDashboard(onTabChange=false){
  resume.pausedUid=uid;
  resume.onclick=e=>{
   if(!e.isTrusted||idleCheck()||auth.currentUser?.uid!==uid||backgroundRefresh||loginAttempt||resume.disabled)return;
-  memberActivity(e);resume.disabled=true;
+  lastMemberActivity=Date.now();idleSave();idleSchedule();resume.disabled=true;
   const began=ownerTrialTiming?performance.now():null;
   void refresh().then(()=>{
    if(began===null||authorizedUid!==uid||!session||route()!=='dashboard')return;
@@ -889,12 +897,13 @@ function pauseDashboard(onTabChange=false){
  };
  return true;
 }
-function policyRefresh(force=false){
- if(idleCheck()||!session||!auth?.currentUser||document.hidden||loginAttempt||backgroundRefresh)return;
+function policyRefresh(){
+ if(idleCheck()||!session||!auth?.currentUser||pauseDashboard()||document.hidden||loginAttempt||backgroundRefresh)return;
  const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());
  const changed=lastCalendarYear!==null&&lastCalendarYear!==year;lastCalendarYear=year;
- if((ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid))&&Date.now()-lastMemberActivity>=55000&&pauseDashboard())return;
- if(force||changed||Date.now()-lastPolicyCheck>=60000){if(pauseDashboard())return;lastPolicyCheck=Date.now();refresh(null,!changed);}
+ // A static dashboard needs no roster polling. Keep active and sensitive views on the normal policy schedule.
+ if(!changed&&route()==='dashboard'&&!session.roleOnly&&Date.now()-lastMemberActivity>=55000)return;
+ if(changed||Date.now()-lastPolicyCheck>=POLICY_MS)void refresh(null,!changed);
 }
 setInterval(policyRefresh,5000);
 
@@ -1017,7 +1026,15 @@ function signInPage(status=''){
   finally{loginAttempt=null;release();}
  };
 }
+let memberApiCalls=0,hiddenCount=0;
+const idleDiagnostic=new URLSearchParams(location.search).get('idle-check')==='1';
+function updateIdleDiagnostic(){
+ if(!idleDiagnostic||!ownerIdleUid||auth?.currentUser?.uid!==ownerIdleUid)return;
+ document.title='Members Only | API calls '+memberApiCalls+' | Tab hides '+hiddenCount+' | '+(document.hidden?'away':'visible');
+}
 async function api(path,body,{signal}={}){
+ memberApiCalls++;
+ updateIdleDiagnostic();
  const user=auth.currentUser;if(!user)throw Error('Please sign in.');
  if(backendMode==='spark'){
   if(!sparkApiUrl)throw Error('Private Spark API is not connected.');
@@ -2219,7 +2236,7 @@ function bindMemberRidingProfile(){
 }
 function route(){if(memberDocKey())return 'documents';const key=location.hash.slice(1);if(key==='card')return 'profile';if(key==='benefits'&&!benefitsEligible())return 'dashboard';if(['garage','club-garage'].includes(key)&&session?.garageEnabled!==true)return 'dashboard';return Object.hasOwn(pages,key)||(key==='admin'&&session?.role==='admin')?key:'dashboard';}
 // Display values come only from the verified metric calculation; final values remain accessible.
-const MOTO_SWEEP_MS=500;
+const MOTO_SWEEP_MS=2500, MOTO_DELAY_MS=300;
 let dashboardMotionEpoch=null;
 function motoCounterSpec(value,percent=false,minWidth=1){
  if(typeof value!=='number'||!Number.isFinite(value)||value<0||(!percent&&!Number.isSafeInteger(value))||percent&&value>100)return null;
@@ -2245,16 +2262,49 @@ function motoSvgCounter(value,display,percent=false){
   return /\d/.test(c)?'<rect x="'+(x-w/2+1)+'" y="162" width="'+(w-2)+'" height="27" rx="2.5" class="moto-digit-tile"/><path d="M '+(x-w/2+2)+' 175.5 H '+(x+w/2-2)+'" class="moto-digit-split"/><text x="'+x+'" y="184" class="moto-digit-value moto-roll-character">'+c+'</text>':'<text x="'+x+'" y="183" class="moto-digit-value moto-counter-symbol moto-roll-character">'+esc(c)+'</text>';
  }).join('')+'</g>';
 }
-function startMotoCounters(cockpit){
+let motoObserver, motoRun=0;
+function showDashboardGauges(panel){
+ motoObserver?.disconnect();
+ const run=++motoRun;
+ if(!panel)return;
+ const instruments=[...panel.querySelectorAll('.moto-instrument')].filter(el=>el.querySelector('.moto-dial'));
+ const observer=motoObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(entry.intersectionRatio<.45||run!==motoRun)continue;
+   observer.unobserve(entry.target);
+   startMotoCounters(entry.target.closest('.moto-instrument'),run);
+  }
+ },{threshold:.45});
+ for(const instrument of instruments){
+  const dial=instrument.querySelector('.moto-dial');
+  if(!dial.querySelector('.moto-needle'))continue;
+  paintMotoDial(instrument,0);
+  instrument.querySelectorAll('[data-moto-counter] .moto-roll-character').forEach(el=>{if(/\d/.test(el.textContent))el.textContent='0';});
+  observer.observe(dial);
+ }
+}
+function paintMotoDial(instrument,progress){
+ const needle=instrument.querySelector('.moto-needle'),arc=instrument.querySelector('.moto-fill');
+ if(needle){
+  needle.style.animation='none';
+  needle.style.transform='rotate('+(-135+(135+parseFloat(needle.style.getPropertyValue('--angle')))*progress)+'deg)';
+ }
+ if(arc){
+  arc.style.animation='none';
+  arc.style.strokeDasharray=parseFloat(arc.style.getPropertyValue('--fill'))*progress+' 100';
+ }
+}
+function startMotoCounters(cockpit,run){
  if(!cockpit)return;
  // Values are already rendered from the authorized session. Animate only once per sign-in epoch.
- const firstMotion=dashboardMotionEpoch!==viewEpoch;
+ const firstMotion=run!==undefined||dashboardMotionEpoch!==viewEpoch;
+ cockpit.style.setProperty('--moto-delay',firstMotion?MOTO_DELAY_MS+'ms':'0ms');
  cockpit.style.setProperty('--moto-sweep',firstMotion?MOTO_SWEEP_MS+'ms':'0ms');
  if(!firstMotion)return;
  dashboardMotionEpoch=viewEpoch;
  const meters=[...cockpit.querySelectorAll('[data-moto-counter]')].map(el=>({el,chars:[...el.querySelectorAll('.moto-roll-character')],value:Number(el.dataset.value),decimals:Number(el.dataset.decimals),width:Number(el.dataset.width),suffix:el.dataset.suffix||'',last:null}));
  if(!meters.length)return;
- const start=performance.now();
+ const start=performance.now()+MOTO_DELAY_MS;
  const draw=(m,progress,final=false)=>{
   const value=final?m.value:m.value*progress;
   const formatted=(m.decimals?value.toFixed(m.decimals):String(Math.floor(value+0.000001))).padStart(m.width+(m.decimals?m.decimals+1:0),'0')+m.suffix;
@@ -2273,8 +2323,9 @@ function startMotoCounters(cockpit){
  meters.forEach(m=>{m.el.dataset.motoState='running';draw(m,0,false);});
  let lastDraw=-Infinity;
  const frame=now=>{
-  if(!cockpit.isConnected)return;
+  if(!cockpit.isConnected||run!==undefined&&run!==motoRun)return;
   const t=Math.min(1,Math.max(0,(now-start)/MOTO_SWEEP_MS));
+  if(run!==undefined)paintMotoDial(cockpit,t*t*(3-2*t));
   if(t===1||now-lastDraw>=45){
    const eased=t*t*(3-2*t);meters.forEach(m=>{draw(m,eased,t===1);if(t===1)m.el.dataset.motoState='complete';});lastDraw=now;
   }
@@ -2365,7 +2416,10 @@ function renderMailboxForms(){
 }
 function render(){
  releasePatchUrl();
- if(!session)return;
+ if(!session||idleCheck())return;
+ if(!session.roleOnly&&route()!=='dashboard'&&Date.now()-lastPolicyCheck>=POLICY_MS){
+  if(!backgroundRefresh){void refresh();return;}
+ }
  if(route()!=='directory')directorySample=null;
  if(session.roleOnly===true){renderMailboxForms();loadFormArt();return;}
  const p=session.profile,page=route(),name=[p.firstName,p.lastName].filter(Boolean).join(' '),year=p.year,
@@ -2477,9 +2531,9 @@ function render(){
  const closeMenu=bindMemberMenu();bindPortalNavigation();bindAuthorityPreview();const registryLink=root.querySelector('.authority-links a[href="#admin-account-access"]');if(registryLink)registryLink.onclick=e=>{e.preventDefault();root.querySelector('#admin-account-access')?.scrollIntoView({block:'start'});};
  if(page==='garage'||page==='club-garage'){const mount=root.querySelector('#garage-mount'),uid=authorizedUid,epoch=viewEpoch;const active=()=>mount.isConnected&&session?.garageEnabled===true&&authorizedUid===uid&&auth.currentUser?.uid===uid&&viewEpoch===epoch;import('./garage.mjs?v=20261227-private-vin1').then(mod=>{if(active())return mod.mountGarage(mount,page==='club-garage',api,active);}).catch(()=>{if(active())mount.textContent='Garage temporarily unavailable.';});}
  if(page==='calendar')bindClubCalendar();if(page==='leadership')loadLeadership();if(page==='impact')loadImpact();if(page==='standards')loadPatchDiagram();if(page==='documents')openMemberReader();if(page==='forms')bindLiveForms();if(page==='contact')bindLeadershipContact();if(page==='training')bindCertificate();if(page==='voting')loadElection();if(page==='settings')bindSettings();
- if(page==='dashboard'&&!loginCheck)startMotoCounters(root.querySelector('.cockpit-v3'));
+ showDashboardGauges(page==='dashboard'&&!loginCheck?root.querySelector('.cockpit-v3'):null);
  root.querySelector('#logout').onclick=()=>authSDK.signOut(auth);const settingsLogout=root.querySelector('#settings-logout');if(settingsLogout)settingsLogout.onclick=()=>authSDK.signOut(auth);
- root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{if(location.hash!=='#'+b.dataset.route){location.hash=b.dataset.route;window.scrollTo(0,0);}closeMenu();});
+ root.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{if(page==='dashboard'&&b.dataset.route==='dashboard'&&!loginCheck){closeMenu();window.scrollTo(0,0);showDashboardGauges(root.querySelector('.cockpit-v3'));return;}if(location.hash!=='#'+b.dataset.route){location.hash=b.dataset.route;window.scrollTo(0,0);}closeMenu();});
  const yearPicker=root.querySelector('#dashboard-year');
  if(yearPicker)yearPicker.onchange=()=>{dashboardSelection={uid:authorizedUid,year:yearPicker.value};render();root.querySelector('#dashboard-year')?.focus({preventScroll:true});};
  if(page==='profile'){bindProfileCard(p);bindMemberRidingProfile();bindMemberProfileReview();const bio=root.querySelector('#member-bio-editor'),uid=authorizedUid,epoch=viewEpoch,active=()=>bio?.isConnected&&viewEpoch===epoch&&authorizedUid===uid&&auth.currentUser?.uid===uid&&route()==='profile';if(bio)import('./biography.mjs?v=20261227-onboarding1').then(mod=>{if(active())return mod.mountBiographyEditor(bio,api,active,()=>session.ridingPreference);}).catch(()=>{if(active())bio.textContent='Biography temporarily unavailable.';});}
@@ -2750,6 +2804,7 @@ async function refresh(ignition=null,quiet=false,redraw=false){
   identifyIdleOwner(uid);
   enterMemberLanding(uid);
   if(!unchanged)render();
+  if(session)pauseDashboard();
   if(ignition&&loginClock)showLoginTime(loginClock);
  }catch(err){
   if(ignition)await ignition;
@@ -2760,9 +2815,9 @@ window.addEventListener('hashchange',followMemberPage);
 window.addEventListener('pageshow',e=>{if(e.persisted&&auth?.currentUser&&!loginAttempt&&!idleCheck()&&!dashboardPaused()){session=null;authorizedUid=null;financialCache=null;directoryCache=null;impactCache=null;duesViewCache=null;memberDocuments.clear();root.textContent='Checking membership access…';if(!backgroundRefresh)refresh();}});
 window.addEventListener('online',()=>{if(!document.hidden&&auth?.currentUser&&!idleCheck()&&!backgroundRefresh&&!dashboardPaused()&&(auth.currentUser.emailVerified||sharedUser(auth.currentUser))&&!session)void refresh(null,true);});
 document.addEventListener('visibilitychange',()=>{
- // The isolated owner dashboard clears its private view instead of polling on tab return.
- if(session&&auth?.currentUser&&(ownerIdleView()||(ownerTrialUid&&ownerTrialUid===authorizedUid))&&!loginAttempt&&!backgroundRefresh&&!idleCheck()&&pauseDashboard(true))return;
- if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(session)policyRefresh(true);else if(!dashboardPaused())refresh(null,true);}
+ if(document.hidden)hiddenCount++;
+ updateIdleDiagnostic();
+ if(session)policyRefresh();else if(!document.hidden&&auth?.currentUser&&!idleCheck()){if(!dashboardPaused())refresh(null,true);}
 });
 void import('./portal-update.mjs?v=20261225-27').then(({startPortalUpdates})=>startPortalUpdates('20261226-01',{canReload:()=>!loginAttempt&&!backgroundRefresh&&!root.querySelector('.ignition-stage[data-state="on"]')})).catch(()=>{});
 if(!firebaseConfig||(backendMode==='spark'&&!sparkApiUrl)||!['spark','functions'].includes(backendMode)){signInPage('Private sign-in is not connected to an approved backend. No member data is displayed.');}
