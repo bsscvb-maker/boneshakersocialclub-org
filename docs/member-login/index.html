@@ -1019,7 +1019,7 @@ async function api(path,body,{signal}={}){
   const endpoint=new URL(sparkApiUrl);
   if(endpoint.origin!=='https://script.google.com'||!/^\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint.pathname)||endpoint.search||endpoint.hash)
    throw Error('Private API configuration is invalid.');
-  const trial=operation==='session'&&loginCheck&&loginClock?.auth&&new URLSearchParams(location.search).get('trial')==='owner2';
+  const trial=operation==='session'&&!!loginAttempt&&loginCheck&&loginClock?.auth&&new URLSearchParams(location.search).get('trial')==='owner2';
   if(trial&&(Date.now()>=1830315600000||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user.uid))),n=>n.toString(16).padStart(2,'0')).join('')!=='285479f9d8d67a559608588e0c34e4f7e935fdaa42893a125a18f1559ba37237'))throw Error('Test unavailable');
   const response=await fetch(trial?'https://oneroad-owner-sync-v2.bsscvb.workers.dev/session':endpoint.href,{redirect:trial?'error':'follow',method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({operation,idToken:await user.getIdToken(),...payload}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
   const data=await response.json();
