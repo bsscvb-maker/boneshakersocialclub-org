@@ -234,7 +234,7 @@
         else if(button){if(typeof button.onclick==='function')await button.onclick.call(button,new Event('click'));else button.click();}
         else if(Object.values(window.portalViewAdapters||{}).some(a=>a.module===key&&a.refresh))await Object.values(window.portalViewAdapters).find(a=>a.module===key&&a.refresh).refresh();
         else if(key==='membership')await loadMembershipSheet(currentMembershipSheet,true);
-        else if(key==='bft')await loadBftData();else if(key==='bikenights')await loadBikeNightData();else if(key==='marketplace')await loadMarketplaceData();else if(key==='sponsors')await loadSponsorData();else if(key==='storage')await loadStorage();else if(key==='admin')await loadAdminSystemStatus(true);else handled=false;
+        else if(key==='bft')await loadBftData();else if(key==='bikenights')await loadBikeNightData();else if(key==='marketplace')await loadMarketplaceData();else if(key==='sponsors')await loadSponsorData();else if(key==='storage'){if(storageBrowseAll||Object.values(storageState).some(Boolean))await loadStorage();else renderStorage();}else if(key==='admin')await loadAdminSystemStatus(true);else handled=false;
       }
       announce(handled?'Refresh requested':'No refresh action is available for this view');
     }catch(error){announce('Could not refresh. '+error.message);}
