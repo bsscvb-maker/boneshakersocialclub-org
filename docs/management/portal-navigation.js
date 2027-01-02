@@ -1023,10 +1023,12 @@
     restrictMembershipPicker();
     return result;
   };
-  loadMembershipSheetSource = async function(name, force) {
+  loadMembershipSheetSource = async function(name, force, isCurrent) {
+    if (typeof isCurrent !== 'function' || !isCurrent()) return;
     const user = await identity();
+    if (!isCurrent()) return;
     if (!user.isAdmin && isLimited(user) && !canUse(user,'membership',membershipPermission(name))) return;
-    return previousMembershipSource(name,force);
+    return previousMembershipSource(name,force,isCurrent);
   };
   function activeTab(key) {
     if (key === 'membership') return {getAttribute:() => annualMembershipGroup(currentMembershipSheet) || currentMembershipSheet};
@@ -2237,8 +2239,11 @@
   return oldWrite(id,updates);
  };
  loadMembershipSheetSource=async function(sheet,...args){
+  const isCurrent=args[1];
+  if(typeof isCurrent!=='function'||!isCurrent())return;
   if(nativeYear(sheet)&&args[0]===true)sources.delete(sheet);
   const result=await oldLoad(sheet,...args);
+  if(!isCurrent())return result;
   if(nativeYear(sheet)&&sources.get(sheet)==='firestore'&&currentMembershipSheet===sheet){
    const status=document.getElementById('membershipStatus');
    if(status&&!/could not|unavailable|failed/i.test(status.textContent||''))status.textContent=(status.textContent||'').replace(/Google Sheets/gi,'Firebase').replace(/(?:\s*[·|]\s*)?Source:\s*(?:Firebase|Google Sheets)/gi,'').trim()+' · Source: Firebase';
